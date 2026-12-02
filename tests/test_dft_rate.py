@@ -1,4 +1,5 @@
 """Exact DFT rate rows (Nil, Ask 97536155, 2026-12-02; verifier#237): the bound "sqrtloglog:C" (submissions.RATE)."""
+from fractions import Fraction
 import json
 from pathlib import Path
 import sys
@@ -96,6 +97,27 @@ class DftRateTests(unittest.TestCase):
         self.assertTrue(s.qualifies_for_run(s.parse_body(body('1/2')), record))
         # Equal C on two rows: both lead.
         self.assertEqual(gate(OPEN + [('a', '1/2', 'strict-upper-bound', '6'), ('b', '1/2', 'strict-upper-bound', '6')])['leader_ids'], ['a', 'b'])
+
+    def test_the_key_is_c_rounded_up_to_4_decimals(self):
+        # Nil, Ask 4e460e8c (2026-12-02): rank by C rounded up to 4 decimals; an equal rounded C is a tie.
+        c239, c6595, c6594 = str(Fraction('6.59549558657')), str(Fraction('6.5955')), str(Fraction('6.5954'))
+        self.assertEqual([s.rate_rounded(Fraction(c)) for c in [c239, c6595, c6594, '168/25', '6']],
+                         [Fraction('6.5955'), Fraction('6.5955'), Fraction('6.5954'), Fraction('6.72'), Fraction(6)])
+        self.assertEqual(s.rate_rounded(Fraction(1, 30000)), Fraction(1, 10000))  # a positive C never rounds to 0
+        # Reviewer parity vectors: exact rationals (Fraction.__ceil__ is integer arithmetic, no float), also at 40 digits.
+        for c, key in [('168/25', '168/25'), ('6595499999/1000000000', '13191/2000'), ('32977/5000', '32977/5000'),
+                       ('1/1024', '1/1000'), ('9' * 39 + '7/' + '7' * 39 + '9', '12858/10000'), ('1' * 40, '1' * 40)]:
+            self.assertEqual(s.rate_rounded(s.rate_constant(c)), Fraction(key), c)
+        # Tied rows lead together; the record gives the rounded C.
+        record = gate(OPEN + [('r239', '1/2', 'strict-upper-bound', c239), ('r6595', '1/2', 'strict-upper-bound', c6595),
+                              ('r238', '1/2', 'strict-upper-bound', '168/25')])
+        self.assertEqual((record['leader_ids'], record['rate_constant']), (['r239', 'r6595'], str(Fraction('6.5955'))))
+        # An equal rounded C against a Lean Verified leader does not run; a smaller rounded C does.
+        for bound, runs in [(c239, False), (c6595, False), (str(Fraction('6.59541')), False), (c6594, True),
+                            (str(Fraction('6.59539')), True), ('168/25', False)]:
+            self.assertEqual(s.qualifies_for_run(s.parse_body(body('sqrtloglog:' + bound)), record), runs, bound)
+        # Today's rows: 239 (6.5955) leads 238 (6.7200).
+        self.assertEqual(gate(OPEN + [('r239', '1/2', 'strict-upper-bound', c239), ('r238', '1/2', 'strict-upper-bound', '168/25')])['leader_ids'], ['r239'])
 
     def test_bad_rate_constant_on_the_board_fails(self):
         for rate in ['0', '336/50', '6.72', 6]:

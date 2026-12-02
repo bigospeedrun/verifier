@@ -14,9 +14,10 @@ fields fail validation. Bound strings must already be reduced exact rationals.
 On dft, a Bound can also be a rate `sqrtloglog:C` (Nil, Ask 97536155, 2026-12-02),
 such as `sqrtloglog:168/25`: one program with work O(n sqrt(log n) e^{C sqrt(log log n)}).
 C is a positive integer or a reduced fraction p/q. The row has score 1/2 with
-relation strict-upper-bound. Its gate key adds C: an attained 1/2 ranks first, then
-the rate rows (a smaller C first), then an open 1/2 with no C. The record snapshot
-gives `rate_constant` when its leader has one.
+relation strict-upper-bound. Its gate key adds C rounded up to 4 decimals (Nil, Ask
+4e460e8c): an attained 1/2 ranks first, then the rate rows (a smaller rounded C first),
+then an open 1/2 with no C. An equal rounded C is a tie. The record snapshot gives
+`rate_constant`, the rounded C of its leaders, when they have one.
 The parser always selects `Race.bound`; users cannot select a toolchain,
 challenge, theorem, dependency, author credit, or verification policy.
 

@@ -3,6 +3,7 @@
 import argparse
 from fractions import Fraction
 from functools import lru_cache
+import math
 import hashlib
 import json
 import os
@@ -44,8 +45,11 @@ def bound_digits(problem):
 # O(n sqrt(log n) e^{C sqrt(log log n)}) for one program. That is n log^{1/2+o(1)} n, so the row has score 1/2 with
 # relation strict-upper-bound, and C is a third key: an attained 1/2 > a rate row (a smaller C first) > an open 1/2
 # with no C. C is a positive integer or a reduced fraction p/q, with the digit limit of dft. Only dft accepts it.
+# The key is C rounded up to 4 decimals (Nil, Ask 4e460e8c, 2026-12-02): an equal rounded C is a tie (evidence, then
+# date). The exact C stays in the row and the bound text.
 RATE = 'sqrtloglog:'
 RATE_SCORE = Fraction(1, 2)
+RATE_PLACES = 4
 
 
 def rate_constant(text):
@@ -66,9 +70,15 @@ def dft_rate(submission):
     return rate_constant(bound[len(RATE):])
 
 
+def rate_rounded(c):
+    """C rounded up to RATE_PLACES decimals, exact: ceil(C * 10^4) / 10^4."""
+    return Fraction(math.ceil(c * 10 ** RATE_PLACES), 10 ** RATE_PLACES)
+
+
 def rate_key(text):
-    """Third key of a dft row: (1, -C) for a rate row (a smaller C is better; max wins on dft), (0, 0) otherwise."""
-    return (0, 0) if text is None else (1, -rate_constant(text))
+    """Third key of a dft row: (1, -C rounded up to 4 decimals) for a rate row (a smaller C is better; max wins on
+    dft), (0, 0) otherwise."""
+    return (0, 0) if text is None else (1, -rate_rounded(rate_constant(text)))
 
 
 # Directed shortest paths (Nil, 2026-11-03): a row says "with at most D(n) edges, the time is O(T(n))". The bound
@@ -686,13 +696,14 @@ def current_record(problem, issue_url):
                 'checked_at': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')}
     # Mirrors the site comparison (site data/direct_import.py open_rank): exact score
     # first, and an open endpoint is weaker than an attained value at the same score. On dft a rate row (RATE) is
-    # better than an open 1/2 with no C, and a smaller C is better.
+    # better than an open 1/2 with no C, and a smaller C rounded up to 4 decimals is better (rate_key).
     rate = lambda r: r.get('rate_constant') if problem == 'dft' else None
     key = lambda r: (Fraction(r['score']), open_rank(problem) if r.get('score_relation') == 'strict-upper-bound' else 0,
                      rate_key(rate(r)))
     best = (max if problem in HIGHER else min)(records, key=key)
     leaders = [r for r in records if key(r) == key(best)]
-    extra = {} if rate(best) is None else {'rate_constant': str(rate_constant(rate(best)))}
+    # The record gives the rounded C of the leaders (the key), as the site's current_record_gate.
+    extra = {} if rate(best) is None else {'rate_constant': str(-key(best)[2][1])}
     return {'schema_version': 1, 'score': str(Fraction(best['score'])), **extra,
             'score_relation': best.get('score_relation', 'attained'),
             'leader_ids': sorted(r['id'] for r in leaders),
@@ -745,7 +756,7 @@ def qualifies_for_run(submission, record):
         return sssp_qualifies(parse_sssp(submission['bound']), record)
     rate = dft_rate(submission)
     if rate is not None:
-        candidate = (RATE_SCORE, open_rank('dft'), (1, -rate))
+        candidate = (RATE_SCORE, open_rank('dft'), (1, -rate_rounded(rate)))
     else:
         candidate = (Fraction(submission['bound']), 0, (0, 0))
     current = (Fraction(record['score']), open_rank(submission['problem']) if record['score_relation'] == 'strict-upper-bound' else 0,
