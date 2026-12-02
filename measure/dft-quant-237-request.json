@@ -1,0 +1,1 @@
+{"inputs":{"challenge_file":"challenges/dft/Quant237.lean","commit":"0be052aa3dbf6a9f23a7694354d52d4c564945e7","lean_toolchain":"leanprover/lean4:v4.34.1","repo_url":"https://github.com/josephbebel/exact-dft-quantitative-proof","theorem_names":"Race.bound"},"test_only":true}

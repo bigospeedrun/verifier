@@ -1,0 +1,23 @@
+{
+  "lean_toolchain": "leanprover/lean4:v4.34.1",
+  "challenge_file": "challenges/dft/Quant237.lean",
+  "challenge_sha256": "a08b949df5e7bcbc62986c6707e6c1581d7164abbabce73cd638e98d9fc814fc",
+  "manifest_file": "profiles/lake-manifest.json",
+  "tools_file": "profiles/tools.json",
+  "solution_module": "Submission",
+  "source_roots": [
+    "Submission"
+  ],
+  "theorem_names": [
+    "Race.bound"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "model": "exact-dft/uniform-exact-arithmetic (OpenAI DFTProgram, all positive lengths)",
+  "upstream_commit": "fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb",
+  "runner": "github-split",
+  "nanoda_threads_start": 2
+}
