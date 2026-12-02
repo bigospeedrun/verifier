@@ -447,8 +447,8 @@ separate reviewed change.
 ## Check chain for proofs that need more than one job
 
 A profile with `"runner": "github-chain"` runs as a chain of hosted jobs in one workflow
-run (task b1457f08): `build1`..`build4`, `export`, `check1`..`check4` and `final`
-(`.github/workflows/submission-check.yml`, `scripts/chain.py`). `3sat` uses it since 2026-11-15 and `catalan` since task 135cf916 (2026-11-21; before, Catalan ran split: 1 of 8 runs from 2026-11-03 to 2026-11-14 ended Lean Verified (#187, run 43148643813: the Lean kernel passed, nanoda was OOM-killed); the other 7 ended with build OOM-kills at 4, 3 and 2 Lake workers or Lean kernel timeouts at 320 min). The Catalan profile has `lake_workers_start` 1 and `chain` 4 build jobs, 4 check jobs, 30 hours and `segment_parts` 5, as 3-SAT.
+run (task b1457f08): `build1`..`build4`, `export`, `check1`..`check6` and `final`
+(`.github/workflows/submission-check.yml`, `scripts/chain.py`). `3sat` uses it since 2026-11-15 and `catalan` since task 135cf916 (2026-11-21; before, Catalan ran split: 1 of 8 runs from 2026-11-03 to 2026-11-14 ended Lean Verified (#187, run 43148643813: the Lean kernel passed, nanoda was OOM-killed); the other 7 ended with build OOM-kills at 4, 3 and 2 Lake workers or Lean kernel timeouts at 320 min). The Catalan profile has `lake_workers_start` 1 and `chain` 4 build jobs, 6 check jobs, 30 hours and `segment_parts` 5 (since 2026-12-02; before, 4 check jobs, as 3-SAT still has). The walk needs 5 segments, so 2 check jobs are spare. Why: on verifier#235 (run 46760273840) the five segments of 23,745 declarations took 106, 186, 794 and 1,817 s, and the last one was still running after 3.4 times that. A segment that reaches its job deadline stops at a linked point, and the next check job continues from there.
 It is for proofs whose build, or whose kernel check, does not fit one 350-minute job
 (verifier#182: about 14 h of single-stream build left; the OpenAI 3-SAT proof: 3,091
 modules, 23 GB of build output). Every job is a standard free `ubuntu-24.04` runner with
@@ -527,8 +527,8 @@ submission file is built or loaded, so no tool comes from a job where submission
   hash, as the site's import requires (#204, run 43669454457: the archive had only
   `gate.json` and `receipt.json`, and the receipt named `audit.log`). An export job whose export and audit passed but that wrote no
   segment record gives `incomplete` (`no_segment_record`), not "Not verified".
-- **Caps.** The profile's `chain` object: `max_build_jobs` and `max_check_jobs` (1 to 4,
-  default 1) and `max_hours` (at most 30, from the start of `build1`). No job starts when
+- **Caps.** The profile's `chain` object: `max_build_jobs` (1 to 4) and `max_check_jobs` (1 to 6),
+  default 1, and `max_hours` (at most 30, from the start of `build1`). No job starts when
   the job before it ends after `max_hours`; this includes the export job. The queue lease has
   no time expiry, so a chain holds the queue for all its time: at most `max_hours` plus one
   job (350 minutes), plus the queue wait of each job and the final and report jobs. A chain
@@ -539,10 +539,10 @@ submission file is built or loaded, so no tool comes from a job where submission
   checked 17,514 after an unchecked prefix of 93,664 at 8.7 GB. In the measure run 44945639361
   (2026-11-21) check3 checked 22,765 declarations, four times fewer than that segment 0, at the same
   demand (13.78 GB RAM and 0.40 GB swap), and check4 peaked at 8.7 GB again. More parts therefore do
-  not lower the peak of the heaviest segment. The profile's `chain.segment_parts` (0 to 5, default 0 =
+  not lower the peak of the heaviest segment. The profile's `chain.segment_parts` (0 to 7, default 0 =
   none) sets the size of a segment: each segment checks at most ⌈constants / segment_parts⌉
   declarations (Comparator `--bos-check` last argument). It is limited to `max_check_jobs` + 1,
-  because the export job and the check jobs are the segments: with 5 parts the export job and four
+  because the export job and the check jobs are the segments: with 7 parts the export job and six
   check jobs can cover the walk. The units of the export and
   check jobs get a swap file sized from the free disk of `/mnt`, less 10 GiB, from 16 to 64 GiB
   (`verifier.chain_swap_bytes`), and each job records the free disk of `/` and `/mnt` at its end

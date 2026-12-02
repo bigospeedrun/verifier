@@ -90,7 +90,7 @@
     "lake_workers_start": 1,
     "chain": {
       "max_build_jobs": 4,
-      "max_check_jobs": 4,
+      "max_check_jobs": 6,
       "max_hours": 30,
       "segment_parts": 5
     }

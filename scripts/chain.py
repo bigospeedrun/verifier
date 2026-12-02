@@ -3,7 +3,7 @@
 from a submission.
 
 A chain is a fixed graph of hosted jobs in one workflow run (submission-check.yml): build1..build4, export,
-check1..check4 and final. Each build job continues the Lake build of the one before it (verifier.pack / unpack). The
+check1..check6 and final. Each build job continues the Lake build of the one before it (verifier.pack / unpack). The
 export job writes the challenge and solution exports and runs the axiom audit; then it, and each check job after it,
 runs one segment of the kernel check (Comparator --bos-check, patches/comparator-segmented-check.patch) until its own
 deadline. The final job reads each job's receipt by the sha256 that the job wrote as a job output, checks that the
@@ -26,7 +26,8 @@ import verifier as v
 from verdicts import kernel_outcome
 
 BUILD_LEGS = ['build1', 'build2', 'build3', 'build4']
-CHECK_LEGS = ['check1', 'check2', 'check3', 'check4']
+# check5 and check6: Lead 2026-12-02 (verifier#235, Catalan): the last of 5 segments ran over 3.4x the time of the one before it.
+CHECK_LEGS = ['check1', 'check2', 'check3', 'check4', 'check5', 'check6']
 LEGS = BUILD_LEGS + ['export'] + CHECK_LEGS
 # Caps a profile may lower (profile 'chain'): the jobs that the workflow declares, and the hours from the start of
 # build1 after which no new job starts. queue_lease has no time expiry: a chain holds the queue for all its time.
