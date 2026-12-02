@@ -40,6 +40,37 @@ def bound_digits(problem):
     return BOUND_DIGITS.get(problem, 40)
 
 
+# Exact DFT rate rows (Nil, Ask 97536155, 2026-12-02; verifier#237): the bound "sqrtloglog:C" states work
+# O(n sqrt(log n) e^{C sqrt(log log n)}) for one program. That is n log^{1/2+o(1)} n, so the row has score 1/2 with
+# relation strict-upper-bound, and C is a third key: an attained 1/2 > a rate row (a smaller C first) > an open 1/2
+# with no C. C is a positive integer or a reduced fraction p/q, with the digit limit of dft. Only dft accepts it.
+RATE = 'sqrtloglog:'
+RATE_SCORE = Fraction(1, 2)
+
+
+def rate_constant(text):
+    """C of a reduced positive rational text, as in "168/25", or ValueError."""
+    digits = bound_digits('dft')
+    if not isinstance(text, str) or not re.fullmatch(rf'[1-9][0-9]{{0,{digits - 1}}}(?:/[1-9][0-9]{{0,{digits - 1}}})?', text) \
+            or str(Fraction(text)) != text:
+        raise ValueError(f'the rate constant C must be a positive integer or a reduced fraction p/q (no decimals), '
+                         f'with at most {digits} digits in each')
+    return Fraction(text)
+
+
+def dft_rate(submission):
+    """C of a dft rate submission ("sqrtloglog:C"), else None."""
+    bound = submission['bound']
+    if submission['problem'] != 'dft' or not isinstance(bound, str) or not bound.startswith(RATE):
+        return None
+    return rate_constant(bound[len(RATE):])
+
+
+def rate_key(text):
+    """Third key of a dft row: (1, -C) for a rate row (a smaller C is better; max wins on dft), (0, 0) otherwise."""
+    return (0, 0) if text is None else (1, -rate_constant(text))
+
+
 # Directed shortest paths (Nil, 2026-11-03): a row says "with at most D(n) edges, the time is O(T(n))". The bound
 # is "D ; T" with D = n^a log^b and T = n^a' log^b' loglog^c' (challenges/directed-sssp/README.md). Each exponent is
 # an integer or a reduced fraction, with at most 40 digits per integer. There is one normal form: the factors in the
@@ -158,6 +189,9 @@ def validate_submission(value):
     if value['problem'] == SSSP:
         # Two functions, not one rational (parse_sssp); the text is already the normal form.
         parse_sssp(value['bound'])
+        bound, bound_text = None, value['bound']
+    elif dft_rate(value) is not None:
+        # A rate bound "sqrtloglog:C" (RATE); the text is already the normal form.
         bound, bound_text = None, value['bound']
     else:
         # A digit limit per integer of the bound (bound_digits).
@@ -350,6 +384,21 @@ def challenge_source(submission):
     if submission['problem'] == SSSP:
         args = ' '.join(f'(({e.numerator} : ℚ) / {e.denominator})' for e in parse_sssp(submission['bound']))
         target = f'theorem Race.bound : BigOSpeedrun.DirectedSSSP.Bound {args} := by\n  sorry\n'
+        return base + '\n-- Big O Speedrun exact-bound target; generated from validated integers.\n' + target
+    rate = dft_rate(submission)
+    if rate is not None:
+        # The statement of the maintainer check of verifier#237 (challenges/dft/Quant237.lean on the branch
+        # measure/dft-quant-237), byte for byte after its comment line, with C = p/q.
+        p, q = rate.as_integer_ratio()
+        target = f'''open OAI.PowerSaving Filter Asymptotics
+
+theorem Race.bound :
+    ∃ order solve W, DFTProgram order solve W ∧
+      (fun n : ℕ => (W n : ℝ)) =O[atTop]
+        (fun n : ℕ => (n : ℝ) * Real.sqrt (Real.log (n : ℝ)) *
+          Real.exp ((({p} : ℝ) / {q}) * Real.sqrt (Real.log (Real.log (n : ℝ))))) := by
+  sorry
+'''
         return base + '\n-- Big O Speedrun exact-bound target; generated from validated integers.\n' + target
     n, d = Fraction(submission['bound']).as_integer_ratio()
     if submission['problem'] == 'dft':
@@ -636,11 +685,15 @@ def current_record(problem, issue_url):
                 'data_sha256': hashlib.sha256(raw).hexdigest(),
                 'checked_at': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')}
     # Mirrors the site comparison (site data/direct_import.py open_rank): exact score
-    # first, and an open endpoint is weaker than an attained value at the same score.
-    key = lambda r: (Fraction(r['score']), open_rank(problem) if r.get('score_relation') == 'strict-upper-bound' else 0)
+    # first, and an open endpoint is weaker than an attained value at the same score. On dft a rate row (RATE) is
+    # better than an open 1/2 with no C, and a smaller C is better.
+    rate = lambda r: r.get('rate_constant') if problem == 'dft' else None
+    key = lambda r: (Fraction(r['score']), open_rank(problem) if r.get('score_relation') == 'strict-upper-bound' else 0,
+                     rate_key(rate(r)))
     best = (max if problem in HIGHER else min)(records, key=key)
     leaders = [r for r in records if key(r) == key(best)]
-    return {'schema_version': 1, 'score': str(Fraction(best['score'])),
+    extra = {} if rate(best) is None else {'rate_constant': str(rate_constant(rate(best)))}
+    return {'schema_version': 1, 'score': str(Fraction(best['score'])), **extra,
             'score_relation': best.get('score_relation', 'attained'),
             'leader_ids': sorted(r['id'] for r in leaders),
             'any_lean_verified_at_bound': any(lean_verified(r) for r in leaders),
@@ -690,8 +743,13 @@ def sssp_qualifies(candidate, record):
 def qualifies_for_run(submission, record):
     if submission['problem'] == SSSP:
         return sssp_qualifies(parse_sssp(submission['bound']), record)
-    candidate = (Fraction(submission['bound']), 0)
-    current = (Fraction(record['score']), open_rank(submission['problem']) if record['score_relation'] == 'strict-upper-bound' else 0)
+    rate = dft_rate(submission)
+    if rate is not None:
+        candidate = (RATE_SCORE, open_rank('dft'), (1, -rate))
+    else:
+        candidate = (Fraction(submission['bound']), 0, (0, 0))
+    current = (Fraction(record['score']), open_rank(submission['problem']) if record['score_relation'] == 'strict-upper-bound' else 0,
+               rate_key(record.get('rate_constant')) if submission['problem'] == 'dft' else (0, 0))
     if candidate == current:
         # A tie with a Lean Verified leader starts no run; a tie with the baseline (no Lean
         # Verified row yet) does. Missing evidence metadata cannot authorize a costly run.

@@ -11,6 +11,12 @@ The issue form has exactly four fields, in this order: Problem, Repository
 URL, Commit SHA, Bound. `scripts/submissions.py` accepts only the exact generated
 headings and one-line values. Unknown, duplicate, missing, multiline, or prose
 fields fail validation. Bound strings must already be reduced exact rationals.
+On dft, a Bound can also be a rate `sqrtloglog:C` (Nil, Ask 97536155, 2026-12-02),
+such as `sqrtloglog:168/25`: one program with work O(n sqrt(log n) e^{C sqrt(log log n)}).
+C is a positive integer or a reduced fraction p/q. The row has score 1/2 with
+relation strict-upper-bound. Its gate key adds C: an attained 1/2 ranks first, then
+the rate rows (a smaller C first), then an open 1/2 with no C. The record snapshot
+gives `rate_constant` when its leader has one.
 The parser always selects `Race.bound`; users cannot select a toolchain,
 challenge, theorem, dependency, author credit, or verification policy.
 
