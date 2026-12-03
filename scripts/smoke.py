@@ -131,10 +131,25 @@ SAT_MUTATIONS = {
     '3sat-m6-def-523fb6e-v1': ('3sat', '1/2', SAT_REPO, '523fb6e3883fa854567493046c86d64e8566780d'),
     '3sat-m7-type-22c4657-v1': ('3sat', '1/2', SAT_REPO, '22c4657978982c69cf13a39b14ee942e4a584065'),
 }
+# The unit-distance final grid run before that problem opens (Lead GO 2026-12-03, verifier #244), on our own repository
+# bigospeedrun/verifier-smoke-unit-distance-grid (branch main). The smoke must PASS: Race.bound : GridRefinement.Bound.{0}
+# 32, Max Petersen's package (mvp593/math@084b2f3d, Apache-2.0 since b5e7f576 with his copy permission in #244, 28 own modules and OpenAI's 39 byte-identical OAI modules) converted to
+# the Submission layout by a script (NOTICE.md of the fixture lists every change: imports only, the universe-polymorphic
+# Race.bound of GridObstruction.lean replaced by the bridge at universe 0 in Submission.lean, and PartialAudit.lean
+# imported). The build log must show the PartialAudit type equation with OpenAI's no_rectangles elaborating, and only
+# propext, Classical.choice and Quot.sound for Race.bound, the bridge and the controls. M1 (bound 31 against the proof of
+# 32) must be refused at Comparator's compare step (statement_mismatch).
+UDG_REPO = 'https://github.com/bigospeedrun/verifier-smoke-unit-distance-grid'
+UDG_COMMIT = '01f0b76997d1ee2de4541abfc8f03220f6242d84'
+UDG_FIXTURE = ('unit-distance-grid', '32', UDG_REPO, UDG_COMMIT)
+UDG_TAG = 'unit-distance-grid-01f0b76-v1'
+UDG_MUTATIONS = {
+    'unit-distance-grid-m1-bound31-01f0b76-v1': ('unit-distance-grid', '31', UDG_REPO, UDG_COMMIT),
+}
 # Smokes that post nothing and run only on a maintainer test issue.
 SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SS_TAG: SS_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATIONS,
           HB_TAG: HB_FIXTURE, **HB_MUTATIONS, SSSP_TAG: SSSP_FIXTURE, **SSSP_MUTATIONS, PG_TAG: PG_FIXTURE, **PG_MUTATIONS,
-          SAT_TAG: SAT_FIXTURE, **SAT_MUTATIONS}
+          SAT_TAG: SAT_FIXTURE, **SAT_MUTATIONS, UDG_TAG: UDG_FIXTURE, **UDG_MUTATIONS}
 
 
 def fixture(sub):

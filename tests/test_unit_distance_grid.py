@@ -49,3 +49,64 @@ class UnitDistanceGridStatementTests(unittest.TestCase):
                      '¬ Rectangular (k := k) labels',
                      '∀ (k F : Type u) [Field k] [CharZero k] [Field F] [CharZero F]\n    [Algebra k F] [IsAlgClosed F], GridObstruction (k := k) (F := F) n m']:
             self.assertIn(part, text)
+
+
+def body(bound='32', problem='unit-distance-grid'):
+    return (f'### Problem\n\n{problem}\n\n### Repository URL\n\nhttps://github.com/someone/udg-lean\n\n'
+            f'### Commit SHA\n\n{"a" * 40}\n\n### Bound\n\n{bound}\n')
+
+
+def submission(bound='32'):
+    return {'schema_version': 1, 'problem': 'unit-distance-grid', 'bound': bound,
+            'repo_url': 'https://github.com/someone/udg-lean', 'commit': 'a' * 40, 'authors': []}
+
+
+class ProfileTests(unittest.TestCase):
+    PROFILE = json.loads((ROOT / 'profiles/direct.json').read_text())['unit-distance-grid']
+
+    def test_the_profile_pins_the_reviewed_statement(self):
+        # Lead, 2026-12-03 (verifier #244): Lean v4.34.1 + Mathlib d13f23b (the DFT pin), whole edge counts up to 100
+        # (the board baseline 20*5), a single job (first; the smoke measures it).
+        p = self.PROFILE
+        self.assertEqual(p['challenge_file'], 'challenges/other-unit-distance-grid/Statement.lean')
+        self.assertEqual(p['challenge_sha256'], STATEMENT_SHA256)
+        self.assertEqual(p['challenge_sha256'], hashlib.sha256((ROOT / p['challenge_file']).read_bytes()).hexdigest())
+        self.assertEqual((p['lean_toolchain'], p['manifest_file'], p['tools_file']),
+                         ('leanprover/lean4:v4.34.1', 'profiles/lake-manifest.json', 'profiles/tools.json'))
+        self.assertEqual((p['solution_module'], p['source_roots'], p['theorem_names']), ('Submission', ['Submission'], ['Race.bound']))
+        self.assertEqual((p['bound_kind'], p['maximum']), ('edges', '100'))
+        self.assertEqual(p['upstream_commit'], '4eaee87548250b2682affda7d05d947c05554bae')
+        self.assertNotIn('runner', p)
+        self.assertNotIn('solution_dependencies', p)
+
+    def test_the_target_is_the_bound_at_universe_zero(self):
+        source = s.challenge_source(submission())
+        self.assertTrue(source.startswith((CHALLENGE / 'Statement.lean').read_text()))
+        self.assertTrue(source.endswith('theorem Race.bound : GridRefinement.Bound.{0} 32 := by\n  sorry\n'))
+        self.assertTrue(s.challenge_source(submission('31')).endswith('GridRefinement.Bound.{0} 31 := by\n  sorry\n'))
+
+    def test_whole_numbers_in_the_range(self):
+        for good, reduced in [('32', '32'), ('1', '1'), ('100', '100'), ('64/2', '32')]:
+            self.assertEqual(s.validate_submission(submission(good))['bound'], reduced)
+        for bad in ['63/2', '32.5', '101', '-1']:
+            with self.assertRaises(ValueError):
+                s.validate_submission(submission(bad))
+        with self.assertRaisesRegex(ValueError, 'whole number of indexed grid edges for unit-distance-grid'):
+            s.validate_submission(submission('65/2'))
+        with self.assertRaisesRegex(ValueError, 'whole number of indexed grid edges'):
+            s.challenge_source(dict(submission(), bound='65/2'))
+
+    def test_the_board_the_gate_and_the_model(self):
+        self.assertEqual(s.board_line('unit-distance-grid'),
+                         'Unit-distance final grid board: https://bigospeedrun.com/other/unit-distance-grid')
+        self.assertIn('unit-distance-grid', s.OTHER)
+        self.assertNotIn('unit-distance-grid', s.HIGHER)
+        self.assertEqual(s.MODEL_IDS['unit-distance-grid'], 'other/unit-distance-grid')
+        # The gate is the end of the range (100) until the board has a Lean Verified row: smaller is better.
+        self.assertEqual(s.range_end('unit-distance-grid'), 100)
+
+    def test_the_route_is_closed_until_its_smoke_passes(self):
+        # Opening (the form option, docs, README, removal from CLOSED) is a later reviewed commit.
+        self.assertIn('unit-distance-grid', s.CLOSED)
+        form = (ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text()
+        self.assertNotIn('unit-distance-grid', form)

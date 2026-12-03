@@ -251,6 +251,28 @@ PrimeGapsLib or the Bombieri-Vinogradov theorem) under `Submission/`, with impor
 `Submission/` is staged as data (at most 1 MB each; Axiom Math's certificate is one); no other
 file type is staged.
 
+## Unit-distance final grid
+
+Not open yet (verifier #244): its maintainer smoke has not run. Issue route only, once open. Use Lean
+`leanprover/lean4:v4.34.1` and the Mathlib pin in `profiles/lake-manifest.json` (the DFT pin). The trusted
+statement is `challenges/other-unit-distance-grid/Statement.lean`, namespace `GridRefinement`. It imports `Mathlib`.
+Copy it byte for byte into your sources (for example `Submission/UnitDistanceStatement.lean`), and for a whole
+number `v`, export the theorem at universe `0`:
+
+```lean
+import Submission.UnitDistanceStatement
+
+theorem Race.bound : GridRefinement.Bound.{0} v := by
+  -- Supply the proof.
+```
+
+`Bound v` says that for some positive grid dimensions `n` and `m` with `n * m ≤ v`, the final algebraic step
+(`GridObstruction`, for every constant field and every algebraically closed field of characteristic 0) holds on
+the `n × m` grid of indexed edges. A smaller `v` is better; the form refuses a fraction; the range is `0 ≤ v ≤ 100`
+(the board baseline, 20·5). Put the OpenAI library and every other source your proof imports under
+`Submission/`, with imports renamed to `Submission.*`. A definition that differs from the statement is a statement
+mismatch. See [the statement README](../challenges/other-unit-distance-grid/README.md).
+
 ## 3-SAT
 
 Issue route only. It runs on the check chain (`runner` `github-chain`: up to four build jobs,

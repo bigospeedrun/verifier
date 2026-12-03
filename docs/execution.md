@@ -381,6 +381,22 @@ renamed), one test issue per entry, as for Snaky:
 
 They post nothing. Read the receipts.
 
+### Unit-distance final grid runs (maintainers only)
+
+Unit-distance final grid (verifier #244) opens after these runs, all on our own repository
+`https://github.com/bigospeedrun/verifier-smoke-unit-distance-grid` (Max Petersen's `mvp593/math` at `084b2f3d`, Apache-2.0 since `b5e7f576`, which changes no Lean file, under
+`Submission/`, converted by a script: see its `NOTICE.md`), one test issue per entry, as for Prime gaps:
+
+- the smoke (`smoke.UDG_FIXTURE`, commit `01f0b76`, bound `32`) must pass. Check its `lean.log`: the `PartialAudit`
+  type equation with OpenAI's `no_rectangles` must elaborate, and `Race.bound`, the bridge theorems and the controls
+  must use only `propext`, `Classical.choice` and `Quot.sound`. It builds with `autoImplicit = false`; the package
+  was built before with Lean's default, so a failure there is a profile question (a reviewed option), not a proof
+  failure;
+- the mutation `smoke.UDG_MUTATIONS` (bound `31` against the proof of `32`, `01f0b76`) must end with the Lean reason
+  `statement_mismatch`.
+
+They post nothing. Read the receipts.
+
 ### 3-SAT runs (maintainers only)
 
 3-SAT stayed closed (`submissions.CLOSED`) until these runs passed, all on our own

@@ -244,11 +244,15 @@ MODEL_IDS = {'dft': 'exact-dft/uniform-exact-arithmetic', '3sum': '3sum/word-ram
              'subset-sum': 'subset-sum/randomized-word-ram', 'snaky': 'other/snaky',
              'heilbronn-triangle': 'other/heilbronn-triangle',
              'directed-sssp': 'directed-sssp/comparison-addition-sparse', 'prime-gaps': 'other/prime-gaps',
-             '3sat': '3sat/randomized-bit-model'}
+             '3sat': '3sat/randomized-bit-model', 'unit-distance-grid': 'other/unit-distance-grid'}
 # Other bounds rows with a trusted statement: the record gate reads the row, not a board file.
-OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime-gaps'}
+OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime-gaps', 'unit-distance-grid'}
 # Problems whose bound is a whole number (the form refuses a fraction), and what it counts.
-WHOLE = {'snaky': 'Maker moves', 'prime-gaps': 'the gap between consecutive primes'}
+WHOLE = {'snaky': 'Maker moves', 'prime-gaps': 'the gap between consecutive primes',
+         'unit-distance-grid': 'indexed grid edges'}
+# The proposition of each whole-number target (the theorem Race.bound has this type with the bound after it).
+WHOLE_TARGET = {'snaky': 'BigOSpeedrun.Snaky.Bound', 'prime-gaps': 'BigOSpeedrun.PrimeGaps.Bound',
+                'unit-distance-grid': 'GridRefinement.Bound.{0}'}
 # Problems where a larger bound is better (a saving): the gate takes the largest Lean Verified bound, and the weakest
 # bound of the range is 0. On the other problems a smaller bound is better.
 HIGHER = {'dft', 'heilbronn-triangle', '3sat'}
@@ -268,10 +272,12 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat'}
 # Prime gaps opened on 2026-11-07 (verifier #148) after its smoke (run 42305726764, issue #172, darkhipo's Bound 246
 # proof at 2d44726) passed and its control and five statement mutations were refused (runs 42292994745, 42295113989,
 # 42296539519, 42297912639, 42299387647, 42300560394).
+# Unit-distance final grid (verifier #244, 2026-12-03) waits for its maintainer smoke on the Submission-layout fixture
+# (smoke.UDG_FIXTURE); the form option and the opening come after it passes.
 # 3-SAT (task 07840cc3, verifier #192) opened on 2026-11-15 after its maintainer smoke passed on the check chain
 # (#195, run 43624031679), its control and m1-m5 were refused at the axiom audit (sorryAx; #196-#201) and m6 and m7
 # were refused at the compare (statement_mismatch; #202 run 43653959573, #203 run 43654809086).
-CLOSED = set()
+CLOSED = {'unit-distance-grid'}
 
 
 def form_error(body):
@@ -428,8 +434,7 @@ theorem Race.bound : ∃ order solve W, DFTProgram order solve W ∧
     elif submission['problem'] in WHOLE:
         if d != 1:
             raise ValueError(f"bound must be a whole number of {WHOLE[submission['problem']]} for {submission['problem']}")
-        namespace = 'Snaky' if submission['problem'] == 'snaky' else 'PrimeGaps'
-        target = f'theorem Race.bound : BigOSpeedrun.{namespace}.Bound {n} := by\n  sorry\n'
+        target = f"theorem Race.bound : {WHOLE_TARGET[submission['problem']]} {n} := by\n  sorry\n"
     elif submission['problem'] == 'heilbronn-triangle':
         target = f'theorem Race.bound : BigOSpeedrun.HeilbronnTriangle.Bound (({n} : ℚ) / {d}) := by\n  sorry\n'
     elif submission['problem'] == '3sat':
@@ -776,7 +781,7 @@ BOARDS = {'dft': ('Exact discrete Fourier transform', 'exact-dft'), '3sum': ('3S
           'catalan': ("Catalan's constant", 'other/catalan'), 'subset-sum': ('Subset Sum', 'subset-sum'),
           'snaky': ('Snaky', 'other/snaky'), 'heilbronn-triangle': ('Heilbronn triangle', 'other/heilbronn-triangle'),
           'directed-sssp': ('Directed shortest paths', 'directed-sssp'), 'prime-gaps': ('Bounded prime gaps', 'other/prime-gaps'),
-          '3sat': ('3-SAT', '3sat')}
+          '3sat': ('3-SAT', '3sat'), 'unit-distance-grid': ('Unit-distance final grid', 'other/unit-distance-grid')}
 
 
 def board_line(problem):
