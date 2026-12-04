@@ -387,12 +387,17 @@ Unit-distance final grid (verifier #244) opens after these runs, all on our own 
 `https://github.com/bigospeedrun/verifier-smoke-unit-distance-grid` (Max Petersen's `mvp593/math` at `084b2f3d`, Apache-2.0 since `b5e7f576`, which changes no Lean file, under
 `Submission/`, converted by a script: see its `NOTICE.md`), one test issue per entry, as for Prime gaps:
 
-- the smoke (`smoke.UDG_FIXTURE`, commit `01f0b76`, bound `32`) must pass. Check its `lean.log`: the `PartialAudit`
+- the smoke (`smoke.UDG_FIXTURE`, commit `1c08d4a`, bound `32`) must pass. Check its `lean.log`: the `PartialAudit`
   type equation with OpenAI's `no_rectangles` must elaborate, and `Race.bound`, the bridge theorems and the controls
   must use only `propext`, `Classical.choice` and `Quot.sound`. The profile builds the submission root with `autoImplicit = true` (`source_lean_options`): the package of
   the author was built with Lean's default, and the first smoke (run 47431261754 at 049cd2d8, with `false`) failed in
-  `Submission/NormalizedGrid.lean` (`Unknown identifier n`, `m`), a profile question and not a proof failure. The trusted statement still builds with the verifier's own options (`autoImplicit = false`): only the `Submission` root gets `true`, and `VerifierChallenge` and `VerifierAudit` get none (`tests/test_unit_distance_grid.py`);
-- the mutation `smoke.UDG_MUTATIONS` (bound `31` against the proof of `32`, `01f0b76`) must end with the Lean reason
+  `Submission/NormalizedGrid.lean` (`Unknown identifier n`, `m`), a profile question and not a proof failure. The trusted statement still builds with the verifier's own options (`autoImplicit = false`): only the `Submission` root gets `true`, and `VerifierChallenge` and `VerifierAudit` get none (`tests/test_unit_distance_grid.py`). The second smoke (run 47434873112 at
+  05d20a17) built and passed the axiom audit, but Comparator ended with `statement_mismatch` on
+  `GridRefinement.GeneralPosition.curveCurve`: `Statement.lean` had `private noncomputable abbrev mapLocus`, and a private name
+  carries its module name (`_private.VerifierChallenge.0...` against `_private.Submission.UnitDistanceStatement.0...`). The
+  statement has no `private` now (Max's file with that one word removed), and so has the copy in the fixture (commit `1c08d4a`);
+  the tags are `-v2`. A real `statement_mismatch` of the mutation names the theorem `Race.bound`, not a constructor;
+- the mutation `smoke.UDG_MUTATIONS` (bound `31` against the proof of `32`, `1c08d4a`) must end with the Lean reason
   `statement_mismatch`.
 
 They post nothing. Read the receipts.

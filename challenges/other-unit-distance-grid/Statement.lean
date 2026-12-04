@@ -25,7 +25,7 @@ abbrev CurveParameters {n : ℕ} (a : Fin n → F) : Fin n × Fin 1 → F := fun
 def OnCurve {n : ℕ} (B : Subfield F) (f : B[X][X]) (a b : Fin n → F) : Prop :=
   ∀ i, f.eval₂ (aeval (a i)).toRingHom (b i) = 0
 
-private noncomputable abbrev mapLocus {B K : Type*} [Field B] [Field K]
+noncomputable abbrev mapLocus {B K : Type*} [Field B] [Field K]
     (f : B →+* K) : B[X][X] →+* K[X][X] :=
   Polynomial.mapRingHom (Polynomial.mapRingHom f)
 

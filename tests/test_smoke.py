@@ -448,8 +448,8 @@ class UnitDistanceGridSmokeTests(SubsetSumSmokeTests):
     def test_fixture(self):
         repo='https://github.com/bigospeedrun/verifier-smoke-unit-distance-grid'
         self.assertEqual({tag:(b,c[:7]) for tag,(p,b,r,c) in self.TAGS.items() if (p,r)==('unit-distance-grid',repo)},
-                         {'unit-distance-grid-01f0b76-v1':('32','01f0b76'),'unit-distance-grid-m1-bound31-01f0b76-v1':('31','01f0b76')})
-        self.assertEqual(smoke.UDG_FIXTURE[3],'01f0b76997d1ee2de4541abfc8f03220f6242d84')
+                         {'unit-distance-grid-1c08d4a-v2':('32','1c08d4a'),'unit-distance-grid-m1-bound31-1c08d4a-v2':('31','1c08d4a')})
+        self.assertEqual(smoke.UDG_FIXTURE[3],'1c08d4afbc699e8e3df048a511160d41f040748f')
         self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
         self.assertIn('unit-distance-grid',s.CLOSED)
 
@@ -465,7 +465,7 @@ class UnitDistanceGridSmokeTests(SubsetSumSmokeTests):
 
     def test_only_a_maintainer_test_issue_with_the_fixture_form(self):
         for item in [self.issue(labels=()),self.issue(bound='33'),self.issue(commit='b'*40),
-                     self.issue(tag='unit-distance-grid-m1-bound31-01f0b76-v1',bound='30')]:
+                     self.issue(tag='unit-distance-grid-m1-bound31-1c08d4a-v2',bound='30')]:
             with self.subTest(body=item['body'],labels=item['labels']),self.assertRaises(ValueError):
                 self.dispatch(item)
         with self.assertRaises(ValueError):

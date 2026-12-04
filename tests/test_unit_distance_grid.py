@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 import unittest
@@ -10,22 +11,43 @@ import submissions as s
 import verifier as v
 
 CHALLENGE = ROOT / 'challenges/other-unit-distance-grid'
-STATEMENT_SHA256 = '418fa85c221fa1ba5050262600a9af993be8226b4324c0c14e472c78d1cc7b49'
+STATEMENT_SHA256 = '05831fea087f8b380f6a825ef0f6af52935dd6a5007f67431d79ed233ccec83b'
+ORIGINAL_STATEMENT_SHA256 = '418fa85c221fa1ba5050262600a9af993be8226b4324c0c14e472c78d1cc7b49'
 
 
 class UnitDistanceGridStatementTests(unittest.TestCase):
-    def test_the_statement_is_the_reviewed_file_byte_for_byte(self):
-        # mvp593/math@084b2f3d lean/TrustedStatement.lean (verifier issue #244, revision 2, accepted by BOS Reviewer).
+    def test_the_statement_is_the_reviewed_file_with_private_removed(self):
+        # mvp593/math@084b2f3d lean/TrustedStatement.lean (verifier issue #244, revision 2, accepted by BOS Reviewer), with
+        # the word `private` removed at line 28 (Lead and BOS Reviewer, 2026-12-04): a private name carries its module
+        # name, so the copy of a submission could not match the challenge (smoke run 47434873112, Const does not match
+        # for GridRefinement.GeneralPosition.curveCurve).
         provenance = json.loads((CHALLENGE / 'provenance.json').read_text())
         self.assertEqual(provenance['source_commit'], '084b2f3d2ffafab9f0c341eab72e6c438b19ebd2')
         self.assertEqual(provenance['original_path'], 'lean/TrustedStatement.lean')
+        self.assertIs(provenance['local_is_byte_identical'], False)
         data = (CHALLENGE / 'Statement.lean').read_bytes()
         self.assertEqual(hashlib.sha256(data).hexdigest(), STATEMENT_SHA256)
-        self.assertEqual(provenance['original_sha256'], STATEMENT_SHA256)
-        # The Git blob id is the one of the source commit.
+        self.assertEqual(provenance['local_sha256'], STATEMENT_SHA256)
         blob = hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
-        self.assertEqual(blob, provenance['original_git_blob'])
-        self.assertEqual(blob, '5e92f060528df06d8e512319afd7d7f64d961ff2')
+        self.assertEqual(blob, provenance['local_git_blob'])
+        self.assertEqual(blob, 'ca91c2e4fb76aa9ef502e2f38911e13eab9e54cb')
+        # The original file is the reviewed one; the only difference is the word at line 28.
+        self.assertEqual(provenance['original_sha256'], ORIGINAL_STATEMENT_SHA256)
+        self.assertEqual(provenance['original_git_blob'], '5e92f060528df06d8e512319afd7d7f64d961ff2')
+        original = data.replace(b'noncomputable abbrev mapLocus', b'private noncomputable abbrev mapLocus')
+        self.assertEqual(hashlib.sha256(original).hexdigest(), ORIGINAL_STATEMENT_SHA256)
+        self.assertEqual(hashlib.sha1(b'blob %d\0' % len(original) + original).hexdigest(), provenance['original_git_blob'])
+        self.assertEqual(len(original) - len(data), len('private '))
+
+    def test_no_private_name_in_any_challenge_file(self):
+        # BOS Reviewer, 2026-12-04: Comparator compares constants by name, and a private name carries its module
+        # (_private.VerifierChallenge.0.X against _private.Submission.Y.0.X), so a submission's copy of a challenge file can
+        # never match a private constant of the challenge, whatever the proof is (smoke run 47434873112: Const does not
+        # match for GridRefinement.GeneralPosition.curveCurve). A challenge file has no `private` word at all.
+        files = sorted((ROOT / 'challenges').rglob('*.lean'))
+        self.assertGreater(len(files), 20)
+        self.assertEqual([str(f.relative_to(ROOT)) for f in files if re.search(r'\bprivate\b', f.read_text(encoding='utf-8'))], [])
+        self.assertIn(CHALLENGE / 'Statement.lean', files)
 
     def test_the_statement_imports_only_mathlib_and_has_no_proof(self):
         text = (CHALLENGE / 'Statement.lean').read_text()

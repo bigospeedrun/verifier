@@ -31,9 +31,11 @@ direction. The 32 of the board is the 8×4 grid.
 
 ## Source
 
-The file is a byte-for-byte copy of `lean/TrustedStatement.lean` at commit
+The file is a copy of `lean/TrustedStatement.lean` at commit
 `084b2f3d2ffafab9f0c341eab72e6c438b19ebd2` of https://github.com/mvp593/math (Max Petersen, with Codex
-assistance; branch `unit-distance-grid-32`), blob `5e92f060`. The mathematics is Rohan Arun's 8×4 refinement.
+assistance; branch `unit-distance-grid-32`), blob `5e92f060`, with one word removed: `private` at line 28
+(`mapLocus`). A private name carries its module name, so a copy in a submission could not match the challenge in
+Comparator. A submission copies this file, not the file of the source repository. The mathematics is Rohan Arun's 8×4 refinement.
 The framework is OpenAI's planar unit-distance Lean library (https://github.com/openai/math at
 `4eaee87548250b2682affda7d05d947c05554bae`). See `provenance.json` and `NOTICE`. The review is in
 verifier issue #244.

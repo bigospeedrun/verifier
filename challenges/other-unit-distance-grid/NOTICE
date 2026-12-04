@@ -1,11 +1,13 @@
 # Notice
 
-`Statement.lean` is a byte-for-byte copy of `lean/TrustedStatement.lean` of
+`Statement.lean` is a copy of `lean/TrustedStatement.lean` of
 https://github.com/mvp593/math at commit 084b2f3d2ffafab9f0c341eab72e6c438b19ebd2 (branch
 `unit-distance-grid-32`), written by Max Petersen (GitHub account mvp593) with OpenAI Codex
-assistance, and proposed in verifier issue #244. We do not change it. See `provenance.json`.
+assistance, and proposed in verifier issue #244. One word differs: we removed `private` at line 28
+(`mapLocus`), because a private name carries its module name and a submission's copy could not match it.
+We change nothing else. See `provenance.json`.
 
-Commit 084b2f3d is in the history of `main` of that repository, and `lean/TrustedStatement.lean` is
+Commit 084b2f3d is in the history of `main` of that repository, and `unit-distance-grid/lean/TrustedStatement.lean` is
 byte-identical at commit b5e7f576ce395974a0b61479212fcda67d532a07, which adds
 `unit-distance-grid/LICENSE` (Apache-2.0) and `unit-distance-grid/NOTICE.md`. Max Petersen's
 original contributions to the package are licensed under Apache-2.0, and the copied OpenAI files
