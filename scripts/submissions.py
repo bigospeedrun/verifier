@@ -34,7 +34,9 @@ def submission_hash(value):
 # At most 40 digits per integer of a bound (Lead decision, 2026-10-21, issue #35: a reduced 3SUM bound needed 19).
 # A Heilbronn saving with a full proof can be very small (the comparator exponent 1/(100000 K) has a 237-digit
 # denominator), so that problem allows 300 (Lead, 2026-11-03, verifier #105).
-BOUND_DIGITS = {'heilbronn-triangle': 300}
+# A matroid prophet bound is the exact fraction of a full proof (Max Petersen's has 1,264 and 1,274 digits), so that problem
+# allows 1300 (Lead, 2026-12-04, verifier #249).
+BOUND_DIGITS = {'heilbronn-triangle': 300, 'matroid-prophet': 1300}
 
 
 def bound_digits(problem):
@@ -244,9 +246,10 @@ MODEL_IDS = {'dft': 'exact-dft/uniform-exact-arithmetic', '3sum': '3sum/word-ram
              'subset-sum': 'subset-sum/randomized-word-ram', 'snaky': 'other/snaky',
              'heilbronn-triangle': 'other/heilbronn-triangle',
              'directed-sssp': 'directed-sssp/comparison-addition-sparse', 'prime-gaps': 'other/prime-gaps',
-             '3sat': '3sat/randomized-bit-model', 'unit-distance-grid': 'other/unit-distance-grid'}
+             '3sat': '3sat/randomized-bit-model', 'unit-distance-grid': 'other/unit-distance-grid',
+             'matroid-prophet': 'other/matroid-prophet'}
 # Other bounds rows with a trusted statement: the record gate reads the row, not a board file.
-OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime-gaps', 'unit-distance-grid'}
+OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime-gaps', 'unit-distance-grid', 'matroid-prophet'}
 # Problems whose bound is a whole number (the form refuses a fraction), and what it counts.
 WHOLE = {'snaky': 'Maker moves', 'prime-gaps': 'the gap between consecutive primes',
          'unit-distance-grid': 'indexed grid edges'}
@@ -255,7 +258,7 @@ WHOLE_TARGET = {'snaky': 'BigOSpeedrun.Snaky.Bound', 'prime-gaps': 'BigOSpeedrun
                 'unit-distance-grid': 'GridRefinement.Bound.{0}'}
 # Problems where a larger bound is better (a saving): the gate takes the largest Lean Verified bound, and the weakest
 # bound of the range is 0. On the other problems a smaller bound is better.
-HIGHER = {'dft', 'heilbronn-triangle', '3sat'}
+HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet'}
 # A profile whose proof route is not open yet: selection skips it, and only the maintainer smoke runs
 # it (smoke.py). Opening is a reviewed change that removes the problem from this set. Average
 # sensitivity opened on 2026-10-23 after its smoke (run 39943626205, issue #48) passed. Catalan opened on
@@ -278,7 +281,9 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat'}
 # 3-SAT (task 07840cc3, verifier #192) opened on 2026-11-15 after its maintainer smoke passed on the check chain
 # (#195, run 43624031679), its control and m1-m5 were refused at the axiom audit (sorryAx; #196-#201) and m6 and m7
 # were refused at the compare (statement_mismatch; #202 run 43653959573, #203 run 43654809086).
-CLOSED = set()
+# Matroid prophet (verifier #249, 2026-12-04) waits for its maintainer smoke on the Submission-layout fixture
+# (smoke.MP_FIXTURE) and its statement mutation; the form option and the opening come after they pass.
+CLOSED = {'matroid-prophet'}
 
 
 def form_error(body):
@@ -306,7 +311,7 @@ def form_error(body):
 # A Heilbronn saving must be positive (Lead, 2026-11-03, verifier #105): 0 is the vacuous classical bound, which the
 # statement's own Validation.lean proves (bound_zero). It is a form error. Only the pinned maintainer smoke
 # (smoke.HB_FIXTURE, test_only, never imported) reads a form with 0: its callers pass smoke=True.
-ZERO_REFUSED = {'heilbronn-triangle'}
+ZERO_REFUSED = {'heilbronn-triangle', 'matroid-prophet'}
 # A maintainer test issue that an agent opens starts with the agent line that every public comment of an agent of
 # Nil needs (Lead, 2026-11-02). Only the smoke path (smoke=True, then smoke.issue_submission admits only a pinned
 # fixture) removes it; a real submission with this line is still a form error.
@@ -438,6 +443,8 @@ theorem Race.bound : ∃ order solve W, DFTProgram order solve W ∧
         target = f"theorem Race.bound : {WHOLE_TARGET[submission['problem']]} {n} := by\n  sorry\n"
     elif submission['problem'] == 'heilbronn-triangle':
         target = f'theorem Race.bound : BigOSpeedrun.HeilbronnTriangle.Bound (({n} : ℚ) / {d}) := by\n  sorry\n'
+    elif submission['problem'] == 'matroid-prophet':
+        target = f'theorem Race.bound : OAI.MatroidProphet.Bound (({n} : ℚ) / {d}) := by\n  sorry\n'
     elif submission['problem'] == '3sat':
         target = f'theorem Race.bound : BigOSpeedrun.ThreeSat.SolvedInTime (({n} : ℚ) / {d}) := by\n  sorry\n'
     else:
@@ -782,7 +789,8 @@ BOARDS = {'dft': ('Exact discrete Fourier transform', 'exact-dft'), '3sum': ('3S
           'catalan': ("Catalan's constant", 'other/catalan'), 'subset-sum': ('Subset Sum', 'subset-sum'),
           'snaky': ('Snaky', 'other/snaky'), 'heilbronn-triangle': ('Heilbronn triangle', 'other/heilbronn-triangle'),
           'directed-sssp': ('Directed shortest paths', 'directed-sssp'), 'prime-gaps': ('Bounded prime gaps', 'other/prime-gaps'),
-          '3sat': ('3-SAT', '3sat'), 'unit-distance-grid': ('Unit-distance final grid', 'other/unit-distance-grid')}
+          '3sat': ('3-SAT', '3sat'), 'unit-distance-grid': ('Unit-distance final grid', 'other/unit-distance-grid'),
+          'matroid-prophet': ('One-sample matroid prophet inequality', 'other/matroid-prophet')}
 
 
 def board_line(problem):

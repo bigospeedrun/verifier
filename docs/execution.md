@@ -407,6 +407,23 @@ The mutation (issue #251, run 47442513581, 16 min 5 s) ended `not_verified` with
 
 They post nothing. Read the receipts.
 
+### Matroid prophet runs (maintainers only)
+
+The matroid prophet route (verifier #249) stays closed (`submissions.CLOSED`) until these runs pass, all on our own
+repository `https://github.com/bigospeedrun/verifier-smoke-matroid-prophet` (Max Petersen's `mvp593/math` at `01e3b98c`,
+Apache-2.0: the 200 modules of the import closure of `Submission.lean`, converted by a script, see its `NOTICE.md`),
+one test issue per entry, as for the unit-distance final grid. The profile runs in one job first; the smoke measures it
+(about 200 modules, one `decide +kernel` on a 1,264-digit numerator and a 1,274-digit denominator, and OpenAI's
+`ExitDual` module with `maxHeartbeats 10000000`). If one job is too slow or too large, the profile moves to the split runner.
+
+- the smoke (`smoke.MP_FIXTURE`, commit `c1e3afa`, bound `N/D` with the improved exact fraction) must pass. Check its
+  `lean.log`: `Race.bound` and `not_bound_of_one_lt` must use only `propext`, `Classical.choice` and `Quot.sound`, and
+  the receipt must show Comparator accepted by Lean and by nanoda. Note the time and the peak memory.
+- the mutation `smoke.MP_MUTATIONS` (`N + 1` over `D`, reduced, against the proof of `N/D`) must end with the Lean reason
+  `statement_mismatch` on theorem `Race.bound`, not on a constructor.
+
+They post nothing. Read the receipts.
+
 ### 3-SAT runs (maintainers only)
 
 3-SAT stayed closed (`submissions.CLOSED`) until these runs passed, all on our own

@@ -156,7 +156,7 @@ class GateTests(unittest.TestCase):
             self.gate(claimed, direction='lower')
 
     def test_the_lower_is_better_rows_are_unchanged(self):
-        self.assertEqual(s.HIGHER, {'dft', 'heilbronn-triangle', '3sat'})
+        self.assertEqual(s.HIGHER, {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet'})
         for problem in ['3sum', 'apsp', 'subset-sum', 'average-sensitivity', 'catalan', 'snaky']:
             self.assertEqual(s.open_rank(problem), 1)
             self.assertTrue(s.qualifies_for_run({'problem': problem, 'bound': '1/3'}, {'score': '1/2', 'score_relation': 'attained'}))

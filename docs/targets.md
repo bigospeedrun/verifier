@@ -276,6 +276,31 @@ copy that adds or changes one is a statement mismatch. Submissions on this board
 for the `Submission` root (profile `source_lean_options`); the trusted statement and the audit stay at `false`.
 See [the statement README](../challenges/other-unit-distance-grid/README.md).
 
+## One-sample matroid prophet inequality
+
+Not open yet (verifier #249): its maintainer smoke has not run. Issue route only, once open. Use Lean
+`leanprover/lean4:v4.34.1` and the Mathlib pin in `profiles/lake-manifest.json` (the DFT pin). The trusted
+statement is `challenges/other-matroid-prophet/Statement.lean`, namespace `OAI.MatroidProphet`. It imports `Mathlib`.
+Copy it byte for byte into your sources (for example `Submission/MatroidProphetStatement.lean`; it has no `private`
+declaration, and a copy that adds or changes one is a statement mismatch), and for an exact reduced fraction `p / q`:
+
+```lean
+import Submission.MatroidProphetStatement
+
+theorem Race.bound : OAI.MatroidProphet.Bound ((p : ℚ) / q) := by
+  -- Supply the proof.
+```
+
+`Bound c` is OpenAI's one-sample matroid selection challenge with the constant `c` in place of `2^-310`: for every
+finite matroid there is an online rule with a finite seed law, feasible for the matroid, whose expected reward is at
+least `c` times the expected offline optimum, for every nonnegative sample and value vectors with independent
+coordinates, equal laws for each sample and its value, and every measurable arrival order. A larger `c` is better; the
+form takes an exact reduced fraction with at most 1300 digits in each integer, `0 < c ≤ 1` (`Bound 0` is trivial, and
+`Bound c` for `c > 1` is false). Put the OpenAI library and every other source your proof imports under `Submission/`,
+with imports renamed to `Submission.*`. The `Submission` root builds with `autoImplicit = true` (profile
+`source_lean_options`); the trusted statement and the audit stay at `false`. A definition that differs from the
+statement is a statement mismatch. See [the statement README](../challenges/other-matroid-prophet/README.md).
+
 ## 3-SAT
 
 Issue route only. It runs on the check chain (`runner` `github-chain`: up to four build jobs,

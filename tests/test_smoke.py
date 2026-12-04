@@ -473,6 +473,50 @@ class UnitDistanceGridSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
+class MatroidProphetSmokeTests(SubsetSumSmokeTests):
+    """The matroid prophet route runs before that problem opens (verifier #249): our own fixture repository, on a
+    maintainer test issue only, test_only, silent, no record gate."""
+    TAGS = {smoke.MP_TAG: smoke.MP_FIXTURE, **smoke.MP_MUTATIONS}
+
+    def issue(self,labels=('test',),tag=None,**fields):
+        from test_submissions import issue
+        problem,bound,repo,commit=self.TAGS[tag or smoke.MP_TAG]
+        item=issue(95,**{'problem':problem,'bound':bound,'commit':commit,**fields})
+        item['body']=item['body'].replace('https://github.com/example/proof',repo)
+        return dict(item,labels=[{'name':name} for name in labels])
+
+    def test_fixture(self):
+        repo='https://github.com/bigospeedrun/verifier-smoke-matroid-prophet'
+        self.assertEqual({tag:(b==smoke.MP_BOUND,c[:7]) for tag,(p,b,r,c) in self.TAGS.items() if (p,r)==('matroid-prophet',repo)},
+                         {'matroid-prophet-c1e3afa-v1':(True,'c1e3afa'),'matroid-prophet-m1-plus-c1e3afa-v1':(False,'c1e3afa')})
+        self.assertEqual(smoke.MP_FIXTURE[3],'c1e3afa52808f85381d75b19d3ef57db5923ae2e')
+        # The mutation asks for N+1 over D, reduced: slightly above the proved fraction.
+        from fractions import Fraction
+        self.assertEqual(Fraction(smoke.MP_BOUND_PLUS),Fraction(smoke.MP_NUMERATOR+1,smoke.MP_DENOMINATOR))
+        self.assertGreater(Fraction(smoke.MP_BOUND_PLUS),Fraction(smoke.MP_BOUND))
+        self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
+        self.assertIn('matroid-prophet',s.CLOSED)
+
+    def test_dispatch_selects_one_silent_issue_entry(self):
+        for tag,pinned in self.TAGS.items():
+            with self.subTest(tag=tag):
+                selected=self.dispatch(self.issue(tag=tag))
+                self.assertEqual(smoke.fixture(selected['submission']),pinned)
+                self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,tag,'smoke'))
+                self.assertTrue(selected['record_gate']['test_only'])
+                self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
+                self.assertEqual(selected['inputs']['challenge_file'],'challenges/other-matroid-prophet/Statement.lean')
+
+    def test_only_a_maintainer_test_issue_with_the_fixture_form(self):
+        for item in [self.issue(labels=()),self.issue(bound='1/3'),self.issue(commit='b'*40),
+                     self.issue(tag='matroid-prophet-m1-plus-c1e3afa-v1',bound=smoke.MP_BOUND_PLUS.replace('/','0/',1))]:
+            with self.subTest(body=item['body'][:200],labels=item['labels']),self.assertRaises(ValueError):
+                self.dispatch(item)
+        with self.assertRaises(ValueError):
+            self.dispatch(self.issue(),actor='someone-else')
+        self.assertFalse(Path('requests').exists())
+
+
 class ThreeSatSmokeTests(SubsetSumSmokeTests):
     """The 3-SAT runs before that problem opens (task 07840cc3, verifier #192): our own fixture repository, one branch per
     case, on a maintainer test issue only, test_only, silent, no record gate. They run on the check chain."""
