@@ -92,11 +92,14 @@ class ProfileTests(unittest.TestCase):
             v.source_root_options(dict(PROFILE, source_lean_options={'maxHeartbeats': 0}))
 
     def test_no_other_profile_has_root_options_or_data_files(self):
-        # Lead, 2026-11-06: both are for prime-gaps only.
+        # Lead, 2026-11-06: both are for prime-gaps only. Lead, 2026-12-04: unit-distance-grid is the second profile
+        # with root options (autoImplicit = true, the default of the author's lakefile); it has no data files.
         profiles = json.loads((ROOT / 'profiles/direct.json').read_text())
         profiles.update({p.name: json.loads(p.read_text()) for p in (ROOT / 'profiles').glob('*.json') if p.name != 'direct.json'})
         holders = {name for name, p in profiles.items() if isinstance(p, dict) and ({'source_lean_options', 'source_data_suffixes'} & set(p))}
-        self.assertEqual(holders, {'prime-gaps'})
+        self.assertEqual(holders, {'prime-gaps', 'unit-distance-grid'})
+        data_holders = {name for name, p in profiles.items() if isinstance(p, dict) and 'source_data_suffixes' in p}
+        self.assertEqual(data_holders, {'prime-gaps'})
 
     def test_only_reviewed_data_suffixes(self):
         self.assertEqual(v.data_suffixes(PROFILE), {'.json'})

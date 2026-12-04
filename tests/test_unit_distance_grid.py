@@ -7,6 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import submissions as s
+import verifier as v
 
 CHALLENGE = ROOT / 'challenges/other-unit-distance-grid'
 STATEMENT_SHA256 = '418fa85c221fa1ba5050262600a9af993be8226b4324c0c14e472c78d1cc7b49'
@@ -78,6 +79,27 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(p['upstream_commit'], '4eaee87548250b2682affda7d05d947c05554bae')
         self.assertNotIn('runner', p)
         self.assertNotIn('solution_dependencies', p)
+        # The package of the author builds with Lean's default autoImplicit = true (its lakefile sets nothing); the smoke
+        # run 47431261754 failed in NormalizedGrid.lean (Unknown identifier n, m) under the verifier's false. A reviewed
+        # option of the submission root, as for prime-gaps (source_lean_options).
+        self.assertEqual(p['source_lean_options'], {'autoImplicit': True})
+
+    def test_only_the_submission_root_gets_auto_implicit_and_the_trusted_statement_keeps_the_verifier_options(self):
+        # Lead, 2026-12-04: the trusted statement builds with the verifier's own options (autoImplicit = false).
+        # The package option is false; only the submission root gets true; VerifierChallenge (Statement.lean plus the
+        # target theorem) and VerifierAudit have no options of their own.
+        p = self.PROFILE
+        text = v.lakefile(p['source_roots'] + ['VerifierChallenge', 'VerifierAudit'], p['manifest_file'], False,
+                          v.source_root_options(p))
+        self.assertTrue(text.startswith('name = "Verifier"\nversion = "0.1.0"\n[leanOptions]\nautoImplicit = false\n'))
+        self.assertEqual(text.count('autoImplicit = true'), 1)
+        self.assertIn('[[lean_lib]]\nname = "Submission"\n[lean_lib.leanOptions]\nautoImplicit = true\n', text)
+        self.assertIn('[[lean_lib]]\nname = "VerifierChallenge"\n\n[[lean_lib]]\nname = "VerifierAudit"\n', text)
+        self.assertEqual(v.source_root_options(p), {'Submission': {'autoImplicit': True}})
+        # Statement.lean sets no option itself, so no file of the trusted statement turns auto-implicit on.
+        self.assertNotIn('autoImplicit', (CHALLENGE / 'Statement.lean').read_text())
+        with self.assertRaises(ValueError):
+            v.source_root_options(dict(p, source_lean_options={'maxHeartbeats': 0}))
 
     def test_the_target_is_the_bound_at_universe_zero(self):
         source = s.challenge_source(submission())

@@ -261,6 +261,9 @@
     ],
     "bound_kind": "edges",
     "maximum": "100",
-    "upstream_commit": "4eaee87548250b2682affda7d05d947c05554bae"
+    "upstream_commit": "4eaee87548250b2682affda7d05d947c05554bae",
+    "source_lean_options": {
+      "autoImplicit": true
+    }
   }
 }
