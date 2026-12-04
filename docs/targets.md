@@ -253,7 +253,7 @@ file type is staged.
 
 ## Unit-distance final grid
 
-Not open yet (verifier #244): its maintainer smoke has not run. Issue route only, once open. Use Lean
+Open since 2026-12-05 (verifier #244). Issue route only. Use Lean
 `leanprover/lean4:v4.34.1` and the Mathlib pin in `profiles/lake-manifest.json` (the DFT pin). The trusted
 statement is `challenges/other-unit-distance-grid/Statement.lean`, namespace `GridRefinement`. It imports `Mathlib`.
 Copy it byte for byte into your sources (for example `Submission/UnitDistanceStatement.lean`), and for a whole
@@ -271,7 +271,10 @@ theorem Race.bound : GridRefinement.Bound.{0} v := by
 the `n × m` grid of indexed edges. A smaller `v` is better; the form refuses a fraction; the range is `0 ≤ v ≤ 100`
 (the board baseline, 20·5). Put the OpenAI library and every other source your proof imports under
 `Submission/`, with imports renamed to `Submission.*`. A definition that differs from the statement is a statement
-mismatch. See [the statement README](../challenges/other-unit-distance-grid/README.md).
+mismatch. Copy the verifier's `Statement.lean` bytes exactly: the trusted statement has no `private` declaration, and a
+copy that adds or changes one is a statement mismatch. Submissions on this board build with `autoImplicit = true`
+for the `Submission` root (profile `source_lean_options`); the trusted statement and the audit stay at `false`.
+See [the statement README](../challenges/other-unit-distance-grid/README.md).
 
 ## 3-SAT
 

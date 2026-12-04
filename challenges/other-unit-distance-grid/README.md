@@ -51,7 +51,8 @@ verifier issue #244.
   and `no_rectangles_of_bound` turn a proof of `Bound v` into OpenAI's `no_rectangles` at any dimensions.
   `PartialAudit.lean` of the package checks that `@no_rectangles_of_bound 32 Race.bound` has the exact
   type of OpenAI's `no_rectangles`. That connection is in the package, not in the trusted statement: it
-  shows that the statement is the right one. It is not checked by the verifier.
+  shows that the statement is the right one. The verifier does not check it for each submission; the maintainer smoke
+  builds it once (see its `lean.log`).
 - Controls of the author (in his package, not trusted): `grid_hypotheses_satisfiable n m` builds a model of
   all the hypotheses for any shape. `no_grid_obstruction_of_single_side` shows the obstruction fails when
   `n = 1` or `m = 1`, and `not_bound_three` shows `Bound 3` is false. They show that the hypotheses are

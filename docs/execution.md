@@ -383,7 +383,7 @@ They post nothing. Read the receipts.
 
 ### Unit-distance final grid runs (maintainers only)
 
-Unit-distance final grid (verifier #244) opens after these runs, all on our own repository
+Unit-distance final grid (verifier #244) opened on 2026-12-05 after these runs, all on our own repository
 `https://github.com/bigospeedrun/verifier-smoke-unit-distance-grid` (Max Petersen's `mvp593/math` at `084b2f3d`, Apache-2.0 since `b5e7f576`, which changes no Lean file, under
 `Submission/`, converted by a script: see its `NOTICE.md`), one test issue per entry, as for Prime gaps:
 
@@ -399,6 +399,11 @@ Unit-distance final grid (verifier #244) opens after these runs, all on our own 
   the tags are `-v2`. A real `statement_mismatch` of the mutation names the theorem `Race.bound`, not a constructor;
 - the mutation `smoke.UDG_MUTATIONS` (bound `31` against the proof of `32`, `1c08d4a`) must end with the Lean reason
   `statement_mismatch`.
+
+Results (tags `-v2`): the smoke (issue #250, run 47439959523) passed in one job of 17 min 20 s. `Race.bound` uses only
+`propext`, `Classical.choice` and `Quot.sound`; Comparator was accepted by Lean (513 s, peak 2.25 GB) and by nanoda (141 s).
+The mutation (issue #251, run 47442513581, 16 min 5 s) ended `not_verified` with `statement_mismatch` on theorem `Race.bound`
+(Comparator attempt 460 s, peak 2.25 GB), not on a constructor.
 
 They post nothing. Read the receipts.
 

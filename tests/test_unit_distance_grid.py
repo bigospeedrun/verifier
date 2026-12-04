@@ -149,8 +149,8 @@ class ProfileTests(unittest.TestCase):
         # The gate is the end of the range (100) until the board has a Lean Verified row: smaller is better.
         self.assertEqual(s.range_end('unit-distance-grid'), 100)
 
-    def test_the_route_is_closed_until_its_smoke_passes(self):
-        # Opening (the form option, docs, README, removal from CLOSED) is a later reviewed commit.
-        self.assertIn('unit-distance-grid', s.CLOSED)
+    def test_the_route_is_open_after_its_smoke_passed(self):
+        # Smoke #250 (run 47439959523) passed and the mutation #251 (run 47442513581) was refused with statement_mismatch.
+        self.assertNotIn('unit-distance-grid', s.CLOSED)
         form = (ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text()
-        self.assertNotIn('unit-distance-grid', form)
+        self.assertIn('prime-gaps, 3sat, unit-distance-grid]', form)

@@ -451,7 +451,7 @@ class UnitDistanceGridSmokeTests(SubsetSumSmokeTests):
                          {'unit-distance-grid-1c08d4a-v2':('32','1c08d4a'),'unit-distance-grid-m1-bound31-1c08d4a-v2':('31','1c08d4a')})
         self.assertEqual(smoke.UDG_FIXTURE[3],'1c08d4afbc699e8e3df048a511160d41f040748f')
         self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
-        self.assertIn('unit-distance-grid',s.CLOSED)
+        self.assertNotIn('unit-distance-grid',s.CLOSED)
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         for tag,pinned in self.TAGS.items():
