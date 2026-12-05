@@ -495,7 +495,7 @@ class MatroidProphetSmokeTests(SubsetSumSmokeTests):
         self.assertEqual(Fraction(smoke.MP_BOUND_PLUS),Fraction(smoke.MP_NUMERATOR+1,smoke.MP_DENOMINATOR))
         self.assertGreater(Fraction(smoke.MP_BOUND_PLUS),Fraction(smoke.MP_BOUND))
         self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
-        self.assertIn('matroid-prophet',s.CLOSED)
+        self.assertNotIn('matroid-prophet',s.CLOSED)
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         for tag,pinned in self.TAGS.items():

@@ -409,18 +409,26 @@ They post nothing. Read the receipts.
 
 ### Matroid prophet runs (maintainers only)
 
-The matroid prophet route (verifier #249) stays closed (`submissions.CLOSED`) until these runs pass, all on our own
+The matroid prophet route (verifier #249) opened on 2026-12-05 after these runs passed, all on our own
 repository `https://github.com/bigospeedrun/verifier-smoke-matroid-prophet` (Max Petersen's `mvp593/math` at `01e3b98c`,
 Apache-2.0: the 200 modules of the import closure of `Submission.lean`, converted by a script, see its `NOTICE.md`),
 one test issue per entry, as for the unit-distance final grid. The profile runs in one job first; the smoke measures it
 (about 200 modules, one `decide +kernel` on a 1,264-digit numerator and a 1,274-digit denominator, and OpenAI's
-`ExitDual` module with `maxHeartbeats 10000000`). If one job is too slow or too large, the profile moves to the split runner.
+`ExitDual` module with `maxHeartbeats 10000000`). The profile runs in one job: the smoke fits it (see the results below).
 
 - the smoke (`smoke.MP_FIXTURE`, commit `c1e3afa`, bound `N/D` with the improved exact fraction) must pass. Check its
-  `lean.log`: `Race.bound` and `not_bound_of_one_lt` must use only `propext`, `Classical.choice` and `Quot.sound`, and
-  the receipt must show Comparator accepted by Lean and by nanoda. Note the time and the peak memory.
+  `lean.log` and `audit.log`: `Race.bound` must use only `propext`, `Classical.choice` and `Quot.sound`. The verifier
+  audits the one target theorem; `lean.log` shows `Submission.Controls` built (the author's one-element control
+  `not_bound_of_one_lt`, not audited by the verifier). The receipt must show Comparator accepted by Lean and by nanoda.
+  Note the time and the peak memory.
 - the mutation `smoke.MP_MUTATIONS` (`N + 1` over `D`, reduced, against the proof of `N/D`) must end with the Lean reason
   `statement_mismatch` on theorem `Race.bound`, not on a constructor.
+
+Results (verifier `d46674ad`, fixture `c1e3afa`): the smoke (issue #252, run 47455108141) passed in one job of 24 min 10 s.
+`Race.bound` uses only `propext`, `Classical.choice` and `Quot.sound`; Comparator was accepted by Lean (824 s, peak
+2.65 GB of 15 GB) and by nanoda (256 s, peak 1.78 GB). The mutation (issue #253, run 47458301339) ended `not_verified` with
+`statement_mismatch` on theorem `Race.bound` (Comparator attempt 785 s, peak 2.65 GB), not on a constructor; its nanoda
+check ended `ambiguous_failure`, as for the unit-distance final grid.
 
 They post nothing. Read the receipts.
 

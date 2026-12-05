@@ -160,11 +160,11 @@ class ProfileTests(unittest.TestCase):
         self.assertFalse(run('1/10000000000'))
         self.assertTrue(run(smoke.MP_BOUND_PLUS))
 
-    def test_the_route_is_closed_until_its_smoke_passes(self):
-        # Opening (the form option, docs, README, removal from CLOSED) is a later reviewed commit.
-        self.assertIn('matroid-prophet', s.CLOSED)
+    def test_the_route_is_open_after_its_smoke_passed(self):
+        # Smoke #252 (run 47455108141) passed and the mutation #253 (run 47458301339) was refused with statement_mismatch.
+        self.assertNotIn('matroid-prophet', s.CLOSED)
         form = (ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text()
-        self.assertNotIn('matroid-prophet', form)
+        self.assertIn('unit-distance-grid, matroid-prophet]', form)
 
 
 if __name__ == '__main__':

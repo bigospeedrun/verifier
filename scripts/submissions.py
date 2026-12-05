@@ -281,9 +281,10 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet'}
 # 3-SAT (task 07840cc3, verifier #192) opened on 2026-11-15 after its maintainer smoke passed on the check chain
 # (#195, run 43624031679), its control and m1-m5 were refused at the axiom audit (sorryAx; #196-#201) and m6 and m7
 # were refused at the compare (statement_mismatch; #202 run 43653959573, #203 run 43654809086).
-# Matroid prophet (verifier #249, 2026-12-04) waits for its maintainer smoke on the Submission-layout fixture
-# (smoke.MP_FIXTURE) and its statement mutation; the form option and the opening come after they pass.
-CLOSED = {'matroid-prophet'}
+# Matroid prophet (verifier #249) opened on 2026-12-05 after its maintainer smoke on the Submission-layout fixture
+# (smoke.MP_FIXTURE, commit c1e3afa) passed (issue #252, run 47455108141) and its mutation was refused at the compare with
+# statement_mismatch on Race.bound (issue #253, run 47458301339).
+CLOSED = set()
 
 
 def form_error(body):

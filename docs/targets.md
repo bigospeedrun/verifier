@@ -278,7 +278,7 @@ See [the statement README](../challenges/other-unit-distance-grid/README.md).
 
 ## One-sample matroid prophet inequality
 
-Not open yet (verifier #249): its maintainer smoke has not run. Issue route only, once open. Use Lean
+Open since 2026-12-05 (verifier #249). Issue route only. Use Lean
 `leanprover/lean4:v4.34.1` and the Mathlib pin in `profiles/lake-manifest.json` (the DFT pin). The trusted
 statement is `challenges/other-matroid-prophet/Statement.lean`, namespace `OAI.MatroidProphet`. It imports `Mathlib`.
 Copy it byte for byte into your sources (for example `Submission/MatroidProphetStatement.lean`; it has no `private`
