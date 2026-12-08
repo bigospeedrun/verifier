@@ -355,10 +355,41 @@ target yet.
 
 ## Van der Waerden numbers
 
-Closed to issues and PRs. A maintainer can rerun OpenAI's proof of
-`W_r(k) > k^{k ⌊log₂ r⌋/100000}` (their theorem `OAI.QuantitativeVanDerWaerden.uniform_lower_bound`, from
-openai/math `lean/OAI/Combinatorics/ProgressionColoring`) against their unchanged statement in
-`challenges/van-der-waerden/Challenge.lean`, with Lean `leanprover/lean4:v4.34.1`. See
-[the statement README](../challenges/van-der-waerden/README.md). There is no `Race.bound` target yet.
+NOT OPEN YET (verifier #259): the statement, the profile, the target and the form option exist, and the
+maintainer smoke and mutation runs come first (`submissions.CLOSED`). A submission issue is answered and
+starts no run until this section says open.
+
+Issue route only. Use Lean `leanprover/lean4:v4.34.1` and the Mathlib pin in
+`profiles/lake-manifest.json` (the DFT pin). The trusted statement is
+`challenges/other-van-der-waerden/Statement.lean`, namespace `BigOSpeedrun.VanDerWaerden`. It imports
+`Mathlib`. Copy it byte for byte into your sources (for example `Submission/VanDerWaerdenStatement.lean`;
+it has no `private` declaration, and a copy that adds or changes one is a statement mismatch), and for an
+exact reduced fraction `p / q`:
+
+```lean
+import Submission.VanDerWaerdenStatement
+
+theorem Race.bound : BigOSpeedrun.VanDerWaerden.Bound ((p : ℚ) / q) := by
+  -- Supply the proof.
+```
+
+`Bound c` says `W_r(k) > k^{c k ⌊log₂ r⌋}` for every `k ≥ K` and every `r ≥ 2`, with one threshold `K`
+for all `r` (the uniform form; `∀ r, ∃ K, …` does not satisfy it). `W r k` is the least positive `N` such
+that every `r`-coloring of `ℕ` has a monochromatic `k`-term progression below `N`. The definitions are
+OpenAI's `lean/ComparatorChallenges/QuantitativeVanDerWaerden.lean` at `1581d4cb`, byte for byte; only the
+coefficient is a parameter, in the position of their `1/100000`. Their one theorem is not copied: its proof
+there is `sorry`. A larger `c` is better; the form takes an exact reduced fraction with at most 1300 digits
+in each integer and `c > 0` (`Bound 0` is the trivial `1 < W r k`, and the grammar has no minus sign).
+There is no upper gate: a coefficient without a proof fails the build. Put every other source your proof
+imports under `Submission/`, with imports renamed to `Submission.*`; the `Submission` root builds with
+`autoImplicit = false`, the default of this repository and of OpenAI's lakefile at the pin. See
+[the statement README](../challenges/other-van-der-waerden/README.md).
+
+A maintainer can also rerun OpenAI's own proof of `W_r(k) > k^{k ⌊log₂ r⌋/100000}` (their theorem
+`OAI.QuantitativeVanDerWaerden.uniform_lower_bound`, from openai/math
+`lean/OAI/Combinatorics/ProgressionColoring`) against their unchanged statement in
+`challenges/van-der-waerden/Challenge.lean`, with the same Lean version. That profile
+(`profiles/van-der-waerden.json`) stays closed to issues and PRs. See
+[its statement README](../challenges/van-der-waerden/README.md).
 
 Integer multiplication has no trusted statement in this gate.

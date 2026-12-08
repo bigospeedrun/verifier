@@ -407,6 +407,27 @@ The mutation (issue #251, run 47442513581, 16 min 5 s) ended `not_verified` with
 
 They post nothing. Read the receipts.
 
+### Van der Waerden runs (maintainers only): NOT RUN YET
+
+The van der Waerden route (verifier #259) has its statement, profile, target and form option, and stays in
+`submissions.CLOSED` until these runs pass (Lead, 2026-12-08). They need the author's package in the
+`Submission/` layout with a `NOTICE`; no smoke runs before that exists.
+
+- the statement build: `challenges/other-van-der-waerden/Statement.lean` and its `Validation.lean` must build on
+  the profile pins (Lean `v4.34.1`, Mathlib `d13f23b`), and `bound_iff_challenge` and `bound_mono` must use only
+  `propext`, `Classical.choice` and `Quot.sound` (the file prints the axioms of both). `bound_iff_challenge` is the
+  control to OpenAI's published statement, so a build failure there is a statement question, not a proof question;
+- the smoke (the author's package at the submitted coefficient) must pass, with only the three axioms on
+  `Race.bound`, and Comparator accepted by Lean and by nanoda. Note the time and the peak memory: the profile runs
+  in one job;
+- a mutation (the next coefficient up, against the proof of the submitted one) must end with the Lean reason
+  `statement_mismatch` on theorem `Race.bound`, not on a constructor.
+
+The textual check that our statement still carries OpenAI's definitions, and that the control still states their
+published theorem, is in `tests/test_van_der_waerden.py` (`DirectRouteTests`) and runs in every job, offline: the
+upstream file is in this repository as `challenges/van-der-waerden/Challenge.lean`, pinned to openai/math
+`1581d4cb` by `provenance.json`.
+
 ### Matroid prophet runs (maintainers only)
 
 The matroid prophet route (verifier #249) opened on 2026-12-05 after these runs passed, all on our own
