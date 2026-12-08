@@ -355,9 +355,8 @@ target yet.
 
 ## Van der Waerden numbers
 
-NOT OPEN YET (verifier #259): the statement, the profile, the target and the form option exist, and the
-maintainer smoke and mutation runs come first (`submissions.CLOSED`). A submission issue is answered and
-starts no run until this section says open.
+Open since 2026-12-08 (verifier #259), after the maintainer smoke and the two statement mutations ran on a
+Submission-layout fixture of Max Petersen's package (see [the runs](execution.md#van-der-waerden-runs-maintainers-only)).
 
 Issue route only. Use Lean `leanprover/lean4:v4.34.1` and the Mathlib pin in
 `profiles/lake-manifest.json` (the DFT pin). The trusted statement is
@@ -380,7 +379,7 @@ OpenAI's `lean/ComparatorChallenges/QuantitativeVanDerWaerden.lean` at `1581d4cb
 coefficient is a parameter, in the position of their `1/100000`. Their one theorem is not copied: its proof
 there is `sorry`. A larger `c` is better; the form takes an exact reduced fraction with at most 1300 digits
 in each integer and `c > 0` (`Bound 0` is the trivial `1 < W r k`, and the grammar has no minus sign).
-There is no upper gate: a coefficient without a proof fails the build. Put every other source your proof
+The form takes `c ≤ 1000`; there is no other upper gate: a coefficient without a proof fails the build. Put every other source your proof
 imports under `Submission/`, with imports renamed to `Submission.*`; the `Submission` root builds with
 `autoImplicit = false`, the default of this repository and of OpenAI's lakefile at the pin. See
 [the statement README](../challenges/other-van-der-waerden/README.md).

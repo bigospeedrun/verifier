@@ -542,7 +542,7 @@ class VanDerWaerdenSmokeTests(SubsetSumSmokeTests):
         self.assertGreater(Fraction(smoke.VDW_BOUND_UP),Fraction(smoke.VDW_BOUND))
         self.assertEqual(Fraction(smoke.VDW_BOUND_UP),Fraction(48,400))
         self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
-        self.assertIn('van-der-waerden',s.CLOSED)
+        self.assertNotIn('van-der-waerden',s.CLOSED)
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         for tag,pinned in self.TAGS.items():

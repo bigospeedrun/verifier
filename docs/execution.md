@@ -407,27 +407,41 @@ The mutation (issue #251, run 47442513581, 16 min 5 s) ended `not_verified` with
 
 They post nothing. Read the receipts.
 
-### Van der Waerden runs (maintainers only): NOT RUN YET
+### Van der Waerden runs (maintainers only)
 
-The van der Waerden route (verifier #259) has its statement, profile, target and form option, and stays in
-`submissions.CLOSED` until these runs pass (Lead, 2026-12-08). The author's package is in the `Submission/` layout
-with a `NOTICE` since Max Petersen's `mvp593/math@3ae1e6e1` (issue #259, 2026-12-08). The runs use our own repository
-`https://github.com/bigospeedrun/verifier-smoke-van-der-waerden`: branch `main` at `e3ee6d1` is that commit unchanged
-(Apache-2.0, his LICENSE and NOTICE) plus `FIXTURE.md`; branch `m2-statement` at `27fec59` changes the `Bound` definition
-of the statement copy (it ends in `+ 0`). One test issue per entry of `smoke.VDW_FIXTURE` and `smoke.VDW_MUTATIONS`, as
-for the matroid prophet runs. They post nothing. Read the receipts.
+The van der Waerden route (verifier #259) opened on 2026-12-08 after these runs passed. The author's package is in the
+`Submission/` layout with a `NOTICE` since Max Petersen's `mvp593/math@3ae1e6e1` (issue #259). The runs use our own
+repository `https://github.com/bigospeedrun/verifier-smoke-van-der-waerden`: branch `main` at `e3ee6d1` is that commit
+unchanged (Apache-2.0, his LICENSE and NOTICE) plus `FIXTURE.md`; branch `m2-statement` at `27fec59` changes the `Bound`
+definition of the statement copy (it ends in `+ 0`). One test issue per entry of `smoke.VDW_FIXTURE` and
+`smoke.VDW_MUTATIONS`, as for the matroid prophet runs. They post nothing. Read the receipts.
 
-- the statement build: `challenges/other-van-der-waerden/Statement.lean` and its `Validation.lean` must build on
-  the profile pins (Lean `v4.34.1`, Mathlib `d13f23b`), and `bound_iff_challenge` and `bound_mono` must use only
-  `propext`, `Classical.choice` and `Quot.sound` (the file prints the axioms of both). `bound_iff_challenge` is the
-  control to OpenAI's published statement, so a build failure there is a statement question, not a proof question;
-- the smoke (the author's package at the submitted coefficient) must pass, with only the three axioms on
-  `Race.bound`, and Comparator accepted by Lean and by nanoda. Note the time and the peak memory: the profile runs
-  in one job;
-- the mutation M1 (`3/25`, the next coefficient up, against the proof of `47/400`, `e3ee6d1`) and the mutation M2 (`47/400`
-  on `27fec59`, a changed statement) must each end with the Lean reason `statement_mismatch` on theorem `Race.bound`,
-  not on a constructor. M2 builds the proof on the changed `Bound`: a build failure there is not the reason we look for.
-  A coefficient of `0` needs no run: the form refuses it (`submissions.ZERO_REFUSED`, offline test).
+- the statement build: `challenges/other-van-der-waerden/Statement.lean` and its `Validation.lean` build on the profile
+  pins (Lean `v4.34.1`, Mathlib `d13f23b`), and `bound_iff_challenge` and `bound_mono` use only `propext`,
+  `Classical.choice` and `Quot.sound` (the file prints the axioms of both; built on the maintainer's desktop, job
+  20261208T121343Z, exit 0). `bound_iff_challenge` is the control to OpenAI's published statement, so a build failure
+  there is a statement question, not a proof question;
+- the smoke (`smoke.VDW_FIXTURE`, `e3ee6d1`, bound `47/400`) must pass, with only the three axioms on `Race.bound`, and
+  Comparator accepted by Lean and by nanoda. Note the time and the peak memory: the profile runs in one job;
+- the mutation M1 (`3/25`, the next coefficient up, against the proof of `47/400`, `e3ee6d1`) must end with the Lean
+  reason `statement_mismatch` on theorem `Race.bound`, not on a constructor;
+- the mutation M2 (`47/400` on `27fec59`, a changed statement) must build the proof and then end with
+  `statement_mismatch` on the changed constant `BigOSpeedrun.VanDerWaerden.Bound`: Comparator compares the definitions
+  the trusted statement depends on, so a changed definition is caught there, not on `Race.bound`;
+- a coefficient of `0` needs no run: the form refuses it (`submissions.ZERO_REFUSED`, offline test).
+
+Results (verifier `8acf55de`, fixture `e3ee6d1`): the smoke (issue #266, run 48172588917) passed in one job of 21 min
+47 s. `Race.bound` uses only `propext`, `Classical.choice` and `Quot.sound`; Comparator was accepted by Lean (724 s,
+peak 2.16 GB of 15 GB) and by nanoda (221 s, peak 1.63 GB). 139 source files, 9,063 Lake jobs. The `lean.log` warning
+"declaration uses `sorry`" is the trusted challenge file, not the proof. M1 (issue #267, run 48177087186) ended
+`not_verified` with `statement_mismatch` on theorem `Race.bound` ("Challenge and solution theorem statement do not
+match"; Lean attempt 684 s, peak 2.18 GB), and its nanoda check ended `ambiguous_failure` after 144 s, as for the
+matroid prophet mutation. M2 (issue #268, run 48181455306) built the proof (Lean 536 s, peak 2.13 GB) and ended
+`statement_mismatch` on the constant `BigOSpeedrun.VanDerWaerden.Bound` ("Const does not match between challenge and
+target"); nanoda `ambiguous_failure` after 109 s.
+
+Note for the first public submission: the package of Max Petersen sets `maxHeartbeats 0` at three places
+(`Record/OneNinthOuterChoice.lean` lines 568 and 724, `Record/OneNinthSharpEvents.lean` line 86); the smoke ran with them.
 
 The textual check that our statement still carries OpenAI's definitions, and that the control still states their
 published theorem, is in `tests/test_van_der_waerden.py` (`DirectRouteTests`) and runs in every job, offline: the

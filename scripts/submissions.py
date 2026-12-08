@@ -286,10 +286,12 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # Matroid prophet (verifier #249) opened on 2026-12-05 after its maintainer smoke on the Submission-layout fixture
 # (smoke.MP_FIXTURE, commit c1e3afa) passed (issue #252, run 47455108141) and its mutation was refused at the compare with
 # statement_mismatch on Race.bound (issue #253, run 47458301339).
-# Van der Waerden (verifier #259) has its reviewed statement, profile, target and form option, and stays CLOSED
-# until its maintainer smoke and mutation runs pass (Lead, 2026-12-08: no smoke before the author's package has a
-# NOTICE and the Submission layout). Opening is a reviewed change that removes it here.
-CLOSED = {'van-der-waerden'}
+# Van der Waerden (verifier #259) opened on 2026-12-08 after its maintainer runs on the Submission-layout fixture
+# (smoke.VDW_FIXTURE, commit e3ee6d1: Max Petersen's mvp593/math@3ae1e6e1 unchanged): the smoke passed (issue #266, run
+# 48172588917), M1 (3/25 against the proof of 47/400) was refused at the compare with statement_mismatch on Race.bound
+# (issue #267, run 48177087186), and M2 (a changed Bound definition, 27fec59) was refused with statement_mismatch on
+# BigOSpeedrun.VanDerWaerden.Bound (issue #268, run 48181455306).
+CLOSED = set()
 
 
 def form_error(body):

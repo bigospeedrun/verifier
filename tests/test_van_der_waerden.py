@@ -232,9 +232,10 @@ class DirectRouteTests(unittest.TestCase):
         # The smoke path may read 0 (as Heilbronn), the public form may not.
         self.assertEqual(s.parse_body(body('47/400'), smoke=True)['bound'], '47/400')
 
-    def test_the_route_is_not_open_yet(self):
-        # The form has the option and the profile exists, but no submission runs before the maintainer smoke.
-        self.assertIn('van-der-waerden', s.CLOSED)
+    def test_the_route_is_open_after_its_smoke_passed(self):
+        # Smoke #266 (run 48172588917) passed; M1 #267 (run 48177087186) and M2 #268 (run 48181455306) were refused with
+        # statement_mismatch.
+        self.assertNotIn('van-der-waerden', s.CLOSED)
         options = (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text().split('options: [')[1].split(']')[0]
         self.assertIn('van-der-waerden', [name.strip() for name in options.split(',')])
 
