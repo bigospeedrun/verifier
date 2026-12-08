@@ -410,8 +410,12 @@ They post nothing. Read the receipts.
 ### Van der Waerden runs (maintainers only): NOT RUN YET
 
 The van der Waerden route (verifier #259) has its statement, profile, target and form option, and stays in
-`submissions.CLOSED` until these runs pass (Lead, 2026-12-08). They need the author's package in the
-`Submission/` layout with a `NOTICE`; no smoke runs before that exists.
+`submissions.CLOSED` until these runs pass (Lead, 2026-12-08). The author's package is in the `Submission/` layout
+with a `NOTICE` since Max Petersen's `mvp593/math@3ae1e6e1` (issue #259, 2026-12-08). The runs use our own repository
+`https://github.com/bigospeedrun/verifier-smoke-van-der-waerden`: branch `main` at `e3ee6d1` is that commit unchanged
+(Apache-2.0, his LICENSE and NOTICE) plus `FIXTURE.md`; branch `m2-statement` at `27fec59` changes the `Bound` definition
+of the statement copy (it ends in `+ 0`). One test issue per entry of `smoke.VDW_FIXTURE` and `smoke.VDW_MUTATIONS`, as
+for the matroid prophet runs. They post nothing. Read the receipts.
 
 - the statement build: `challenges/other-van-der-waerden/Statement.lean` and its `Validation.lean` must build on
   the profile pins (Lean `v4.34.1`, Mathlib `d13f23b`), and `bound_iff_challenge` and `bound_mono` must use only
@@ -420,8 +424,10 @@ The van der Waerden route (verifier #259) has its statement, profile, target and
 - the smoke (the author's package at the submitted coefficient) must pass, with only the three axioms on
   `Race.bound`, and Comparator accepted by Lean and by nanoda. Note the time and the peak memory: the profile runs
   in one job;
-- a mutation (the next coefficient up, against the proof of the submitted one) must end with the Lean reason
-  `statement_mismatch` on theorem `Race.bound`, not on a constructor.
+- the mutation M1 (`3/25`, the next coefficient up, against the proof of `47/400`, `e3ee6d1`) and the mutation M2 (`47/400`
+  on `27fec59`, a changed statement) must each end with the Lean reason `statement_mismatch` on theorem `Race.bound`,
+  not on a constructor. M2 builds the proof on the changed `Bound`: a build failure there is not the reason we look for.
+  A coefficient of `0` needs no run: the form refuses it (`submissions.ZERO_REFUSED`, offline test).
 
 The textual check that our statement still carries OpenAI's definitions, and that the control still states their
 published theorem, is in `tests/test_van_der_waerden.py` (`DirectRouteTests`) and runs in every job, offline: the

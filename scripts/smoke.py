@@ -167,11 +167,29 @@ MP_TAG = 'matroid-prophet-c1e3afa-v1'
 MP_MUTATIONS = {
     'matroid-prophet-m1-plus-c1e3afa-v1': ('matroid-prophet', MP_BOUND_PLUS, MP_REPO, MP_COMMIT),
 }
+# The van der Waerden run before that problem opens (Lead, 2026-12-08, verifier #259), on our own repository
+# bigospeedrun/verifier-smoke-van-der-waerden (branch main, e3ee6d1: Max Petersen's mvp593/math@3ae1e6e1 unchanged,
+# Apache-2.0, plus FIXTURE.md). The smoke must PASS: Race.bound : BigOSpeedrun.VanDerWaerden.Bound (47 / 400), with
+# only propext, Classical.choice and Quot.sound on Race.bound. M1 (3/25, the next coefficient up, against the proof of
+# 47/400) and M2 (branch m2-statement, 27fec59: the Bound definition of the author's statement copy ends in `+ 0`, so
+# the proof still builds on a changed statement) must be refused at Comparator's compare step (statement_mismatch on
+# Race.bound). A coefficient of 0 is refused by the form before any run (submissions.ZERO_REFUSED).
+VDW_REPO = 'https://github.com/bigospeedrun/verifier-smoke-van-der-waerden'
+VDW_COMMIT = 'e3ee6d160b4bd5ba01799c38ba144aef123ce27d'
+VDW_M2_COMMIT = '27fec591cacb717535b258e61c75d0243fc879d5'
+VDW_BOUND = '47/400'
+VDW_BOUND_UP = '3/25'
+VDW_FIXTURE = ('van-der-waerden', VDW_BOUND, VDW_REPO, VDW_COMMIT)
+VDW_TAG = 'van-der-waerden-e3ee6d1-v1'
+VDW_MUTATIONS = {
+    'van-der-waerden-m1-bound3-25-e3ee6d1-v1': ('van-der-waerden', VDW_BOUND_UP, VDW_REPO, VDW_COMMIT),
+    'van-der-waerden-m2-statement-27fec59-v1': ('van-der-waerden', VDW_BOUND, VDW_REPO, VDW_M2_COMMIT),
+}
 # Smokes that post nothing and run only on a maintainer test issue.
 SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SS_TAG: SS_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATIONS,
           HB_TAG: HB_FIXTURE, **HB_MUTATIONS, SSSP_TAG: SSSP_FIXTURE, **SSSP_MUTATIONS, PG_TAG: PG_FIXTURE, **PG_MUTATIONS,
           SAT_TAG: SAT_FIXTURE, **SAT_MUTATIONS, UDG_TAG: UDG_FIXTURE, **UDG_MUTATIONS,
-          MP_TAG: MP_FIXTURE, **MP_MUTATIONS}
+          MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS}
 
 
 def fixture(sub):

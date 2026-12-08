@@ -517,6 +517,53 @@ class MatroidProphetSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
+class VanDerWaerdenSmokeTests(SubsetSumSmokeTests):
+    """The van der Waerden route runs before that problem opens (verifier #259): our own fixture repository, on a
+    maintainer test issue only, test_only, silent, no record gate. The statement mutation runs on a branch of it."""
+    TAGS = {smoke.VDW_TAG: smoke.VDW_FIXTURE, **smoke.VDW_MUTATIONS}
+    REPO = 'https://github.com/bigospeedrun/verifier-smoke-van-der-waerden'
+
+    def issue(self,labels=('test',),tag=None,**fields):
+        from test_submissions import issue
+        problem,bound,repo,commit=self.TAGS[tag or smoke.VDW_TAG]
+        item=issue(95,**{'problem':problem,'bound':bound,'commit':commit,**fields})
+        item['body']=item['body'].replace('https://github.com/example/proof',repo)
+        return dict(item,labels=[{'name':name} for name in labels])
+
+    def test_fixture(self):
+        self.assertEqual({tag:(p,b,r,c[:7]) for tag,(p,b,r,c) in self.TAGS.items()},
+                         {'van-der-waerden-e3ee6d1-v1':('van-der-waerden','47/400',self.REPO,'e3ee6d1'),
+                          'van-der-waerden-m1-bound3-25-e3ee6d1-v1':('van-der-waerden','3/25',self.REPO,'e3ee6d1'),
+                          'van-der-waerden-m2-statement-27fec59-v1':('van-der-waerden','47/400',self.REPO,'27fec59')})
+        self.assertEqual(smoke.VDW_FIXTURE[3],'e3ee6d160b4bd5ba01799c38ba144aef123ce27d')
+        self.assertEqual(smoke.VDW_M2_COMMIT,'27fec591cacb717535b258e61c75d0243fc879d5')
+        # M1 asks for a larger reduced coefficient than the proved 47/400 (the next one up: 48/400 = 3/25).
+        from fractions import Fraction
+        self.assertGreater(Fraction(smoke.VDW_BOUND_UP),Fraction(smoke.VDW_BOUND))
+        self.assertEqual(Fraction(smoke.VDW_BOUND_UP),Fraction(48,400))
+        self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
+        self.assertIn('van-der-waerden',s.CLOSED)
+
+    def test_dispatch_selects_one_silent_issue_entry(self):
+        for tag,pinned in self.TAGS.items():
+            with self.subTest(tag=tag):
+                selected=self.dispatch(self.issue(tag=tag))
+                self.assertEqual(smoke.fixture(selected['submission']),pinned)
+                self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,tag,'smoke'))
+                self.assertTrue(selected['record_gate']['test_only'])
+                self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
+                self.assertEqual(selected['inputs']['challenge_file'],'challenges/other-van-der-waerden/Statement.lean')
+
+    def test_only_a_maintainer_test_issue_with_the_fixture_form(self):
+        for item in [self.issue(labels=()),self.issue(bound='1/3'),self.issue(commit='b'*40),self.issue(bound='0'),
+                     self.issue(tag='van-der-waerden-m1-bound3-25-e3ee6d1-v1',bound='6/50')]:
+            with self.subTest(body=item['body'][:200],labels=item['labels']),self.assertRaises(ValueError):
+                self.dispatch(item)
+        with self.assertRaises(ValueError):
+            self.dispatch(self.issue(),actor='someone-else')
+        self.assertFalse(Path('requests').exists())
+
+
 class ThreeSatSmokeTests(SubsetSumSmokeTests):
     """The 3-SAT runs before that problem opens (task 07840cc3, verifier #192): our own fixture repository, one branch per
     case, on a maintainer test issue only, test_only, silent, no record gate. They run on the check chain."""
