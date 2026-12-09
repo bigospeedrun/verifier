@@ -322,6 +322,7 @@
     "source_lean_options": {
       "autoImplicit": true,
       "maxSynthPendingDepth": 3
-    }
+    },
+    "runner": "github-split"
   }
 }

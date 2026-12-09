@@ -138,7 +138,7 @@ It is an operation-count theorem, not a bit-complexity claim.
 ## Split build for large proofs
 
 A profile with `"runner": "github-split"` runs in two hosted jobs of one
-workflow run. Today `3sum`, `directed-sssp` and `dft` have it (and `prime-gaps`). DFT runs split since task 8e55f343: verifier#208 (run 45012852925) built 771 chain targets one after the other in one job, 259 minutes (median 17.6 s per target, shortest 1.3 s: the cost is compile time, not Lake start-up), and the 335-minute deadline killed the Lean unit before the export and the kernel replay. Directed shortest paths run split since task 4be721f7: in one job the Comparator unit built the pinned fork (`Frontier`, about 2,000 Lake jobs) inside the 14 GiB unit and peaked at 14.2 GB (94%) for 54-62 min; split (branch test, run 44929651659) the build job takes 26 min and the Lean check job peaks at 3.0 GB for 8 min. Catalan opened on 2026-10-27, after
+workflow run. Today `3sum`, `directed-sssp` and `dft` have it (and `prime-gaps` and `critical-line-zeros`). DFT runs split since task 8e55f343: verifier#208 (run 45012852925) built 771 chain targets one after the other in one job, 259 minutes (median 17.6 s per target, shortest 1.3 s: the cost is compile time, not Lake start-up), and the 335-minute deadline killed the Lean unit before the export and the kernel replay. Directed shortest paths run split since task 4be721f7: in one job the Comparator unit built the pinned fork (`Frontier`, about 2,000 Lake jobs) inside the 14 GiB unit and peaked at 14.2 GB (94%) for 54-62 min; split (branch test, run 44929651659) the build job takes 26 min and the Lean check job peaks at 3.0 GB for 8 min. Catalan opened on 2026-10-27, after
 the maintainer smoke below passed (run 40497685416, issue #68). 3SUM issues run split
 since 2026-11-02: issue #99 compiled one module at a time for 5 h 16 min in one job
 and ran out of time (run 41393097953). Each job has the 350-minute job timeout and its
@@ -407,7 +407,7 @@ The mutation (issue #251, run 47442513581, 16 min 5 s) ended `not_verified` with
 
 They post nothing. Read the receipts.
 
-### Zeta zeros on the critical line runs (maintainers only): NOT RUN YET
+### Zeta zeros on the critical line runs (maintainers only): smoke v1 failed (memory), runs split since
 
 The critical-line-zeros route (verifier #264) has its statement, profile, target and form option, and stays in
 `submissions.CLOSED` until these runs pass (Lead, 2026-12-09). The author's package is in the `Submission/` layout
@@ -423,8 +423,9 @@ definition of the statement copy (it ends in `+ 0`). One test issue per entry of
   `Quot.sound` (the file prints the axioms of all three). `challenge_iff_bound_below` is the control to
   Anthropic's published statement, so a build failure there is a statement question, not a proof question;
 - the smoke (the author's package at the submitted coefficient) must pass, with only the three axioms on
-  `Race.bound`, and Comparator accepted by Lean and by nanoda. Note the time and the peak memory: the profile runs
-  in one job, and the package is large (about 900 modules, one file of 79,000 lines). The author's own lakefile
+  `Race.bound`, and Comparator accepted by Lean and by nanoda. Note the time and the peak memory of both jobs: the
+  profile runs split (below), and the package is large (915 source files, 9,612 Lake jobs, one file of 79,000
+  lines). The author's own lakefile
   builds the GRH part with `--tstack=400000`, which no profile key carries (Lead, 2026-12-09: no new command-line
   surface without a real reason). If the smoke fails with a stack overflow, a reviewed, allowlisted and capped key
   comes first; any other failure is a proof or package question;
@@ -435,6 +436,20 @@ definition of the statement copy (it ends in `+ 0`). One test issue per entry of
   definitions the trusted statement depends on, so a changed definition is caught there, not on `Race.bound` (as the
   van der Waerden M2, #268). A build failure there is not the reason we look for;
 - a coefficient of `0` or one below the floor needs no run: the form refuses it (offline tests).
+
+Smoke v1 (issue #271, run 48297613493, verifier `9aa9cfc`, one job): not verified, `axiom_audit_incomplete`. No
+stack overflow. The Lean unit built the 301 source chains one after the other (16,611 s; Lake's 4 workers do not
+help there, because each chain target waits for the one before it), and was then OOM-killed in the export and
+Comparator step at 17,826 s (sampled peak 15.03 GB with page cache, 13.9 GB without, at the 14 GiB cap). nanoda then
+ran on swap and stopped at the 335-minute deadline. M1 and M2 did not run. So the profile runs split
+(`"runner": "github-split"`, Lead, 2026-12-09), as directed shortest paths did for the same reason: the build job
+runs one parallel `lake build Submission` with the real Lake, and the check job restores the pack, finds it up to
+date and only exports, compares, audits and replays, with its own 335-minute deadline. The challenge file and the
+pins do not change. Expected cost per run: a shorter build than the 4.6 h of chained targets (a parallel build of
+the same 9,612 jobs; not yet measured, the GRH part has long import chains), plus the check job; both on free hosted
+runners. The split notes above checked Lake's up-to-date rule on v4.34.1 and v4.33.1 only: smoke v2 shows whether
+v4.33.0-rc2 rebuilds in the check job (its receipt records the solution build time). Smoke v2 dispatches the same
+test issues (#271, #272, #273); an explicit maintainer dispatch may repeat a fixture.
 
 The textual check that our statement still carries Anthropic's definition layer, and that the control still states
 their published theorem, is in `tests/test_critical_line_zeros.py` (`DirectRouteTests`) and runs in every job,

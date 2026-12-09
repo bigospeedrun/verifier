@@ -244,7 +244,14 @@ class DirectRouteTests(unittest.TestCase):
         self.assertEqual(DIRECT['upstream_commit'], PROFILE['upstream_commit'])
         self.assertEqual((DIRECT['solution_module'], DIRECT['source_roots']), ('Submission', ['Submission']))
         self.assertEqual((DIRECT['bound_kind'], DIRECT['maximum']), ('coefficient', '1'))
-        self.assertNotIn('runner', DIRECT)
+        # Split since the maintainer smoke #271 (run 48297613493): in one job the Lean unit built the 301 source chains one
+        # after the other (16,611 s) and was then OOM-killed in the export/Comparator step (peak 15.03 GB). Split, the build
+        # job runs one parallel Lake build and the check job only exports, compares and replays (docs/execution.md).
+        self.assertEqual(DIRECT['runner'], 'github-split')
+        submission = {'problem': 'critical-line-zeros'}
+        self.assertEqual(s.runner(submission), 'github-split')
+        self.assertEqual(s.matrix_entry(271, 'nmamano', 'issue', submission),
+                         {'issue_number': 271, 'login': 'nmamano', 'route': 'issue', 'split': True})
         self.assertNotIn('auto_implicit', DIRECT)
         # The statement and the audit build with autoImplicit = false. The Submission root keeps Lean's default
         # autoImplicit = true (Anthropic's lakefile and the author's Submission library), and maxSynthPendingDepth = 3 of
