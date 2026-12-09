@@ -185,11 +185,32 @@ VDW_MUTATIONS = {
     'van-der-waerden-m1-bound3-25-e3ee6d1-v1': ('van-der-waerden', VDW_BOUND_UP, VDW_REPO, VDW_COMMIT),
     'van-der-waerden-m2-statement-27fec59-v1': ('van-der-waerden', VDW_BOUND, VDW_REPO, VDW_M2_COMMIT),
 }
+# The critical-line zeros run before that problem opens (Lead, 2026-12-09, verifier #264), on our own repository
+# bigospeedrun/verifier-smoke-critical-line-zeros (branch main, 99c7ec6: Max Petersen's mvp593/math@4983217 unchanged,
+# Apache-2.0, plus FIXTURE.md). The smoke must PASS: Race.bound : BigOSpeedrun.CriticalLineZeros.Bound (19 / 27), with
+# only propext, Classical.choice and Quot.sound on Race.bound. M1 (20/27, a larger coefficient, against the proof of
+# 19/27) must be refused at Comparator's compare step with statement_mismatch on Race.bound. M2 (branch m2-statement,
+# e7f6e80: the Bound definition of the author's statement copy ends in `+ 0`, so the proof still builds on a changed
+# statement) must end with statement_mismatch on the changed constant BigOSpeedrun.CriticalLineZeros.Bound (Comparator
+# compares the definitions the trusted statement depends on, as for the vdW M2, #268). The profile carries no --tstack (Lead, 2026-12-09): a stack overflow in the smoke is reported, not worked
+# around.
+CLZ_REPO = 'https://github.com/bigospeedrun/verifier-smoke-critical-line-zeros'
+CLZ_COMMIT = '99c7ec695a2d1d86e931f8bba8a2b15b2a5c23a8'
+CLZ_M2_COMMIT = 'e7f6e80edc2094f20c5ae44090c4ad0d9e1420cc'
+CLZ_BOUND = '19/27'
+CLZ_BOUND_UP = '20/27'
+CLZ_FIXTURE = ('critical-line-zeros', CLZ_BOUND, CLZ_REPO, CLZ_COMMIT)
+CLZ_TAG = 'critical-line-zeros-99c7ec6-v1'
+CLZ_MUTATIONS = {
+    'critical-line-zeros-m1-bound20-27-99c7ec6-v1': ('critical-line-zeros', CLZ_BOUND_UP, CLZ_REPO, CLZ_COMMIT),
+    'critical-line-zeros-m2-statement-e7f6e80-v1': ('critical-line-zeros', CLZ_BOUND, CLZ_REPO, CLZ_M2_COMMIT),
+}
 # Smokes that post nothing and run only on a maintainer test issue.
 SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SS_TAG: SS_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATIONS,
           HB_TAG: HB_FIXTURE, **HB_MUTATIONS, SSSP_TAG: SSSP_FIXTURE, **SSSP_MUTATIONS, PG_TAG: PG_FIXTURE, **PG_MUTATIONS,
           SAT_TAG: SAT_FIXTURE, **SAT_MUTATIONS, UDG_TAG: UDG_FIXTURE, **UDG_MUTATIONS,
-          MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS}
+          MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS,
+          CLZ_TAG: CLZ_FIXTURE, **CLZ_MUTATIONS}
 
 
 def fixture(sub):

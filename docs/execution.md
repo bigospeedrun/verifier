@@ -410,8 +410,12 @@ They post nothing. Read the receipts.
 ### Zeta zeros on the critical line runs (maintainers only): NOT RUN YET
 
 The critical-line-zeros route (verifier #264) has its statement, profile, target and form option, and stays in
-`submissions.CLOSED` until these runs pass (Lead, 2026-12-09). They need the author's package in the
-`Submission/` layout with a `NOTICE`; no smoke runs before that exists.
+`submissions.CLOSED` until these runs pass (Lead, 2026-12-09). The author's package is in the `Submission/` layout
+with a `NOTICE` since Max Petersen's `mvp593/math@4983217` (issue #264, 2026-12-09). The runs use our own repository
+`https://github.com/bigospeedrun/verifier-smoke-critical-line-zeros`: branch `main` at `99c7ec6` is that commit unchanged
+(Apache-2.0, his LICENSE and NOTICE) plus `FIXTURE.md`; branch `m2-statement` at `e7f6e80` changes the `Bound`
+definition of the statement copy (it ends in `+ 0`). One test issue per entry of `smoke.CLZ_FIXTURE` and
+`smoke.CLZ_MUTATIONS`, as for the van der Waerden runs. They post nothing. Read the receipts.
 
 - the statement build: `challenges/other-critical-line-zeros/Statement.lean` and its `Validation.lean` built on
   the profile pins (Lean `v4.33.0-rc2`, Mathlib `51e6992`, `autoImplicit = false`) on 2026-12-09, and
@@ -424,8 +428,13 @@ The critical-line-zeros route (verifier #264) has its statement, profile, target
   builds the GRH part with `--tstack=400000`, which no profile key carries (Lead, 2026-12-09: no new command-line
   surface without a real reason). If the smoke fails with a stack overflow, a reviewed, allowlisted and capped key
   comes first; any other failure is a proof or package question;
-- a mutation (the next coefficient up, against the proof of the submitted one) must end with the Lean reason
-  `statement_mismatch` on theorem `Race.bound`, not on a constructor.
+- the mutation M1 (`20/27`, a larger coefficient, against the proof of `19/27`, `99c7ec6`) must end with the Lean
+  reason `statement_mismatch` on theorem `Race.bound`, not on a constructor;
+- the mutation M2 (`19/27` on `e7f6e80`, a changed statement) must build the proof and then end with
+  `statement_mismatch` on the changed constant `BigOSpeedrun.CriticalLineZeros.Bound`: Comparator compares the
+  definitions the trusted statement depends on, so a changed definition is caught there, not on `Race.bound` (as the
+  van der Waerden M2, #268). A build failure there is not the reason we look for;
+- a coefficient of `0` or one below the floor needs no run: the form refuses it (offline tests).
 
 The textual check that our statement still carries Anthropic's definition layer, and that the control still states
 their published theorem, is in `tests/test_critical_line_zeros.py` (`DirectRouteTests`) and runs in every job,

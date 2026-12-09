@@ -564,6 +564,57 @@ class VanDerWaerdenSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
+class CriticalLineZerosSmokeTests(SubsetSumSmokeTests):
+    """The critical-line zeros route runs before that problem opens (verifier #264): our own fixture repository, on a
+    maintainer test issue only, test_only, silent, no record gate. The statement mutation runs on a branch of it."""
+    TAGS = {smoke.CLZ_TAG: smoke.CLZ_FIXTURE, **smoke.CLZ_MUTATIONS}
+    REPO = 'https://github.com/bigospeedrun/verifier-smoke-critical-line-zeros'
+
+    def issue(self,labels=('test',),tag=None,**fields):
+        from test_submissions import issue
+        problem,bound,repo,commit=self.TAGS[tag or smoke.CLZ_TAG]
+        item=issue(95,**{'problem':problem,'bound':bound,'commit':commit,**fields})
+        item['body']=item['body'].replace('https://github.com/example/proof',repo)
+        return dict(item,labels=[{'name':name} for name in labels])
+
+    def test_fixture(self):
+        self.assertEqual({tag:(p,b,r,c[:7]) for tag,(p,b,r,c) in self.TAGS.items()},
+                         {'critical-line-zeros-99c7ec6-v1':('critical-line-zeros','19/27',self.REPO,'99c7ec6'),
+                          'critical-line-zeros-m1-bound20-27-99c7ec6-v1':('critical-line-zeros','20/27',self.REPO,'99c7ec6'),
+                          'critical-line-zeros-m2-statement-e7f6e80-v1':('critical-line-zeros','19/27',self.REPO,'e7f6e80')})
+        self.assertEqual(smoke.CLZ_FIXTURE[3],'99c7ec695a2d1d86e931f8bba8a2b15b2a5c23a8')
+        self.assertEqual(smoke.CLZ_M2_COMMIT,'e7f6e80edc2094f20c5ae44090c4ad0d9e1420cc')
+        # M1 asks for a larger reduced coefficient than the proved 19/27, inside the form range (above the floor, at most 1).
+        from fractions import Fraction
+        self.assertGreater(Fraction(smoke.CLZ_BOUND_UP),Fraction(smoke.CLZ_BOUND))
+        self.assertLessEqual(Fraction(smoke.CLZ_BOUND_UP),1)
+        for bound in (smoke.CLZ_BOUND,smoke.CLZ_BOUND_UP):
+            self.assertGreaterEqual(Fraction(bound),s.FLOOR['critical-line-zeros'])
+        self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
+        self.assertIn('critical-line-zeros',s.CLOSED)
+
+    def test_dispatch_selects_one_silent_issue_entry(self):
+        for tag,pinned in self.TAGS.items():
+            with self.subTest(tag=tag):
+                selected=self.dispatch(self.issue(tag=tag))
+                self.assertEqual(smoke.fixture(selected['submission']),pinned)
+                self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,tag,'smoke'))
+                self.assertTrue(selected['record_gate']['test_only'])
+                self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
+                self.assertEqual(selected['inputs']['challenge_file'],'challenges/other-critical-line-zeros/Statement.lean')
+
+    def test_only_a_maintainer_test_issue_with_the_fixture_form(self):
+        # 2/3 is below the floor; 0 is refused by the form; 38/54 is unreduced.
+        for item in [self.issue(labels=()),self.issue(bound='7/10'),self.issue(commit='b'*40),self.issue(bound='0'),
+                     self.issue(bound='2/3'),self.issue(bound='38/54'),
+                     self.issue(tag='critical-line-zeros-m1-bound20-27-99c7ec6-v1',bound='40/54')]:
+            with self.subTest(body=item['body'][:200],labels=item['labels']),self.assertRaises(ValueError):
+                self.dispatch(item)
+        with self.assertRaises(ValueError):
+            self.dispatch(self.issue(),actor='someone-else')
+        self.assertFalse(Path('requests').exists())
+
+
 class ThreeSatSmokeTests(SubsetSumSmokeTests):
     """The 3-SAT runs before that problem opens (task 07840cc3, verifier #192): our own fixture repository, one branch per
     case, on a maintainer test issue only, test_only, silent, no record gate. They run on the check chain."""
