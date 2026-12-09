@@ -308,6 +308,7 @@ def prepare():
     if 'nanoda_threads_start' in profile and (type(profile['nanoda_threads_start']) is not int
                                               or profile['nanoda_threads_start'] not in NANODA_THREADS):
         raise ValueError('nanoda_threads_start must be one of the nanoda thread counts')
+    check_large_check_swap(profile)
     check_chain_profile(profile, request)
     WORK.mkdir(parents=True, exist_ok=False)
     (WORK / 'control').mkdir(); (WORK / 'tools').mkdir()
@@ -679,12 +680,33 @@ def kernel_swap_limit(kernel):
     lean, in a split run only: the build is done in job 1, and the builtin replay of one large declaration can pass
     the 14G cap (task b1457f08, verifier#187: one declaration took RSS to 11.6 GB, unit peak 13.2 GB, 0.3 GB swap).
     Builds keep no swap, so an oom-kill during a build still restarts it with fewer Lake workers."""
-    if kernel == 'nanoda' or (kernel == 'lean' and os.environ.get('BOS_SPLIT') == 'true'):
+    split = os.environ.get('BOS_SPLIT') == 'true'
+    # A split profile with large_check_swap (critical-line zeros, verifier#264 smoke v2, run 48396510876: the Lean unit
+    # peaked at 14.8 GB RAM with the 16 GiB swap full and was oom-killed at 598 s; nanoda too, at 4, 2 and 1 threads):
+    # the check job's lean and nanoda units get a chain unit's swap, sized from the free disk.
+    if split and kernel in ['lean', 'nanoda'] and large_check_swap():
+        return chain_swap_bytes()
+    if kernel == 'nanoda' or (kernel == 'lean' and split):
         return SWAP_BYTES
     # A chain (chain.py): the export unit holds the whole export in memory, and a check unit replays it.
     if kernel in ['export', 'check']:
         return chain_swap_bytes()
     return 0
+
+
+def check_large_check_swap(profile):
+    """prepare refuses a large_check_swap that is not true, or on a profile that does not run split."""
+    if 'large_check_swap' in profile and (profile['large_check_swap'] is not True or profile.get('runner') != 'github-split'):
+        raise ValueError('large_check_swap must be true, and only on a github-split profile')
+
+
+def large_check_swap():
+    """True when this job's profile (a reviewed file, saved in the receipt by prepare) sets large_check_swap."""
+    try:
+        profile = receipt().get('profile')
+    except (OSError, ValueError):
+        return False
+    return isinstance(profile, dict) and profile.get('large_check_swap') is True
 
 
 def chain_swap_bytes():

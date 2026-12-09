@@ -323,6 +323,7 @@
       "autoImplicit": true,
       "maxSynthPendingDepth": 3
     },
-    "runner": "github-split"
+    "runner": "github-split",
+    "large_check_swap": true
   }
 }

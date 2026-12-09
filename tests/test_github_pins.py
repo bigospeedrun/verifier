@@ -155,6 +155,30 @@ class VerifyPinTests(Base):
         with patch.object(v.shutil, 'disk_usage', return_value=Mock(free=100 * GiB)):
             self.assertEqual(v.kernel_swap_limit('nanoda'), 16 * GiB)
 
+    def test_a_large_check_swap_profile_gives_the_split_check_units_a_chain_swap(self):
+        GiB = 1024**3
+        v.SWAP_DIR.mkdir()
+        data = v.receipt(); data['profile'] = {'runner': 'github-split', 'large_check_swap': True}; v.save(data)
+        with patch.object(v.shutil, 'disk_usage', return_value=Mock(free=100 * GiB)):
+            os.environ['BOS_SPLIT'] = 'true'
+            self.assertEqual([v.kernel_swap_limit(k) for k in ['build', 'lean', 'audit', 'nanoda']], [0, 64 * GiB, 0, 64 * GiB])
+            # A one-job run of the same profile (a PR or maintainer run without the split) keeps the old rule.
+            os.environ['BOS_SPLIT'] = 'false'
+            self.assertEqual([v.kernel_swap_limit(k) for k in ['build', 'lean', 'audit', 'nanoda']], [0, 0, 0, 16 * GiB])
+            # Without the key, or with a value that is not true, a split check keeps SWAP_BYTES.
+            os.environ['BOS_SPLIT'] = 'true'
+            for profile in [{'runner': 'github-split'}, {'runner': 'github-split', 'large_check_swap': 1}, None]:
+                data['profile'] = profile; v.save(data)
+                self.assertEqual([v.kernel_swap_limit(k) for k in ['lean', 'nanoda']], [16 * GiB, 16 * GiB], repr(profile))
+        # prepare refuses the key off a split profile, and any value but true.
+        v.check_large_check_swap({'runner': 'github-split', 'large_check_swap': True})
+        v.check_large_check_swap({'runner': 'github'})
+        for profile in [{'runner': 'github', 'large_check_swap': True}, {'runner': 'github-chain', 'large_check_swap': True},
+                        {'large_check_swap': True}, {'runner': 'github-split', 'large_check_swap': False},
+                        {'runner': 'github-split', 'large_check_swap': 'true'}]:
+            with self.subTest(profile=profile), self.assertRaises(ValueError):
+                v.check_large_check_swap(profile)
+
     def test_a_large_swap_falls_back_to_swap_bytes_and_reuses_the_active_file(self):
         GiB = 1024**3
         allocated = []

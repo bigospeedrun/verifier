@@ -248,6 +248,13 @@ class DirectRouteTests(unittest.TestCase):
         # after the other (16,611 s) and was then OOM-killed in the export/Comparator step (peak 15.03 GB). Split, the build
         # job runs one parallel Lake build and the check job only exports, compares and replays (docs/execution.md).
         self.assertEqual(DIRECT['runner'], 'github-split')
+        # Smoke v2 (#271, run 48396510876): the split build passed (2 h 12 min), but the check job's Lean unit was
+        # OOM-killed at 14.8 GB with the 16 GiB swap full, and nanoda at 4, 2 and 1 threads. So the check units get a
+        # chain unit's swap (free /mnt less 10 GiB, up to 64 GiB). Only this profile has the key (Lead, 2026-12-09).
+        self.assertIs(DIRECT['large_check_swap'], True)
+        others = json.loads((v.ROOT / 'profiles/direct.json').read_text())
+        self.assertEqual([k for k, p in others.items() if 'large_check_swap' in p], ['critical-line-zeros'])
+        v.check_large_check_swap(DIRECT)
         submission = {'problem': 'critical-line-zeros'}
         self.assertEqual(s.runner(submission), 'github-split')
         self.assertEqual(s.matrix_entry(271, 'nmamano', 'issue', submission),

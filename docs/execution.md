@@ -442,14 +442,28 @@ stack overflow. The Lean unit built the 301 source chains one after the other (1
 help there, because each chain target waits for the one before it), and was then OOM-killed in the export and
 Comparator step at 17,826 s (sampled peak 15.03 GB with page cache, 13.9 GB without, at the 14 GiB cap). nanoda then
 ran on swap and stopped at the 335-minute deadline. M1 and M2 did not run. So the profile runs split
-(`"runner": "github-split"`, Lead, 2026-12-09), as directed shortest paths did for the same reason: the build job
-runs one parallel `lake build Submission` with the real Lake, and the check job restores the pack, finds it up to
-date and only exports, compares, audits and replays, with its own 335-minute deadline. The challenge file and the
-pins do not change. Expected cost per run: a shorter build than the 4.6 h of chained targets (a parallel build of
-the same 9,612 jobs; not yet measured, the GRH part has long import chains), plus the check job; both on free hosted
-runners. The split notes above checked Lake's up-to-date rule on v4.34.1 and v4.33.1 only: smoke v2 shows whether
-v4.33.0-rc2 rebuilds in the check job (its receipt records the solution build time). Smoke v2 dispatches the same
-test issues (#271, #272, #273); an explicit maintainer dispatch may repeat a fixture.
+(`"runner": "github-split"`, Lead, 2026-12-09): the build job runs one parallel `lake build Submission` with the
+real Lake, and the check job restores the pack, finds it up to date and only exports, compares, audits and replays,
+with its own 335-minute deadline. The challenge file and the pins do not change.
+
+Smoke v2 (issue #271, run 48396510876, verifier `ba42993`, split): not verified, `incomplete (out_of_memory)` for
+both kernels. Split fixed the build time, not the memory. The build job passed in 7,933 s (2 h 12 min; one parallel
+Lake build of the 9,612 jobs, 4 workers, sampled peak 11.7 GB without page cache, no swap), and v4.33.0-rc2 did not
+rebuild in the check job (`source chain 0: exit=0` after 4.6 s). The check job's Lean unit was then OOM-killed in
+the export and Comparator step at 598 s: 14.8 GB RAM with the 16 GiB swap file full. The receipt's peak is for the
+whole unit, and the log does not show whether the export or the replay held it. nanoda was OOM-killed the same way
+at 4, 2 and 1 threads (14.9 GB with the swap full, about 580 to 605 s each). So the check needs more than about
+31 GB, and this is a memory question, not a proof question. M1 and M2 did not run.
+
+So the profile has `"large_check_swap": true` (Lead, 2026-12-09; only this profile): in a split run, the check
+job's `lean` and `nanoda` units get a chain unit's swap file, sized from the free disk of `/mnt` less 10 GiB, from
+16 up to 64 GiB (`verifier.chain_swap_bytes`), in place of the 16 GiB file. The build unit keeps no swap, and a
+one-job run of the profile keeps the old rule. `prepare` refuses the key off a `github-split` profile, and any
+value but `true`. The receipt records the size (`swap_limit_bytes`); a disk with too little room gives the 16 GiB
+file again. The risk is time: a unit that works in swap runs slower, against the same 335-minute deadline (the
+OOM-kills of smoke v2 came after about 10 minutes). Smoke v3 dispatches the same test issues (#271, #272, #273).
+If it fails on memory or time, the next step is a larger runner for the check job (a question for Nil). The
+chain route (segmented replay) would also fit, but `prepare` accepts it only on Lean v4.34.1.
 
 The textual check that our statement still carries Anthropic's definition layer, and that the control still states
 their published theorem, is in `tests/test_critical_line_zeros.py` (`DirectRouteTests`) and runs in every job,
