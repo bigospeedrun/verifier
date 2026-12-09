@@ -248,10 +248,11 @@ MODEL_IDS = {'dft': 'exact-dft/uniform-exact-arithmetic', '3sum': '3sum/word-ram
              'heilbronn-triangle': 'other/heilbronn-triangle',
              'directed-sssp': 'directed-sssp/comparison-addition-sparse', 'prime-gaps': 'other/prime-gaps',
              '3sat': '3sat/randomized-bit-model', 'unit-distance-grid': 'other/unit-distance-grid',
-             'matroid-prophet': 'other/matroid-prophet', 'van-der-waerden': 'other/van-der-waerden'}
+             'matroid-prophet': 'other/matroid-prophet', 'van-der-waerden': 'other/van-der-waerden',
+             'critical-line-zeros': 'other/critical-line-zeros'}
 # Other bounds rows with a trusted statement: the record gate reads the row, not a board file.
 OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime-gaps', 'unit-distance-grid', 'matroid-prophet',
-         'van-der-waerden'}
+         'van-der-waerden', 'critical-line-zeros'}
 # Problems whose bound is a whole number (the form refuses a fraction), and what it counts.
 WHOLE = {'snaky': 'Maker moves', 'prime-gaps': 'the gap between consecutive primes',
          'unit-distance-grid': 'indexed grid edges'}
@@ -260,7 +261,7 @@ WHOLE_TARGET = {'snaky': 'BigOSpeedrun.Snaky.Bound', 'prime-gaps': 'BigOSpeedrun
                 'unit-distance-grid': 'GridRefinement.Bound.{0}'}
 # Problems where a larger bound is better (a saving): the gate takes the largest Lean Verified bound, and the weakest
 # bound of the range is 0. On the other problems a smaller bound is better.
-HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerden'}
+HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerden', 'critical-line-zeros'}
 # A profile whose proof route is not open yet: selection skips it, and only the maintainer smoke runs
 # it (smoke.py). Opening is a reviewed change that removes the problem from this set. Average
 # sensitivity opened on 2026-10-23 after its smoke (run 39943626205, issue #48) passed. Catalan opened on
@@ -291,7 +292,10 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # 48172588917), M1 (3/25 against the proof of 47/400) was refused at the compare with statement_mismatch on Race.bound
 # (issue #267, run 48177087186), and M2 (a changed Bound definition, 27fec59) was refused with statement_mismatch on
 # BigOSpeedrun.VanDerWaerden.Bound (issue #268, run 48181455306).
-CLOSED = set()
+# Zeta zeros on the critical line (verifier #264) has its reviewed statement, profile, target and form option, and stays
+# CLOSED until its maintainer smoke and mutation runs pass (Lead, 2026-12-09). Opening is a reviewed change that removes it
+# here.
+CLOSED = {'critical-line-zeros'}
 
 
 def form_error(body):
@@ -319,11 +323,23 @@ def form_error(body):
 # A Heilbronn saving must be positive (Lead, 2026-11-03, verifier #105): 0 is the vacuous classical bound, which the
 # statement's own Validation.lean proves (bound_zero). It is a form error. Only the pinned maintainer smoke
 # (smoke.HB_FIXTURE, test_only, never imported) reads a form with 0: its callers pass smoke=True.
-ZERO_REFUSED = {'heilbronn-triangle', 'matroid-prophet', 'van-der-waerden'}
+ZERO_REFUSED = {'heilbronn-triangle', 'matroid-prophet', 'van-der-waerden', 'critical-line-zeros'}
 # Why 0 is refused, where the Heilbronn sentence would be wrong. A van der Waerden coefficient 0 makes the left side
 # k ^ 0 = 1, so Bound 0 is the trivial 1 < W r k (Lead and Reviewer, 2026-12-08, verifier #259: the gate is c > 0,
 # strictly, and there is no upper gate).
-ZERO_NOTE = {'van-der-waerden': '0 makes the left side 1, so the claim is the trivial 1 < W r k'}
+# A critical-line coefficient 0 makes the left side at most 0 (Lead and Reviewer, 2026-12-09, verifier #264: the gate is
+# 0 < c <= 1, and at least FLOOR; Validation.lean proves bound_zero).
+ZERO_NOTE = {'van-der-waerden': '0 makes the left side 1, so the claim is the trivial 1 < W r k',
+             'critical-line-zeros': '0 makes the left side at most 0, so the claim needs no proof (bound_zero)'}
+# A floor below which the form refuses a bound: the board has a Lean Verified row that the record gate cannot read. On the
+# critical-line board that row is Anthropic's H = 3/2 - cot(1/sqrt 2)/sqrt 2 (maintainer binding, run 41966789367), an
+# irrational number, so the row file has no rational claim for other_record (Lead, 2026-12-09, verifier #264: the 10-27 gate
+# rule runs only a bound that matches or beats the best Lean Verified row). No rational equals H, so the rule is c > H. It is
+# checked as c >= FLOOR, with FLOOR = H rounded UP to 15 decimals: H = 0.6725007036794116457... < 0.672500703679412 (margin
+# 3.5e-16, tests/test_critical_line_zeros.py), so every accepted c is above H (Reviewer and Lead, 2026-12-09).
+FLOOR = {'critical-line-zeros': Fraction(672500703679412, 10 ** 15)}
+FLOOR_NOTE = {'critical-line-zeros': "Anthropic's Lean Verified row is H = 3/2 - cot(1/sqrt 2)/sqrt 2 = 0.67250070367941164..., "
+                                      'and a bound must beat it (checked as at least 0.672500703679412)'}
 # A maintainer test issue that an agent opens starts with the agent line that every public comment of an agent of
 # Nil needs (Lead, 2026-11-02). Only the smoke path (smoke=True, then smoke.issue_submission admits only a pinned
 # fixture) removes it; a real submission with this line is still a form error.
@@ -351,6 +367,9 @@ def parse_body(body, smoke=False):
     if value['problem'] in ZERO_REFUSED and value['bound'] == '0' and not smoke:
         raise ValueError(f"bound must be positive for {value['problem']}: "
                          + ZERO_NOTE.get(value['problem'], '0 is the classical bound, already proved'))
+    if value['problem'] in FLOOR and Fraction(value['bound']) < FLOOR[value['problem']]:
+        raise ValueError(f"bound must be at least {FLOOR[value['problem']]} for {value['problem']}: "
+                         + FLOOR_NOTE[value['problem']])
     return value
 
 
@@ -460,6 +479,8 @@ theorem Race.bound : ∃ order solve W, DFTProgram order solve W ∧
         target = f'theorem Race.bound : OAI.MatroidProphet.Bound (({n} : ℚ) / {d}) := by\n  sorry\n'
     elif submission['problem'] == 'van-der-waerden':
         target = f'theorem Race.bound : BigOSpeedrun.VanDerWaerden.Bound (({n} : ℚ) / {d}) := by\n  sorry\n'
+    elif submission['problem'] == 'critical-line-zeros':
+        target = f'theorem Race.bound : BigOSpeedrun.CriticalLineZeros.Bound (({n} : ℚ) / {d}) := by\n  sorry\n'
     elif submission['problem'] == '3sat':
         target = f'theorem Race.bound : BigOSpeedrun.ThreeSat.SolvedInTime (({n} : ℚ) / {d}) := by\n  sorry\n'
     else:
@@ -806,7 +827,8 @@ BOARDS = {'dft': ('Exact discrete Fourier transform', 'exact-dft'), '3sum': ('3S
           'directed-sssp': ('Directed shortest paths', 'directed-sssp'), 'prime-gaps': ('Bounded prime gaps', 'other/prime-gaps'),
           '3sat': ('3-SAT', '3sat'), 'unit-distance-grid': ('Unit-distance final grid', 'other/unit-distance-grid'),
           'matroid-prophet': ('One-sample matroid prophet inequality', 'other/matroid-prophet'),
-          'van-der-waerden': ('Van der Waerden numbers', 'other/van-der-waerden')}
+          'van-der-waerden': ('Van der Waerden numbers', 'other/van-der-waerden'),
+          'critical-line-zeros': ('Zeta zeros on the critical line', 'other/critical-line-zeros')}
 
 
 def board_line(problem):

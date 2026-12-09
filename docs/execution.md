@@ -407,6 +407,31 @@ The mutation (issue #251, run 47442513581, 16 min 5 s) ended `not_verified` with
 
 They post nothing. Read the receipts.
 
+### Zeta zeros on the critical line runs (maintainers only): NOT RUN YET
+
+The critical-line-zeros route (verifier #264) has its statement, profile, target and form option, and stays in
+`submissions.CLOSED` until these runs pass (Lead, 2026-12-09). They need the author's package in the
+`Submission/` layout with a `NOTICE`; no smoke runs before that exists.
+
+- the statement build: `challenges/other-critical-line-zeros/Statement.lean` and its `Validation.lean` built on
+  the profile pins (Lean `v4.33.0-rc2`, Mathlib `51e6992`, `autoImplicit = false`) on 2026-12-09, and
+  `challenge_iff_bound_below`, `bound_mono` and `bound_zero` use only `propext`, `Classical.choice` and
+  `Quot.sound` (the file prints the axioms of all three). `challenge_iff_bound_below` is the control to
+  Anthropic's published statement, so a build failure there is a statement question, not a proof question;
+- the smoke (the author's package at the submitted coefficient) must pass, with only the three axioms on
+  `Race.bound`, and Comparator accepted by Lean and by nanoda. Note the time and the peak memory: the profile runs
+  in one job, and the package is large (about 900 modules, one file of 79,000 lines). The author's own lakefile
+  builds the GRH part with `--tstack=400000`, which no profile key carries (Lead, 2026-12-09: no new command-line
+  surface without a real reason). If the smoke fails with a stack overflow, a reviewed, allowlisted and capped key
+  comes first; any other failure is a proof or package question;
+- a mutation (the next coefficient up, against the proof of the submitted one) must end with the Lean reason
+  `statement_mismatch` on theorem `Race.bound`, not on a constructor.
+
+The textual check that our statement still carries Anthropic's definition layer, and that the control still states
+their published theorem, is in `tests/test_critical_line_zeros.py` (`DirectRouteTests`) and runs in every job,
+offline: the upstream file is in this repository as `challenges/critical-line-zeros/Challenge.lean`, pinned to
+anthropics/formal-math `16a5ce41` by `provenance.json`.
+
 ### Van der Waerden runs (maintainers only)
 
 The van der Waerden route (verifier #259) opened on 2026-12-08 after these runs passed. The author's package is in the

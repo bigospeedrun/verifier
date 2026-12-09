@@ -26,7 +26,8 @@ Choose either route. Both use the same statement, record gate, and proof checks.
 See [the problem guide](docs/targets.md) for the exact target and Lean version.
 
 Use `dft`, `3sum`, `apsp`, `subset-sum`, `3sat`, `average-sensitivity`, `catalan`, `snaky`,
-`heilbronn-triangle`, `prime-gaps`, `unit-distance-grid`, `matroid-prophet` or `van-der-waerden` for `problem`. Use an exact nonnegative rational for `bound`, with at most 40 digits in
+`heilbronn-triangle`, `prime-gaps`, `unit-distance-grid`, `matroid-prophet` or `van-der-waerden` for `problem`
+(`critical-line-zeros` is listed but not open yet). Use an exact nonnegative rational for `bound`, with at most 40 digits in
 each integer (300 for `heilbronn-triangle`, 1300 for `matroid-prophet` and `van-der-waerden`). For DFT, the bound is the
 saving s in O(n (log n)^(1-s)); a larger saving is better. For 3SUM and APSP, it is
 the exponent r in O(n^r); smaller is better. For Subset Sum, it is the exponent α in

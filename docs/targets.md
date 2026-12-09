@@ -345,13 +345,44 @@ There is no `Race.bound` target for other scores yet.
 
 ## Zeta zeros on the critical line
 
-Closed to issues and PRs. A maintainer can rerun Anthropic's proof of
-`κ* ≥ 3/2 − cot(1/√2)/√2` (their theorem
-`montgomery_taylor_simple_on_critical_line_mult_cumulative`, from anthropics/formal-math
-`zeta23`) against their unchanged statement in `challenges/critical-line-zeros/Challenge.lean`,
-with Lean `leanprover/lean4:v4.33.0-rc2`. See
-[the statement README](../challenges/critical-line-zeros/README.md). There is no `Race.bound`
-target yet.
+NOT OPEN YET (verifier #264): the statement, the profile, the target and the form option exist, and the
+maintainer smoke and mutation runs come first (`submissions.CLOSED`). A submission issue is answered and
+starts no run until this section says open.
+
+Issue route only. Use Lean `leanprover/lean4:v4.33.0-rc2` and the Mathlib pin in
+`profiles/zeta23-lake-manifest.json` (the pins of Anthropic's zeta23 package). The trusted statement is
+`challenges/other-critical-line-zeros/Statement.lean`, namespace `BigOSpeedrun.CriticalLineZeros`. It
+imports `Mathlib`. Copy it byte for byte into your sources (for example
+`Submission/CriticalLineZerosStatement.lean`; it has no `private` declaration, and a copy that adds or
+changes one is a statement mismatch), and for an exact reduced fraction `p / q`:
+
+```lean
+import Submission.CriticalLineZerosStatement
+
+theorem Race.bound : BigOSpeedrun.CriticalLineZeros.Bound ((p : ℚ) / q) := by
+  -- Supply the proof.
+```
+
+`Bound c` says `liminf_{T → ∞} N₀ˢ(T) / N(T) ≥ c` in the ε-form of Anthropic's statements: for every
+`ε > 0`, `(c − ε) · N(T) ≤ N₀ˢ(T)` for all large `T`, where `N(T)` counts the nontrivial zeros of `ζ` with
+`0 < Im ρ ≤ T` with multiplicity and `N₀ˢ(T)` counts those that are simple and on the critical line. The
+definitions are the definition layer of Anthropic's `zeta23/Challenge.lean` at `16a5ce41`, byte for byte;
+only the constant is a parameter, in the position of their `2 - 1 / cMT` in
+`montgomery_taylor_simple_on_critical_line_mult_cumulative`. Their seventeen theorems are not copied: their
+proofs there are `sorry`. A larger `c` is better; the form takes an exact reduced fraction with at most 40
+digits in each integer, `c > H` (the bound of Anthropic's Lean Verified row), checked as
+`c ≥ 0.672500703679412`, and `c ≤ 1` (`c > 1` is false because
+`N₀ˢ(T) ≤ N(T)` and `N(T)` grows). Put every other source your proof imports under `Submission/`, with
+imports renamed to `Submission.*`; the `Submission` root builds with `autoImplicit = true` (Lean's default,
+as Anthropic's lakefile) and `maxSynthPendingDepth = 3`. Set any other option, such as `maxHeartbeats`,
+in the file that needs it. See
+[the statement README](../challenges/other-critical-line-zeros/README.md).
+
+A maintainer can also rerun Anthropic's own proof of `κ* ≥ 3/2 − cot(1/√2)/√2` (their theorem
+`montgomery_taylor_simple_on_critical_line_mult_cumulative`, from anthropics/formal-math `zeta23`)
+against their unchanged statement in `challenges/critical-line-zeros/Challenge.lean`, with the same Lean
+version. That profile (`profiles/critical-line-zeros.json`) stays closed to issues and PRs. See
+[its statement README](../challenges/critical-line-zeros/README.md).
 
 ## Van der Waerden numbers
 
