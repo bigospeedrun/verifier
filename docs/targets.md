@@ -345,9 +345,9 @@ There is no `Race.bound` target for other scores yet.
 
 ## Zeta zeros on the critical line
 
-NOT OPEN YET (verifier #264): the statement, the profile, the target and the form option exist, and the
-maintainer smoke and mutation runs come first (`submissions.CLOSED`). A submission issue is answered and
-starts no run until this section says open.
+Open since 2026-12-10 (verifier #264), after the maintainer smoke and the two statement mutations ran on a
+Submission-layout fixture of Max Petersen's package (see [the runs](execution.md#zeta-zeros-on-the-critical-line-runs-maintainers-only)).
+A run is split (a build job, then the check job) and takes about 5 to 6.5 hours; it holds the verifier queue for that time.
 
 Issue route only. Use Lean `leanprover/lean4:v4.33.0-rc2` and the Mathlib pin in
 `profiles/zeta23-lake-manifest.json` (the pins of Anthropic's zeta23 package). The trusted statement is

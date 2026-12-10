@@ -407,10 +407,10 @@ The mutation (issue #251, run 47442513581, 16 min 5 s) ended `not_verified` with
 
 They post nothing. Read the receipts.
 
-### Zeta zeros on the critical line runs (maintainers only): smoke v1 failed (memory), runs split since
+### Zeta zeros on the critical line runs (maintainers only)
 
-The critical-line-zeros route (verifier #264) has its statement, profile, target and form option, and stays in
-`submissions.CLOSED` until these runs pass (Lead, 2026-12-09). The author's package is in the `Submission/` layout
+The critical-line-zeros route (verifier #264) opened on 2026-12-10 after these runs passed (Lead, 2026-12-09:
+it stayed in `submissions.CLOSED` until then). The author's package is in the `Submission/` layout
 with a `NOTICE` since Max Petersen's `mvp593/math@4983217` (issue #264, 2026-12-09). The runs use our own repository
 `https://github.com/bigospeedrun/verifier-smoke-critical-line-zeros`: branch `main` at `99c7ec6` is that commit unchanged
 (Apache-2.0, his LICENSE and NOTICE) plus `FIXTURE.md`; branch `m2-statement` at `e7f6e80` changes the `Bound`
@@ -461,9 +461,28 @@ job's `lean` and `nanoda` units get a chain unit's swap file, sized from the fre
 one-job run of the profile keeps the old rule. `prepare` refuses the key off a `github-split` profile, and any
 value but `true`. The receipt records the size (`swap_limit_bytes`); a disk with too little room gives the 16 GiB
 file again. The risk is time: a unit that works in swap runs slower, against the same 335-minute deadline (the
-OOM-kills of smoke v2 came after about 10 minutes). Smoke v3 dispatches the same test issues (#271, #272, #273).
-If it fails on memory or time, the next step is a larger runner for the check job (a question for Nil). The
-chain route (segmented replay) would also fit, but `prepare` accepts it only on Lean v4.34.1.
+OOM-kills of smoke v2 came after about 10 minutes). The chain route (segmented replay) would also fit, but
+`prepare` accepts it only on Lean v4.34.1.
+
+Smoke v3 (issue #271, run 48437075506, verifier `f8820f1`, split, `large_check_swap`): passed, with only
+`propext`, `Classical.choice` and `Quot.sound` on `Race.bound`. The check job's swap file was 64 GiB (`/mnt` had
+room after the pack). Lean: `comparator_acceptance` in 3,111 s (52 min), sampled peak 15.0 GB RAM and 17.2 GiB
+swap. nanoda: `comparator_acceptance` at 4 threads in 4,830 s (80 min), 14.9 GB RAM and 25.2 GiB swap. The build
+job took 3 h 55 min (one attempt at 4 Lake workers, 13,739 s, peak 12.5 GB, no OOM-kill: a slower runner than in
+v2, where the same build took 2 h 12 min). The check job took 2 h 19 min (setup and pack download about 13 min,
+then Lean and nanoda). The whole run took 6 h 16 min. So a submission run takes about 5 to 6.5 hours, and it holds
+the verifier queue for that time. nanoda passes, so the profile needs no nanoda time cap.
+
+M1 (issue #272, run 48487267252) ended `not_verified` (`lean_not_passed`), as designed: the fixture proves 19/27
+while its `Race.bound` states 20/27, so the compare marked `Race.bound` `pending_review` with `statement_mismatch`.
+Lean ran 931 s and nanoda 868 s, both at the 15.03 GB cap with about 16.8 GiB swap; nanoda reported
+`ambiguous_failure`. The whole run took 3 h 11 min (06:25 to 09:36 UTC).
+
+M2 (issue #273, run 48525775703) ended `not_verified` (`lean_not_passed`), as designed: the fixture changes the
+`BigOSpeedrun.CriticalLineZeros.Bound` definition, so the compare marked that theorem `pending_review` with
+`statement_mismatch` and `mismatch: definition`. Lean ran 906 s at 4 Lake workers (peak 15.03 GB and 16.7 GiB swap)
+and nanoda stayed `pending` (`advisory_queued`), so a changed definition costs one kernel run, not two. The build
+job took 3 h 57 min and the whole run 4 h 21 min (10:30 to 14:52 UTC).
 
 The textual check that our statement still carries Anthropic's definition layer, and that the control still states
 their published theorem, is in `tests/test_critical_line_zeros.py` (`DirectRouteTests`) and runs in every job,

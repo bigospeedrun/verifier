@@ -591,7 +591,7 @@ class CriticalLineZerosSmokeTests(SubsetSumSmokeTests):
         for bound in (smoke.CLZ_BOUND,smoke.CLZ_BOUND_UP):
             self.assertGreaterEqual(Fraction(bound),s.FLOOR['critical-line-zeros'])
         self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
-        self.assertIn('critical-line-zeros',s.CLOSED)
+        self.assertNotIn('critical-line-zeros',s.CLOSED)
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         for tag,pinned in self.TAGS.items():

@@ -337,9 +337,10 @@ class DirectRouteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r'must be at least .*checked as at least 0\.672500703679412\)$'):
             s.parse_body(body('2/3'), smoke=True)
 
-    def test_the_route_is_not_open_yet(self):
-        # The form has the option and the profile exists, but no submission runs before the maintainer smoke.
-        self.assertIn('critical-line-zeros', s.CLOSED)
+    def test_the_route_is_open_after_its_smoke_passed(self):
+        # Smoke v3 #271 (run 48437075506) passed; M1 #272 (run 48487267252) and M2 #273 (run 48525775703) were refused with
+        # statement_mismatch.
+        self.assertNotIn('critical-line-zeros', s.CLOSED)
         options = (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text().split('options: [')[1].split(']')[0]
         self.assertIn('critical-line-zeros', [name.strip() for name in options.split(',')])
 

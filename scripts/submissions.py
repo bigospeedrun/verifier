@@ -292,10 +292,12 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # 48172588917), M1 (3/25 against the proof of 47/400) was refused at the compare with statement_mismatch on Race.bound
 # (issue #267, run 48177087186), and M2 (a changed Bound definition, 27fec59) was refused with statement_mismatch on
 # BigOSpeedrun.VanDerWaerden.Bound (issue #268, run 48181455306).
-# Zeta zeros on the critical line (verifier #264) has its reviewed statement, profile, target and form option, and stays
-# CLOSED until its maintainer smoke and mutation runs pass (Lead, 2026-12-09). Opening is a reviewed change that removes it
-# here.
-CLOSED = {'critical-line-zeros'}
+# Zeta zeros on the critical line (verifier #264) opened on 2026-12-10 after its maintainer runs on the Submission-layout
+# fixture (smoke.CLZ_FIXTURE, commit 99c7ec6: Max Petersen's mvp593/math@4983217 unchanged): smoke v3 passed (issue #271,
+# run 48437075506, split, with the large check swap), M1 (20/27 against the proof of 19/27) was refused at the compare with
+# statement_mismatch on Race.bound (issue #272, run 48487267252), and M2 (a changed Bound definition, e7f6e80) was refused with
+# statement_mismatch on BigOSpeedrun.CriticalLineZeros.Bound (issue #273, run 48525775703).
+CLOSED = set()
 
 
 def form_error(body):
