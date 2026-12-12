@@ -1,713 +1,1834 @@
-module
+import Submission.M31
+import Submission.M32
+import Submission.M37
+import Submission.M4
+import Submission.M40
+import Submission.M8
 
-public import Submission.M33
-public import Submission.M42
-public import Submission.M46
-public import Submission.M55
-public import Submission.M57
-public import Submission.M60
-public import Submission.M7
+set_option autoImplicit true
+set_option maxHeartbeats 800000
 
-/-
-Copyright (c) 2026 Anthropic, PBC. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
-SPDX-License-Identifier: Apache-2.0
--/
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Bits` -/
+/-! ### merged from `SelectorLowConcreteOperandFrame` -/
 
 section
 
-/-!
-# 3SUM from Convolution-3SUM: binary digits of the labels, and selection by digits
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
 
-Theorem 21(a), after [CH20, Theorem 5.1].  The reduction for n numbers
-splits the set of the values by one or two binary digits of the labels x + V (`ChanHe.splitA`,
-`ChanHe.splitB`).  Two routines do this.
+namespace APSPResearch
 
-* pick copies the elements whose digits at one or two given positions have given values
-  (`pick_spec`, with `pickRound_runs` for one round).  What it has written after the first i
-  elements is `pickPart`, and `Pick.Ctx.step` says how one more element changes it, in terms of the
-  cells that the program reads.
-* bits writes the table of the binary digits of the labels, Λ cells for each element (`bits_spec`,
-  with `bitsElem_ends` for one element).  It first computes 2^Λ by doubling (`bitsPow_ends`).  The
-  digits of one label are found from the top down: the rest of the label is doubled, and the digit
-  is 1 if the result reaches 2^Λ (`bitsRow_ends`).
+open Light ThreeSumApsp APSP.PriceCertificate
 
-Where the body of a loop is a block, the goal of a round is `s.Runs lim σ R`.  This is a pair, which
-says that the block s, started in σ, stays within the limits, and that R holds of the state after
-it.  A procedure returns what its local 0 holds at the end.
--/
+/-- The fixed physical reader code shared by the weighted low operand jobs. -/
+structure SelectorLowConcreteOperandCode (P : Program) (entry : ℕ) (sourceGates : Bool := false) where
+  pCount : ℕ
+  pGood : ℕ
+  pContextRead : ℕ
+  pOperandLookup : ℕ
+  pPack : ℕ
+  pRead : ℕ
+  pMask : ℕ
+  pNormal : ℕ
+  pFrequency : ℕ
+  pFreqRow : ℕ
+  pMaskKey : ℕ
+  pMaskFind : ℕ
+  pMaskSearch : ℕ
+  pMaskStep : ℕ
+  pRelay : ℕ
+  pDecode : ℕ
+  pDivmod : ℕ
+  pMod : ℕ
+  pQuot : ℕ
+  pDescriptor : ℕ
+  pWrite : ℕ
+  pPrepared : ℕ
+  pPrepare : ℕ
+  pLookup : ℕ
+  pRank : ℕ
+  pRow : ℕ
+  pContext : ℕ
+  pRoute : ℕ
+  pXor : ℕ
+  pGate : ℕ
+  pSink : ℕ
+  he : P[entry]? = some (walshGlobalOperandBody pCount pGood pContextRead)
+  hCount : P[pCount]? = some walshRawCountBody
+  hGuard : P[pGood]? = some (walshLocatorGoodGuardBody pMask)
+  hContextRead : P[pContextRead]? = some (walshLocatorPhysicalContextBody pOperandLookup)
+  hLookupEntry : P[pOperandLookup]? = some (walshLocatorPhysicalLookupBody pPack pRead)
+  hPack : P[pPack]? = some (walshAcceptedPackedRankBody pMask pNormal pFrequency)
+  pSource : ℕ := pRelay
+  hRead : if sourceGates then
+    P[pRead]? = some (walshRankedPhysicalLookupBody pDecode pSource) ∧
+      P[pSource]? = some (walshSourceRouteRelayBody pRelay)
+    else P[pRead]? = some (walshRankedPhysicalLookupBody pDecode pRelay)
+  hMaskCode : P[pMask]? = some (walshGlobalGoodCatalogBody pMaskKey pMaskFind)
+  hMaskKey : P[pMaskKey]? = some walshPrivateMaskKeyBody
+  hMaskFind : P[pMaskFind]? = some (selectorMaskCatalogFindBody pMaskSearch)
+  hMaskSearch : P[pMaskSearch]? = some (selectorMaskLookupBody pMaskStep)
+  hMaskStep : P[pMaskStep]? = some selectorMaskLookupStepBody
+  hNormalCode : P[pNormal]? = some walshCompactNormalRankBody
+  hFrequencyCode : P[pFrequency]? = some (walshLocatorRankBody pFreqRow)
+  hFrequencyRow : P[pFreqRow]? = some walshLocatorParityRowBody
+  hRelay : P[pRelay]? = some (walshPhysicalLookupRelayBody pDescriptor pPrepared)
+  hDecode : P[pDecode]? = some (selectorBandRouteBody pDivmod)
+  hDiv : P[pDivmod]? = some (selectorNatDivmodBody pMod pQuot)
+  hMod : P[pMod]? = some emodBody
+  hQuot : P[pQuot]? = some exactQuotientBody
+  hDescriptor : P[pDescriptor]? = some (walshPhysicalRouteDescriptorFromShiftsBody pWrite)
+  hWrite : P[pWrite]? = some walshPhysicalRouteDescriptorBody
+  hPrepared : P[pPrepared]? = some (walshPreparedPhysicalLookupBody pPrepare pLookup)
+  hPrepare : P[pPrepare]? = some walshPhysicalLookupPrepareBody
+  hLookupCode : P[pLookup]? = some (walshBandLocatorPairRanksBody pRank pContext)
+  hRank : P[pRank]? = some (walshLocatorRankBody pRow)
+  hRow : P[pRow]? = some walshLocatorParityRowBody
+  hContext : P[pContext]? = some (walshPhysicalRouteContextBody pRoute)
+  hRouteCode : P[pRoute]? = some (walshRoutedShiftedLookupBody pXor pGate)
+  hx : P[pXor]? = some walshMiddleXorBody
+  hg : P[pGate]? = some (walshTranslationPairGateBody pSink)
+  hSink : P[pSink]? = some walshPhysicalBandLookupBody
 
-@[expose] public section
+/-- Read-only regions needed by the physical operand reader. Fresh route
+and lookup descriptors are excluded because the reader writes them. -/
+def selectorLowConcreteOperandReadRegions
+    (gamma xi powers left right base width shiftL shiftR lenL lenR
+      decode bits maskCtx keys payload count maskPowers levels ctx weightPowers M k : ℕ) :
+    List (ℕ × ℕ) :=
+  [(gamma,M*(M+k)),(xi,k*(M+k)),(powers,M),
+    (left,2^M),(right,2^M),(base,(2^M*2^M)*width),(shiftL,lenL),(shiftR,lenR),
+    (decode,bits),(maskCtx,5),(keys,count),(payload,count),(maskPowers,levels),
+    (ctx,43),(weightPowers,M+k+1)]
 
-open ThreeSumApsp
 
-namespace Light.Sec3.ChanHe
 
-open ThreeSumApsp.Spec ThreeSumApsp.ChanHe
 
-variable {lim : Limits} {P : Program} {d : ℕ}
 
-/-! ## pick -/
+structure SelectorLowNativeOperandCode (P : Program) (entry : ℕ) where
+  pCount : ℕ
+  pGood : ℕ
+  pContextRead : ℕ
+  pOperandLookup : ℕ
+  pPack : ℕ
+  pRead : ℕ
+  pMask : ℕ
+  pNormal : ℕ
+  pFrequency : ℕ
+  pFreqRow : ℕ
+  pMaskKey : ℕ
+  pRelay : ℕ
+  pDecode : ℕ
+  pDivmod : ℕ
+  pMod : ℕ
+  pQuot : ℕ
+  pDescriptor : ℕ
+  pWrite : ℕ
+  pPrepared : ℕ
+  pPrepare : ℕ
+  pLookup : ℕ
+  pRank : ℕ
+  pRow : ℕ
+  pContext : ℕ
+  pRoute : ℕ
+  pXor : ℕ
+  pGate : ℕ
+  pSink : ℕ
+  he : P[entry]? = some (walshGlobalOperandBody pCount pGood pContextRead)
+  hCount : P[pCount]? = some walshRawCountBody
+  hGuard : P[pGood]? = some (walshLocatorGoodGuardBody pMask)
+  hContextRead : P[pContextRead]? = some (walshLocatorPhysicalContextBody pOperandLookup)
+  hLookupEntry : P[pOperandLookup]? = some (walshLocatorPhysicalLookupBody pPack pRead)
+  hPack : P[pPack]? = some (walshAcceptedPackedRankBody pMask pNormal pFrequency)
+  hRead : P[pRead]? = some (walshRankedPhysicalLookupBody pDecode pRelay)
+  hMaskCode : P[pMask]? = some (walshFixedPhaseMaskRankBody pMaskKey)
+  hMaskKey : P[pMaskKey]? = some walshPrivateMaskKeyBody
+  hNormalCode : P[pNormal]? = some walshCompactNormalRankBody
+  hFrequencyCode : P[pFrequency]? = some (walshLocatorRankBody pFreqRow)
+  hFrequencyRow : P[pFreqRow]? = some walshLocatorParityRowBody
+  hRelay : P[pRelay]? = some (walshPhysicalLookupRelayBody pDescriptor pPrepared)
+  hDecode : P[pDecode]? = some (selectorBandRouteBody pDivmod)
+  hDiv : P[pDivmod]? = some (selectorNatDivmodBody pMod pQuot)
+  hMod : P[pMod]? = some emodBody
+  hQuot : P[pQuot]? = some exactQuotientBody
+  hDescriptor : P[pDescriptor]? = some (walshPhysicalRouteDescriptorFromShiftsBody pWrite)
+  hWrite : P[pWrite]? = some walshPhysicalRouteDescriptorBody
+  hPrepared : P[pPrepared]? = some (walshPreparedPhysicalLookupBody pPrepare pLookup)
+  hPrepare : P[pPrepare]? = some walshPhysicalLookupPrepareBody
+  hLookupCode : P[pLookup]? = some (walshBandLocatorPairRanksBody pRank pContext)
+  hRank : P[pRank]? = some (walshLocatorRankBody pRow)
+  hRow : P[pRow]? = some walshLocatorParityRowBody
+  hContext : P[pContext]? = some (walshPhysicalRouteContextBody pRoute)
+  hRouteCode : P[pRoute]? = some (walshRoutedShiftedLookupBody pXor pGate)
+  hx : P[pXor]? = some walshMiddleXorBody
+  hg : P[pGate]? = some (walshTranslationPairGateBody pSink)
+  hSink : P[pSink]? = some walshPhysicalBandLookupBody
 
-/-- What pick has written after it has seen the first i elements. -/
-def pickPart (Λ β β' : ℕ) (x x' two : ℤ) (L BT : List ℤ) (i : ℕ) : List ℤ :=
-  passList
-    (fun i => decide (BT.getD (i * Λ + β) 0 = x ∧ (two = 0 ∨ BT.getD (i * Λ + β') 0 = x')))
-    (fun i => L.getD i 0) (List.range L.length) i
 
-/-- One more element: it is written if its digit β is x and, in case two is not 0, its digit β' is
-x'. -/
-theorem pickPart_succ (Λ β β' : ℕ) (x x' two : ℤ) {L : List ℤ} (BT : List ℤ) {i : ℕ}
-    (hi : i < L.length) :
-    pickPart Λ β β' x x' two L BT (i + 1) =
-      if BT.getD (i * Λ + β) 0 = x ∧ (two = 0 ∨ BT.getD (i * Λ + β') 0 = x') then
-        pickPart Λ β β' x x' two L BT i ++ [L.getD i 0]
-      else pickPart Λ β β' x x' two L BT i := by
-  have hi' : i < (List.range L.length).length := by simpa using hi
-  split_ifs with h
-  · exact (passList_succ_of _ hi' (by simpa using h)).trans (by simp [pickPart])
-  · exact passList_succ_of_not _ hi' (by simpa using h)
+/-- Static memory used by the phase-local weighted reader. -/
+def selectorLowNativeOperandReadRegions
+    (gamma xi powers left right base width shiftL shiftR lenL lenR
+      decode bits maskCtx ctx weightPowers M k : ℕ) : List (ℕ × ℕ) :=
+  [(gamma,M*(M+k)),(xi,k*(M+k)),(powers,M),
+    (left,2^M),(right,2^M),(base,(2^M*2^M)*width),(shiftL,lenL),(shiftR,lenR),
+    (decode,bits),(maskCtx,2),(ctx,43),(weightPowers,M+k+1)]
 
-/-- At the end all the selected elements are written. -/
-theorem pickPart_length (Λ β β' : ℕ) (x x' two : ℤ) (L BT : List ℤ) :
-    pickPart Λ β β' x x' two L BT L.length = pickList Λ β β' x x' two L BT := by
-  have h := passList_length
-    (fun i => decide (BT.getD (i * Λ + β) 0 = x ∧ (two = 0 ∨ BT.getD (i * Λ + β') 0 = x')))
-    (fun i => L.getD i 0) (List.range L.length)
-  rwa [List.length_range] at h
 
-namespace Pick
 
-/-- The locals of pick.  The arguments: len, s, bt, Λ, the first position β and digit x, the second
-position β' and digit x', the number two, which is 0 if only the first digit counts, and out.  Then
-the counter, the number of cells written, and the address of the digits of the current element. -/
-abbrev Len : ℕ := 0
-@[inherit_doc Len] abbrev Src : ℕ := 1
-@[inherit_doc Len] abbrev Table : ℕ := 2
-@[inherit_doc Len] abbrev Width : ℕ := 3
-@[inherit_doc Len] abbrev PosA : ℕ := 4
-@[inherit_doc Len] abbrev DigitA : ℕ := 5
-@[inherit_doc Len] abbrev PosB : ℕ := 6
-@[inherit_doc Len] abbrev DigitB : ℕ := 7
-@[inherit_doc Len] abbrev Two : ℕ := 8
-@[inherit_doc Len] abbrev Out : ℕ := 9
-@[inherit_doc Len] abbrev Idx : ℕ := 10
-@[inherit_doc Len] abbrev Written : ℕ := 11
-@[inherit_doc Len] abbrev Row : ℕ := 12
-
-end Pick
-
-open Pick in
-/-- The current element is selected. -/
-def pickTake : Stmt :=
-  .store (v Out +' v Written) (M (v Src +' v Idx)) ;;
-  .set Written (v Written +' k 1)
-
-open Pick in
-/-- The end of a round of pick. -/
-def pickNext : Stmt :=
-  .set Row (v Row +' v Width) ;;
-  .set Idx (v Idx +' k 1)
-
-open Pick in
-/-- One round of pick. -/
-def pickRound : Stmt :=
-  .ite (M (v Row +' v PosA) =' v DigitA)
-    (.ite (v Two =' k 0) pickTake (.ite (M (v Row +' v PosB) =' v DigitB) pickTake .skip))
-    .skip ;;
-  pickNext
-
-open Pick in
-/-- pick(len, s, bt, Λ, β, x, β', x', two, out): len numbers stand at s, and the table of their
-digits at bt.  Copies to out the numbers whose digit β is x and, unless two is 0, whose digit β' is
-x', and returns how many there are. -/
-def pickBody : Stmt :=
-  .set Idx (k 0) ;;
-  .set Written (k 0) ;;
-  .set Row (v Table) ;;
-  .while (v Idx <' v Len) pickRound ;;
-  .set Len (v Written)
-
-/-- One more element, in terms of the cells that the program reads. -/
-theorem Pick.Ctx.step {μ μ' : ℕ → ℤ} {s bt out Λ β β' i : ℕ} {L BT : List ℤ}
-    (C : Pick.Ctx lim μ s bt out Λ β β' L BT) (hsame : SameOutside μ μ' out L.length)
-    (hi : i < L.length) (x x' two : ℤ) :
-    pickPart Λ β β' x x' two L BT (i + 1) =
-      if μ' (bt + i * Λ + β) = x ∧ (two = 0 ∨ μ' (bt + i * Λ + β') = x') then
-        pickPart Λ β β' x x' two L BT i ++ [μ' (s + i)]
-      else pickPart Λ β β' x x' two L BT i := by
-  light_facts C
-  have hrows : i * Λ + Λ ≤ L.length * Λ := Nat.mul_add_le_mul hi le_rfl
-  have hread : ∀ γ < Λ, μ' (bt + i * Λ + γ) = BT.getD (i * Λ + γ) 0 := fun γ hγ => by
-    rw [hsame _ (by omega), Nat.add_assoc]
-    exact C.segTable.getD (by have := C.lenTable; omega) 0
-  rw [hread β C.posA, hread β' C.posB, hsame (s + i) (by omega), C.segSrc.getD hi 0]
-  exact pickPart_succ Λ β β' x x' two BT hi
-
-/-- The invariant of the loop of pick before round number i: the elements selected among the first i
-stand at out, no cell outside the output has changed, and Row holds the address bt + iΛ of the
-digits of element i, which is called row. -/
-def PickInv (μ : ℕ → ℤ) (s bt out Λ β β' : ℕ) (x x' two : ℤ) (L BT : List ℤ) (i : ℕ)
-    (σ : State) : Prop :=
-  ∃ (μ' : ℕ → ℤ) (row : ℕ), row = bt + i * Λ ∧
-    σ = ⟨frame [L.length, s, bt, Λ, β, x, β', x', two, out, i,
-      (pickPart Λ β β' x x' two L BT i).length, row], μ'⟩ ∧
-    Seg μ' out (pickPart Λ β β' x x' two L BT i) ∧ SameOutside μ μ' out L.length
-
-/-- One round of pick keeps the invariant. -/
-theorem pickRound_runs {μ : ℕ → ℤ} {s bt out Λ β β' i : ℕ} {x x' two : ℤ} {L BT : List ℤ}
-    (C : Pick.Ctx lim μ s bt out Λ β β' L BT) (hi : i < L.length) {σ : State}
-    (hI : PickInv μ s bt out Λ β β' x x' two L BT i σ) :
-    pickRound.Runs lim σ (PickInv μ s bt out Λ β β' x x' two L BT (i + 1)) := by
-  obtain ⟨μ', row, hrow, rfl, hseg, hsame⟩ := hI
-  have hstep := C.step hsame hi x x' two
-  rw [← hrow] at hstep
-  have hnext : row + Λ = bt + (i + 1) * Λ := by rw [hrow, Nat.add_mul, Nat.one_mul, Nat.add_assoc]
-  -- what the addresses are compared with
-  light_facts C
-  have hle : (pickPart Λ β β' x x' two L BT i).length ≤ i := length_passList_le _ _ _ _
-  have hrows : i * Λ + Λ ≤ L.length * Λ := Nat.mul_add_le_mul hi le_rfl
-  by_cases hA : μ' (row + β) ≠ x
-  · -- the first digit differs: pickNext
-    rw [if_neg (by simp [hA])] at hstep
-    exact ⟨by light_side [pickRound, pickNext, hA], μ', row + Λ, hnext,
-      by simp [pickRound, pickNext, update_frame_setLocal, hA, hstep], hstep ▸ hseg, hsame⟩
-  rw [not_not] at hA
-  by_cases hsel : two = 0 ∨ μ' (row + β') = x'
-  · -- selected, by the test of Two or by the second digit: pickTake ; pickNext
-    rw [if_pos ⟨hA, hsel⟩] at hstep
-    refine ⟨?safe, Function.update μ' (out + (pickPart Λ β β' x x' two L BT i).length) (μ' (s + i)),
-      row + Λ, hnext, ?state, hstep ▸ hseg.snoc _, hsame.write (by omega) _⟩
-    -- the two cases of the test `two = 0`
-    case safe =>
-      by_cases h2 : two = 0
-      · simp [pickRound, pickTake, pickNext, hA, eq_true h2, Limits.Addr, abs_le]; omega
-      · simp [pickRound, pickTake, pickNext, hA, h2, hsel.resolve_left h2, Limits.Addr, abs_le]
-        omega
-    case state =>
-      by_cases h2 : two = 0
-      · simp [pickRound, pickTake, pickNext, update_frame_setLocal, hA, eq_true h2, hstep]
-      · simp [pickRound, pickTake, pickNext, update_frame_setLocal, hA, h2,
-          hsel.resolve_left h2, hstep]
-  · -- the second digit differs: pickNext
-    rw [if_neg (by simp [hsel])] at hstep
-    rw [not_or] at hsel
-    exact ⟨by light_side [pickRound, pickNext, hA, hsel.1, hsel.2], μ',
-      row + Λ, hnext,
-      by simp [pickRound, pickNext, update_frame_setLocal, hA, hsel.1, hsel.2, hstep],
-      hstep ▸ hseg, hsame⟩
-
-/-- **pick** meets its specification. -/
-theorem pick_spec {p : ℕ} (hP : P[p]? = some pickBody) : PickSpec lim P p := by
-  intro d s bt out Λ β β' x x' two L BT μ C
-  light_facts C
-  refine Meets.of_body hP ?_
-  unfold tPick pickBody
-  -- Idx := 0 ; Written := 0 ; Row := Table
-  light_set (0 : ℕ)
-  light_set (0 : ℕ)
-  light_set bt
-  -- while Idx < Len
-  refine Ends.next _ (Ends.whileBlock (PickInv μ s bt out Λ β β' x x' two L BT) L.length
-    ?start ?round ?done (hT := le_rfl)) (by simp [pickRound, pickTake, pickNext]; omega)
-  case start => exact ⟨μ, bt, by simp, by simp [pickPart], by simp [pickPart], .refl⟩
-  case round =>
-    intro i σ hi hI
-    obtain ⟨μ', row, -, rfl, -⟩ := id hI
-    exact ⟨by light_side, by light_side, pickRound_runs C hi hI⟩
-  case done =>
-    -- Len := Written
-    rintro _ ⟨μ', row, -, rfl, hseg, hsame⟩
-    rw [pickPart_length] at hseg
-    exact ⟨by light_side, by light_side, Ends.setTo ((pickList Λ β β' x x' two L BT).length : ℕ)
-      ⟨rfl, hseg, hsame⟩ (by simp [pickPart_length])
-      (by simp [pickRound, pickTake, pickNext]; omega)⟩
-
-/-! ## bits -/
-
-/-- The digits of z from position ℓ on stand in their cells of the row of Λ cells from row, and no
-cell outside the row has changed. -/
-structure DigitsFrom (μ μ' : ℕ → ℤ) (row Λ z ℓ : ℕ) : Prop where
-  /-- The digits from position ℓ on are written. -/
-  digits : ∀ β, ℓ ≤ β → β < Λ → μ' (row + β) = if z.testBit β then 1 else 0
-  /-- No cell outside the row has changed. -/
-  same : SameOutside μ μ' row Λ
-
-/-- One more digit is written. -/
-theorem DigitsFrom.write {μ μ' : ℕ → ℤ} {row Λ z ℓ : ℕ} (h : DigitsFrom μ μ' row Λ z (ℓ + 1))
-    (hℓ : ℓ < Λ) {b : ℤ} (hb : b = if z.testBit ℓ then 1 else 0) :
-    DigitsFrom μ (Function.update μ' (row + ℓ) b) row Λ z ℓ := by
-  refine ⟨fun β h₁ h₂ => ?_, h.same.write (by omega) _⟩
-  by_cases hβ : β = ℓ
-  · rw [hβ, Function.update_self, hb]
-  · rw [Function.update_of_ne (by omega)]
-    exact h.digits β (by omega) h₂
-
-/-- When all digits are written, the row holds them. -/
-theorem DigitsFrom.seg {μ μ' : ℕ → ℤ} {row Λ z : ℕ} (h : DigitsFrom μ μ' row Λ z 0) :
-    Seg μ' row (bitRow Λ z) := fun β hβ => by
-  simp only [bitRow, List.getElem_map, List.getElem_range]
-  exact h.digits β (Nat.zero_le β) (by simpa [bitRow] using hβ)
-
-namespace Bits
-
-/-- The locals of bits.  The arguments: len, s, V, Λ, bt and the free pointer, which is not used.
-Then the counter, the power 2^Λ, the address of the digits of the current element, the address of
-the current digit, the rest of the label, and the counter of the loop that computes the power. -/
-abbrev Len : ℕ := 0
-@[inherit_doc Len] abbrev Src : ℕ := 1
-@[inherit_doc Len] abbrev Bound : ℕ := 2
-@[inherit_doc Len] abbrev Width : ℕ := 3
-@[inherit_doc Len] abbrev Table : ℕ := 4
-@[inherit_doc Len] abbrev Free : ℕ := 5
-@[inherit_doc Len] abbrev Idx : ℕ := 6
-@[inherit_doc Len] abbrev Pow : ℕ := 7
-@[inherit_doc Len] abbrev Row : ℕ := 8
-@[inherit_doc Len] abbrev Cur : ℕ := 9
-@[inherit_doc Len] abbrev Rest : ℕ := 10
-@[inherit_doc Len] abbrev Cnt : ℕ := 11
-
-end Bits
-
-open Bits in
-/-- The power 2^Λ, by doubling. -/
-def bitsPow : Stmt :=
-  .set Pow (k 1) ;;
-  .set Cnt (k 0) ;;
-  .while (v Cnt <' v Width) (
-    .set Pow (k 2 *' v Pow) ;;
-    .set Cnt (v Cnt +' k 1))
-
-open Bits in
-/-- The digits of one label, from the top down: the rest of the label is kept at the top of Λ bits;
-it is doubled, and the digit is 1 if the result reaches 2^Λ. -/
-def bitsRow : Stmt :=
-  .while (v Row <' v Cur) (
-    .set Cur (v Cur -' k 1) ;;
-    .set Rest (k 2 *' v Rest) ;;
-    .ite (v Rest <' v Pow) (.store (v Cur) (k 0))
-      (.store (v Cur) (k 1) ;; .set Rest (v Rest -' v Pow)))
-
-open Bits in
-/-- The digits of the label of the current element. -/
-def bitsElem : Stmt :=
-  .set Rest (M (v Src +' v Idx) +' v Bound) ;;
-  .set Cur (v Row +' v Width) ;;
-  bitsRow ;;
-  .set Row (v Row +' v Width)
-
-open Bits in
-/-- bits(len, s, V, Λ, bt, fr): len numbers of absolute value at most V stand at s.  Writes the Λ
-lowest binary digits of each label x + V to the table at bt. -/
-def bitsBody : Stmt :=
-  bitsPow ;;
-  .set Row (v Table) ;;
-  .for Idx (v Len) bitsElem
-
-/-- The invariant of the loop of bitsPow before round number j: Pow holds 2^j. -/
-def BitsPowInv (μ : ℕ → ℤ) (len s V bt fr : ℤ) (Λ j : ℕ) (σ : State) : Prop :=
-  σ = ⟨frame [len, s, V, Λ, bt, fr, 0, 2 ^ j, 0, 0, 0, j], μ⟩
-
-/-- bitsPow puts 2^Λ into Pow. -/
-theorem bitsPow_ends {μ : ℕ → ℤ} {len s V bt fr : ℤ} {Λ B : ℕ} (hB : 2 ^ Λ ≤ B)
-    (hword : (B : ℤ) ≤ lim.word) :
-    Ends lim P d bitsPow ⟨frame [len, s, V, Λ, bt, fr], μ⟩ (12 * Λ + 8)
-      (· = ⟨frame [len, s, V, Λ, bt, fr, 0, 2 ^ Λ, 0, 0, 0, Λ], μ⟩) := by
-  have hB1 : (1 : ℤ) ≤ B := by exact_mod_cast Nat.one_le_two_pow.trans hB
-  unfold bitsPow
-  -- Pow := 1 ; Cnt := 0
-  light_set 1
-  light_set (0 : ℕ)
-  -- while Cnt < Width
-  refine Ends.whileBlock (BitsPowInv μ len s V bt fr Λ) Λ ?start ?round ?done
-  case start => simp [BitsPowInv]
-  case round =>
-    -- Pow := 2 * Pow ; Cnt := Cnt + 1
-    rintro j _ hj rfl
-    have hpow : 2 ^ (j + 1) ≤ B := (Nat.pow_le_pow_right (by norm_num) hj).trans hB
-    have hpow' : (2 : ℤ) ^ j * 2 ≤ B := by exact_mod_cast hpow
-    have hj' : ((j + 1 : ℕ) : ℤ) ≤ B := by exact_mod_cast Nat.lt_two_pow_self.le.trans hpow
-    have : (0 : ℤ) < 2 ^ j := by positivity
-    push_cast at hj'
-    exact ⟨by light_side, by light_side, by light_side,
-      by simp [BitsPowInv, update_frame_setLocal, pow_succ, mul_comm]⟩
-  case done =>
-    rintro _ rfl
-    exact ⟨by light_side, by light_side, rfl⟩
-
-/-- The invariant of the loop of bitsRow before round number t: the digits from position ℓ = Λ - t
-on are written, Cur points to the cell of digit ℓ, and Rest holds the lower digits, moved up to the
-top of Λ bits: the number (z mod 2^ℓ) 2^(Λ - ℓ), which is `prefR Λ ℓ z`. -/
-def BitsRowInv (μ : ℕ → ℤ) (len s V bt fr idx : ℤ) (row Λ z : ℕ) (t : ℕ) (σ : State) : Prop :=
-  ∃ (μ' : ℕ → ℤ) (ℓ cur : ℕ), ℓ + t = Λ ∧ cur = row + ℓ ∧
-    σ = ⟨frame [len, s, V, Λ, bt, fr, idx, 2 ^ Λ, row, cur, prefR Λ ℓ z, Λ], μ'⟩ ∧
-    DigitsFrom μ μ' row Λ z ℓ
-
-/-- bitsRow writes the digits of z into the row. -/
-theorem bitsRow_ends {μ : ℕ → ℤ} {len s V bt fr idx : ℤ} {row Λ z B : ℕ} (hz : z < 2 ^ Λ)
-    (hB : 2 ^ Λ ≤ B) (hword : ((2 * B + 2 : ℕ) : ℤ) ≤ lim.word) (hw : (lim.space : ℤ) ≤ lim.word)
-    (hrow : row + Λ ≤ lim.space) :
-    Ends lim P d bitsRow
-      ⟨frame [len, s, V, Λ, bt, fr, idx, 2 ^ Λ, row, ((row + Λ : ℕ) : ℤ), z, Λ], μ⟩ (23 * Λ + 4)
-      fun σ' => ∃ μ',
-        σ' = ⟨frame [len, s, V, Λ, bt, fr, idx, 2 ^ Λ, row, row, prefR Λ 0 z, Λ], μ'⟩ ∧
-        Seg μ' row (bitRow Λ z) ∧ SameOutside μ μ' row Λ := by
-  have hB' : (2 : ℤ) ^ Λ ≤ B := by exact_mod_cast hB
-  push_cast at hword
-  unfold bitsRow
-  -- while Row < Cur
-  refine Ends.whileBlock (BitsRowInv μ len s V bt fr idx row Λ z) Λ ?start ?round ?done
-    (by simp; omega)
-  case start =>
-    exact ⟨μ, Λ, row + Λ, rfl, rfl, by rw [prefR_start (by positivity) (by exact_mod_cast hz)],
-      fun β h₁ h₂ => absurd h₂ (by omega), .refl⟩
-  case round =>
-    -- Cur := Cur - 1 ; Rest := 2 * Rest
-    rintro t _ ht ⟨μ', ℓ', cur, hℓ, hcur, rfl, hdig⟩
-    obtain ⟨ℓ, rfl⟩ : ∃ ℓ, ℓ' = ℓ + 1 := ⟨ℓ' - 1, by omega⟩
-    have hfits := prefR_nonneg Λ (ℓ + 1) (z : ℤ)
-    have hfits' := prefR_lt (show ℓ + 1 ≤ Λ by omega) (z : ℤ)
-    have hstep := (pref_step (show ℓ + 1 ≤ Λ by omega) (z : ℤ)).2
-    have hbit := testBit_iff_shift (show ℓ + 1 ≤ Λ by omega) z
-    generalize prefR Λ (ℓ + 1) (z : ℤ) = r at hfits hfits' hstep hbit
-    have hpred : ((cur - 1 : ℕ) : ℤ) = (cur : ℤ) - 1 := by omega
-    have haddr : ((cur : ℤ) - 1).toNat = row + ℓ := by omega
-    refine ⟨by light_side, by light_side, ?_⟩
-    by_cases hc : 2 * r < 2 ^ Λ
-    · -- the digit is 0: mem[Cur] := 0
-      exact ⟨by light_side [hc], _, ℓ, cur - 1, by omega, by omega,
-        by simp [update_frame_setLocal, hc, hpred, haddr, hstep, shiftR],
-        hdig.write (b := 0) (by omega) (by rw [if_neg fun h => hbit.1 h hc])⟩
-    · -- the digit is 1: mem[Cur] := 1 ; Rest := Rest - Pow
-      exact ⟨by light_side [hc], _, ℓ, cur - 1, by omega, by omega,
-        by simp [update_frame_setLocal, hc, hpred, haddr, hstep, shiftR],
-        hdig.write (b := 1) (by omega) (by rw [if_pos (hbit.2 hc)])⟩
-  case done =>
-    rintro _ ⟨μ', ℓ, cur, hℓ, hcur, rfl, hdig⟩
-    obtain rfl : ℓ = 0 := by omega
-    obtain rfl : cur = row := by omega
-    exact ⟨by light_side, by light_side, μ', rfl, hdig.seg, hdig.same⟩
-
-/-- The invariant of the main loop of bits before round number i: the digits of the first i labels
-stand at bt, no cell outside the table has changed, and Row holds the address bt + iΛ of the next
-row. -/
-def BitsInv (μ : ℕ → ℤ) (s V Λ bt fr : ℕ) (L : List ℤ) (i : ℕ) (σ : State) : Prop :=
-  ∃ (μ' : ℕ → ℤ) (row : ℕ) (cur rest : ℤ), row = bt + i * Λ ∧
-    σ = ⟨frame [L.length, s, V, Λ, bt, fr, i, 2 ^ Λ, row, cur, rest, Λ], μ'⟩ ∧
-    Seg μ' bt (bitTable V Λ (L.take i)) ∧ SameOutside μ μ' bt (L.length * Λ)
-
-/-- One round of the main loop of bits keeps the invariant. -/
-theorem bitsElem_ends {μ : ℕ → ℤ} {s V Λ bt fr i : ℕ} {L : List ℤ}
-    (C : Bits.Ctx lim μ s V Λ bt L) (hi : i < L.length) {σ : State}
-    (hI : BitsInv μ s V Λ bt fr L i σ) :
-    Ends lim P d bitsElem σ (23 * Λ + 19) fun σ' => σ'.loc Bits.Idx = i ∧
-      BitsInv μ s V Λ bt fr L (i + 1)
-        { σ' with loc := Function.update σ'.loc Bits.Idx ((i : ℤ) + 1) } := by
-  obtain ⟨μ', row, cur, rest, hrow, rfl, hseg, hsame⟩ := hI
-  -- where the regions lie
-  have hw := C.space_le
-  light_facts C
-  have hrows : i * Λ + Λ ≤ L.length * Λ := Nat.mul_add_le_mul hi le_rfl
-  have hnext : row + Λ = bt + (i + 1) * Λ := by rw [hrow, Nat.add_mul, Nat.one_mul, Nat.add_assoc]
-  have hread : μ' (s + i) = L.getD i 0 := (hsame _ (by omega)).trans (C.seg.getD hi 0)
-  have hfits := abs_le.1 (C.bounded.getElem hi)
-  rw [← List.getD_eq_getElem _ 0 hi, ← hread] at hfits
-  obtain ⟨z, hz⟩ : ∃ z, z = lab V (L.getD i 0) := ⟨_, rfl⟩
-  have hlab : (z : ℤ) = μ' (s + i) + V := by
-    rw [hz, ← hread]
-    exact Int.toNat_of_nonneg (by omega)
-  unfold bitsElem
-  -- Rest := mem[Src + Idx] + Bound
-  light_set z
-  -- Cur := Row + Width
-  light_set (row + Λ : ℕ)
-  -- the digits of the label
-  light_piece (bitsRow_ends (lim := lim) (z := z) (B := 4 * V + 4) (by omega) C.pow_le
-    (by push_cast; omega) hw (by omega)) with _ ⟨μ'', rfl, hrowSeg, hrowSame⟩
-  -- Row := Row + Width
-  light_set (row + Λ : ℕ)
-  refine ⟨by simp, μ'', row + Λ, row, prefR Λ 0 z, hnext,
-    by simp [update_frame_setLocal], ?_, hsame.trans (hrowSame.mono (by omega) (by omega))⟩
-  have hlen : (bitTable V Λ (L.take i)).length = i * Λ := by
-    rw [length_bitTable, List.length_take, min_eq_left hi.le]
-  rw [List.take_succ_getD L hi 0, bitTable_append, seg_append, hlen, ← hrow, ← hz]
-  exact ⟨hseg.keep, hrowSeg⟩
-
-/-- **bits** meets its specification. -/
-theorem bits_spec {p : ℕ} (hP : P[p]? = some bitsBody) : BitsSpec lim P p := by
-  intro d fr s bt V Λ L μ C
-  light_facts C
-  refine Meets.of_body hP ?_
-  unfold tBits bitsBody
-  -- Pow := 2 ^ Width
-  light_piece (bitsPow_ends (lim := lim) (B := 4 * V + 4) C.pow_le
-    (by push_cast; omega)) with _ rfl
-  -- Row := Table
-  light_set bt
-  -- for Idx < Len
-  have htime := Nat.mul_le_mul_left L.length (show 1 + (23 * Λ + 19) + 7 ≤ 60 * Λ + 40 by omega)
-  refine Ends.for (BitsInv μ s V Λ bt fr L) L.length (23 * Λ + 19) ?start ?round ?done ?bound
-    (hT := by simp only [Expr.cost]; omega)
-  case start =>
-    exact ⟨μ, bt, 0, 0, by simp, by simp [update_frame_setLocal], by simp [bitTable], .refl⟩
-  case round => exact fun i σ hi _ hI => bitsElem_ends C hi hI
-  case bound =>
-    rintro i _ - - ⟨μ', row, cur, rest, -, rfl, -⟩
-    light_side
-  case done =>
-    rintro _ - ⟨μ', row, cur, rest, -, rfl, hseg, hsame⟩
-    rw [List.take_length] at hseg
-    exact ⟨hseg, hsame⟩
-
-end Light.Sec3.ChanHe
+end APSPResearch
 
 end
-end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Program` -/
+/-! ### merged from `SelectorLowNativeLoadedRoute` -/
 
 section
 
-/-!
-# The program of the reduction from 3SUM to Convolution-3SUM, assembled
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
 
-The procedures of the reduction are appended to the program of an arbitrary solver of
-Convolution-3SUM. Each of them meets its specification because the procedures that it calls meet
-theirs; the last one, the host, solves 3SUM (`isHost_s3`).  That the answer is right comes from
-`core_spec`, through `threeSum_iff_trees`.  With the arithmetic of `claim_CH20_Theorem_5_1_of_host`
-this gives [CH20, Theorem 5.1] (Theorem 21(a)) for programs of the light language
-(`claim_CH20_Theorem_5_1`).
--/
+namespace APSPResearch
 
-@[expose] public section
+open Light ThreeSumApsp APSP.PriceCertificate
+open scoped Matrix
 
-namespace Light.Sec3.ChanHe
+/-- A native gate checks the two route tables at the inverse-shifted
+middle coordinates. Its correctness depends only on the loaded ordinal
+predicates. -/
+def walshKeepLoadedTranslation {M : ℕ}
+    (shiftsL shiftsR : List (Fin M → ZMod 2)) (i : Fin shiftsL.length) (j : Fin shiftsR.length)
+    (acceptL acceptR : (Fin M → Bool) → (Fin M → ZMod 2) → Bool) (shifted : FoldMiddle M) : Bool :=
+  decide (routeTranslation shiftsL acceptL ((walshMiddleShift (shiftsL.get i)).symm shifted.1) = some i.val ∧
+    routeTranslation shiftsR acceptR ((walshMiddleShift (shiftsR.get j)).symm shifted.2) = some j.val)
 
-open ThreeSumApsp
 
-namespace Proc
 
-/-- The places of the procedures in the list `chBodies`. -/
-abbrev emod : ℕ := 0
-@[inherit_doc emod] abbrev log2 : ℕ := 1
-@[inherit_doc emod] abbrev clog2 : ℕ := 2
-@[inherit_doc emod] abbrev sqrt : ℕ := 3
-@[inherit_doc emod] abbrev sieve : ℕ := 4
-@[inherit_doc emod] abbrev half : ℕ := 5
-@[inherit_doc emod] abbrev merge : ℕ := 6
-@[inherit_doc emod] abbrev copy : ℕ := 7
-@[inherit_doc emod] abbrev fill : ℕ := 8
-@[inherit_doc emod] abbrev sort : ℕ := 9
-@[inherit_doc emod] abbrev resid : ℕ := 10
-@[inherit_doc emod] abbrev tally : ℕ := 11
-@[inherit_doc emod] abbrev coll : ℕ := 12
-@[inherit_doc emod] abbrev heavy : ℕ := 13
-@[inherit_doc emod] abbrev search : ℕ := 14
-@[inherit_doc emod] abbrev modulus : ℕ := 15
-@[inherit_doc emod] abbrev nodeArray : ℕ := 16
-@[inherit_doc emod] abbrev nodes : ℕ := 17
-@[inherit_doc emod] abbrev distinct : ℕ := 18
-@[inherit_doc emod] abbrev twice : ℕ := 19
-@[inherit_doc emod] abbrev zeroThree : ℕ := 20
-@[inherit_doc emod] abbrev bits : ℕ := 21
-@[inherit_doc emod] abbrev pick : ℕ := 22
-@[inherit_doc emod] abbrev round : ℕ := 23
-@[inherit_doc emod] abbrev row : ℕ := 24
-@[inherit_doc emod] abbrev grid : ℕ := 25
-@[inherit_doc emod] abbrev params : ℕ := 26
-@[inherit_doc emod] abbrev prep : ℕ := 27
-@[inherit_doc emod] abbrev core : ℕ := 28
-@[inherit_doc emod] abbrev host : ℕ := 29
 
-end Proc
 
-/-- The procedures of the reduction, for a solver of Convolution-3SUM that is procedure number pC3
-of a program with o procedures: the procedure at the place i of this list gets the number o + i.
-The places have the names `Proc.emod`, …, `Proc.host`, in the order of the list. -/
-def chBodies (κ pC3 o : ℕ) : Program :=
-  [emodBody,
-    log2Body,
-    clog2Body,
-    sqrtBody,
-    sieveBody,
-    halfBody,
-    mergeBody,
-    copyBody,
-    fillBody,
-    sortBody (o + Proc.sort) (o + Proc.half) (o + Proc.merge) (o + Proc.copy),
-    residBody (o + Proc.emod),
-    tallyBody,
-    collBody (o + Proc.resid) (o + Proc.tally),
-    heavyBody (o + Proc.resid) (o + Proc.tally),
-    searchBody (o + Proc.coll),
-    modulusBody (o + Proc.search) (o + Proc.coll),
-    nodeArrayBody (o + Proc.resid) (o + Proc.tally),
-    nodesBody (o + Proc.nodes) (o + Proc.modulus) (o + Proc.nodeArray) pC3 (o + Proc.heavy),
-    distinctBody,
-    twiceBody,
-    zeroThreeBody,
-    bitsBody,
-    pickBody,
-    roundBody (o + Proc.pick) (o + Proc.nodes),
-    rowBody (o + Proc.round),
-    gridBody (o + Proc.row),
-    paramsBody (o + Proc.log2) (o + Proc.clog2) (o + Proc.sqrt),
-    prepBody (o + Proc.sieve) (o + Proc.fill) (o + Proc.copy) (o + Proc.sort) (o + Proc.distinct)
-      (o + Proc.bits),
-    coreBody (o + Proc.params) (o + Proc.prep) (o + Proc.grid) (o + Proc.twice) (o + Proc.zeroThree)
-      (o + Proc.nodes),
-    hostBody κ (o + Proc.core)]
 
-/-- **The host**: from every solver of Convolution-3SUM, the procedures of the reduction make a
-solver of 3SUM. -/
-theorem isHost_s3 (κ : ℕ) : IsHost c3Task s3Task (chTime κ) (chNeed κ) := by
-  refine ⟨fun P₀ pC3 T r hsol => ⟨chBodies κ pC3 P₀.length, P₀.length + Proc.host,
-    hostBody κ (P₀.length + Proc.core), ?_,
-    fun R lim d x μ fr hpre hok => ?_⟩, fun r hr => polyNeed_chNeed κ r hr⟩
-  · have := getElem?_append_append (P₀ := P₀) (B := chBodies κ pC3 P₀.length) [] (i := Proc.host)
-      rfl
-    rwa [List.append_nil] at this
-  rw [List.append_assoc]
-  have L : ∀ {i : ℕ} {body : Stmt}, (chBodies κ pC3 P₀.length)[i]? = some body →
-      (P₀ ++ (chBodies κ pC3 P₀.length ++ R))[P₀.length + i]? = some body :=
-    fun h => getElem?_append_append R h
-  have hEmod : EmodSpec lim (P₀ ++ (chBodies κ pC3 P₀.length ++ R)) P₀.length :=
-    emodSpec_of (L (i := Proc.emod) rfl)
-  have hLog2 := log2Spec_of (lim := lim) (L (i := Proc.log2) rfl)
-  have hClog2 := clog2Spec_of (lim := lim) (L (i := Proc.clog2) rfl)
-  have hPrimes := primesSpec_of (lim := lim) (L (i := Proc.sieve) rfl)
-  have hSort :=
-    sortSpec_of (lim := lim) ⟨L (i := Proc.sort) rfl, L (i := Proc.half) rfl,
-      L (i := Proc.merge) rfl, L (i := Proc.copy) rfl⟩
-  have hResid := resid_spec (L (i := Proc.resid) rfl) hEmod
-  have hTally := tally_spec (lim := lim) (L (i := Proc.tally) rfl)
-  have hColl := coll_spec (L (i := Proc.coll) rfl) hResid hTally
-  have hHeavy := heavy_spec (L (i := Proc.heavy) rfl) hResid hTally
-  have hModulus := modulusSpec_of (L (i := Proc.modulus) rfl) (L (i := Proc.search) rfl) hColl
-  have hArray := nodeArray_spec (L (i := Proc.nodeArray) rfl) hResid hTally
-  have hNodes := nodes_spec ⟨hsol, L (i := Proc.nodes) rfl, hModulus, hArray, hHeavy⟩
-  have hDistinct := distinct_spec (lim := lim) (L (i := Proc.distinct) rfl)
-  have hTwice := twice_spec (lim := lim) (L (i := Proc.twice) rfl)
-  have hZero := zeroThree_spec (lim := lim) (L (i := Proc.zeroThree) rfl)
-  have hBits := bits_spec (lim := lim) (L (i := Proc.bits) rfl)
-  have hPick := pick_spec (lim := lim) (L (i := Proc.pick) rfl)
-  have hRound := round_spec (L (i := Proc.round) rfl) hPick hNodes
-  have hRow := row_spec (L (i := Proc.row) rfl) hRound
-  have hGrid := grid_spec (L (i := Proc.grid) rfl) hRow
-  have hParams := params_spec (L (i := Proc.params) rfl) hLog2 hClog2 (L (i := Proc.sqrt) rfl)
-  have hPrep :=
-    prep_spec (L (i := Proc.prep) rfl) hPrimes (L (i := Proc.fill) rfl) (L (i := Proc.copy) rfl)
-      hSort hDistinct hBits
-  have hCore := core_spec (L (i := Proc.core) rfl) hParams hPrep hGrid hTwice hZero hNodes
-  exact host_spec hCore hpre hok
+/-- Build one constant ordinal row per shift. Every band and every
+shift pair may reuse these rows. -/
+def walshSourceGateConstantCatalogBody (pFill : ℕ) : Stmt :=
+  .for 3 (v 2) (.call pFill [v 0 +' v 1 *' v 3,v 1,v 3] 4) ;;
+  .set 0 (k 0)
 
-/-- [CH20, Theorem 5.1] for programs of the light language: 3SUM from Convolution-3SUM. -/
-theorem claim_CH20_Theorem_5_1 : Claim.CH20_Theorem_5_1 lightModel :=
-  claim_CH20_Theorem_5_1_of_host isHost_s3
+def walshSourceGateConstantCatalogTime (M count : ℕ) : ℕ :=
+  count*(fillTime (2^M)+55)+25
 
-end Light.Sec3.ChanHe
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+open Classical in
+/-- The physical pointers to certify for a source-gated cell. A rejected
+mask keeps the bases because the native guard skips the lookup. -/
+noncomputable def walshSourceGatedRoutePointers {M k : ℕ} (good : Finset (WalshBandBlock M k))
+    (normal : Fin (M+k) → Fin 4) (right : Bool) (leftBase rightBase : ℕ) : ℕ × ℕ :=
+  let rank :=
+    if hc : (alignedNormalPrivate normal).card = M then
+      if hg : (⟨alignedNormalPrivate normal,hc⟩ : WalshBandBlock M k) ∈ good then
+        (selectorPhysicalGoodRank good ⟨⟨alignedNormalPrivate normal,hc⟩,hg⟩).val
+      else 0
+    else 0
+  (if right then leftBase else leftBase+rank*2^M,
+    if right then rightBase+rank*2^M else rightBase)
+
+
+
+
+
+
+
+
+end APSPResearch
 
 end
-end
 
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Theorem22.ThreeSumPolylog` -/
+/-! ### merged from `SelectorLowGroupedTileKeys` -/
 
 section
 
-/-!
-# 3SUM with polylogarithmic factors only
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
 
-Theorem 22 states the time `n^{2−δ/2+o(1)}` for 3SUM, where `n^{3−δ}` is the time for Exact
-Triangle. The two reductions as programmed here (`ChanHe.claim_CH20_Theorem_5_1`, `isHost_c3`) lose
-polylogarithmic factors only: 3SUM on `n` numbers makes `(log n)^{O(1)}` instances of
-Convolution-3SUM of length `N = n (log n)^{O(1)}`, and each of them `2t` instances of Exact Triangle
-on `t = ⌊√N⌋ + 1` vertices per part. So the time is `O(n^{2−δ/2} (log n)^{O(1)})`.
+namespace APSPResearch
+open Light ThreeSumApsp
 
-The route: Convolution-3SUM from Exact Triangle (`c3_solvedIn_explicit`); its time at the lengths
-`N = Õ(n)` is `Õ(n^{2−δ/2})` (`Polylog.c3_class`, by the closure lemmas of `IsPowPolylog`); the sum
-over the instances of `ChanHe.claim_CH20_Theorem_5_1` (`threeSum_polylog_claim`); the transfer to
-the word RAM (`threeSum_solvedInPolylogTime`, the result).
--/
+/-- A group owns a contiguous range of dense tile keys. Within that
+range, the tile coordinates are packed row-major. -/
+def selectorLowGroupedTileKey (first colTiles height width row col : ℕ) : ℕ :=
+  first+(row/height)*colTiles+col/width
 
-public section
 
-namespace Light.Sec3
 
-open ThreeSumApsp ThreeSumApsp.WordRam Filter Asymptotics
+/-- Find the two tile coordinates and form the dense key. Both div/mod
+calls reuse the same remainder scratch word. -/
+def selectorLowGroupedTileKeyBody (pDiv : ℕ) : Stmt :=
+  .call pDiv [v 0,v 2,v 6,v 7,v 8,v 9] 10 ;;
+  .call pDiv [v 1,v 3,v 6,v 7,v 8,v 9] 11 ;;
+  .set 0 (v 4 +' v 10 *' v 5 +' v 11)
 
-/-- The time of Convolution-3SUM at the lengths `N n = Õ(n)` and the bounds `mag n` that the
-reduction from 3SUM asks for is `Õ(n^{2−δ/2})`. -/
-theorem Polylog.c3_class {N : ℕ → ℕ} {mag : ℕ → ℝ} {c' κ' C K δ : ℝ} (e : ℕ) (hδ1 : δ ≤ 1)
-    (hN : IsPowPolylog (fun n => (N n : ℝ)) 1)
-    (hb : ∀ n : ℕ, 1 ≤ n → 1 ≤ N n ∧ 1 ≤ mag n ∧ mag n ≤ c' * (n : ℝ) ^ κ') :
-    IsPowPolylog (fun n => C * (N n : ℝ) ^ (3 / 2 : ℝ) * (1 + logU (mag n)) +
-      2 * ((Nat.sqrt (N n) + 1 : ℕ) : ℝ) * uniformTime K δ e (Nat.sqrt (N n) + 1) (3 * mag n))
-      (2 - δ / 2) := by
-  have hmag : ∀ n : ℕ, 1 ≤ n → 1 ≤ mag n ∧ mag n ≤ c' * (n : ℝ) ^ κ' := fun n hn => (hb n hn).2
-  -- the length to the power 3/2, and the two logarithms of the bound
-  have hlen := hN.rpow (r := 3 / 2) (by norm_num)
-  have hlog1 := (isPowPolylog_const 1).add (isPowPolylog_logU_of_le hmag)
-  have hlog3 := ((isPowPolylog_const 1).add (isPowPolylog_logU_of_le (mag := fun n => 3 * mag n)
-    (c := 3 * c') fun n hn => ⟨by linarith [(hmag n hn).1], by
-      rw [mul_assoc]
-      linarith [(hmag n hn).2]⟩)).pow 2
-  -- the number of vertices, its power 3 - δ and its logarithm
-  have hsize : IsPowPolylog (fun n => ((Nat.sqrt (N n) + 1 : ℕ) : ℝ)) (1 * (1 / 2)) := by
-    refine ((hN.rpow (r := 1 / 2) (by norm_num)).const_mul 2).mono_left_of_nonneg
-      (Eventually.of_forall fun n => by positivity) ?_
-    filter_upwards [eventually_ge_atTop 1] with n hn
-    exact natSqrt_succ_le (hb n hn).1
-  have hsizePow := hsize.rpow (r := 3 - δ) (by linarith)
-  have hsizeLog := ((hsize.isBigOPow
-    (by norm_num : (1 * (1 / 2) : ℝ) < 1)).isPowPolylog_log_natCast.add
-    (isPowPolylog_const 1)).pow e
-  -- the sum
-  refine (((hlen.mul hlog1).const_mul C).mono (by linarith)).add
-    (((hsize.const_mul 2).mul (((hsizePow.mul hsizeLog).mul hlog3).const_mul K)).mono
-      (by linarith)) |>.congr (Eventually.of_forall fun n => ?_)
-  simp only [uniformTime]
-  ring
+def selectorLowGroupedTileKeyTime (row col height width bits : ℕ) : ℕ :=
+  selectorNatDivmodTime row height bits+selectorNatDivmodTime col width bits+90
 
-/-- **3SUM in time `O(n^{2−δ/2} (log n)^{O(1)})`** by programs of the light language, if Exact
-Triangle is solved in the uniform time with exponent `3 − δ`. -/
-theorem threeSum_polylog_claim {δ : ℝ} {e : ℕ} (hδ1 : δ ≤ 1)
-    (hu : Claim.ExactTriangleUniform lightModel δ e) (κ : ℝ) (hκ : 0 ≤ κ) :
-    ∃ T : ℕ → ℝ → ℝ, SolvedIn s3Task T ∧
-      UpperPowPolylog (fun n => T n ((n : ℝ) ^ κ)) (2 - δ / 2) := by
-  obtain ⟨K, hK, hT⟩ := hu
-  obtain ⟨E, Num, mag, N, c', κ', hE, hNum, hN, hb, hF⟩ :=
-    ChanHe.claim_CH20_Theorem_5_1 κ hκ
-  obtain ⟨C, hC, hown⟩ := exists_c3Own_le
-  obtain ⟨T', hs, hle⟩ := hF _ (c3_solvedIn_explicit hC hown (T := uniformTime K δ e) hT)
-  have hclass := (hE.abs.mono (by linarith : (3 / 2 : ℝ) ≤ 2 - δ / 2)).add
-    ((hNum.abs.mul (Polylog.c3_class (C := C) (K := K) e hδ1 hN hb)).mono
-      (by linarith : (0 : ℝ) + (2 - δ / 2) ≤ 2 - δ / 2))
-  refine ⟨T', hs, hclass.upperPowPolylog.mono_left ?_⟩
-  filter_upwards [eventually_ge_atTop 1] with n hn
-  have hlog1 := (logU_pos (mag n)).le
-  have hlog3 := (logU_pos (3 * mag n)).le
-  have hlogS : 0 ≤ Real.log ((Nat.sqrt (N n) + 1 : ℕ) : ℝ) :=
-    Real.log_nonneg (by exact_mod_cast Nat.le_add_left 1 _)
-  have hK0 : 0 ≤ K := by linarith
-  refine (hle n hn).trans (add_le_add (le_abs_self _)
-    (mul_le_mul_of_nonneg_right (le_abs_self _) ?_))
-  rw [uniformTime]
-  positivity
 
-/-- 3SUM in time `O(n^{2−δ/2} (log n)^{O(1)})` on the word RAM, if Exact Triangle is solved in the
-uniform time with exponent `3 − δ`. -/
-theorem threeSum_solvedInPolylogTime {δ : ℝ} {e : ℕ} (hδ1 : δ ≤ 1)
-    (hu : Claim.ExactTriangleUniform lightModel δ e) :
-    SolvedInPolylogTime EndStatement.ThreeSum (2 - δ / 2) := by
-  intro κ
-  obtain ⟨T, hs, C, e', hb⟩ := threeSum_polylog_claim hδ1 hu κ (Nat.cast_nonneg κ)
-  exact ⟨e', FromClaims.solvedAt_of_realized T κ (realized_threeSum T hs) hb⟩
-
-end Light.Sec3
+end APSPResearch
 
 end
+
+/-! ### merged from `SelectorLowGroupedTileKeyBatch` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light ThreeSumApsp
+
+/-- Load a group's tile geometry from a four-word directory entry and
+write one original-source-indexed tile key. The context
+is `[groupOf,rowOf,colOf,geometry,fr,powers,bits,tmp]`. -/
+def selectorLowGroupedTileKeyJobBody (pKey : ℕ) : Stmt :=
+  .set 3 (M (M (v 0) +' v 1)) ;;
+  .set 4 (M (v 0 +' k 3) +' k 4 *' v 3) ;;
+  .call pKey [M (M (v 0 +' k 1) +' v 1),M (M (v 0 +' k 2) +' v 1),
+    M (v 4 +' k 1),M (v 4 +' k 2),M (v 4),M (v 4 +' k 3),
+    M (v 0 +' k 4),M (v 0 +' k 5),M (v 0 +' k 6),M (v 0 +' k 7)] 5 ;;
+  .store (v 2) (v 5)
+
+def selectorLowGroupedTileKeyJobTime (row col height width bits : ℕ) : ℕ :=
+  selectorLowGroupedTileKeyTime row col height width bits+190
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowGroupedTileBucketSchedule` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light ThreeSumApsp
+
+/-- After deriving each tile key, use the native stable sorter to
+materialize the exact tile request buckets. -/
+def selectorLowGroupedTileBucketScheduleBody (pKeys pBuckets : ℕ) : Stmt :=
+  .call pKeys [v 0,v 1,v 2,k 1,k 0] 7 ;;
+  .call pBuckets [v 2,v 3,v 4,v 1,v 5,v 6] 0
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowGroupedTileGeometry` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+def selectorLowTileGeometryPrefix (rowTiles colTiles : ℕ → ℕ) (j : ℕ) : ℕ :=
+  ∑ i ∈ Finset.range j, rowTiles i*colTiles i
+
+
+
+
+/-- Convert each group shape `[height,width,rowTiles,colTiles]` into
+the live routing geometry `[first,height,width,colTiles]`. The final
+prefix is the exact key range of the stable tile sorter. -/
+def selectorLowTileGeometryBody : Stmt :=
+  .set 3 (k 0) ;;
+  .set 4 (k 0) ;;
+  .while (v 3 <' v 1) (
+    .set 5 (v 0 +' k 4 *' v 3) ;;
+    .set 6 (v 2 +' k 4 *' v 3) ;;
+    .set 7 (M (v 5 +' k 3)) ;;
+    .store (v 6) (v 4) ;;
+    .store (v 6 +' k 1) (M (v 5)) ;;
+    .store (v 6 +' k 2) (M (v 5 +' k 1)) ;;
+    .store (v 6 +' k 3) (v 7) ;;
+    .set 4 (v 4 +' M (v 5 +' k 2) *' v 7) ;;
+    .set 3 (v 3 +' k 1) ;;
+    .set 5 (k 0) ;;
+    .set 6 (k 0) ;;
+    .set 7 (k 0)) ;;
+  .set 0 (v 4)
+
+def selectorLowTileGeometryTime (groups : ℕ) : ℕ := 220*groups+50
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowGroupedTileExtents` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light ThreeSumApsp
+
+/-- Compute both ceil-divided tile counts for the group's chosen shape;
+the result can feed the shared tile geometry prefix pass. -/
+def selectorLowTileExtentsBody (pDiv : ℕ) : Stmt :=
+  .set 9 (v 2 -' k 1) ;;
+  .set 10 (v 3 -' k 1) ;;
+  .call pDiv [v 0 +' v 9,v 2,v 4,v 5,v 6,v 7] 11 ;;
+  .call pDiv [v 1 +' v 10,v 3,v 4,v 5,v 6,v 7] 12 ;;
+  .store (v 8) (v 2) ;;
+  .store (v 8 +' k 1) (v 3) ;;
+  .store (v 8 +' k 2) (v 11) ;;
+  .store (v 8 +' k 3) (v 12) ;;
+  .set 0 (k 0)
+
+def selectorLowTileExtentsTime (rows cols height width bits : ℕ) : ℕ :=
+  selectorNatDivmodTime (rows+(height-1)) height bits+
+    selectorNatDivmodTime (cols+(width-1)) width bits+180
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowGroupedTileGeometryBuild` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light ThreeSumApsp
+
+/-- A geometry job loads the live shape row `[rows,cols,height,width]`.
+Its shared context is `[shapes,fr,powers,bits,tmp]`. -/
+def selectorLowTileExtentsJobBody (pExtents : ℕ) : Stmt :=
+  .set 3 (M (v 0) +' k 4 *' v 1) ;;
+  .call pExtents [M (v 3),M (v 3 +' k 1),M (v 3 +' k 2),M (v 3 +' k 3),
+    M (v 0 +' k 1),M (v 0 +' k 2),M (v 0 +' k 3),M (v 0 +' k 4),v 2] 0
+
+def selectorLowTileExtentsJobTime (rows cols height width bits : ℕ) : ℕ :=
+  selectorLowTileExtentsTime rows cols height width bits+130
+
+
+def selectorLowTileExtentsSweepTime (rows cols height width : ℕ → ℕ) (groups bits : ℕ) : ℕ :=
+  (∑ j ∈ Finset.range groups, (selectorLowTileExtentsJobTime (rows j) (cols j) (height j) (width j) bits+55))+5
+
+
+/-- Compute each live shape's tile counts, then prefix them into one
+disjoint tile key range per group. Return the total bucket count. -/
+def selectorLowTileGeometryBuildBody (pExtentsSweep pGeometry : ℕ) : Stmt :=
+  .call pExtentsSweep [v 0,v 1,v 2,k 4,k 0] 4 ;;
+  .call pGeometry [v 1,v 2,v 3] 0
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowGroupedTileGeometrySort` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light ThreeSumApsp
+
+/-- Use the native geometry builder's returned bucket count directly in
+the stable tile sorter. Return that count to the dispatcher. -/
+def selectorLowTileGeometrySortBody (pBuild pSchedule : ℕ) : Stmt :=
+  .call pBuild [v 0,v 1,v 2,v 3] 10 ;;
+  .call pSchedule [v 4,v 5,v 6,v 7,v 8,v 10,v 9] 11 ;;
+  .set 0 (v 10)
+
+def selectorLowTileGeometryFirst (rows cols height width : ℕ → ℕ) : ℕ → ℕ :=
+  selectorLowTileGeometryPrefix (fun j => rows j ⌈/⌉ height j) (fun j => cols j ⌈/⌉ width j)
+
+def selectorLowTileGeometryKey (rows cols height width group row col : ℕ → ℕ) (i : ℕ) : ℕ :=
+  selectorLowGroupedTileKey (selectorLowTileGeometryFirst rows cols height width (group i))
+    (cols (group i) ⌈/⌉ width (group i)) (height (group i)) (width (group i)) (row i) (col i)
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Branch mass accumulation clears carry and loads working pointers from
+the persistent accumulator base, term base, and negative digit count. -/
+def samplerAddSetup : List EndStatement.Instr :=
+  [.add 1 5 5, .add 18 9 5, .add 19 10 5, .add 20 11 5]
+
+def samplerAddReady {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 20 then m 11 else if z = 19 then m 10 else
+  if z = 18 then m 9 else if z = 1 then 0 else m z
+
+
+def samplerAddBlock (entry : ℕ) : List EndStatement.Instr :=
+  samplerAddSetup ++ radixWordAddLoop (entry+4)
+
+
+
+
+/-- Load the high-end comparison pointers from two home bases and
+the common negative digit count. -/
+def samplerCompareSetup : List EndStatement.Instr :=
+  [.sub 18 21 23, .sub 18 18 7, .sub 19 25 23, .sub 19 19 7, .add 20 23 5]
+
+def samplerCompareReady {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 20 then m 23 else
+  if z = 19 then m 25 - m 23 - m 7 else
+  if z = 18 then m 21 - m 23 - m 7 else m z
+
+
+
+/-- Compare two branch accumulators directly from their home registers. -/
+def samplerCompareBlock (entry skipTarget takeTarget : ℕ) : List EndStatement.Instr :=
+  samplerCompareSetup ++ radixWordCompareLoop (entry+5) skipTarget takeTarget
+
+
+/-- Initialize the divider for a cache slot. The home radix, slot
+base and negative digit count occupy registers 24, 22 and 23. -/
+def samplerDivideSetup : List EndStatement.Instr :=
+  [.add 1 5 5, .add 2 16 5, .add 10 24 5,
+    .sub 13 22 23, .sub 13 13 4, .add 17 23 5]
+
+def samplerDivideReady {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 17 then m 23 else
+  if z = 13 then m 22 - m 23 - m 4 else
+  if z = 10 then m 24 else
+  if z = 2 then m 16 else
+  if z = 1 then 0 else m z
+
+
+/-- A complete cache-slot skip call, including setup for the divider. -/
+def samplerDivideBlock (entry : ℕ) : List EndStatement.Instr :=
+  samplerDivideSetup ++ radixWordLoop (entry+6)
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerAccumulate` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Move from the divider's register convention to the accumulator's.
+Cells 21–23 hold the persistent accumulator base, quotient base and
+negative digit width. Cell 24 holds the radix. -/
+def samplerBranchHome (chosen : Bool) : ℤ := if chosen then 25 else 21
+
+def samplerQuotientSetup (chosen : Bool := false) : List EndStatement.Instr :=
+  [.sub 5 5 5, .add 4 24 5, .one 7, .add 9 (samplerBranchHome chosen) 5, .add 10 22 5, .add 11 23 5]
+
+def samplerQuotientReady {w : ℕ} (m : ℤ → BitVec w) (chosen : Bool) (z : ℤ) : BitVec w :=
+  if z = 11 then m 23 else if z = 10 then m 22 else if z = 9 then m (samplerBranchHome chosen) else
+  if z = 7 then 1 else if z = 4 then m 24 else if z = 5 then 0 else m z
+
+
+
+def samplerQuotientAdd (entry : ℕ) (chosen : Bool := false) : List EndStatement.Instr :=
+  samplerQuotientSetup chosen ++ samplerAddBlock (entry+6)
+
+
+
+
+/-- Repeat a take-accumulation instruction block, with absolute branch
+addresses in each copy. The sampler uses at most two copies. -/
+def samplerTakeAdd (entry : ℕ) : ℕ → List EndStatement.Instr
+  | 0 => []
+  | n+1 => samplerQuotientAdd entry true ++ samplerTakeAdd (entry+26) n
+
+theorem samplerQuotientAdd_length (entry : ℕ) (chosen : Bool) :
+    (samplerQuotientAdd entry chosen).length = 26 := by
+  simp [samplerQuotientAdd, samplerQuotientSetup, samplerAddBlock, samplerAddSetup,
+    radixWordAddLoop, radixWordAddAtPointers, radixWordAddDigit]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerEvent` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerEventLoop` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- A sampler event uses register 26 for its encoded take multiplicity.
+Register 4 is one, register 8 is negative, and register 3 is scratch.
+Each route retains the complete event input outside scratch. -/
+def samplerEventDispatch (zeroTarget oneTarget twoTarget : ℕ) : List EndStatement.Instr :=
+  [.sub 3 26 4, .bltz 3 zeroTarget, .sub 3 3 4, .bltz 3 oneTarget, .bltz 8 twoTarget]
+
+
+/-- Share two addition copies across all three runtime paths. Dispatch to
+the beginning of the suffix of length equal to the multiplicity. -/
+def samplerRuntimeTake (entry : ℕ) : List EndStatement.Instr :=
+  [.one 4] ++ samplerEventDispatch (entry+58) (entry+32) (entry+6) ++
+    samplerTakeAdd (entry+6) 2
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerEventTraversal` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Record cursor 27 addresses a three-word record: cache base, divisor
+and take multiplicity. The loader advances directly to the next record. -/
+def samplerEventRecordLoad : List EndStatement.Instr :=
+  [.one 4, .sub 5 5 5, .load 22 27, .add 27 27 4, .load 16 27,
+    .add 27 27 4, .load 26 27, .add 27 27 4]
+
+def samplerEventRecordReady {w : ℕ} (m : ℤ → BitVec w) (record : ℤ) (z : ℤ) : BitVec w :=
+  if z = 27 then BitVec.ofInt w (record+3) else
+  if z = 26 then m (record+2) else
+  if z = 16 then m (record+1) else
+  if z = 22 then m record else
+  if z = 5 then 0 else if z = 4 then 1 else m z
+
+
+/-- The traversal keeps a negative count in register 28. Its tail updates
+the count and branches directly to the common event entry while it is negative. -/
+def samplerEventLoopTail (entry : ℕ) : List EndStatement.Instr :=
+  [.one 4, .add 28 28 4, .bltz 28 entry]
+
+
+/-- A fixed-size loop body loads one record and branches back to its entry
+after the shared divide, skip and take code. -/
+def samplerEventLoopBody (pc entry : ℕ) : List EndStatement.Instr :=
+  samplerEventRecordLoad ++ samplerDivideBlock (pc+8) ++
+    samplerQuotientAdd (pc+51) ++ samplerRuntimeTake (pc+77) ++ samplerEventLoopTail entry
+
+private theorem samplerEventBody_length (pc entry : ℕ) :
+    (samplerEventLoopBody pc entry).length = 138 := by
+  simp [samplerEventLoopBody, samplerEventRecordLoad, samplerDivideBlock, samplerDivideSetup,
+    radixWordLoop, radixWordLoopHead, radixWordLoopTail, radixWordIteration_length,
+    samplerQuotientAdd_length, samplerRuntimeTake, samplerEventDispatch, samplerTakeAdd,
+    samplerEventLoopTail]
+
+
+/-- The observable state at an event boundary. Its digit-list
+interpretations are discharged by the loop-body theorem. -/
+structure SamplerTraversalState (w : ℕ) where
+  memory : ℤ → BitVec w
+  skipMass : ℕ
+  takeMass : ℕ
+
+/-- Fuel and the two increments contributed by a recorded event. -/
+structure SamplerTraversalCharge where
+  fuel : ℕ
+  skip : ℕ
+  take : ℕ
+
+/-- Per-record execution and representation certificates for the same
+fixed RAM body. Every iteration uses the unique backedge, except the
+last, whose target is the exit. -/
+inductive SamplerTraversalTrace {w : ℕ} (P : List EndStatement.Instr)
+    (entry exit t : ℕ) :
+    List SamplerTraversalCharge → SamplerTraversalState w → SamplerTraversalState w → Prop
+  | done (state : SamplerTraversalState w) :
+      SamplerTraversalTrace P entry exit t [] state state
+  | step (charge : SamplerTraversalCharge) (tail : List SamplerTraversalCharge)
+      (current next final : SamplerTraversalState w)
+      (run : ∀ output,
+        EndStatement.exec P (t+(tail.map SamplerTraversalCharge.fuel).sum)
+          (if tail.isEmpty then exit else entry) next.memory = some output →
+        EndStatement.exec P
+          (t+((charge :: tail).map SamplerTraversalCharge.fuel).sum) entry current.memory =
+          some output)
+      (skip : next.skipMass = current.skipMass + charge.skip)
+      (take : next.takeMass = current.takeMass + charge.take)
+      (rest : SamplerTraversalTrace P entry exit t tail next final) :
+      SamplerTraversalTrace P entry exit t (charge :: tail) current final
+
+
+/-- The public entry checks for an empty record table before the first
+load. All nonempty runs revisit the same 138-instruction loop body. -/
+def samplerEventTraversal (pc : ℕ) : List EndStatement.Instr :=
+  [.bltz 28 (pc+2), .bltz 8 (pc+140)] ++ samplerEventLoopBody (pc+2) (pc+2)
+
+theorem samplerEventTraversal_length (pc : ℕ) : (samplerEventTraversal pc).length = 140 := by
+  simp [samplerEventTraversal, samplerEventBody_length]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerTraversalInit` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- One event's RAM cache and the data determining both branch weights. -/
+structure SamplerCacheEvent (C : Type*) where
+  base : ℤ
+  digits : List ℕ
+  weight : ℕ
+  take : C → ℕ
+
+/-- Fixed digit width and disjoint persistent regions. The records and
+caches follow the two accumulators and the divider's scratch space. -/
+structure SamplerTraversalLayout where
+  left : ℤ
+  right : ℤ
+  table : ℤ
+  cacheStart : ℤ
+  width : ℕ
+  depth : ℕ
+  leftStart : 29 ≤ left
+  leftEnd : left+width ≤ right
+  rightEnd : right+width ≤ table
+  tableEnd : table+depth ≤ cacheStart
+
+def SamplerCacheEvent.read {w : ℕ} {C : Type*} (event : SamplerCacheEvent C)
+    (m : ℤ → BitVec w) (digits : List ℕ) : Prop :=
+  ∀ j (hj : j < digits.length),
+    m (event.base+digits.length-1-j) = BitVec.ofInt w digits[j]
+
+def samplerCacheRecords {w : ℕ} {C : Type*} (denominator rate : ℕ) (c : C)
+    (m : ℤ → BitVec w) (record : ℤ) : List (SamplerCacheEvent C) → Prop
+  | [] => True
+  | event :: tail =>
+    (m record = BitVec.ofInt w event.base ∧
+      m (record+1) = BitVec.ofInt w ((denominator-rate+rate*event.take c : ℕ) : ℤ) ∧
+      m (record+2) = BitVec.ofInt w (event.take c) ∧ event.read m event.digits) ∧
+    samplerCacheRecords denominator rate c m (record+3) tail
+
+def samplerErasedMass {C : Type*} [DecidableEq C] (remaining : Finset C) (c : C)
+    (denominator rate cap bound : ℕ) (event : SamplerCacheEvent C) : ℕ :=
+  alignedSamplingIntegerTerm (remaining.erase c) denominator rate cap bound event.weight event.take
+
+def samplerEventCharge {C : Type*} [DecidableEq C] (layout : SamplerTraversalLayout)
+    (remaining : Finset C) (c : C) (denominator rate cap bound : ℕ)
+    (event : SamplerCacheEvent C) : SamplerTraversalCharge :=
+  let mass := samplerErasedMass remaining c denominator rate cap bound event
+  ⟨((16*layout.depth+20)*layout.width+8) + (15*layout.width+12) +
+    ((15*layout.width+12)*event.take c+6) + 11, mass, event.take c*mass⟩
+
+/-- All cache blocks are disjoint in the order of their event records.
+The scratch table and accumulator buffers are geometrically disjoint. -/
+def samplerCacheGeometry {C : Type*} (layout : SamplerTraversalLayout) (limit : ℤ) :
+    List (SamplerCacheEvent C) → Prop
+  | [] => True
+  | event :: tail =>
+    layout.cacheStart ≤ event.base ∧ event.base+layout.width < limit ∧
+      (∀ later ∈ tail, event.base+layout.width ≤ later.base) ∧
+      samplerCacheGeometry layout limit tail
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerReset` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Clear the two sum buffers in one pass. The pointers are in registers
+18 and 19, and register 20 holds the negative remaining length. -/
+def samplerResetLoop (entry : ℕ) : List EndStatement.Instr :=
+  [.bltz 20 (entry+2), .bltz 8 (entry+8), .store 18 5, .store 19 5,
+    .add 18 18 7, .add 19 19 7, .add 20 20 7, .bltz 8 entry]
+
+
+/-- Set up the two reset pointers from the sampler's persistent branch
+homes and negative digit width. -/
+def samplerResetSetup : List EndStatement.Instr :=
+  [.add 18 21 5, .add 19 25 5, .add 20 23 5]
+
+def samplerResetReady {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 20 then m 23 else if z = 19 then m 25 else if z = 18 then m 21 else m z
+
+
+def samplerResetBlock (entry : ℕ) : List EndStatement.Instr :=
+  samplerResetSetup ++ samplerResetLoop (entry+3)
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerDecision` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Restore comparison constants even if the traversal took the empty
+path or skipped its final take addition. -/
+def samplerDecisionCompare (entry skipTarget takeTarget : ℕ) : List EndStatement.Instr :=
+  [.sub 5 5 5, .one 7] ++ samplerCompareBlock (entry+2) skipTarget takeTarget
+
+def samplerDecisionCompareReady {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 7 then 1 else if z = 5 then 0 else m z
+
+
+
+
+/-- One candidate decision resets the two branch accumulators, traverses
+all event records, and branches by the numerical comparison of the sums. -/
+def samplerDecisionBlock (entry skipTarget takeTarget : ℕ) : List EndStatement.Instr :=
+  samplerResetBlock entry ++ samplerEventTraversal (entry+11) ++
+    samplerDecisionCompare (entry+151) skipTarget takeTarget
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerInitialize` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Multiply an array of little-endian radix digits by a single factor,
+keeping the final carry separately. -/
+def samplerRadixMultiply (radix factor : ℕ) : List ℕ → ℕ → List ℕ × ℕ
+  | [], carry => ([], carry)
+  | digit :: rest, carry =>
+    let current := digit*factor+carry
+    let tail := samplerRadixMultiply radix factor rest (current / radix)
+    (current % radix :: tail.1, tail.2)
+
+
+
+/-- Fold positive word-sized factors into an existing radix array. -/
+def samplerRadixProduct {C : Type*} (radix : ℕ) (factor : C → ℕ)
+    (schedule : List C) (initial : List ℕ) : List ℕ :=
+  schedule.foldl (fun digits c => (samplerRadixMultiply radix (factor c) digits 0).1) initial
+
+
+
+
+/-- Prepare for one cache multiplication digit. Register 0 contains
+the carry, 22 points to the digit, and 24 stores the radix. -/
+def samplerMultiplyLoad : List EndStatement.Instr :=
+  [.add 1 0 5, .sub 0 5 5, .add 2 24 5, .add 3 14 5,
+    .add 6 14 5, .add 7 15 5, .load 11 22]
+
+def samplerMultiplyReady {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 11 then m (m 22).toInt else
+  if z = 7 then m 15 else if z = 6 ∨ z = 3 then m 14 else
+  if z = 2 then m 24 else if z = 0 then 0 else if z = 1 then m 0 else m z
+
+
+/-- Write the digit returned in register 1 and advance the cache cursor.
+The next multiplication carry remains in register 0. -/
+def samplerMultiplyStore : List EndStatement.Instr := [.store 22 1, .add 22 22 4]
+
+
+/-- Perform an in-place multiplication step on the cache slot. -/
+def samplerMultiplyAtPointer (entry : ℕ) : List EndStatement.Instr :=
+  samplerMultiplyLoad ++ radixWordDividend ++ wordDivisionUnsigned (entry+9) ++ samplerMultiplyStore
+
+
+/-- Registers that are held throughout a cache multiplication pass. -/
+structure SamplerMultiplyRegisters {w : ℕ} (m : ℤ → BitVec w)
+    (table : ℤ) (radix factor n : ℕ) : Prop where
+  one : m 4 = BitVec.ofInt w 1
+  zero : m 5 = 0
+  jump : (m 8).toInt < 0
+  multiplier : m 10 = BitVec.ofInt w factor
+  depth : m 14 = BitVec.ofInt w (-(n : ℤ))
+  pointer : m 15 = BitVec.ofInt w (table+n-1)
+  base : m 24 = BitVec.ofInt w radix
+
+/-- The fixed-size low-to-high multiplication loop uses register 29
+as a negative digit count and register 22 as the cache cursor. -/
+def samplerMultiplyLoop (entry : ℕ) : List EndStatement.Instr :=
+  [.bltz 29 (entry+2), .bltz 8 (entry+37)] ++ samplerMultiplyAtPointer (entry+2) ++
+    [.add 29 29 4, .bltz 8 entry]
+
+theorem samplerMultiplyAtPointer_length (entry : ℕ) :
+    (samplerMultiplyAtPointer entry).length = 33 := by
+  simp [samplerMultiplyAtPointer, samplerMultiplyLoad, radixWordDividend, wordDivisionUnsigned,
+    wordDivisionBuildBlock, wordDivisionRewind, wordDivisionLoopBlock, samplerMultiplyStore]
+
+
+/-- Read the next factor from its table and reset the carry, cache
+cursor, and negative limb count. -/
+def samplerFactorSetup : List EndStatement.Instr :=
+  [.load 10 32, .add 22 30 5, .add 29 31 5, .sub 0 5 5]
+
+def samplerFactorReady {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 0 then 0 else if z = 29 then m 31 else if z = 22 then m 30
+  else if z = 10 then m (m 32).toInt else m z
+
+
+/-- Read one factor, multiply the entire cache slot, and advance the
+factor pointer. The slot base and width remain in their home registers. -/
+def samplerApplyFactor (entry : ℕ) : List EndStatement.Instr :=
+  samplerFactorSetup ++ samplerMultiplyLoop (entry+4) ++ [.add 32 32 4]
+
+
+/-- Fixed-size loop over the runtime factor table. Register 33
+contains the negative number of unprocessed factors. -/
+def samplerApplyFactors (entry : ℕ) : List EndStatement.Instr :=
+  [.bltz 33 (entry+2), .bltz 8 (entry+46)] ++ samplerApplyFactor (entry+2) ++
+    [.add 33 33 4, .bltz 8 entry]
+
+theorem samplerApplyFactor_length (entry : ℕ) : (samplerApplyFactor entry).length = 42 := by
+  simp [samplerApplyFactor, samplerFactorSetup, samplerMultiplyLoop, samplerMultiplyAtPointer_length]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerCommit` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Multiply a digit by the runtime take multiplicity and add the carry.
+The result is below twice the radix, so reduction uses one comparison and
+at most one subtraction. -/
+def samplerCommitDigit (entry : ℕ) : List EndStatement.Instr :=
+  [.mul 0 2 26, .add 0 0 1, .sub 6 0 4, .sub 1 5 5,
+    .bltz 6 (entry+7), .one 1, .add 0 6 5]
+
+
+/-- A fixed in-place cache update. Unlike a general multiplication
+routine this loop uses no division table, including for factors 0 and 2. -/
+def samplerCommitCache (entry : ℕ) : List EndStatement.Instr :=
+  [.bltz 20 (entry+2), .bltz 8 (entry+14), .load 2 18] ++
+    samplerCommitDigit (entry+3) ++
+    [.store 18 0, .add 18 18 7, .add 20 20 7, .bltz 8 entry]
+
+
+
+/-- Translate the event loader's homes to the linear commit loop. -/
+def samplerCommitSetup : List EndStatement.Instr :=
+  [.one 7, .add 4 24 5, .add 18 22 5, .add 20 23 5, .sub 1 5 5]
+
+def samplerCommitReady {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 1 then 0 else if z = 20 then m 23 else if z = 18 then m 22 else
+  if z = 4 then m 24 else if z = 7 then 1 else m z
+
+
+/-- The commit step uses the same three-word event records as the
+decision traversal. The divisor word is harmless in this pass. -/
+def samplerCommitRecord (entry : ℕ) : List EndStatement.Instr :=
+  samplerEventRecordLoad ++ samplerCommitSetup ++ samplerCommitCache (entry+13)
+
+theorem samplerCommitRecord_length (entry : ℕ) : (samplerCommitRecord entry).length = 27 := by
+  simp [samplerCommitRecord, samplerEventRecordLoad, samplerCommitSetup, samplerCommitCache,
+    samplerCommitDigit]
+
+
+/-- Commit every record in a fixed-size loop. An empty record array
+exits before performing any load. -/
+def samplerCommitTraversal (entry : ℕ) : List EndStatement.Instr :=
+  [.bltz 28 (entry+2), .bltz 8 (entry+32)] ++ samplerCommitRecord (entry+2) ++
+    [.one 4, .add 28 28 4, .bltz 8 entry]
+
+theorem samplerCommitTraversal_length (entry : ℕ) :
+    (samplerCommitTraversal entry).length = 32 := by
+  simp [samplerCommitTraversal, samplerCommitRecord_length]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerCheckCommit` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- The take branch returns to the first event and restores its event count. -/
+def samplerCommitRewind : List EndStatement.Instr :=
+  [.sub 5 5 5, .add 27 29 5, .add 28 30 5]
+
+def samplerCommitRewound {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 28 then m 30 else if z = 27 then m 29 else if z = 5 then 0 else m z
+
+
+theorem samplerDecisionBlock_length (entry skipTarget takeTarget : ℕ) :
+    (samplerDecisionBlock entry skipTarget takeTarget).length = 170 := by
+  simp [samplerDecisionBlock, samplerResetBlock, samplerResetLoop, samplerResetSetup,
+    samplerEventTraversal_length, samplerDecisionCompare, samplerCompareBlock, samplerCompareSetup,
+    radixWordCompareLoop, radixWordCompareDigit]
+
+/-- Replace a cache's digits after exact division while retaining its
+event metadata. -/
+private def samplerCommitInput {C : Type*} (event : SamplerCacheEvent C) (digits : List ℕ) :
+    SamplerCacheEvent C := { event with digits := digits }
+
+
+
+
+/-- Compare the branch sums, then commit updated take weights only on
+the take route. The skip route retains the already exact cache quotient. -/
+def samplerCheckCommit (entry skipTarget takeTarget : ℕ) : List EndStatement.Instr :=
+  samplerDecisionBlock entry skipTarget (entry+170) ++ samplerCommitRewind ++
+    samplerCommitTraversal (entry+173) ++ [.bltz 8 takeTarget]
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerCandidateAdvance` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- The next candidate's record table follows the current table. The
+negative event count in register 30 supplies the three-word stride per
+event. Restore the traversal cursor/count and the reset constants. -/
+def samplerCandidateAdvance : List EndStatement.Instr :=
+  [.sub 29 29 30, .sub 29 29 30, .sub 29 29 30, .sub 5 5 5,
+    .one 7, .add 27 29 5, .add 28 30 5]
+
+def samplerCandidateReady {w : ℕ} (m : ℤ → BitVec w) (record : ℤ) (n : ℕ)
+    (z : ℤ) : BitVec w :=
+  if z = 28 then m 30 else if z = 27 then BitVec.ofInt w (record+3*n)
+  else if z = 7 then 1 else if z = 5 then 0
+  else if z = 29 then BitVec.ofInt w (record+3*n) else m z
+
+
+/-- Both branches use the same advance code, then continue along their
+own entry, so a caller may record the chosen candidate on the take route. -/
+def samplerCandidateAdvanceTo (target : ℕ) : List EndStatement.Instr :=
+  samplerCandidateAdvance ++ [.bltz 8 target]
+
+
+theorem samplerCheckCommit_length (entry skipTarget takeTarget : ℕ) :
+    (samplerCheckCommit entry skipTarget takeTarget).length = 206 := by
+  simp [samplerCheckCommit, samplerDecisionBlock_length, samplerCommitRewind,
+    samplerCommitTraversal_length]
+
+/-- A greedy sampler round finishes with the next candidate table ready
+on both routes. Each route provides its own continuation target. -/
+def samplerGreedyRound (entry skipTarget takeTarget : ℕ) : List EndStatement.Instr :=
+  samplerCheckCommit entry (entry+206) (entry+214) ++
+    samplerCandidateAdvanceTo skipTarget ++ samplerCandidateAdvanceTo takeTarget
+
+theorem samplerGreedyRound_length (entry skipTarget takeTarget : ℕ) :
+    (samplerGreedyRound entry skipTarget takeTarget).length = 222 := by
+  simp [samplerGreedyRound, samplerCheckCommit_length, samplerCandidateAdvanceTo,
+    samplerCandidateAdvance]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerDecisionSpec` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerGreedyInvariant` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+
+
+
+/-- Execution certificates for a sequence of greedy rounds. Each branch
+uses the RAM address of its own continuation, and the operation budget
+is charged once for each scheduled candidate. -/
+inductive SamplerGreedyRAMTrace {C : Type*} [DecidableEq C] {w n : ℕ}
+    (P : List EndStatement.Instr) (denominator rate : ℕ) (take : Fin n → C → ℕ)
+    (exit t : ℕ) : List C → Vector ℕ n → ℕ → (ℤ → BitVec w) →
+      List C → (ℤ → BitVec w) → ℕ → Prop
+  | done (current : Vector ℕ n) (m : ℤ → BitVec w) :
+      SamplerGreedyRAMTrace P denominator rate take exit t [] current exit m [] m 0
+  | step (c : C) (tail : List C) (current : Vector ℕ n) (entry nextEntry : ℕ)
+      (m next final : ℤ → BitVec w) (selected : List C) (steps restSteps : ℕ)
+      (run : ∀ output, EndStatement.exec P (t+restSteps) nextEntry next = some output →
+        EndStatement.exec P (t+restSteps+steps) entry m = some output)
+      (rest :
+        let skip := Vector.ofFn fun e => current.get e / (denominator-rate+rate*take e c)
+        let chosen := Vector.ofFn fun e => skip.get e * take e c
+        SamplerGreedyRAMTrace P denominator rate take exit t tail
+          (if skip.toList.sum ≤ chosen.toList.sum then skip else chosen)
+          nextEntry next selected final restSteps) :
+      SamplerGreedyRAMTrace P denominator rate take exit t (c :: tail) current entry m
+        (let skip := Vector.ofFn fun e => current.get e / (denominator-rate+rate*take e c)
+         let chosen := Vector.ofFn fun e => skip.get e * take e c
+         if skip.toList.sum ≤ chosen.toList.sum then selected else c :: selected)
+        final (restSteps+steps)
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerSchedule` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- The immutable metadata and changing prior weights of the pure
+selector, independent of how the cache digits are stored. -/
+structure SamplerScheduleWeight (C : Type*) where
+  take : C → ℕ
+  weight : ℕ
+
+def SamplerCacheEvent.scheduleWeight {C : Type*} (event : SamplerCacheEvent C) :
+    SamplerScheduleWeight C := ⟨event.take,event.weight⟩
+
+def samplerScheduleBranches {C : Type*} [DecidableEq C] (denominator rate cap bound : ℕ)
+    (remaining : Finset C) (c : C) (weights : List (SamplerScheduleWeight C)) : ℕ × ℕ :=
+  let erased := fun w : SamplerScheduleWeight C =>
+    alignedSamplingIntegerTerm (remaining.erase c) denominator rate cap bound w.weight w.take
+  ((weights.map erased).sum, (weights.map fun w => w.take c * erased w).sum)
+
+def samplerScheduleUpdate {C : Type*} (c : C) (takeBranch : Bool)
+    (weight : SamplerScheduleWeight C) : SamplerScheduleWeight C :=
+  { weight with weight := if takeBranch then weight.weight * weight.take c else weight.weight }
+
+def samplerScheduleChoices {C : Type*} [DecidableEq C] (denominator rate cap bound : ℕ) :
+    List C → List (SamplerScheduleWeight C) → List Bool
+  | [], _ => []
+  | c :: rest, weights =>
+    let sums := samplerScheduleBranches denominator rate cap bound (c :: rest).toFinset c weights
+    let takeBranch := decide (sums.2 < sums.1)
+    takeBranch :: samplerScheduleChoices denominator rate cap bound rest
+      (weights.map (samplerScheduleUpdate c takeBranch))
+
+/-- Candidate record headers, separately from mutable cache digits. -/
+def samplerCandidateHeaders {C : Type*} {w : ℕ} (denominator rate : ℕ)
+    (m : ℤ → BitVec w) (c : C) (record : ℤ) : List (SamplerCacheEvent C) → Prop
+  | [] => True
+  | e :: es =>
+    (m record = BitVec.ofInt w e.base ∧
+     m (record+1) = BitVec.ofInt w ((denominator-rate+rate*e.take c : ℕ) : ℤ) ∧
+     m (record+2) = BitVec.ofInt w (e.take c)) ∧
+    samplerCandidateHeaders denominator rate m c (record+3) es
+
+def samplerScheduleHeaders {C : Type*} {w : ℕ} (denominator rate : ℕ)
+    (m : ℤ → BitVec w) (record : ℤ) (events : List (SamplerCacheEvent C)) : List C → Prop
+  | [] => True
+  | c :: rest =>
+    samplerCandidateHeaders denominator rate m c record events ∧
+    samplerScheduleHeaders denominator rate m (record+3*(events.length : ℤ)) events rest
+
+/-- One RAM bit per candidate. Both paths return to the same suffix. -/
+def samplerScheduleCode (pc : ℕ) (out : ℤ) : ℕ → List EndStatement.Instr
+  | 0 => []
+  | n+1 =>
+    samplerGreedyRound pc (pc+222) (pc+224) ++
+      [.sub out out out, .bltz 8 (pc+225), .one out] ++
+      samplerScheduleCode (pc+225) (out+1) n
+
+
+
+
+
+
+
+
+
+
+/-- A uniform upper bound for one candidate, independent of its event
+multiplicities and the selected branch. -/
+def samplerScheduleRoundFuel (layout : SamplerTraversalLayout) (events : ℕ) : ℕ :=
+  (7*layout.width+5) +
+    (events * (((16*layout.depth+20)*layout.width+8) + (15*layout.width+12) +
+      ((15*layout.width+12)*2+6) + 11)+2) +
+    (11*layout.width+9) + ((14*layout.width+19)*events+6)+10
+
+
+/-- Interpret the RAM's output bits as the selected candidate list. -/
+def samplerScheduleSelected {C : Type*} : List C → List Bool → List C
+  | c :: cs, b :: bs => if b then c :: samplerScheduleSelected cs bs else samplerScheduleSelected cs bs
+  | _, _ => []
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerUniformSchedule` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- The uniform selector uses register 31 for the negative candidate
+count and register 32 for the next output bit. The candidate table
+cursor and event count retain their existing homes. -/
+def samplerUniformHead (entry : ℕ) : List EndStatement.Instr :=
+  [.bltz 31 (entry+2), .bltz 8 (entry+230)]
+
+def samplerUniformReturn (entry : ℕ) : List EndStatement.Instr :=
+  [.store 32 5, .bltz 8 (entry+227), .store 32 7,
+    .add 32 32 7, .add 31 31 7, .bltz 8 entry]
+
+/-- One instruction body is reused for every candidate. Each route
+writes its bit through the output pointer and joins the same backedge. -/
+def samplerUniformSchedule (entry : ℕ) : List EndStatement.Instr :=
+  samplerUniformHead entry ++ samplerGreedyRound (entry+2) (entry+224) (entry+226) ++
+    samplerUniformReturn entry
+
+theorem samplerUniformSchedule_length (entry : ℕ) :
+    (samplerUniformSchedule entry).length = 230 := by
+  simp [samplerUniformSchedule, samplerUniformHead, samplerUniformReturn, samplerGreedyRound_length]
+
+def samplerUniformNext {w : ℕ} (m : ℤ → BitVec w) (out : ℤ) (count : ℕ)
+    (take : Bool) (z : ℤ) : BitVec w :=
+  if z = 31 then BitVec.ofInt w (-(count : ℤ)+1)
+  else if z = 32 then BitVec.ofInt w (out+1)
+  else if z = out then BitVec.ofNat w take.toNat else m z
+
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerRecordEmit` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Expand one candidate-major input pair (cache base, take count) to
+the three-word candidate record used by the uniform selector. -/
+def samplerEmitTriplet : List EndStatement.Instr :=
+  [.load 3 32, .add 32 32 4, .load 2 32, .add 32 32 4,
+    .mul 0 36 2, .add 0 37 0,
+    .store 34 3, .add 34 34 4, .store 34 0, .add 34 34 4,
+    .store 34 2, .add 34 34 4]
+
+def samplerEmitTripletNext {w : ℕ} (m : ℤ → BitVec w) (source dest base : ℤ)
+    (denominator rate take : ℕ) (z : ℤ) : BitVec w :=
+  if z = 34 then BitVec.ofInt w (dest+3)
+  else if z = dest+2 then BitVec.ofInt w take
+  else if z = dest+1 then BitVec.ofInt w (denominator-rate+rate*take : ℕ)
+  else if z = dest then BitVec.ofInt w base
+  else if z = 0 then BitVec.ofInt w (denominator-rate+rate*take : ℕ)
+  else if z = 32 then BitVec.ofInt w (source+2)
+  else if z = 2 then BitVec.ofInt w take
+  else if z = 3 then BitVec.ofInt w base else m z
+
+
+/-- Candidate-major input order for the fixed record emitter. -/
+def samplerScheduleInputRows {C : Type*} (events : List (SamplerCacheEvent C))
+    (schedule : List C) : List (ℤ × ℕ) :=
+  schedule.flatMap fun c => events.map fun e => (e.base,e.take c)
+
+def samplerEmittedRows {w : ℕ} (denominator rate : ℕ) (m : ℤ → BitVec w)
+    (dest : ℤ) : List (ℤ × ℕ) → Prop
+  | [] => True
+  | row :: rest =>
+    (m dest = BitVec.ofInt w row.1 ∧
+      m (dest+1) = BitVec.ofInt w (denominator-rate+rate*row.2 : ℕ) ∧
+      m (dest+2) = BitVec.ofInt w row.2) ∧
+    samplerEmittedRows denominator rate m (dest+3) rest
+
+def samplerEmitRows (entry : ℕ) : List EndStatement.Instr :=
+  [.bltz 33 (entry+2),.bltz 8 (entry+16)] ++ samplerEmitTriplet ++
+    [.add 33 33 4,.bltz 8 entry]
+
+
+
+
+
+
+/-- Compute the base Bernoulli factor once, then stream all candidate
+headers in the same fixed 17-instruction block, irrespective of counts. -/
+def samplerPrepareScheduleHeaders (entry : ℕ) : List EndStatement.Instr :=
+  .sub 37 35 36 :: samplerEmitRows (entry+1)
+
+theorem samplerPrepareScheduleHeaders_length (entry : ℕ) :
+    (samplerPrepareScheduleHeaders entry).length = 17 := by
+  simp [samplerPrepareScheduleHeaders,samplerEmitRows,samplerEmitTriplet]
+
+
+
+/-- The same source cursor that streams raw input pairs becomes the
+selection output cursor at the end of the input array. -/
+def samplerEmitAndSelect (entry : ℕ) : List EndStatement.Instr :=
+  samplerPrepareScheduleHeaders entry ++ samplerUniformSchedule (entry+17)
+
+theorem samplerEmitAndSelect_length (entry : ℕ) : (samplerEmitAndSelect entry).length = 247 := by
+  simp [samplerEmitAndSelect,samplerPrepareScheduleHeaders_length,samplerUniformSchedule_length]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerFactorTable` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Build a contiguous Bernoulli-factor table from the take multipliers.
+Registers 32 and 34 are the input and output cursors and 33 is the
+negative remaining count. Registers 36 and 37 hold the rate numerator
+and its complement in the denominator. -/
+def samplerFactorTable (entry : ℕ) : List EndStatement.Instr :=
+  [.bltz 33 (entry+2), .bltz 8 (entry+10), .load 2 32, .mul 2 2 36,
+    .add 2 2 37, .store 34 2, .add 32 32 4, .add 34 34 4, .add 33 33 4, .bltz 8 entry]
+
+
+
+/-- Compute the complement from the runtime denominator and rate
+numerator, then build the factor table. -/
+def samplerPrepareFactorTable (entry : ℕ) : List EndStatement.Instr :=
+  .sub 37 35 36 :: samplerFactorTable (entry+1)
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SamplerCacheBuild` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Restore the factor-table start and negative factor count after
+writing the factors. Registers 38 and 39 hold these home values. -/
+def samplerFactorRewind : List EndStatement.Instr :=
+  [.add 32 38 5, .add 33 39 5]
+
+def samplerFactorRewound {w : ℕ} (m : ℤ → BitVec w) (z : ℤ) : BitVec w :=
+  if z = 33 then m 39 else if z = 32 then m 38 else m z
+
+
+/-- Build the factors and multiply the initialized slot in one fixed
+program. The take values and the initial radix digits are its inputs. -/
+def samplerCacheBuild (entry : ℕ) : List EndStatement.Instr :=
+  samplerPrepareFactorTable entry ++ samplerFactorRewind ++ samplerApplyFactors (entry+13)
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheInvoke` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light.Compiler
+
+def selectorHighOwnerCacheMailboxRegisters : List ℤ :=
+  [4,5,8,14,15,24,30,31,32,33,34,35,36,38,39]
+
+def selectorHighOwnerCacheMailboxWords (source factors table base : ℤ)
+    (denominator rate depth scan width count : ℕ) : List ℤ :=
+  [1,0,-1,-(scan : ℤ),table+scan-1,((2 : ℕ)^depth : ℕ),base,-(width : ℤ),
+    source,-(count : ℤ),factors,denominator,rate,factors,-(count : ℤ)]
+
+def selectorHighOwnerCacheInvoke (entry : ℕ) : List EndStatement.Instr :=
+  oracleRestoreHeapCells selectorHighOwnerCacheMailboxRegisters ++ samplerCacheBuild (entry+30)
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheCursor` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light Light.Compiler ThreeSumApsp.WordRam
+
+/-- Fetch the mailbox pointer from a genuine compiled Light local. -/
+def selectorHighOwnerCacheCursor (localIdx : ℕ) : List EndStatement.Instr :=
+  [.sub cADDR cFP (cPool (2*localIdx)), .load cADDR cADDR]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheCompiled` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light Light.Compiler ThreeSumApsp.WordRam
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheRepeatCounter` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light Light.Compiler ThreeSumApsp.WordRam
+
+/-- Advance a signed compiler-local countdown and revisit the same event
+initializer while another event remains. -/
+def selectorHighOwnerCacheRepeatAdvance (localIdx loopEntry : ℕ) : List EndStatement.Instr :=
+  [.sub cADDR cFP (cPool (2*localIdx)), .load (cT 0) cADDR, .add (cT 0) (cT 0) cONE,
+    .store cADDR (cT 0), .bltz (cT 0) loopEntry]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheRepeat` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light Light.Compiler ThreeSumApsp.WordRam
+
+def selectorHighOwnerCacheRepeatFuel (tick : ℕ → ℕ) (start : ℕ) : ℕ → ℕ
+  | 0 => 0
+  | left+1 => tick start+5+selectorHighOwnerCacheRepeatFuel tick (start+1) left
+
+def selectorHighOwnerCacheRepeatState {w : ℕ} (q localIdx : ℕ) (remaining : ℤ)
+    (m : ℤ → BitVec w) : ℤ → BitVec w :=
+  Function.update
+    (Function.update (Function.update m cADDR (wd w (cStack (q+localIdx)))) (cT 0) (wd w (remaining+1)))
+    (cStack (q+localIdx)) (wd w (remaining+1))
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheBackupLoad` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light Light.Compiler ThreeSumApsp.WordRam
+
+/-- Load the backup cursor into the compiler temporary reserved by the
+heap protection wrapper. -/
+def selectorHighOwnerCacheBackupLoad (localIdx : ℕ) : List EndStatement.Instr :=
+  [.sub cADDR cFP (cPool (2*localIdx)), .load (cT 0) cADDR]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheProtected` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light Light.Compiler ThreeSumApsp.WordRam
+
+/-- The raw cache multiplier reached through the live compiler heap. -/
+def selectorHighOwnerCacheRawCore (mailboxIdx entry : ℕ) : List EndStatement.Instr :=
+  selectorHighOwnerCacheCursor mailboxIdx ++ selectorHighOwnerCacheInvoke (entry+2)
+
+def selectorHighOwnerCacheProtected (backupIdx mailboxIdx entry : ℕ) : List EndStatement.Instr :=
+  selectorHighOwnerCacheBackupLoad backupIdx ++
+    oracleProtectHeap oracleBorrowedCells (selectorHighOwnerCacheRawCore mailboxIdx) (entry+2)
+
+@[simp] theorem selectorHighOwnerCacheRawCore_length (mailboxIdx entry : ℕ) :
+    (selectorHighOwnerCacheRawCore mailboxIdx entry).length = 91 := by
+  simp [selectorHighOwnerCacheRawCore,selectorHighOwnerCacheCursor,selectorHighOwnerCacheInvoke,
+    selectorHighOwnerCacheMailboxRegisters,oracleRestoreHeapCells,samplerCacheBuild,samplerPrepareFactorTable,
+    samplerFactorTable,samplerFactorRewind,samplerApplyFactors,samplerApplyFactor_length]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheProtectedCompiled` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light Light.Compiler ThreeSumApsp.WordRam
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheRepeatArgs` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light
+
+/-- The fixed event-loop prefix recovers current event, cache slot, and
+cover flag from the countdown and shared arrays. The candidate count lives
+in slot 29 because the cache prefix returns its mailbox in slot 0. -/
+def selectorHighOwnerCacheRepeatArgsBody : Stmt :=
+  .set 0 (v 29) ;;
+  .set 3 (v 26 +' v 25) ;;
+  .set 15 (v 27 +' v 3 *' v 14) ;;
+  .set 5 (M (v 28 +' v 3))
+
+def selectorHighOwnerCacheRepeatArgs
+    (v0 : ℤ) (count input events event takesAddr : ℕ) (cover : Bool)
+    (cap margin eligible fr powDiv bits tmp depth width base powers mailbox factors scan table
+      radix backup cacheOrigin coverBase : ℕ) (scratch22 scratch23 scratch24 remaining : ℤ) : List ℤ :=
+  [v0,input,events,event,takesAddr,(if cover then 1 else 0),cap,margin,eligible,
+    fr,powDiv,bits,tmp,depth,width,base,powers,mailbox,factors,scan,table,radix,
+    scratch22,scratch23,scratch24,remaining,events,cacheOrigin,coverBase,count,backup]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheMailboxWrite` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light
+
+private def selectorHighOwnerCacheMailboxExprs : List Expr :=
+  [k 1,k 0,(k 0 -' k 1),k 0 -' v 8,v 3 +' v 8 -' k 1,v 7,v 4,k 0 -' v 9,
+    v 1,k 0 -' v 10,v 2,v 5,v 6,v 2,k 0 -' v 10]
+
+/-- Materialize the signed raw sampler mailbox in the shared Light heap. -/
+def selectorHighOwnerCacheMailboxWriteBody : Stmt :=
+  selectorArenaEmit (v 0) 0 selectorHighOwnerCacheMailboxExprs
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheRepeatPack` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerSelectInvoke` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light.Compiler
+
+def selectorHighOwnerSelectMailboxRegisters : List ℤ :=
+  [4,5,7,8,14,15,21,23,24,25,27,28,29,30,31,32,33,34,35,36]
+
+def selectorHighOwnerSelectMailboxWords (layout : SamplerTraversalLayout)
+    (denominator rate : ℕ) (source record : ℤ) (events candidates : ℕ) : List ℤ :=
+  [1,0,1,-1,-(layout.depth : ℤ),layout.table+layout.depth-1,layout.left,-(layout.width : ℤ),
+    ((2 : ℕ)^layout.depth : ℕ),layout.right,record,-(events : ℤ),record,-(events : ℤ),
+    -(candidates : ℤ),source,-(events : ℤ)*candidates,record,denominator,rate]
+
+def selectorHighOwnerSelectInvoke (entry : ℕ) : List EndStatement.Instr :=
+  oracleRestoreHeapCells selectorHighOwnerSelectMailboxRegisters ++ samplerEmitAndSelect (entry+40)
+
+@[simp] theorem selectorHighOwnerSelectInvoke_length (entry : ℕ) :
+    (selectorHighOwnerSelectInvoke entry).length = 287 := by
+  simp [selectorHighOwnerSelectInvoke,selectorHighOwnerSelectMailboxRegisters,oracleRestoreHeapCells,
+    samplerEmitAndSelect_length]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerCacheGeometry` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- Equality of the immutable event fields across cache materialization. -/
+def selectorHighOwnerSameEvent {C : Type*} (a b : SamplerCacheEvent C) : Prop :=
+  a.base = b.base ∧ a.weight = b.weight ∧ a.take = b.take
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerSelectFromCaches` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light.Compiler
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorHighOwnerSelectCursorInvoke` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light Light.Compiler
+
+def selectorHighOwnerSelectCursorInvoke (localIdx entry : ℕ) : List EndStatement.Instr :=
+  selectorHighOwnerCacheCursor localIdx ++ selectorHighOwnerSelectInvoke (entry+2)
+
+
+end APSPResearch
+
 end
 
 -- ported by pkg/scripts/port.py

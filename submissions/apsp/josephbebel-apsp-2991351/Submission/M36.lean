@@ -1,6 +1,6 @@
 module
 
-public import Submission.M33
+public import Submission.M7
 
 /-
 Copyright (c) 2026 Anthropic, PBC. All rights reserved.
@@ -8,1231 +8,1369 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Pass` -/
+/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.Cells` -/
 
 section
 
 /-!
-# A pass over an array
+# The cells of the compiled code, and the memories that represent a state
 
-`pass c len dst e` is the loop "for c < len: dst[c] := e".  The rule `Ends.pass` says what it does:
-if round j computes f j, then the loop writes f 0, …, f (n - 1) to the n cells from dst, changes
-nothing else, and takes n (cost of e + 12) + 6 steps.  A routine whose only loop writes cell dst + c
-in round c, with the length and dst in local variables, is an instance: its proof only says what
-round j reads.
+The memory of the machine is one array indexed by the integers, and the compiled code keeps its
+registers, temporaries, pool, stack and the memory of the light language in different parts of it.
+Every proof about compiled code has to know that a write to one cell leaves the others alone.  This
+file settles that once.
+
+* Sets of cells: `Temps k F` (what evaluating an expression into T_k may change), `Scratch F` (what
+  any compiled code uses freely), `Constants N` (what no compiled statement changes), `Writable Z q`
+  (what a statement that runs in the frame q may change), and two parts of the memory, `Stack q Q`
+  and `Pool N`.  "The memories m and m' differ only inside s" is `AgreeOutside s m m'`.
+* The tactic `cells` proves that two cells are different, that a cell is or is not in one of these
+  sets, or that one of these sets lies in another.  The tactic `cell_read` reads a cell of a memory
+  that is given by writes.
+* `Sizes W` collects the numbers that never change, with the assumptions on them: the layout of the
+  code, the limits, the number of stack cells, and a word size W that fits them (`Fits`).
+* `Rel Z σ q m`: the memory m represents the state σ in the frame q.  The relation survives changes
+  of scratch cells (`Rel.same`) and of the stack beyond the frame (`Rel.beyond`); a write to the
+  cell of a local variable or to a memory cell is the same write in the state (`Rel.setLoc`,
+  `Rel.setMem`).  All four come from `Rel.of_agreeOutside`.  `Framed` adds that the frame lies
+  within the stack.
+* Two pieces of code that occur everywhere: the jump (`steps_jump`) and the two instructions that
+  store a cell in a local variable (`steps_setVar`).
+
+**Letters**, in this file and in the files on expressions, tests, calls and the simulation.
+Numbers: W is the word size, F the number of local variables of a frame, N the largest number in the
+pool, Q the number of stack cells, q a frame, pos a position in the code.  The temporaries are
+written T₀, T₁, …, T_j; there are 2 F + 1 of them.
+Facts: m, m₁, m₂, … are memories in the order in which they arise.  Z is a `Sizes`.  R says that a
+memory represents a state (`Rel`), I the same with the frame inside the stack (`Framed`).  A says
+that two memories agree outside a set of cells (`AgreeOutside`); A₂ speaks of m₂.  run is a run of
+the machine (`Steps`).  val, va, vb say which number a cell holds.  hcode and names that end in Code
+say where a piece of code is (`CodeAt`).
 -/
 
 @[expose] public section
 
-namespace Light
+open ThreeSumApsp.WordRam
 
-variable {lim : Limits} {P : Program} {d : ℕ}
+namespace Light.Compiler
 
-/-- for c < len: dst[c] := e.  The local c is the counter. -/
-abbrev pass (c : ℕ) (len dst e : Expr) : Stmt := Stmt.for c len (.store (dst +' v c) e)
+open EndStatement (Instr)
 
-variable {μ : ℕ → ℤ} {dst j : ℕ} {f : ℕ → ℤ}
+/-! ## The numbers that never change -/
 
-/-- After the pass the n cells hold the list of the values f 0, …, f (n - 1). -/
-theorem seg_wrote {n : ℕ} {l : List ℤ} (hl : l.length = n)
-    (h : ∀ i (hi : i < l.length), l[i] = f i) : Seg (wrote μ dst f n) dst l := fun i hi => by
-  rw [wrote_done (hl ▸ hi), h i hi]
+/-- The word size is large enough for the limits: words hold 2 · word + 2 (so the difference of two
+values, and one less, is in range), all addresses of the memory, all addresses of a stack of Q
+cells, and all numbers 0, …, N of the pool. -/
+structure Fits (W : ℕ) (lim : Limits) (N Q : ℕ) : Prop where
+  word : 2 * (2 * lim.word + 2) < (2 : ℤ) ^ W
+  space : 2 * (lim.space : ℤ) < (2 : ℤ) ^ W
+  stack : 2 * (2 * (Q : ℤ)) < (2 : ℤ) ^ W
+  pool_lt : 2 * (N : ℤ) < (2 : ℤ) ^ W
 
-/-- A pass that writes g of the entries of a list leaves the list mapped by g. -/
-theorem seg_wrote_map (g : ℤ → ℤ) (L : List ℤ) :
-    Seg (wrote μ dst (fun i => g (L.getD i 0)) L.length) dst (L.map g) :=
-  seg_wrote (List.length_map g) fun i hi => by
-    rw [List.getElem_map, List.getD_eq_getElem _ _ (by simpa using hi)]
+/-- A number within the limit on words is in the range of words. -/
+theorem Fits.inRange {W : ℕ} {lim : Limits} {N Q : ℕ} (hfit : Fits W lim N Q) {v : ℤ}
+    (h : |v| ≤ lim.word) : InRange W v :=
+  inRange_of_abs_le (by have := hfit.word; have := (abs_nonneg v).trans h; omega) h
 
-/-- **The rule for a pass.**  The locals x and y hold the length n and the address dst.  In round j
-the locals are the given ones with j in the counter, and the memory is `wrote μ dst f j`; there the
-expression e has to be safe and have the value f j. -/
-theorem Ends.pass {c x y n T : ℕ} {e : Expr} {loc : ℕ → ℤ} {Q : State → Prop} (f : ℕ → ℤ)
-    (round : ∀ j < n, e.Safe lim ⟨Function.update loc c j, wrote μ dst f j⟩ ∧
-      e.val ⟨Function.update loc c j, wrote μ dst f j⟩ = f j)
-    (done : Q ⟨Function.update loc c n, wrote μ dst f n⟩)
-    (hw : (lim.space : ℤ) ≤ lim.word) (hdst : dst + n ≤ lim.space) (hlen : loc x = n)
-    (haddr : loc y = dst) (hx : x ≠ c := by decide) (hy : y ≠ c := by decide)
-    (hT : n * (e.cost + 12) + 6 ≤ T := by light_time) :
-    Ends lim P d (pass c (v x) (v y) e) ⟨loc, μ⟩ T Q := by
-  refine Ends.forMem (fun j μ' => μ' = wrote μ dst f j) n _ wrote_zero.symm
-    (fun j μ' hj hμ' => Ends.block ?round le_rfl)
-    (fun μ' h => by rw [h]; exact done)
-    (fun j μ' _ _ => ⟨trivial, (Function.update_of_ne hx _ _).trans hlen⟩) (by omega)
-    (le_trans (le_of_eq (by simp only [Stmt.blockCost, Expr.cost]; ring)) hT)
-  -- Round j: dst[j] := e.
-  subst hμ'
-  obtain ⟨hs, hv⟩ := round j hj
-  have qc : Function.update loc c (j : ℤ) c = j := Function.update_self ..
-  have qy : Function.update loc c (j : ℤ) y = dst := by rw [Function.update_of_ne hy, haddr]
-  refine ⟨⟨?_, hs, ?_⟩, rfl, ?_⟩
-  · simp only [Expr.Safe, Expr.val, Op.eval, qc, qy, true_and, abs_le]
+/-- The numbers on which the proofs about compiled code depend: the layout of the code, the limits
+on the runs of the light program, and the number of stack cells.  The pool holds the numbers from 0
+to the position of the dispatcher. -/
+structure Sizes (W : ℕ) extends CodeLayout where
+  /-- The limits on the runs of the light program. -/
+  lim : Limits
+  /-- The number of stack cells. -/
+  Q : ℕ
+  /-- The word size fits the limits, the pool and the stack. -/
+  fits : Fits W lim disp Q
+  /-- The pool holds the numbers up to 2 (F + 1), which are the offsets in a frame. -/
+  offsets_le : 2 * (F + 1) ≤ disp
+
+/-! ## Sets of cells -/
+
+/-- What the evaluation of an expression into T_k may change: ADDR and the temporaries T_j with
+k ≤ j ≤ 2 F. -/
+def Temps (k F : ℕ) : Set ℤ := {a | a = cADDR ∨ ∃ j, k ≤ j ∧ j ≤ 2 * F ∧ a = cT j}
+
+/-- The stack cells j with q ≤ j < Q. -/
+def Stack (q Q : ℕ) : Set ℤ := {a | ∃ j, q ≤ j ∧ j < Q ∧ a = cStack j}
+
+/-- The cells of the local variables of the outermost frame. -/
+def MainFrame (F : ℕ) : Set ℤ := Stack mainFrame (mainFrame + F)
+
+/-- The cells of the pool that hold the numbers 0, …, N. -/
+def Pool (N : ℕ) : Set ℤ := {a | ∃ n, n ≤ N ∧ a = cPool n}
+
+/-- The cells that the start-up code fills and no compiled statement changes: the registers for 1,
+0, -1 and the pool. -/
+def Constants (N : ℕ) : Set ℤ := {cONE, cZERO, cNEG} ∪ Pool N
+
+/-- The cells that compiled code uses freely: the registers D, RET, RR, NFP, ADDR and the
+temporaries. -/
+def Scratch (F : ℕ) : Set ℤ := {cD, cRET, cRR, cNFP} ∪ Temps 0 F
+
+/-- What the code of a statement that runs in the frame q may change: scratch cells, FP, the stack
+cells from q on, and the memory cells within the limits. -/
+def Writable {W : ℕ} (Z : Sizes W) (q : ℕ) : Set ℤ :=
+  Scratch Z.F ∪ {cFP} ∪ Stack q Z.Q ∪ {a | 0 ≤ a ∧ a < Z.lim.space}
+
+/-! The temporaries, the stack and the pool are arithmetic progressions of cells. -/
+
+theorem mem_temps_iff {k F : ℕ} {a : ℤ} :
+    a ∈ Temps k F ↔ a = cADDR ∨ cT (2 * F) ≤ a ∧ a ≤ cT k ∧ 4 ∣ cT 0 - a := by
+  simp only [Temps, cT, Set.mem_ofPred_eq]
+  refine or_congr_right ⟨?_, fun h => ⟨((-23 - a) / 4).toNat, ?_⟩⟩
+  · rintro ⟨j, hk, hj, rfl⟩
     omega
-  · simp only [Expr.val, Op.eval, qc, qy, Limits.Addr]
+  · omega
+
+theorem mem_stack_iff {q Q : ℕ} {a : ℤ} :
+    a ∈ Stack q Q ↔ cStack Q < a ∧ a ≤ cStack q ∧ 2 ∣ a := by
+  simp only [Stack, cStack, Set.mem_ofPred_eq]
+  refine ⟨?_, fun h => ⟨(-a / 2).toNat, ?_⟩⟩
+  · rintro ⟨j, hq, hj, rfl⟩
     omega
-  · simp only [Stmt.after, Expr.val, Op.eval, qc, qy, hv, toNat_natCast_add_natCast, wrote_succ]
+  · omega
 
-end Light
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Copy` -/
-
-section
-
-/-!
-# Copying and filling a segment
-
-copy(src, dst, n) copies n cells from src to dst (the two segments do not overlap), within
-`copyTime n` steps.  fill(dst, n, x) writes x into n cells from dst, within `fillTime n` steps.
-Both change no other cell (`copy_meets`, `fill_meets`).  Each of the two is one pass over the cells
-from dst, so `Ends.pass` says what it does, and the proof only says what round i reads.
--/
-
-@[expose] public section
-
-namespace Light
-
-variable {lim : Limits} {P : Program} {d : ℕ}
-
-/-! ## copy -/
-
-namespace Copy
-
-/-- The local variables of copy: the arguments src, dst and n, and the counter. -/
-abbrev Src : ℕ := 0
-@[inherit_doc Src] abbrev Dst : ℕ := 1
-@[inherit_doc Src] abbrev Len : ℕ := 2
-@[inherit_doc Src] abbrev Idx : ℕ := 3
-
-end Copy
-
-open Copy in
-/-- copy(src, dst, n): for i < n, dst[i] := src[i]. -/
-def copyBody : Stmt := pass Idx (v Len) (v Dst) (M (v Src +' v Idx))
-
-/-- The time of copy. -/
-@[simp] def copyTime (n : ℕ) : ℕ := 16 * n + 6
-
-/-- **copy(src, dst, n)** copies the n cells from src to dst and changes nothing else. -/
-theorem copy_meets {p : ℕ} (hp : P[p]? = some copyBody) {μ : ℕ → ℤ} {src dst n : ℕ}
-    (hw : (lim.space : ℤ) ≤ lim.word) (hsrc : src + n ≤ lim.space) (hdst : dst + n ≤ lim.space)
-    (hsep : Apart src n dst n) :
-    Meets lim P p d [(src : ℤ), dst, n] μ (copyTime n) fun _ μ' =>
-      (∀ i < n, μ' (dst + i) = μ (src + i)) ∧ SameOutside μ μ' dst n := by
-  refine .of_body hp (Ends.pass (fun i => μ (src + i)) (fun i hi => ?_)
-    ⟨fun i hi => wrote_done (f := fun i => μ (src + i)) hi, by light_keep⟩ hw hdst rfl rfl
-    (hT := by light_time [copyTime]))
-  -- Round i reads src[i], which no earlier round has written.
-  have hread : wrote μ dst (fun i => μ (src + i)) i (src + i) = μ (src + i) :=
-    wrote_rest (by omega)
-  light_side [hread]
-
-/-! ## fill -/
-
-namespace Fill
-
-/-- The local variables of fill: the arguments dst, n and x, and the counter. -/
-abbrev Dst : ℕ := 0
-@[inherit_doc Dst] abbrev Len : ℕ := 1
-@[inherit_doc Dst] abbrev Val : ℕ := 2
-@[inherit_doc Dst] abbrev Idx : ℕ := 3
-
-end Fill
-
-open Fill in
-/-- fill(dst, n, x): for i < n, dst[i] := x. -/
-def fillBody : Stmt := pass Idx (v Len) (v Dst) (v Val)
-
-/-- The time of fill. -/
-@[simp] def fillTime (n : ℕ) : ℕ := 13 * n + 6
-
-/-- **fill(dst, n, x)** writes x into the n cells from dst and changes nothing else. -/
-theorem fill_meets {p : ℕ} (hp : P[p]? = some fillBody) {μ : ℕ → ℤ} {dst n : ℕ} {x : ℤ}
-    (hw : (lim.space : ℤ) ≤ lim.word) (hdst : dst + n ≤ lim.space) :
-    Meets lim P p d [(dst : ℤ), n, x] μ (fillTime n) fun _ μ' =>
-      Seg μ' dst (List.replicate n x) ∧ SameOutside μ μ' dst n :=
-  .of_body hp (Ends.pass (fun _ => x) (fun i hi => by light_side)
-    ⟨seg_wrote List.length_replicate fun i hi => List.getElem_replicate .., by light_keep⟩
-    hw hdst rfl rfl (hT := by light_time [fillTime]))
-
-end Light
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Encode.Step` -/
-
-section
-
-/-!
-# One encoding step (step (2) of Full, Section 2.3.1)
-
-"For each term λ of Schönhage's identity, form A_λ := ∑_s φ_λ(s) a_s and B_λ := ∑_t ψ_λ(t) b_t."
-The array a is in 7 n consecutive cells at src, slice after slice; the coefficients of all the forms
-are in a table at tab, seven for each term; the array A_λ is written to n cells at dst.  B_λ is
-formed by the same procedure, from the array b and the table of the coefficients of the ψ_λ.
-
-`encStepVal` is the sum that belongs in a cell, summand by summand.  Its partial sums are small
-(`EncStepPre.val_bounds`), and it does not change while the cells of `dst` are written
-(`EncStepPre.val_congr`).  `encStepSum_spec` forms one sum, and `encStep_meets` runs through the
-cells.
--/
-
-@[expose] public section
-
-namespace Light.Sec2
-
-open Finset ThreeSumApsp
-
-namespace EncStep
-
-/-- The local variables of encStep: the arguments src, dst, n, lam, tab; the cell j of dst; the sum;
-the number s of the summand. -/
-abbrev Src : ℕ := 0
-@[inherit_doc Src] abbrev Dest : ℕ := 1
-@[inherit_doc Src] abbrev Len : ℕ := 2
-@[inherit_doc Src] abbrev TermNo : ℕ := 3
-@[inherit_doc Src] abbrev Table : ℕ := 4
-@[inherit_doc Src] abbrev Cell : ℕ := 5
-@[inherit_doc Src] abbrev Acc : ℕ := 6
-@[inherit_doc Src] abbrev Var : ℕ := 7
-
-end EncStep
-
-open EncStep
-
-/-- One summand: Acc := Acc + tab[7 lam + s] · src[s n + j]. -/
-def encStepAdd : Stmt :=
-  .set Acc
-    (v Acc +' M (v Table +' k 7 *' v TermNo +' v Var) *' M (v Src +' v Var *' v Len +' v Cell))
-
-/-- The sum over s < 7 of tab[7 lam + s] · src[s n + j]. -/
-def encStepSum : Stmt := .for Var (k 7) encStepAdd
-
-/-- One cell of dst. -/
-def encStepCell : Stmt := .set Acc (k 0) ;; encStepSum ;; .store (v Dest +' v Cell) (v Acc)
-
-/-- encStep(src, dst, n, lam, tab): for j < n, dst[j] := ∑_{s < 7} tab[7 lam + s] · src[s n + j]. -/
-def encStepBody : Stmt := .for Cell (v Len) encStepCell
-
-/-! ## The sums -/
-
-/-- The first s summands of what encStep writes at dst + j. -/
-def encStepVal (μ : ℕ → ℤ) (src lam tab n j s : ℕ) : ℤ :=
-  ∑ i ∈ range s, μ (tab + 7 * lam + i) * μ (src + i * n + j)
-
-/-- What encStep writes at dst + c. -/
-abbrev encStepOut (μ : ℕ → ℤ) (src lam tab n : ℕ) : ℕ → ℤ := fun c => encStepVal μ src lam tab n c 7
-
-/-- One more summand. -/
-private theorem encStepVal_succ (μ : ℕ → ℤ) (src lam tab n j s : ℕ) :
-    encStepVal μ src lam tab n j (s + 1)
-      = encStepVal μ src lam tab n j s + μ (tab + 7 * lam + s) * μ (src + s * n + j) :=
-  Finset.sum_range_succ ..
-
-/-- The hypotheses of `encStep`: the seven coefficients and the array at `src` lie below the `n`
-cells at `dst`, which lie in the memory; the coefficients are -1, 0 or 1, the numbers are at most
-`V` in absolute value, and `7 V` fits in a word. -/
-structure EncStepPre (lim : Limits) (μ : ℕ → ℤ) (src dst n lam tab : ℕ) (V : ℤ) : Prop where
-  std : Std lim
-  tab_le : tab + 7 * lam + 7 ≤ dst
-  src_le : src + 7 * n ≤ dst
-  dst_le : dst + n ≤ lim.space
-  coef : ∀ i < 7, -1 ≤ μ (tab + 7 * lam + i) ∧ μ (tab + 7 * lam + i) ≤ 1
-  vals : ∀ i < 7 * n, -V ≤ μ (src + i) ∧ μ (src + i) ≤ V
-  word_bound : 7 * V ≤ lim.word
-
-variable {lim : Limits} {P : Program} {d : ℕ} {μ μ' : ℕ → ℤ} {src dst n lam tab j : ℕ} {V : ℤ}
-
-/-- The product of a coefficient in {-1, 0, 1} and a number of absolute value at most `V`. -/
-theorem enc_coef_mul_bound {x y V : ℤ} (hx : -1 ≤ x ∧ x ≤ 1) (hy : -V ≤ y ∧ y ≤ V) :
-    -V ≤ x * y ∧ x * y ≤ V := by
-  have h : x = -1 ∨ x = 0 ∨ x = 1 := by omega
-  rcases h with rfl | rfl | rfl <;> constructor <;> omega
-
-/-- A sum of `s` numbers of absolute value at most `V` is at most `s V` in absolute value. -/
-theorem enc_sum_bound {f : ℕ → ℤ} {V : ℤ} (s : ℕ) (h : ∀ i < s, -V ≤ f i ∧ f i ≤ V) :
-    -(s * V) ≤ ∑ i ∈ range s, f i ∧ ∑ i ∈ range s, f i ≤ s * V := by
-  induction s with
-  | zero => simp
-  | succ s ih =>
-    have hsum := ih fun i hi => h i (by omega)
-    have hnew := h s (by omega)
-    rw [Finset.sum_range_succ, Nat.cast_succ, add_mul, one_mul]
+theorem mem_pool_iff {N : ℕ} {a : ℤ} :
+    a ∈ Pool N ↔ cPool N ≤ a ∧ a ≤ cPool 0 ∧ 4 ∣ cPool 0 - a := by
+  simp only [Pool, cPool, Set.mem_ofPred_eq]
+  refine ⟨?_, fun h => ⟨((-25 - a) / 4).toNat, ?_⟩⟩
+  · rintro ⟨n, hn, rfl⟩
     omega
+  · omega
 
-namespace EncStepPre
+/-- Proves that two cells of the compiled code are different, that a cell is or is not in one of the
+sets above, or that one of these sets lies in another or in its complement.  A cell is given by its
+name (cFP, cT j, cStack j, …) or is an integer that the context bounds.  The names and the sets are
+replaced by their definitions; what remains are inequalities between integers, which follow from
+those of the context, such as 1 ≤ q. -/
+macro "cells" : tactic =>
+  `(tactic| (simp only [Set.subset_def, Set.mem_compl_iff, Constants, Scratch, Writable, MainFrame,
+               Set.mem_union, Set.mem_insert_iff, Set.mem_singleton_iff, Set.mem_ofPred_eq,
+               mem_temps_iff, mem_stack_iff, mem_pool_iff, cARG1, cARG2, cRESULT, cONE, cZERO, cNEG,
+               cFP, cADDR, cRET, cRR, cNFP, cD, cT, cPool, cStack, mainFrame, ne_eq, true_or,
+               or_true, false_or, or_false] <;>
+             intros <;> omega))
 
-/-- One summand is at most `V` in absolute value. -/
-private theorem summand_bounds (pre : EncStepPre lim μ src dst n lam tab V) (hj : j < n) {s : ℕ}
-    (hs : s < 7) : -V ≤ μ (tab + 7 * lam + s) * μ (src + s * n + j) ∧
-      μ (tab + 7 * lam + s) * μ (src + s * n + j) ≤ V := by
-  have hval := pre.vals (s * n + j) (Nat.mul_add_lt_mul hs hj)
-  rw [← Nat.add_assoc] at hval
-  exact enc_coef_mul_bound (pre.coef s hs) hval
+/-- Reads a cell of a memory that is given by writes: it goes through the writes from the last to
+the first, until it meets a write to the cell itself or no write is left. -/
+macro "cell_read" : tactic =>
+  `(tactic| repeat (first | rw [Function.update_self] | rw [Function.update_of_ne (by cells)]))
 
-/-- The sum of `s` summands is at most `s V` in absolute value. -/
-private theorem val_bounds (pre : EncStepPre lim μ src dst n lam tab V) (hj : j < n) {s : ℕ}
-    (hs : s ≤ 7) :
-    -(s * V) ≤ encStepVal μ src lam tab n j s ∧ encStepVal μ src lam tab n j s ≤ s * V :=
-  enc_sum_bound s fun _ hi => pre.summand_bounds hj (by omega)
+/-- Reads a cell of a memory that is given by writes to other cells of a memory in which, by h, the
+cell holds the number in question. -/
+macro "cell_read" " using " h:term : tactic => `(tactic| (cell_read; exact $h))
 
-/-- The hypotheses still hold when cells of `dst` have been written. -/
-theorem keep (pre : EncStepPre lim μ src dst n lam tab V) (same : SameOutside μ μ' dst n) :
-    EncStepPre lim μ' src dst n lam tab V := by
-  light_facts pre
-  exact { pre with
-    coef := fun i hi => by rw [same _ (by omega)]; exact pre.coef i hi
-    vals := fun i hi => by rw [same _ (by omega)]; exact pre.vals i hi }
+variable {W : ℕ} {Z : Sizes W} {F : ℕ}
 
-/-- The sums do not change when cells of `dst` are written. -/
-private theorem val_congr (pre : EncStepPre lim μ src dst n lam tab V)
-    (same : SameOutside μ μ' dst n) (hj : j < n) :
-    encStepVal μ' src lam tab n j 7 = encStepVal μ src lam tab n j 7 := by
-  light_facts pre
-  refine Finset.sum_congr rfl fun i hi => ?_
-  have hi7 : i < 7 := Finset.mem_range.mp hi
-  have hlt : i * n + j < 7 * n := Nat.mul_add_lt_mul hi7 hj
-  rw [same _ (by omega), same _ (by omega)]
+/-- What an expression may change is scratch. -/
+theorem temps_subset_scratch {k : ℕ} : Temps k F ⊆ Scratch F := by cells
 
-end EncStepPre
+/-- A statement may change scratch cells. -/
+theorem scratch_subset_writable {q : ℕ} : Scratch Z.F ⊆ Writable Z q :=
+  (Set.subset_union_left.trans Set.subset_union_left).trans Set.subset_union_left
 
-/-! ## The program -/
+/-- A statement may change the stack from its frame on. -/
+theorem stack_subset_writable {q : ℕ} : Stack q Z.Q ⊆ Writable Z q :=
+  Set.subset_union_right.trans Set.subset_union_left
 
-variable {T : ℕ} {Q : State → Prop}
+/-- A statement in a later frame may change less. -/
+theorem writable_subset_writable {q q' : ℕ} (h : q ≤ q') : Writable Z q' ⊆ Writable Z q :=
+  Set.union_subset_union_left _ (Set.union_subset_union_right _ (by cells))
 
-/-- **One sum**: the loop over the seven summands leaves the sum for cell j in the local Acc. -/
-theorem encStepSum_spec (pre : EncStepPre lim μ src dst n lam tab V) (hj : j < n) {s₀ : ℤ}
-    (done : Q ⟨frame [src, dst, n, lam, tab, j, encStepVal μ src lam tab n j 7, (7 : ℕ)], μ⟩)
-    (hT : 202 ≤ T) :
-    Ends lim P d encStepSum ⟨frame [src, dst, n, lam, tab, j, 0, s₀], μ⟩ T Q := by
-  light_facts pre pre.std
-  -- for Var < 7
-  refine Ends.for (fun s σ => σ =
-      ⟨frame [src, dst, n, lam, tab, j, encStepVal μ src lam tab n j s, s], μ⟩) 7
-    encStepAdd.blockCost ?start ?round ?done ?bound (by omega) (by simp [encStepAdd]; omega)
-  case start => simp [update_frame_setLocal, encStepVal]
-  case done => exact fun _ _ h => h ▸ done
-  case bound => exact fun s _ _ _ h => h ▸ by light_side
-  case round =>
-    rintro s _ hs - rfl
-    -- The two cells that are read, and the sizes of the numbers.
-    have hlt : s * n + j < 7 * n := Nat.mul_add_lt_mul hs hj
-    have hsum := pre.val_bounds hj (show s ≤ 7 by omega)
-    have hnew := pre.summand_bounds hj hs
-    have hnext := pre.val_bounds hj (show s + 1 ≤ 7 by omega)
-    have hsV : ((s + 1 : ℕ) : ℤ) * V ≤ 7 * V := by
-      have hV : 0 ≤ V := by have := pre.vals 0 (by omega); omega
-      exact mul_le_mul_of_nonneg_right (by exact_mod_cast hs) hV
-    have hcoef : ((tab : ℤ) + 7 * lam + s).toNat = tab + 7 * lam + s := by omega
-    have hcell : ((src : ℤ) + s * n + j).toNat = src + s * n + j := by
-      rw [← Nat.cast_mul, ← Nat.cast_add, ← Nat.cast_add, Int.toNat_natCast]
-    have hprod : ((s * n : ℕ) : ℤ) = s * n := Nat.cast_mul s n
-    -- Acc := Acc + tab[7 lam + Var] * src[Var n + Cell]
-    unfold encStepAdd
-    refine Ends.setTo (encStepVal μ src lam tab n j (s + 1)) ⟨by simp, ?_⟩ ?_
-    · simp [update_frame_setLocal]
-    · rw [encStepVal_succ] at hnext ⊢
-      simp [Limits.Addr, abs_le, hcoef, hcell, -abs_mul]
-      omega
+/-- A statement may change the memory cells within the limits. -/
+theorem mem_writable_of_addr {q : ℕ} {a : ℤ} (h : Z.lim.Addr a) : a ∈ Writable Z q :=
+  Set.mem_union_right _ h
 
-/-- A bound on the number of steps of `encStep` on `n` cells. -/
-def tEncStep (n : ℕ) : ℕ := 217 * n + 6
+/-! ## Addresses, and numbers that fit in a word -/
 
-/-- **encStep** writes `∑_{s < 7} tab[7 lam + s] · src[s n + j]` to `dst[j]` for all `j < n` and
-changes nothing else. -/
-theorem encStep_meets {p : ℕ} (hp : P[p]? = some encStepBody)
-    (pre : EncStepPre lim μ src dst n lam tab V) :
-    Meets lim P p d [src, dst, n, lam, tab] μ (tEncStep n) fun _ μ' =>
-      (∀ j < n, μ' (dst + j) = encStepVal μ src lam tab n j 7) ∧ SameOutside μ μ' dst n := by
-  refine .of_body hp ?_
-  light_facts pre pre.std
-  -- for Cell < n: the first Cell cells of dst have been written
-  refine Ends.forShape
-    (fun j (s : ℤ × ℤ) μ' => ⟨frame [src, dst, n, lam, tab, j, s.1, s.2], μ'⟩)
-    (fun j μ' => μ' = wrote μ dst (encStepOut μ src lam tab n) j) n 209 (0, 0) wrote_zero.symm
-    ?round ?done (by rw [update_frame_setLocal, ← frame_append_zeros _ 2]; rfl)
-    (hT := by simp [tEncStep]; omega)
-  case done =>
-    rintro s _ rfl
-    exact ⟨fun j hj => wrote_done (f := encStepOut μ src lam tab n) hj,
-      sameOutside_wrote (f := encStepOut μ src lam tab n) le_rfl⟩
-  case round =>
-    rintro j s _ hj rfl
-    have same : SameOutside μ (wrote μ dst (encStepOut μ src lam tab n) j) dst n :=
-      sameOutside_wrote hj.le
-    unfold encStepCell
-    -- Acc := 0; the sum; mem[dst + Cell] := Acc
-    light_set 0
-    refine Ends.next _ (encStepSum_spec (pre.keep same) hj ?_ le_rfl)
-    rw [pre.val_congr same hj]
-    light_store (dst + j) (encStepVal μ src lam tab n j 7)
-    exact ⟨(encStepVal μ src lam tab n j 7, (7 : ℕ)), _, rfl, wrote_succ⟩
+/-- The cell of the local variable x of the frame q, computed from FP and the pool. -/
+theorem cStack_sub (q x : ℕ) : cStack q - ((2 * x : ℕ) : ℤ) = cStack (q + x) := by
+  simp only [cStack]
+  push_cast
+  ring
 
-end Light.Sec2
+/-- Back from the frame q + x to the frame q. -/
+theorem cStack_add (q x : ℕ) : cStack (q + x) + ((2 * x : ℕ) : ℤ) = cStack q := by
+  simp only [cStack]
+  push_cast
+  ring
+
+/-- The stack cell before the cell q + 1. -/
+theorem cStack_succ_add (q : ℕ) : cStack (q + 1) + ((2 : ℕ) : ℤ) = cStack q := cStack_add q 1
+
+/-- The addresses of the stack fit in a word. -/
+theorem Sizes.inRange_stack (Z : Sizes W) {j : ℕ} (hj : j ≤ Z.Q) : InRange W (cStack j) := by
+  have hjQ : (j : ℤ) ≤ Z.Q := by exact_mod_cast hj
+  constructor <;> simp only [cStack] <;> linarith [Z.fits.stack]
+
+/-- The addresses of the memory fit in a word. -/
+theorem Sizes.inRange_addr (Z : Sizes W) {a : ℤ} (h : Z.lim.Addr a) : InRange W a := by
+  constructor <;> linarith [Z.fits.space, h.1, h.2]
+
+/-- The number -1, on which every jump branches, fits in a word. -/
+theorem Sizes.inRange_neg_one (Z : Sizes W) : InRange W (-1) := by
+  have hN : (2 : ℤ) ≤ Z.disp := by
+    exact_mod_cast (Nat.le_mul_of_pos_right 2 Z.F.succ_pos).trans Z.offsets_le
+  constructor <;> linarith [Z.fits.pool_lt]
+
+/-! ## The relation between a state of the light language and a memory of the machine -/
+
+/-- The memory m of the machine represents the state σ of a procedure whose frame is at q. -/
+structure Rel (Z : Sizes W) (σ : State) (q : ℕ) (m : ℤ → BitVec W) : Prop where
+  one : m cONE = wd W 1
+  zero : m cZERO = wd W 0
+  neg : m cNEG = wd W (-1)
+  pool : ∀ n ≤ Z.disp, m (cPool n) = wd W n
+  fp : m cFP = wd W (cStack q)
+  loc : ∀ x < Z.F, m (cStack (q + x)) = wd W (σ.loc x)
+  mem : ∀ a < Z.lim.space, m (a : ℤ) = wd W (σ.mem a)
+
+section Rel
+
+variable {σ σ' : State} {q q' : ℕ} {m m' : ℤ → BitVec W}
+
+/-- After a change that spares the numbers 1, 0, -1 and the pool, the new memory represents a state
+as soon as FP, the local variables and the memory cells are right. -/
+theorem Rel.of_agreeOutside {s : Set ℤ} (R : Rel Z σ q m) (A : AgreeOutside s m m')
+    (hs : s ⊆ (Constants Z.disp)ᶜ) (hfp : m' cFP = wd W (cStack q'))
+    (hloc : ∀ x < Z.F, m' (cStack (q' + x)) = wd W (σ'.loc x))
+    (hmem : ∀ a < Z.lim.space, m' (a : ℤ) = wd W (σ'.mem a)) : Rel Z σ' q' m' := by
+  have keep {a : ℤ} (ha : a ∈ Constants Z.disp) : m' a = m a := A.cell fun h => hs h ha
+  exact {
+    one := (keep (by cells)).trans R.one
+    zero := (keep (by cells)).trans R.zero
+    neg := (keep (by cells)).trans R.neg
+    pool := fun n hn => (keep (by cells)).trans (R.pool n hn)
+    fp := hfp
+    loc := hloc
+    mem := hmem }
+
+/-- A memory that differs only in scratch cells represents the same state. -/
+theorem Rel.same (R : Rel Z σ q m) (A : AgreeOutside (Scratch Z.F) m m') : Rel Z σ q m' :=
+  R.of_agreeOutside A (by cells) (A.read (by cells) R.fp)
+    (fun x hx => A.read (by cells) (R.loc x hx)) fun a ha => A.read (by cells) (R.mem a ha)
+
+/-- A memory that differs only in scratch cells and in the stack beyond the frame represents the
+same state.  (Here and below 1 ≤ q is needed because stack cell 0 is memory cell 0.) -/
+theorem Rel.beyond (R : Rel Z σ q m) (hq : 1 ≤ q)
+    (A : AgreeOutside (Scratch Z.F ∪ Stack (q + Z.F) Z.Q) m m') : Rel Z σ q m' :=
+  R.of_agreeOutside A (by cells) (A.read (by cells) R.fp)
+    (fun x hx => A.read (by cells) (R.loc x hx)) fun a ha => A.read (by cells) (R.mem a ha)
+
+/-- Writing a local variable. -/
+private theorem Rel.setLoc (R : Rel Z σ q m) (hq : 1 ≤ q) (x : ℕ) (v : ℤ) :
+    Rel Z { σ with loc := Function.update σ.loc x v } q
+      (Function.update m (cStack (q + x)) (wd W v)) := by
+  refine R.of_agreeOutside ((AgreeOutside.refl {cStack (q + x)} m).update rfl _) (by cells)
+    (by cell_read using R.fp) (fun y hy => ?_) fun a ha => by cell_read using R.mem a ha
+  obtain rfl | hxy := eq_or_ne y x
+  · simp
+  · rw [Function.update_of_ne (by cells)]
+    exact (R.loc y hy).trans (by simp [hxy])
+
+/-- Writing a memory cell. -/
+theorem Rel.setMem (R : Rel Z σ q m) (hq : 1 ≤ q) {a : ℤ} (ha : Z.lim.Addr a) (v : ℤ) :
+    Rel Z { σ with mem := Function.update σ.mem a.toNat v } q (Function.update m a (wd W v)) := by
+  -- the address is not negative, so it is no register and no stack cell of the frame
+  have hnonneg : 0 ≤ a := ha.1
+  refine R.of_agreeOutside ((AgreeOutside.refl {a} m).update rfl _) (by cells)
+    (by cell_read using R.fp) (fun x hx => by cell_read using R.loc x hx) fun b hb => ?_
+  obtain rfl | hab := eq_or_ne b a.toNat
+  · simp [Int.toNat_of_nonneg hnonneg]
+  · rw [Function.update_of_ne (by omega)]
+    exact (R.mem b hb).trans (by simp [hab])
+
+/-- Reading a memory cell. -/
+theorem Rel.read (R : Rel Z σ q m) {a : ℤ} (ha : Z.lim.Addr a) : m a = wd W (σ.mem a.toNat) := by
+  have := R.mem a.toNat (by have := ha.1; have := ha.2; omega)
+  rwa [Int.toNat_of_nonneg ha.1] at this
+
+/-- The cell to which FP points is local variable 0. -/
+theorem Rel.loc_zero (R : Rel Z σ q m) (hF : 0 < Z.F) : m (cStack q) = wd W (σ.loc 0) :=
+  R.loc 0 hF
+
+end Rel
+
+/-- The memory m represents the state σ in the frame q, and the frame lies within the stack: after
+stack cell 0 and before stack cell Q. -/
+structure Framed (Z : Sizes W) (σ : State) (q : ℕ) (m : ℤ → BitVec W) : Prop where
+  rel : Rel Z σ q m
+  low : 1 ≤ q
+  high : q + Z.F ≤ Z.Q
+
+/-! ## Two pieces of code that occur everywhere -/
+
+section code
+
+variable {σ : State} {q pos : ℕ} {m m' : ℤ → BitVec W} {code rest : List Instr}
+
+/-- A memory that differs only in scratch cells represents the same state in the same frame. -/
+theorem Framed.same (I : Framed Z σ q m) (A : AgreeOutside (Scratch Z.F) m m') : Framed Z σ q m' :=
+  ⟨I.rel.same A, I.low, I.high⟩
+
+/-- An unconditional jump. -/
+theorem steps_jump {l : ℕ} (hcode : CodeAt code pos (.bltz cNEG l :: rest))
+    (hneg : m cNEG = wd W (-1)) (hr : InRange W (-1)) : Steps code 1 ⟨pos, m⟩ ⟨l, m⟩ := by
+  simpa using steps_bltz hcode hneg hr
+
+/-- The two instructions that put the content v of the cell c into the local variable x. -/
+theorem steps_setVar {x : ℕ} {c v : ℤ} (I : Framed Z σ q m) (hx : x < Z.F)
+    (hcode : CodeAt code pos (.sub cADDR cFP (cPool (2 * x)) :: .store cADDR c :: rest))
+    (hc : m c = wd W v) (hne : c ≠ cADDR) :
+    ∃ m', Steps code 2 ⟨pos, m⟩ ⟨pos + 2, m'⟩ ∧
+      Rel Z { σ with loc := Function.update σ.loc x v } q m' ∧
+      AgreeOutside (Writable Z q) m m' := by
+  have hN := Z.offsets_le
+  have hQ := I.high
+  -- ADDR := FP - 2 x
+  have run₁ := steps_sub (i := cADDR) hcode I.rel.fp (I.rel.pool (2 * x) (by omega))
+  rw [cStack_sub] at run₁
+  have A₁ := (AgreeOutside.refl (Scratch Z.F) m).update (a := cADDR) (by cells)
+    (wd W (cStack (q + x)))
+  -- the cell at ADDR := c
+  have run₂ := run₁.trans (steps_store hcode.tail (Function.update_self _ _ _)
+    (Z.inRange_stack (by omega)))
+  rw [Function.update_of_ne hne, hc] at run₂
+  exact ⟨_, run₂, (I.rel.same A₁).setLoc I.low x v,
+    (A₁.mono scratch_subset_writable).update (by cells) _⟩
+
+end code
+
+end Light.Compiler
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Encode.Recursion` -/
+/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.Expressions` -/
 
 section
 
 /-!
-# The encoding of an array by the recursion of Section 2.4.1
+# The compiler is correct on expressions
 
-"To compute it, we run Full with b left out and without step (4)" (Section 2.4.1).  If L = 0 the
-leaf stores its number.  Otherwise, for each term λ, step (2) writes A_λ to a scratch area and the
-recursive call of step (3) encodes it into the part of the output that belongs to the leaves below
-λ.  The language has no division, so the lengths 7^{L-1} and 10^{L-1} of the parts are read from two
-tables of powers.
+The code of an expression e, compiled for the temporary T_k, only changes the memory
+(`straight_compileExpr`).  Run in a memory that represents the state σ, it leaves the value of e in
+T_k and changes nothing but ADDR and the temporaries from T_k on.  That is `effects_compileExpr`,
+for an expression that needs no more temporaries than there are from T_k on, and
+`effects_compileExpr_of_width`, the form that the other files use, for an expression of width at
+most F.
 
-`encIdx` is what `encode` computes, in terms of positions in arrays.  `encode` writes it to the
-output within `encTime L = O(10^L)` steps (`encTime_le`), using `scrSize L` scratch cells.  The
-proof is by induction on `L`:
-
-* the hypotheses of `encode` at level `L + 1` give those of `encStep` (`EncodePre.toStep`) and,
-  after it, those of the recursive call (`EncodePre.toRec`);
-* the two calls for the term `λ` fill the part of the output below `λ` (`TermsDone.step`,
-  `encodeTerm_spec`);
-* `encode_leaf` is the case `L = 0`, `encode_node` the loop over the ten terms, and `encode_spec`
-  the induction.
+The proof is an induction on e; in each case the instructions are run one after the other.  A
+constant is built from its binary digits (`effects_digitsCode`).  For an operation, the value of the
+left side waits in T_k while the right side is evaluated into T_{k+1}, which does not touch T_k.
 -/
 
-@[expose] public section
+public section
 
-namespace Light.Sec2
+open ThreeSumApsp.WordRam
 
-open Finset ThreeSumApsp
+namespace Light.Compiler
 
-namespace Encode
+variable {W : ℕ} {F : ℕ}
 
-/-- The local variables of encode: the arguments L, src, out, scr, tab, p7, p10; the lengths 7^{L-1}
-and 10^{L-1}; the number of the term; the result of a call, which is not used. -/
-abbrev Level : ℕ := 0
-@[inherit_doc Level] abbrev Src : ℕ := 1
-@[inherit_doc Level] abbrev Out : ℕ := 2
-@[inherit_doc Level] abbrev Scr : ℕ := 3
-@[inherit_doc Level] abbrev Table : ℕ := 4
-@[inherit_doc Level] abbrev Pow7 : ℕ := 5
-@[inherit_doc Level] abbrev Pow10 : ℕ := 6
-@[inherit_doc Level] abbrev Len7 : ℕ := 7
-@[inherit_doc Level] abbrev Len10 : ℕ := 8
-@[inherit_doc Level] abbrev TermNo : ℕ := 9
-@[inherit_doc Level] abbrev Res : ℕ := 10
+/-- Every expression uses at least one temporary. -/
+private theorem _root_.Light.Expr.height_pos (e : Expr) : 0 < e.height := by
+  induction e with
+  | const n => simp [Expr.height]
+  | var x => simp [Expr.height]
+  | op o a b iha _ => exact lt_of_lt_of_le iha (le_max_left _ _)
+  | load a ih => exact ih
 
-end Encode
+/-- The temporary that receives the value of an expression is one of those that its code may
+change. -/
+private theorem cT_mem_temps_of_height (e : Expr) {k : ℕ} (hT : k + e.height ≤ 2 * F + 1) :
+    cT k ∈ Temps k F := by
+  have := e.height_pos
+  cells
 
-open Encode
+/-! ## Constants -/
 
-/-- The two calls for one term: step (2) into the scratch area, and step (3) from there into the
-part of the output that belongs to the term. -/
-def encodeTerm (pS pE : ℕ) : Stmt :=
-  .call pS [v Src, v Scr, v Len7, v TermNo, v Table] Res ;;
-  .call pE [v Level -' k 1, v Scr, v Out +' v TermNo *' v Len10, v Scr +' v Len7, v Table, v Pow7,
-    v Pow10] Res
+private theorem straight_digitsCode (c : ℤ) : ∀ L : List ℕ, ∀ i ∈ digitsCode c L, Straight i
+  | [] => by simp [digitsCode, Straight]
+  | d :: L => by
+    have := straight_digitsCode c L
+    by_cases hd : d = 0 <;> simpa [digitsCode, hd, Straight, or_imp, forall_and] using this
 
-/-- encode(L, src, out, scr, tab, p7, p10).  pS and pE are the numbers that the procedures encStep
-and encode have in the program. -/
-def encodeBody (pS pE : ℕ) : Stmt :=
-  .ite (v Level =' k 0)
-    (.store (v Out) (M (v Src)))
-    (.set Len7 (M (v Pow7 +' v Level -' k 1)) ;;
-     .set Len10 (M (v Pow10 +' v Level -' k 1)) ;;
-     .for TermNo (k 10) (encodeTerm pS pE))
-
-/-! ## What encode computes, how much room and how much time it needs -/
-
-/-- The array A_lam of step (2), in terms of positions in arrays: a is the input array (7^{L+1}
-numbers, seven slices of 7^L) and c the table of the coefficients (c (7 lam + s) is the coefficient
-of slice number s in the term number lam). -/
-def encSlice (c a : ℕ → ℤ) (L lam : ℕ) : ℕ → ℤ :=
-  fun j => ∑ s ∈ range 7, c (7 * lam + s) * a (s * 7 ^ L + j)
-
-/-- What encode computes, in terms of positions in arrays: a is the input array (7^L numbers), c the
-table of the coefficients, and i < 10^L the position of a leaf. -/
-def encIdx (c : ℕ → ℤ) : (L : ℕ) → (ℕ → ℤ) → ℕ → ℤ
-  | 0, a, _ => a 0
-  | L + 1, a, i => encIdx c L (encSlice c a L (i / 10 ^ L)) (i % 10 ^ L)
-
-/-- The part of the encoding below the term number lam is the encoding of A_lam. -/
-private theorem encIdx_succ (c a : ℕ → ℤ) (L lam : ℕ) {i : ℕ} (hi : i < 10 ^ L) :
-    encIdx c (L + 1) a (lam * 10 ^ L + i) = encIdx c L (encSlice c a L lam) i := by
-  rw [encIdx, Nat.mul_add_div_of_lt hi, Nat.mul_add_mod_of_lt hi]
-
-/-- The number of scratch cells that encode uses: 7^{L-1} + ⋯ + 7 + 1. -/
-def scrSize : ℕ → ℕ
-  | 0 => 0
-  | L + 1 => 7 ^ L + scrSize L
-
-/-- A bound on the number of steps of `encode`: at level `L + 1`, ten times the two calls for a
-term, and 104 steps. -/
-def encTime : ℕ → ℕ
-  | 0 => 8
-  | L + 1 => 104 + 10 * (24 + tEncStep (7 ^ L) + encTime L)
-
-/-- The time of the two calls for one term. -/
-def tTerm (L : ℕ) : ℕ := 24 + tEncStep (7 ^ L) + encTime L
-
-/-- The constant of the running time of `encode`. -/
-def cEncode : ℕ := 777
-
-/-- The number of steps is `O(10^L)`.  The two further terms on the left make the induction go
-through. -/
-theorem encTime_le (L : ℕ) : encTime L + 724 * 7 ^ L + 45 ≤ cEncode * 10 ^ L := by
-  unfold cEncode
+/-- The code for a constant: the cell c receives the number with the given binary digits, and
+nothing else changes. -/
+private theorem effects_digitsCode {c : ℤ} (hc : cONE ≠ c) (L : List ℕ) (hL : ∀ d ∈ L, d < 2)
+    (m : ℤ → BitVec W) (hone : m cONE = wd W 1) :
+    effects (digitsCode c L) m c = wd W (Nat.ofDigits 2 L : ℕ) ∧
+      AgreeOutside {c} m (effects (digitsCode c L) m) := by
   induction L with
-  | zero => simp [encTime]
-  | succ L ih =>
-    simp only [encTime, tEncStep, pow_succ]
-    omega
+  | nil =>
+    -- c := c - c
+    rw [digitsCode, effects_cons, effects_nil,
+      effect_sub c (wd_toInt (m c)).symm (wd_toInt (m c)).symm, sub_self]
+    exact ⟨by simp, (AgreeOutside.refl _ m).update (Set.mem_singleton c) _⟩
+  | cons d L ih =>
+    obtain ⟨val, A⟩ := ih fun x hx => hL x (by simp [hx])
+    -- c := c + c
+    rw [digitsCode, effects_append, effects_append, effects_cons, effects_nil, effect_add c val val]
+    have hd : d = 0 ∨ d = 1 := by have := hL d (by simp); omega
+    obtain rfl | rfl := hd
+    · refine ⟨?_, A.update (Set.mem_singleton c) _⟩
+      rw [if_pos rfl, effects_nil, Function.update_self, Nat.ofDigits_cons]
+      congr 1
+      push_cast
+      ring
+    · -- c := c + 1
+      rw [if_neg one_ne_zero, effects_cons, effects_nil, effect_add c (Function.update_self _ _ _)
+        ((Function.update_of_ne hc _ _).trans (A.read hc hone))]
+      refine ⟨?_, (A.update (Set.mem_singleton c) _).update (Set.mem_singleton c) _⟩
+      rw [Function.update_self, Nat.ofDigits_cons]
+      congr 1
+      push_cast
+      ring
 
-/-! ## The hypotheses -/
+/-! ## Expressions -/
 
-/-- Where the arrays of `encode` lie: the three tables, then the output, the input and the scratch
-area, one behind the other. -/
-structure EncodeLayout (lim : Limits) (src out scr tab p7 p10 L : ℕ) : Prop where
-  std : Std lim
-  tab_le : tab + 70 ≤ out
-  p7_le : p7 + L ≤ out
-  p10_le : p10 + L ≤ out
-  out_le : out + 10 ^ L ≤ src
-  src_le : src + 7 ^ L ≤ scr
-  scr_le : scr + scrSize L ≤ lim.space
+private theorem straight_instr (o : Op) (i j k : ℤ) : Straight (o.instr i j k) := by
+  cases o <;> trivial
 
-/-- The hypotheses of `encode`: the layout, what the cells hold, and how large the numbers are. -/
-structure EncodePre (lim : Limits) (μ : ℕ → ℤ) (src out scr tab p7 p10 : ℕ) (V : ℤ) (L : ℕ)
-    (a c : ℕ → ℤ) : Prop where
-  lay : EncodeLayout lim src out scr tab p7 p10 L
-  srcV : ∀ j < 7 ^ L, μ (src + j) = a j
-  src_bound : ∀ j < 7 ^ L, -V ≤ a j ∧ a j ≤ V
-  tabV : ∀ i < 70, μ (tab + i) = c i
-  coef_bound : ∀ i < 70, -1 ≤ c i ∧ c i ≤ 1
-  p7V : ∀ i < L, μ (p7 + i) = ((7 ^ i : ℕ) : ℤ)
-  p10V : ∀ i < L, μ (p10 + i) = ((10 ^ i : ℕ) : ℤ)
-  word_bound : ((7 ^ L : ℕ) : ℤ) * V ≤ lim.word
+/-- The code of an expression only changes the memory. -/
+theorem straight_compileExpr : ∀ (e : Expr) (k : ℕ), ∀ i ∈ compileExpr e k, Straight i
+  | .const _, _ => straight_digitsCode _ _
+  | .var _, _ => by simp [compileExpr, Straight]
+  | .op o a b, k => List.forall_mem_append.2 ⟨List.forall_mem_append.2
+      ⟨straight_compileExpr a k, straight_compileExpr b (k + 1)⟩, by simp [straight_instr]⟩
+  | .load a, k => List.forall_mem_append.2 ⟨straight_compileExpr a k, by simp [Straight]⟩
 
-/-- What `encode` guarantees: the encoding is in `out`, and only the `10^L` cells of `out` and the
-`scrSize L` cells of the scratch area have changed. -/
-def EncodePost (μ : ℕ → ℤ) (out scr L : ℕ) (a c : ℕ → ℤ) (μ' : ℕ → ℤ) : Prop :=
-  (∀ i < 10 ^ L, μ' (out + i) = encIdx c L a i) ∧ SameOutside2 μ μ' out (10 ^ L) scr (scrSize L)
+/-- The instruction of an operation, on cells that hold known numbers. -/
+private theorem effect_instr (o : Op) {m : ℤ → BitVec W} {j k a b : ℤ} (i : ℤ) (hj : m j = wd W a)
+    (hk : m k = wd W b) : effect (o.instr i j k) m = Function.update m i (wd W (o.eval a b)) := by
+  cases o
+  exacts [effect_add i hj hk, effect_sub i hj hk, effect_mul i hj hk]
 
-variable {lim : Limits} {P : Program} {d : ℕ} {μ μ' μ₁ μ₂ : ℕ → ℤ}
-  {src out scr tab p7 p10 L lam : ℕ} {V : ℤ} {a c : ℕ → ℤ}
+variable {Z : Sizes W} {σ : State} {q : ℕ} {m : ℤ → BitVec W}
 
-/-- The layout at level `L + 1`, with the sizes in terms of `10^L`, `7^L` and `scrSize L`. -/
-theorem EncodeLayout.places_succ (lay : EncodeLayout lim src out scr tab p7 p10 (L + 1)) :
-    tab + 70 ≤ out ∧ p7 + (L + 1) ≤ out ∧ p10 + (L + 1) ≤ out ∧ out + 10 * 10 ^ L ≤ src ∧
-      src + 7 * 7 ^ L ≤ scr ∧ scr + (7 ^ L + scrSize L) ≤ lim.space ∧
-      (lim.space : ℤ) ≤ lim.word ∧ (100 : ℤ) ≤ lim.word := by
-  simpa only [pow_succ', scrSize] using And.intro lay.tab_le <| And.intro lay.p7_le <|
-    And.intro lay.p10_le <| And.intro lay.out_le <| And.intro lay.src_le <|
-    And.intro lay.scr_le <| And.intro lay.std.space_le lay.std.const_le
+/-- The code of an expression leaves its value in T_k and changes nothing but ADDR and the
+temporaries from T_k on. -/
+private theorem effects_compileExpr (I : Framed Z σ q m) (e : Expr) (k : ℕ) (hvars : e.vars ≤ Z.F)
+    (hs : e.Safe Z.lim σ) (hT : k + e.height ≤ 2 * Z.F + 1) :
+    effects (compileExpr e k) m (cT k) = wd W (e.val σ) ∧
+      AgreeOutside (Temps k Z.F) m (effects (compileExpr e k) m) := by
+  induction e generalizing k m with
+  | const n =>
+    have hk := cT_mem_temps_of_height _ hT
+    obtain ⟨val, A⟩ := effects_digitsCode (c := cT k) (by cells) (Nat.digits 2 n)
+      (fun d hd => Nat.digits_lt_base (by norm_num) hd) m I.rel.one
+    rw [Nat.ofDigits_digits] at val
+    exact ⟨val, A.mono (Set.singleton_subset_iff.2 hk)⟩
+  | var x =>
+    have hk := cT_mem_temps_of_height _ hT
+    have hx : x < Z.F := hvars
+    have hN := Z.offsets_le
+    have hQ := I.high
+    -- ADDR := FP - 2 x; T_k := the cell at ADDR
+    rw [compileExpr, effects_cons, effects_cons, effects_nil,
+      effect_sub cADDR I.rel.fp (I.rel.pool (2 * x) (by omega)), cStack_sub,
+      effect_load (cT k) (Function.update_self _ _ _) (Z.inRange_stack (by omega))]
+    refine ⟨?_, ((AgreeOutside.refl _ m).update (by cells) _).update hk _⟩
+    rw [Function.update_self, Function.update_of_ne (by cells), I.rel.loc x hx, Expr.val]
+  | op o a b iha ihb =>
+    have hk := cT_mem_temps_of_height _ hT
+    have hha : a.height ≤ (Expr.op o a b).height := le_max_left _ _
+    have hhb : b.height + 1 ≤ (Expr.op o a b).height := le_max_right _ _
+    obtain ⟨hwa, hwb⟩ := Expr.vars_op_le_iff.1 hvars
+    obtain ⟨hsa, hsb, -⟩ := hs
+    obtain ⟨va, Aa⟩ := iha I k hwa hsa (by omega)
+    obtain ⟨vb, Ab⟩ := ihb (I.same (Aa.mono temps_subset_scratch)) (k + 1) hwb hsb (by omega)
+    -- T_k := T_k o T_{k+1}
+    rw [compileExpr, effects_append, effects_append, effects_cons, effects_nil,
+      effect_instr o (cT k) (Ab.read (by cells) va) vb]
+    exact ⟨Function.update_self _ _ _,
+      (Aa.trans (Ab.mono (by cells))).update hk _⟩
+  | load a ih =>
+    have hk := cT_mem_temps_of_height _ hT
+    obtain ⟨hsa, haddr⟩ := hs
+    obtain ⟨va, Aa⟩ := ih I k hvars hsa hT
+    -- the address is not negative, so it is neither ADDR nor a temporary
+    have hnonneg : 0 ≤ a.val σ := haddr.1
+    -- T_k := the cell at T_k
+    rw [compileExpr, effects_append, effects_cons, effects_nil,
+      effect_load (cT k) va (Z.inRange_addr haddr), Aa.cell (by cells), I.rel.read haddr]
+    exact ⟨Function.update_self _ _ _, Aa.update hk _⟩
 
-/-- What has not changed at level `L + 1`, with the sizes in terms of `10^L`, `7^L` and
-`scrSize L`. -/
-private theorem sameOutside2_succ (h : SameOutside2 μ μ' out (10 ^ (L + 1)) scr (scrSize (L + 1))) :
-    SameOutside2 μ μ' out (10 * 10 ^ L) scr (7 ^ L + scrSize L) := by
-  simpa only [pow_succ', scrSize] using h
+/-- The code of an expression of width at most F, when there are F temporaries from T_k on, leaves
+its value in T_k and changes nothing but ADDR and the temporaries from T_k on. -/
+theorem effects_compileExpr_of_width (I : Framed Z σ q m) (e : Expr) (k : ℕ) (hw : e.width ≤ Z.F)
+    (hs : e.Safe Z.lim σ) (hk : k ≤ Z.F + 1) :
+    effects (compileExpr e k) m (cT k) = wd W (e.val σ) ∧
+      AgreeOutside (Temps k Z.F) m (effects (compileExpr e k) m) :=
+  effects_compileExpr I e k (Expr.width_le_iff.1 hw).1 hs
+    (by have := (Expr.width_le_iff.1 hw).2; omega)
 
-/-- The layout of the recursive call for the term number `lam`: it reads the first `7^L` cells of
-the scratch area, writes the part of the output below the term, and has the rest of the scratch
-area. -/
-private theorem EncodeLayout.toRec (lay : EncodeLayout lim src out scr tab p7 p10 (L + 1))
-    (hlam : lam < 10) :
-    EncodeLayout lim scr (out + lam * 10 ^ L) (scr + 7 ^ L) tab p7 p10 L := by
-  have hplaces := lay.places_succ
-  have hpart : lam * 10 ^ L + 10 ^ L ≤ 10 * 10 ^ L := Nat.mul_add_le_mul hlam le_rfl
-  exact ⟨lay.std, by omega, by omega, by omega, by omega, by omega, by omega⟩
-
-namespace EncodePre
-
-/-- The bound `V` is not negative. -/
-private theorem V_nonneg (pre : EncodePre lim μ src out scr tab p7 p10 V L a c) : 0 ≤ V := by
-  have := pre.src_bound 0 (by positivity)
-  omega
-
-/-- In the course of `encode` at level `L + 1`, the hypotheses of `encStep` hold for every term. -/
-private theorem toStep (pre : EncodePre lim μ src out scr tab p7 p10 V (L + 1) a c)
-    (hlam : lam < 10) (same : SameOutside2 μ μ' out (10 ^ (L + 1)) scr (scrSize (L + 1))) :
-    EncStepPre lim μ' src scr (7 ^ L) lam tab V := by
-  have hplaces := pre.lay.places_succ
-  have hkept := sameOutside2_succ same
-  have hV := pre.V_nonneg
-  have hword := pre.word_bound
-  have hone : (1 : ℤ) ≤ 7 ^ L := one_le_pow₀ (by norm_num)
-  rw [pow_succ'] at hword
-  push_cast at hword
-  exact
-    { std := pre.lay.std, tab_le := by omega, src_le := by omega, dst_le := by omega
-      coef := fun i hi => by
-        rw [Nat.add_assoc, hkept _ (by omega), pre.tabV _ (by omega)]
-        exact pre.coef_bound _ (by omega)
-      vals := fun i hi => by
-        rw [hkept _ (by omega), pre.srcV i (by rw [pow_succ']; omega)]
-        exact pre.src_bound i (by rw [pow_succ']; omega)
-      word_bound := (mul_le_mul_of_nonneg_right (by omega) hV).trans hword }
-
-/-- After `encStep` has written `A_lam` to the scratch area, the hypotheses of `encode` hold at
-level `L` for the recursive call. -/
-private theorem toRec (pre : EncodePre lim μ src out scr tab p7 p10 V (L + 1) a c) (hlam : lam < 10)
-    (same : SameOutside2 μ μ' out (10 ^ (L + 1)) scr (scrSize (L + 1)))
-    (hstep : ∀ j < 7 ^ L, μ₁ (scr + j) = encStepVal μ' src lam tab (7 ^ L) j 7)
-    (same₁ : SameOutside μ' μ₁ scr (7 ^ L)) :
-    EncodePre lim μ₁ scr (out + lam * 10 ^ L) (scr + 7 ^ L) tab p7 p10 (7 * V) L
-      (encSlice c a L lam) c := by
-  have hplaces := pre.lay.places_succ
-  have hkept := sameOutside2_succ same
-  have hword := pre.word_bound
-  have hsrc : ∀ j < 7 * 7 ^ L, μ' (src + j) = a j := fun j hj => by
-    rw [hkept _ (by omega)]
-    exact pre.srcV j (by rw [pow_succ']; omega)
-  have htab : ∀ i < 70, μ' (tab + i) = c i := fun i hi => by
-    rw [hkept _ (by omega)]
-    exact pre.tabV i hi
-  exact
-    { lay := pre.lay.toRec hlam
-      srcV := fun j hj => by
-        rw [hstep j hj]
-        refine Finset.sum_congr rfl fun s hs => ?_
-        have hs7 : s < 7 := Finset.mem_range.mp hs
-        rw [Nat.add_assoc tab, htab (7 * lam + s) (by omega), Nat.add_assoc src,
-          hsrc _ (Nat.mul_add_lt_mul hs7 hj)]
-      src_bound := fun j hj => by
-        simpa [encSlice] using enc_sum_bound 7 fun s hs =>
-          enc_coef_mul_bound (pre.coef_bound (7 * lam + s) (by omega))
-            (pre.src_bound (s * 7 ^ L + j) (by rw [pow_succ']; exact Nat.mul_add_lt_mul hs hj))
-      tabV := fun i hi => by rw [same₁ _ (by omega), htab i hi]
-      coef_bound := pre.coef_bound
-      p7V := fun i hi => by rw [same₁ _ (by omega), hkept _ (by omega), pre.p7V i (by omega)]
-      p10V := fun i hi => by rw [same₁ _ (by omega), hkept _ (by omega), pre.p10V i (by omega)]
-      word_bound := by
-        rw [pow_succ'] at hword
-        push_cast at hword ⊢
-        rwa [show (7 : ℤ) ^ L * (7 * V) = 7 * 7 ^ L * V by ring] }
-
-end EncodePre
-
-/-! ## One term -/
-
-/-- The memory before the round of the term number `lam`: the parts of the output below the earlier
-terms are filled, and only the output and the scratch area have changed. -/
-def TermsDone (μ : ℕ → ℤ) (out scr L : ℕ) (a c : ℕ → ℤ) (lam : ℕ) (μ' : ℕ → ℤ) : Prop :=
-  (∀ i < lam * 10 ^ L, μ' (out + i) = encIdx c (L + 1) a i) ∧
-    SameOutside2 μ μ' out (10 ^ (L + 1)) scr (scrSize (L + 1))
-
-/-- The two calls for the term number `lam` fill the part of the output below it. -/
-theorem TermsDone.step (lay : EncodeLayout lim src out scr tab p7 p10 (L + 1)) (hlam : lam < 10)
-    (h : TermsDone μ out scr L a c lam μ') (same₁ : SameOutside μ' μ₁ scr (7 ^ L))
-    (hpost : EncodePost μ₁ (out + lam * 10 ^ L) (scr + 7 ^ L) L (encSlice c a L lam) c μ₂) :
-    TermsDone μ out scr L a c (lam + 1) μ₂ := by
-  have hplaces := lay.places_succ
-  have hpart : lam * 10 ^ L + 10 ^ L ≤ 10 * 10 ^ L := Nat.mul_add_le_mul hlam le_rfl
-  obtain ⟨hdone, same⟩ := h
-  obtain ⟨hnew, same₂⟩ := hpost
-  have hkept := sameOutside2_succ same
-  refine ⟨fun i hi => ?_, ?_⟩
-  · rw [Nat.succ_mul] at hi
-    by_cases hold : i < lam * 10 ^ L
-    · -- The parts below the earlier terms are not touched.
-      rw [same₂ _ (by omega), same₁ _ (by omega), hdone i hold]
-    · -- The part below this term.
-      obtain ⟨i, rfl⟩ : ∃ i', i = lam * 10 ^ L + i' := ⟨i - lam * 10 ^ L, by omega⟩
-      rw [← Nat.add_assoc, hnew i (by omega), encIdx_succ c a L lam (by omega)]
-  · simp only [pow_succ', scrSize]
-    clear same
-    light_keep
-
-/-- The list of the local variables at level L + 1. -/
-abbrev Encode.locals (L src out scr tab p7 p10 lam : ℕ) (r : ℤ) : List ℤ :=
-  [(L + 1 : ℕ), src, out, scr, tab, p7, p10, (7 ^ L : ℕ), (10 ^ L : ℕ), lam, r]
-
-/-- The specification of encode at level L, for a caller at depth d. -/
-def EncodeMeets (lim : Limits) (P : Program) (pE d tab p7 p10 L : ℕ) (c : ℕ → ℤ) : Prop :=
-  ∀ (μ : ℕ → ℤ) (src out scr : ℕ) (V : ℤ) (a : ℕ → ℤ),
-    EncodePre lim μ src out scr tab p7 p10 V L a c →
-    Meets lim P pE (d + 1) [L, src, out, scr, tab, p7, p10] μ (encTime L) fun _ μ' =>
-      EncodePost μ out scr L a c μ'
-
-variable {pS pE : ℕ}
-
-/-- **One term**: step (2) and step (3) fill the part of the output below the term number `lam`. -/
-theorem encodeTerm_spec (hS : P[pS]? = some encStepBody)
-    (hrec : EncodeMeets lim P pE d tab p7 p10 L c)
-    (pre : EncodePre lim μ src out scr tab p7 p10 V (L + 1) a c) (hd : d < lim.depth)
-    (hlam : lam < 10) (h : TermsDone μ out scr L a c lam μ') (r : ℤ) :
-    Ends lim P d (encodeTerm pS pE) ⟨frame (locals L src out scr tab p7 p10 lam r), μ'⟩ (tTerm L)
-      fun σ' => ∃ (r' : ℤ) (μ'' : ℕ → ℤ),
-        σ' = ⟨frame (locals L src out scr tab p7 p10 lam r'), μ''⟩ ∧
-          TermsDone μ out scr L a c (lam + 1) μ'' := by
-  have hplaces := pre.lay.places_succ
-  -- The arguments of the two calls fit in a word, by the layout and the next three facts.
-  have hpart : lam * 10 ^ L + 10 ^ L ≤ 10 * 10 ^ L := Nat.mul_add_le_mul hlam le_rfl
-  have hprod : ((lam * 10 ^ L : ℕ) : ℤ) = lam * 10 ^ L := by push_cast; rfl
-  have hpow : ((7 ^ L : ℕ) : ℤ) = 7 ^ L := by push_cast; rfl
-  unfold encodeTerm tTerm
-  -- Res := encStep(src, scr, 7^L, lam, tab)
-  light_call (encStep_meets hS (pre.toStep hlam h.2)) with r₁ μ₁ ⟨hstep, same₁⟩
-  -- Res := encode(L, scr, out + lam 10^L, scr + 7^L, tab, p7, p10)
-  refine Ends.callTo (hrec _ _ _ _ _ _ (pre.toRec hlam h.2 hstep same₁)) ?_
-  exact fun r₂ μ₂ hpost => ⟨r₂, μ₂, rfl, h.step pre.lay hlam same₁ hpost⟩
-
-/-! ## The recursion -/
-
-/-- **A leaf**: the number is copied. -/
-theorem encode_leaf (pre : EncodePre lim μ src out scr tab p7 p10 V 0 a c) :
-    Ends lim P d (encodeBody pS pE) ⟨frame [(0 : ℕ), src, out, scr, tab, p7, p10], μ⟩ (encTime 0)
-      fun σ' => EncodePost μ out scr 0 a c σ'.mem := by
-  light_facts pre.lay pre.lay.std
-  have hread : μ src = a 0 := pre.srcV 0 (by norm_num)
-  -- if Level = 0 then mem[Out] := mem[Src]
-  refine Ends.iteLast (fun _ => ?_) (fun h => absurd (by simp) h) (hT := by simp [encTime])
-  refine Ends.storeTo out (a 0) ⟨fun i hi => ?_, by light_keep⟩
-    (by light_side [hread]) (by simp [encTime])
-  obtain rfl : i = 0 := by simpa using hi
-  exact Function.update_self ..
-
-/-- **An inner vertex**: the two lengths are read from the tables, and the loop runs through the ten
-terms. -/
-theorem encode_node (hS : P[pS]? = some encStepBody)
-    (hrec : EncodeMeets lim P pE d tab p7 p10 L c)
-    (pre : EncodePre lim μ src out scr tab p7 p10 V (L + 1) a c) (hd : d < lim.depth) :
-    Ends lim P d (encodeBody pS pE) ⟨frame [(L + 1 : ℕ), src, out, scr, tab, p7, p10], μ⟩
-      (encTime (L + 1)) fun σ' => EncodePost μ out scr (L + 1) a c σ'.mem := by
-  have hplaces := pre.lay.places_succ
-  have haddr7 : ((p7 : ℤ) + ((L : ℤ) + 1) - 1).toNat = p7 + L := by omega
-  have haddr10 : ((p10 : ℤ) + ((L : ℤ) + 1) - 1).toNat = p10 + L := by omega
-  have hread7 := pre.p7V L (by omega)
-  have hread10 := pre.p10V L (by omega)
-  rw [encTime]
-  -- if Level = 0
-  refine Ends.iteLast (fun h => absurd h (by simp; omega)) (fun _ => ?_)
-  -- Len7 := mem[Pow7 + Level - 1]; Len10 := mem[Pow10 + Level - 1]
-  light_set (7 ^ L : ℕ) using haddr7, hread7
-  light_set (10 ^ L : ℕ) using haddr10, hread10
-  -- for TermNo < 10: the parts of the output below the earlier terms are filled
-  refine Ends.forShape (fun lam r μ' => ⟨frame (locals L src out scr tab p7 p10 lam r), μ'⟩)
-    (TermsDone μ out scr L a c) 10 (tTerm L) 0 ⟨fun i hi => absurd hi (by omega), .refl⟩
-    (fun lam r μ' hlam h => encodeTerm_spec hS hrec pre hd hlam h r)
-    (fun _ μ' h => ⟨fun i hi => h.1 i (by rwa [pow_succ'] at hi), h.2⟩)
-    (by rw [update_frame_setLocal, ← frame_append_zeros _ 1]; rfl)
-    (hT := by simp [tTerm]; omega)
-
-/-- **encode** is correct and takes at most `encTime L` steps, in every program whose procedures
-number pS and pE are encStep and encode.  It nests calls at most L deep. -/
-theorem encode_spec (hS : P[pS]? = some encStepBody) (hE : P[pE]? = some (encodeBody pS pE))
-    (hd : d + L ≤ lim.depth) (pre : EncodePre lim μ src out scr tab p7 p10 V L a c) :
-    Ends lim P d (encodeBody pS pE) ⟨frame [L, src, out, scr, tab, p7, p10], μ⟩ (encTime L)
-      fun σ' => EncodePost μ out scr L a c σ'.mem := by
-  induction L generalizing d μ src out scr V a with
-  | zero => exact encode_leaf pre
-  | succ L ih =>
-    exact encode_node hS (fun _ _ _ _ _ _ pre' => Meets.of_body hE (ih (by omega) pre')) pre
-      (by omega)
-
-end Light.Sec2
+end Light.Compiler
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.RadixPass` -/
+/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.Conditions` -/
 
 section
 
 /-!
-# One pass of a radix sort on a list of indices
+# The compiler is correct on tests
 
-The pass sorts the list of indices at perm stably by a key that is read through the index: countSort
-writes the sorted list into the w cells after the list, and copy brings it back.  What countSort
-leaves is the result of a stable pass on lists (`exists_stablePass`), and `radixPass_ends` puts the
-two calls together.  The pass is used with different expressions for the place of the keys, so these
-are parameters.
+The code of a test goes on to the next position if the test holds and jumps to a given position if
+it does not, in at most as many steps as it has instructions, and it changes scratch cells only.
+This behaviour is called `Decides`, and `decides_compileCond` proves it.
+
+Both tests first evaluate a into T₀ and b into T₁ (`steps_pair`, which also serves the statement
+that stores into the memory).  For a < b the code forms D = b - a - 1 and leaves if D < 0
+(`decides_lt`).  For a = b it forms D = a - b and leaves if D < 0, then forms -D and leaves if that
+is negative (`decides_eq`).  No difference overflows, because words hold twice the largest value and
+one more (`inRange_sub`).
 -/
 
 @[expose] public section
 
-open ThreeSumApsp
+open ThreeSumApsp.WordRam
 
-namespace Light
+namespace Light.Compiler
 
-variable {lim : Limits} {P : Program} {d : ℕ}
+open EndStatement (Instr)
 
-/-- What countSort leaves at dst is a list, and it is the result of a stable pass. -/
-theorem exists_stablePass {μ' : ℕ → ℤ} {dst : ℕ} {π : List ℕ} {kd : ℕ → ℕ}
-    (h : ∀ j (hj : j < π.length), μ' (dst + sortPos (keyAt kd π) π.length j) = (π[j] : ℤ)) :
-    ∃ π', IsStablePass kd π π' ∧ SegN μ' dst π' := by
-  refine ⟨(readSeg μ' dst π.length).map Int.toNat, ⟨by simp, fun j hj => ?_⟩, fun q hq => ?_⟩
-  · have hp := sortPos_lt (keyAt kd π) hj
-    rw [List.getD_eq_getElem _ _ (by simpa using hp)]
-    simp [h j hj]
-  · have hq' : q < π.length := by simpa using hq
-    obtain ⟨j, hj, rfl⟩ := exists_sortPos_eq (keyAt kd π) hq'
-    simp [h j hj]
+variable {W : ℕ} {Z : Sizes W} {code rest : List Instr} {σ : State} {q pos l : ℕ}
+  {m : ℤ → BitVec W} {a b : Expr}
 
-namespace RadixPass
+/-! ## Two expressions -/
 
-/-- The local variables that the pass uses: w, perm, and a local that takes the results of the two
-calls, which are not used. -/
-abbrev Num : ℕ := 0
-@[inherit_doc Num] abbrev Perm : ℕ := 5
-@[inherit_doc Num] abbrev Unused : ℕ := 7
+/-- What follows the code of two expressions. -/
+theorem codeAt_after_pair (hcode : CodeAt code pos (compileExpr a 0 ++ compileExpr b 1 ++ rest)) :
+    CodeAt code (pos + (a.size + b.size)) rest :=
+  hcode.right.cast_pos (by rw [List.length_append, length_compileExpr, length_compileExpr])
 
-/-- The pass: procedure pc is countSort, procedure pp is copy. -/
-def _root_.Light.radixPass (pc pp : ℕ) (ekey estride eoff enb ecnt : Expr) : Stmt :=
-  .call pc [v Num, v Perm, v Perm +' v Num, ekey, estride, eoff, enb, ecnt] Unused ;;
-  .call pp [v Perm +' v Num, v Perm, v Num] Unused
+/-- The code of two expressions, one after the other, leaves their values in T₀ and T₁ and changes
+scratch cells only. -/
+theorem steps_pair (I : Framed Z σ q m)
+    (hcode : CodeAt code pos (compileExpr a 0 ++ compileExpr b 1 ++ rest)) (hwa : a.width ≤ Z.F)
+    (hwb : b.width ≤ Z.F) (hsa : a.Safe Z.lim σ) (hsb : b.Safe Z.lim σ) :
+    ∃ m', Steps code (a.size + b.size) ⟨pos, m⟩ ⟨pos + (a.size + b.size), m'⟩ ∧
+      m' (cT 0) = wd W (a.val σ) ∧ m' (cT 1) = wd W (b.val σ) ∧
+      AgreeOutside (Scratch Z.F) m m' := by
+  obtain ⟨va, Aa⟩ := effects_compileExpr_of_width I a 0 hwa hsa (by omega)
+  have Aa' := Aa.mono temps_subset_scratch
+  obtain ⟨vb, Ab⟩ := effects_compileExpr_of_width (I.same Aa') b 1 hwb hsb (by omega)
+  have run := steps_straight _ pos m hcode.left
+    (List.forall_mem_append.2 ⟨straight_compileExpr a 0, straight_compileExpr b 1⟩)
+  rw [List.length_append, length_compileExpr, length_compileExpr, effects_append] at run
+  exact ⟨_, run, Ab.read (by cells) va, vb, Aa'.trans (Ab.mono temps_subset_scratch)⟩
 
-/-- Where the data of a pass lie. -/
-structure Args where
-  /-- the number of indices -/
-  w : ℕ
-  /-- where the list of indices stands; the w cells after it are scratch space -/
-  perm : ℕ
-  /-- the key of the index i is in the cell key + i · stride + off -/
-  key : ℕ
-  /-- see key -/
-  stride : ℕ
-  /-- see key -/
-  off : ℕ
-  /-- all keys are below nb -/
-  nb : ℕ
-  /-- nb + 1 cells for the counters -/
-  cnt : ℕ
-  /-- only the R cells from perm on may change -/
-  R : ℕ
+/-! ## Tests -/
 
-/-- The arguments of the call of countSort. -/
-abbrev Args.sort (A : Args) : CountSort.Args :=
-  ⟨A.w, A.perm, A.perm + A.w, A.key, A.stride, A.off, A.nb, A.cnt⟩
+/-- What the code of a test does, if it has size instructions, begins at pos, and tests p: in at
+most size steps the machine reaches the position after the code if p holds, and the position l if
+not.  Only scratch cells change. -/
+def Decides (code : List Instr) (F pos size l : ℕ) (m : ℤ → BitVec W) (p : Prop) : Prop :=
+  ∃ (m' : ℤ → BitVec W) (n : ℕ), n ≤ size ∧ AgreeOutside (Scratch F) m m' ∧
+    (p → Steps code n ⟨pos, m⟩ ⟨pos + size, m'⟩) ∧ (¬ p → Steps code n ⟨pos, m⟩ ⟨l, m'⟩)
 
-end RadixPass
+/-- The test holds. -/
+theorem Decides.of_holds {F size : ℕ} {p : Prop} (h : Decides code F pos size l m p) (hp : p) :
+    ∃ (m' : ℤ → BitVec W) (n : ℕ), n ≤ size ∧ AgreeOutside (Scratch F) m m' ∧
+      Steps code n ⟨pos, m⟩ ⟨pos + size, m'⟩ :=
+  let ⟨m', n, le, A, run, _⟩ := h
+  ⟨m', n, le, A, run hp⟩
 
-/-- What a pass assumes: the list π of indices below w stands at perm, the keys lie before the list,
-and the counters after the list and its scratch space, within the R cells that may change. -/
-structure RadixPass.Pre (lim : Limits) (μ : ℕ → ℤ) (A : RadixPass.Args) (π : List ℕ)
-    (kd : ℕ → ℕ) : Prop where
-  hw : (lim.space : ℤ) ≤ lim.word
-  len : π.length = A.w
-  lt : ∀ i ∈ π, i < A.w
-  seg : SegN μ A.perm π
-  keyBefore : ∀ i < A.w, A.key + i * A.stride + A.off < A.perm
-  keys : ∀ i < A.w, μ (A.key + i * A.stride + A.off) = kd i
-  keyLt : ∀ i < A.w, kd i < A.nb
-  cntAfter : A.perm + 2 * A.w ≤ A.cnt
-  cntIn : A.cnt + (A.nb + 1) ≤ A.perm + A.R
-  space : A.perm + A.R ≤ lim.space
+/-- The test fails. -/
+theorem Decides.of_fails {F size : ℕ} {p : Prop} (h : Decides code F pos size l m p) (hp : ¬ p) :
+    ∃ (m' : ℤ → BitVec W) (n : ℕ), n ≤ size ∧ AgreeOutside (Scratch F) m m' ∧
+      Steps code n ⟨pos, m⟩ ⟨l, m'⟩ :=
+  let ⟨m', n, le, A, _, run⟩ := h
+  ⟨m', n, le, A, run hp⟩
 
-/-- What a pass achieves: the list at perm is the result of a stable pass by the key kd, cnt[t] is
-the number of indices with a key below t, and only the R cells from perm on have changed. -/
-structure RadixPass.Post (μ : ℕ → ℤ) (A : RadixPass.Args) (π : List ℕ) (kd : ℕ → ℕ)
-    (μ' : ℕ → ℤ) : Prop where
-  same : SameOutside μ μ' A.perm A.R
-  starts : ∀ t ≤ A.nb, μ' (A.cnt + t) = cntLt (keyAt kd π) t A.w
-  sorted : ∃ π', IsStablePass kd π π' ∧ SegN μ' A.perm π'
+/-- No overflow: the difference of two values fits in a word, and so does one less. -/
+private theorem inRange_sub (Z : Sizes W) {x y : ℤ} (hx : |x| ≤ Z.lim.word)
+    (hy : |y| ≤ Z.lim.word) : InRange W (x - y) ∧ InRange W (x - y - 1) := by
+  obtain ⟨⟨hx₁, hx₂⟩, hy₁, hy₂⟩ := And.intro (abs_le.1 hx) (abs_le.1 hy)
+  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩ <;> linarith [Z.fits.word]
 
-variable {μ : ℕ → ℤ} {A : RadixPass.Args} {π : List ℕ} {kd : ℕ → ℕ}
+/-- The test a < b. -/
+private theorem decides_lt (I : Framed Z σ q m) (hσ : σ.Bounded Z.lim)
+    (hcode : CodeAt code pos (compileCond (.lt a b) l)) (hw : (Cond.lt a b).width ≤ Z.F)
+    (hs : (Cond.lt a b).Safe Z.lim σ) :
+    Decides code Z.F pos (Cond.lt a b).size l m (a.val σ < b.val σ) := by
+  obtain ⟨hwa, hwb⟩ := Cond.width_lt_le_iff.1 hw
+  obtain ⟨hsa, hsb⟩ := hs
+  obtain ⟨m₁, run₁, va, vb, A₁⟩ := steps_pair I hcode hwa hwb hsa hsb
+  have restCode := codeAt_after_pair hcode
+  -- D := b - a
+  have run₂ := run₁.trans (steps_sub restCode vb va)
+  -- D := D - 1
+  have run₃ := run₂.trans (steps_sub restCode.tail (Function.update_self _ _ _)
+    (by cell_read using (I.rel.same A₁).one))
+  -- leave if D < 0
+  have run₄ := run₃.trans (steps_bltz restCode.tail.tail (Function.update_self _ _ _)
+    (inRange_sub Z (Expr.abs_val_le hσ b hsb) (Expr.abs_val_le hσ a hsa)).2)
+  exact ⟨_, _, by rw [Cond.size], (A₁.update (by cells) _).update (by cells) _,
+    run₄.branch (by omega) (by rw [Cond.size]; omega)⟩
 
-/-- What countSort assumes holds for the pass: the items are the list at perm, and they go to the w
-cells after it. -/
-theorem RadixPass.Pre.sort (pre : RadixPass.Pre lim μ A π kd) :
-    CountSort.Pre lim μ A.sort (fun j => π.getD j 0) (keyAt kd π) := by
-  obtain ⟨hw, len, lt, seg, keyBefore, keys, keyLt, cntAfter, cntIn, space⟩ := pre
-  have hit : ∀ i < A.w, π.getD i 0 < A.w := fun i hi => by
-    rw [List.getD_eq_getElem _ _ (by omega)]; exact lt _ (List.getElem_mem _)
-  have hbefore : ∀ i < A.w, A.key + π.getD i 0 * A.stride + A.off < A.perm :=
-    fun i hi => keyBefore _ (hit i hi)
-  exact
-    { hw := hw
-      srcB := by dsimp only; omega
-      dstB := by dsimp only; omega
-      cntB := by dsimp only; omega
-      items := fun i hi => seg.read (by dsimp only at hi; omega)
-      keyB := fun i hi => (hbefore i hi).trans_le (by omega)
-      keys := fun i hi => keys _ (hit i hi)
-      keyLt := fun i hi => keyLt _ (hit i hi)
-      srcDst := Or.inl le_rfl
-      srcCnt := Or.inl (by dsimp only; omega)
-      dstCnt := Or.inl (by dsimp only; omega)
-      keyDst := fun i hi => Or.inl ((hbefore i hi).trans_le (by dsimp only; omega))
-      keyCnt := fun i hi => Or.inl ((hbefore i hi).trans_le (by dsimp only; omega)) }
+/-- The test a = b. -/
+private theorem decides_eq (I : Framed Z σ q m) (hσ : σ.Bounded Z.lim)
+    (hcode : CodeAt code pos (compileCond (.eq a b) l)) (hw : (Cond.eq a b).width ≤ Z.F)
+    (hs : (Cond.eq a b).Safe Z.lim σ) :
+    Decides code Z.F pos (Cond.eq a b).size l m (a.val σ = b.val σ) := by
+  obtain ⟨hwa, hwb⟩ := Cond.width_eq_le_iff.1 hw
+  obtain ⟨hsa, hsb⟩ := hs
+  have ha := Expr.abs_val_le hσ a hsa
+  have hb := Expr.abs_val_le hσ b hsb
+  obtain ⟨m₁, run₁, va, vb, A₁⟩ := steps_pair I hcode hwa hwb hsa hsb
+  have restCode := codeAt_after_pair hcode
+  -- D := a - b
+  have run₂ := run₁.trans (steps_sub restCode va vb)
+  have A₂ := A₁.update (a := cD) (by cells) (wd W (a.val σ - b.val σ))
+  -- leave if D < 0
+  have run₃ := run₂.trans (steps_bltz restCode.tail (Function.update_self _ _ _)
+    (inRange_sub Z ha hb).1)
+  by_cases hlt : a.val σ - b.val σ < 0
+  · rw [if_pos hlt] at run₃
+    exact ⟨_, _, by rw [Cond.size]; omega, A₂, fun h => absurd h (by omega), fun _ => run₃⟩
+  rw [if_neg hlt] at run₃
+  -- D := 0 - D
+  have run₄ := run₃.trans (steps_sub restCode.tail.tail
+    (by cell_read using (I.rel.same A₁).zero)
+    (Function.update_self _ _ _))
+  rw [zero_sub, neg_sub] at run₄
+  -- leave if D < 0
+  have run₅ := run₄.trans (steps_bltz restCode.tail.tail.tail (Function.update_self _ _ _)
+    (inRange_sub Z hb ha).1)
+  exact ⟨_, _, by rw [Cond.size], A₂.update (by cells) _,
+    run₅.branch (by omega) (by rw [Cond.size]; omega)⟩
 
-/-- The memory after countSort (μ₁) and after the copy (μ₂). -/
-theorem RadixPass.Post.of_sorted_copied {μ₁ μ₂ : ℕ → ℤ} (pre : RadixPass.Pre lim μ A π kd)
-    (sorted : CountSort.Post μ A.sort (fun j => π.getD j 0) (keyAt kd π) μ₁)
-    (copied : ∀ i < A.w, μ₂ (A.perm + i) = μ₁ (A.perm + A.w + i))
-    (same₂ : SameOutside μ₁ μ₂ A.perm A.w) : RadixPass.Post μ A π kd μ₂ := by
-  obtain ⟨placed, starts, (same₁ : SameOutside2 μ μ₁ (A.perm + A.w) A.w A.cnt (A.nb + 1))⟩ := sorted
-  dsimp only at placed starts
-  have len := pre.len
-  light_facts pre
-  refine ⟨fun b hb => (same₂ b (by omega)).trans (same₁ b ⟨by omega, by omega⟩),
-    fun t ht => (same₂ (A.cnt + t) (by omega)).trans (starts t ht), ?_⟩
-  -- What stands after the list is the result of a stable pass, and it has been copied back.
-  obtain ⟨π', stable, seg⟩ := exists_stablePass (μ' := μ₁) (dst := A.perm + A.w) (π := π)
-    fun j hj => by rw [len, placed j (by omega), List.getD_eq_getElem _ _ hj]
-  have len' : π'.length = π.length := stable.1
-  refine ⟨π', stable, fun i hi => ?_⟩
-  rw [← seg i hi]
-  exact copied i (by simpa [len', len] using hi)
+/-- The code of a test decides the test. -/
+theorem decides_compileCond (I : Framed Z σ q m) (hσ : σ.Bounded Z.lim) (c : Cond)
+    (hcode : CodeAt code pos (compileCond c l)) (hw : c.width ≤ Z.F) (hs : c.Safe Z.lim σ) :
+    Decides code Z.F pos c.size l m (c.Holds σ) := by
+  cases c with
+  | lt a b => exact decides_lt I hσ hcode hw hs
+  | eq a b => exact decides_eq I hσ hcode hw hs
 
-/-- **pass**: the list π of indices at perm is replaced by the result of a stable pass by the key
-kd.  The five expressions give the place of the keys, the number of buckets and the place of the
-counters.  Of the local variables only `Unused` changes. -/
-theorem radixPass_ends {pc pp T : ℕ} {ekey estride eoff enb ecnt : Expr} {loc : ℕ → ℤ}
-    (hpc : P[pc]? = some countSortBody) (hpp : P[pp]? = some copyBody)
-    (pre : RadixPass.Pre lim μ A π kd)
-    (hlen : loc RadixPass.Num = A.w := by light_side)
-    (hperm : loc RadixPass.Perm = A.perm := by light_side)
-    (hkey : ekey.Gives lim ⟨loc, μ⟩ A.key := by light_side)
-    (hstride : estride.Gives lim ⟨loc, μ⟩ A.stride := by light_side)
-    (hoff : eoff.Gives lim ⟨loc, μ⟩ A.off := by light_side)
-    (hnb : enb.Gives lim ⟨loc, μ⟩ A.nb := by light_side)
-    (hcnt : ecnt.Gives lim ⟨loc, μ⟩ A.cnt := by light_side)
-    (hd : d < lim.depth := by omega)
-    (hT : 84 * A.w + 58 * A.nb + 72 +
-      (ekey.cost + estride.cost + eoff.cost + enb.cost + ecnt.cost) ≤ T := by light_time) :
-    Ends lim P d (radixPass pc pp ekey estride eoff enb ecnt) ⟨loc, μ⟩ T fun σ' =>
-      (∃ r, σ'.loc = Function.update loc RadixPass.Unused r) ∧ RadixPass.Post μ A π kd σ'.mem := by
-  have hw := pre.hw
-  light_facts pre
-  -- countSort(w, perm, perm + w, key, stride, off, nb, cnt)
-  refine Ends.callThen (countSort_meets hpc pre.sort) ?_
-    (by simp [abs_le, hlen, hperm, hkey.1, hkey.2, hstride.1, hstride.2, hoff.1, hoff.2, hnb.1,
-      hnb.2, hcnt.1, hcnt.2]; omega) hd (by simp; omega)
-  intro _ μ₁ sorted
-  -- copy(perm + w, perm, w)
-  refine Ends.callLast (copy_meets (src := A.perm + A.w) (dst := A.perm) (n := A.w) hpp hw
-    (hsrc := by omega) (hdst := by omega) (hsep := Or.inr le_rfl)) ?_
-    (by light_side [hlen, hperm]) hd (by simp; omega)
-  rintro r μ₂ ⟨copied, same₂⟩
-  exact ⟨⟨r, by simp⟩, .of_sorted_copied pre sorted copied same₂⟩
-
-end Light
+end Light.Compiler
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.MinPlus.Passes` -/
+/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.CallFrames` -/
 
 section
 
 /-!
-# Two passes over an array, for the (min,+)-product found bit by bit
+# Pieces of a call: the arguments and the new frame
 
-Two routines of the host for [VW18, Theorem 4.2], one of the reductions behind Theorem 21(b).
-
-addc(len, x, src, dst): dst[i] := src[i] + x, in at most 19 len + 6 steps (addc_meets).
-bump(len, x, fl, lo): lo[i] := lo[i] + x (1 − fl[i]), in at most 30 len + 6 steps: where the flag
-is 0 the entry grows by x (bump_meets).
-Both change no other cell.  Each is one pass, so each proof only says what round j reads.
+A call first evaluates its arguments into T₀, T₁, … (`effects_argsCode`).  Then it sets up the frame
+of the procedure, F + 1 stack cells further on (`effects_newFrame`): NFP receives the new frame
+pointer, the local variables of the new frame receive the arguments and zeros
+(`effects_frameInit`), the stack cell before the new frame receives the position to return to, and
+FP moves to the new frame.  After that the memory represents the state in which the procedure
+starts.
 -/
 
-@[expose] public section
+public section
 
-namespace Light.Sec3
+open ThreeSumApsp.WordRam
 
-open ThreeSumApsp
+namespace Light.Compiler
 
-variable {lim : Limits} {P : Program} {d : ℕ}
+variable {W : ℕ} {Z : Sizes W} {σ : State} {q : ℕ} {m : ℤ → BitVec W}
 
-namespace Pass
+/-! ## The arguments -/
 
-/-- The local variables of addc and bump: the arguments len, x (Summand), the array that is only
-read (src or fl) and the array that is written (dst or lo), and the counter. -/
-abbrev Len : ℕ := 0
-@[inherit_doc Len] abbrev Summand : ℕ := 1
-@[inherit_doc Len] abbrev Source : ℕ := 2
-@[inherit_doc Len] abbrev Dest : ℕ := 3
-@[inherit_doc Len] abbrev Index : ℕ := 4
+/-- The code of the arguments only changes the memory. -/
+theorem straight_argsCode : ∀ (es : List Expr) (k : ℕ), ∀ i ∈ argsCode es k, Straight i
+  | [], _ => by simp [argsCode]
+  | e :: es, k => List.forall_mem_append.2 ⟨straight_compileExpr e k, straight_argsCode es (k + 1)⟩
 
-end Pass
+/-- The code of the arguments leaves their values in T_k, T_{k+1}, … and changes nothing but ADDR
+and the temporaries from T_k on. -/
+theorem effects_argsCode (I : Framed Z σ q m) (es : List Expr) (k : ℕ)
+    (hw : ∀ e ∈ es, e.width ≤ Z.F) (hs : ∀ e ∈ es, e.Safe Z.lim σ)
+    (hk : k + es.length ≤ Z.F + 1) :
+    (∀ i < es.length,
+        effects (argsCode es k) m (cT (k + i)) = wd W (frame (es.map (·.val σ)) i)) ∧
+      AgreeOutside (Temps k Z.F) m (effects (argsCode es k) m) := by
+  induction es generalizing k m with
+  | nil => exact ⟨fun i h => absurd h (by simp), AgreeOutside.refl _ m⟩
+  | cons e es ih =>
+    obtain ⟨hwe, hwes⟩ := List.forall_mem_cons.1 hw
+    obtain ⟨hse, hses⟩ := List.forall_mem_cons.1 hs
+    rw [List.length_cons] at hk
+    obtain ⟨ve, Ae⟩ := effects_compileExpr_of_width I e k hwe hse (by omega)
+    obtain ⟨ves, Aes⟩ := ih (I.same (Ae.mono temps_subset_scratch)) (k + 1) hwes hses (by omega)
+    rw [argsCode, effects_append]
+    refine ⟨fun i hi => ?_, Ae.trans (Aes.mono (by cells))⟩
+    cases i with
+    | zero => exact Aes.read (by cells) ve
+    | succ i =>
+      rw [show k + (i + 1) = k + 1 + i by omega]
+      exact ves i (by simpa using hi)
 
-open Pass in
-/-- addc(len, x, src, dst): for i < len, dst[i] := src[i] + x. -/
-def addcBody : Stmt := pass Index (v Len) (v Dest) (M (v Source +' v Index) +' v Summand)
+/-! ## The new frame -/
 
-open Pass in
-/-- bump(len, x, fl, lo): for i < len, lo[i] := lo[i] + x (1 − fl[i]). -/
-def bumpBody : Stmt :=
-  pass Index (v Len) (v Dest)
-    (M (v Dest +' v Index) +' v Summand *' (k 1 -' M (v Source +' v Index)))
+/-- The code for one more local variable. -/
+private theorem frameInit_succ (F' n : ℕ) : frameInit (F' + 1) n = frameInit F' n ++
+    [.sub cADDR cNFP (cPool (2 * F')), .store cADDR (if F' < n then cT F' else cZERO)] := by
+  simp [frameInit, List.range_succ, List.flatMap_append]
 
-/-- **addc** writes the list with x added to every entry to dst and changes nothing else. -/
-theorem addc_meets {p : ℕ} (hp : P[p]? = some addcBody) {μ : ℕ → ℤ} {src len : ℕ} {L : List ℤ}
-    (x : ℤ) (dst : ℕ) (hL : Seg μ src L) (hlen : L.length = len)
-    (hsep : Apart src len dst len)
-    (hlim : (lim.space : ℤ) ≤ lim.word ∧ src + len ≤ lim.space ∧ dst + len ≤ lim.space)
-    (hfits : ∀ y ∈ L, |y + x| ≤ lim.word) :
-    Meets lim P p d [(len : ℤ), x, src, dst] μ (19 * len + 6) fun _ μ' =>
-      Seg μ' dst (L.map (· + x)) ∧ SameOutside μ μ' dst len := by
-  subst hlen
-  obtain ⟨hw, hsrc, hdst⟩ := hlim
-  set f : ℕ → ℤ := fun i => L.getD i 0 + x with hf
-  have hfi : ∀ i (hi : i < L.length), f i = L[i] + x := fun i hi => by
-    rw [hf]
-    simp only [List.getD_eq_getElem _ _ hi]
-  refine .of_body hp (Ends.pass f (fun j hj => ?_) ?_ hw hdst rfl rfl)
-  · -- round j reads src[j], which lies outside the cells that are written
-    have hread : wrote μ dst f j (src + j) = L[j] := (wrote_rest (by omega)).trans (hL j hj)
-    have hfitsj := abs_le.1 (hfits _ (List.getElem_mem hj))
-    rw [update_frame_setLocal]
-    simp [Limits.Addr, abs_le, hread, hfi j hj]; omega
-  · dsimp only
-    refine ⟨fun i hi => ?_, sameOutside_wrote le_rfl⟩
-    have hi' : i < L.length := by simpa using hi
-    rw [wrote_done hi', List.getElem_map, hfi i hi']
+private theorem straight_frameInit (n : ℕ) : ∀ F' : ℕ, ∀ i ∈ frameInit F' n, Straight i
+  | 0 => by simp [frameInit]
+  | F' + 1 => by
+    rw [frameInit_succ]
+    exact List.forall_mem_append.2 ⟨straight_frameInit n F', by simp [Straight]⟩
 
-/-- **bump** adds x (1 − flag) to every entry of the list at lo and changes nothing else.  The flags
-are 0 or 1, and V bounds the entries. -/
-theorem bump_meets {p : ℕ} (hp : P[p]? = some bumpBody) {μ : ℕ → ℤ} {fl lo len : ℕ} {F L : List ℤ}
-    {V : ℤ} (x : ℤ) (hF : Seg μ fl F) (hL : Seg μ lo L) (hlen : F.length = len ∧ L.length = len)
-    (hsep : Apart fl len lo len)
-    (hlim : (lim.space : ℤ) ≤ lim.word ∧ fl + len ≤ lim.space ∧ lo + len ≤ lim.space)
-    (hflag : ∀ f ∈ F, f = 0 ∨ f = 1) (hle : AbsLe L V) (hfits : |x| + V ≤ lim.word ∧ 1 ≤ lim.word) :
-    Meets lim P p d [(len : ℤ), x, fl, lo] μ (30 * len + 6) fun _ μ' =>
-      Seg μ' lo (List.zipWith (fun l f => l + x * (1 - f)) L F) ∧ SameOutside μ μ' lo len := by
-  obtain ⟨lF, lL⟩ := hlen
-  obtain ⟨hw, hfl, hlo⟩ := hlim
-  set f : ℕ → ℤ := fun i => L.getD i 0 + x * (1 - F.getD i 0) with hf
-  have hfi : ∀ i (hF : i < F.length) (hL : i < L.length), f i = L[i] + x * (1 - F[i]) :=
-    fun i hF hL => by
-      rw [hf]
-      simp only [List.getD_eq_getElem _ _ hF, List.getD_eq_getElem _ _ hL]
-  refine .of_body hp (Ends.pass f (fun j hj => ?_) ?_ hw hlo rfl rfl)
-  · -- round j reads the flag fl[j], which is never written, and lo[j], which it then overwrites
-    have hreadF : wrote μ lo f j (fl + j) = F[j] := (wrote_rest (by omega)).trans (hF j (by omega))
-    have hreadL : wrote μ lo f j (lo + j) = L[j] := (wrote_rest (by omega)).trans (hL j (by omega))
-    have hentry := abs_le.1 (hle.getElem (i := j) (by omega))
-    have hx := abs_le.1 (le_refl |x|)
-    rw [update_frame_setLocal]
-    rcases hflag _ (List.getElem_mem (show j < F.length by omega)) with h | h
-    all_goals
-      simp [Limits.Addr, abs_le, -abs_mul, hreadF, hreadL, hfi j (by omega) (by omega), h]; omega
-  · dsimp only
-    exact ⟨seg_wrote (by simp [lF, lL]) fun i hi => by
-      rw [List.getElem_zipWith, hfi], sameOutside_wrote le_rfl⟩
+/-- The code that fills the first F' local variables of the new frame at q': the first n from the
+temporaries, the others with 0.  It changes nothing but ADDR and stack cells from q' on. -/
+private theorem effects_frameInit (Z : Sizes W) (n q' F' : ℕ) (m : ℤ → BitVec W)
+    (hNFP : m cNFP = wd W (cStack q'))
+    (hpool : ∀ i < F', m (cPool (2 * i)) = wd W ((2 * i : ℕ) : ℤ)) (hQ : q' + F' ≤ Z.Q) :
+    (∀ i < F',
+        effects (frameInit F' n) m (cStack (q' + i)) = if i < n then m (cT i) else m cZERO) ∧
+      AgreeOutside (insert cADDR (Stack q' Z.Q)) m (effects (frameInit F' n) m) := by
+  induction F' with
+  | zero => exact ⟨fun i h => absurd h (by omega), AgreeOutside.refl _ m⟩
+  | succ F' ih =>
+    obtain ⟨val, A⟩ := ih (fun i hi => hpool i (by omega)) (by omega)
+    -- ADDR := NFP - 2 F'; the cell at ADDR := T_{F'} or 0
+    rw [frameInit_succ, effects_append, effects_cons, effects_cons, effects_nil,
+      effect_sub cADDR (A.read (by cells) hNFP) (A.read (by cells) (hpool F' (by omega))),
+      cStack_sub, effect_store _ (Function.update_self _ _ _) (Z.inRange_stack (by omega))]
+    refine ⟨fun i hi => ?_, (A.update (by cells) _).update (by cells) _⟩
+    obtain rfl | hne := eq_or_ne i F'
+    · rw [Function.update_self]
+      split_ifs <;> rw [Function.update_of_ne (by cells), A.cell (by cells)]
+    · cell_read using val i (by omega)
 
-end Light.Sec3
+/-- The code of the new frame only changes the memory. -/
+theorem straight_newFrame (F n ret : ℕ) : ∀ i ∈ newFrame F n ret, Straight i :=
+  List.forall_mem_append.2 ⟨List.forall_mem_append.2 ⟨by simp [Straight], straight_frameInit n F⟩,
+    by simp [Straight]⟩
+
+/-- The new frame.  If T₀, T₁, … hold the values of the arguments, then afterwards the memory
+represents the state in which the procedure starts, in the frame q + F + 1, and the stack cell
+before that frame holds the position to return to.  Of the stack, only cells from q + F on have
+changed. -/
+theorem effects_newFrame (I : Framed Z σ q m) (hQ : q + Z.F + 1 + Z.F ≤ Z.Q) (args : List Expr)
+    (hargs : ∀ i < args.length, m (cT i) = wd W (frame (args.map (·.val σ)) i)) {ret : ℕ}
+    (hret : ret ≤ Z.disp) :
+    Rel Z ⟨frame (args.map (·.val σ)), σ.mem⟩ (q + Z.F + 1)
+        (effects (newFrame Z.F args.length ret) m) ∧
+      effects (newFrame Z.F args.length ret) m (cStack (q + Z.F)) = wd W ret ∧
+      AgreeOutside (Writable Z (q + Z.F)) m (effects (newFrame Z.F args.length ret) m) := by
+  have R := I.rel
+  have hq := I.low
+  have hN := Z.offsets_le
+  simp only [newFrame, effects_append, effects_cons, effects_nil]
+  -- NFP := FP - 2 (F + 1).  Up to the last instruction, only scratch cells and the stack beyond the
+  -- frame q change, so the memory goes on representing σ in the frame q.
+  rw [effect_sub cNFP R.fp (R.pool _ hN), cStack_sub, ← Nat.add_assoc]
+  have A₁ := (AgreeOutside.refl (Scratch Z.F ∪ Stack (q + Z.F) Z.Q) m).update (a := cNFP) (by cells)
+    (wd W (cStack (q + Z.F + 1)))
+  -- the local variables of the new frame
+  obtain ⟨val, A⟩ := effects_frameInit Z args.length (q + Z.F + 1) Z.F _
+    (Function.update_self cNFP _ m) (fun i hi => (R.beyond hq A₁).pool _ (by omega)) hQ
+  generalize effects (frameInit Z.F args.length) _ = m₂ at val A ⊢
+  have hNFP : m₂ cNFP = wd W (cStack (q + Z.F + 1)) :=
+    A.read (by cells) (Function.update_self _ _ _)
+  have A₂ := A₁.trans (A.mono (by cells))
+  -- ADDR := NFP + 2
+  rw [effect_add cADDR hNFP ((R.beyond hq A₂).pool 2 (by omega)), cStack_succ_add]
+  have A₃ := A₂.update (a := cADDR) (by cells) (wd W (cStack (q + Z.F)))
+  -- the cell at ADDR := ret
+  rw [effect_store _ (Function.update_self _ _ _) (Z.inRange_stack (by omega)),
+    (R.beyond hq A₃).pool ret hret]
+  have A₄ := A₃.update (a := cStack (q + Z.F)) (by cells) (wd W ret)
+  have R₄ := R.beyond hq A₄
+  -- FP := NFP + 0
+  rw [effect_add cFP (by cell_read using hNFP) R₄.zero, add_zero]
+  refine ⟨?_, by cell_read,
+    (A₄.mono (Set.union_subset scratch_subset_writable stack_subset_writable)).update (by cells) _⟩
+  refine R₄.of_agreeOutside ((AgreeOutside.refl {cFP} _).update rfl _) (by cells)
+    (Function.update_self _ _ _) (fun i hi => ?_)
+    fun a ha => (Function.update_of_ne (by cells) _ _).trans (R₄.mem a ha)
+  -- local variable i of the new frame: argument i, or 0
+  cell_read
+  rw [val i hi]
+  split_ifs with h
+  · cell_read using hargs i h
+  · cell_read
+    rw [R.zero]
+    simp [frame, List.getElem?_eq_none (not_lt.1 h)]
+
+end Light.Compiler
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.MergeSort` -/
+/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.Dispatcher` -/
 
 section
 
 /-!
-# Merge sort
+# The dispatcher
 
-sort(n, a, fr) sorts the n cells from a in place, in ascending order (`sort_meets`).  It is the
-recursive merge sort: sort the first ⌈n/2⌉ cells, sort the rest, merge the two halves into the n
-cells from the free pointer fr, and copy them back.  It calls half, merge and copy.
+The machine has no indirect jump.  A return loads the position r to return to into the register RR
+and jumps to the dispatcher, the code "RR := RR - 1; if RR < 0 go to j" for j = 0, 1, 2, ….  It
+arrives at position r after 2 (r + 1) steps and changes no cell but RR (`steps_dispatcher`).
 
-The proof is an induction on n.  `body_ends` treats the body of the procedure, given that the
-procedure sorts the lists of half the length, and `join_ends` its last two calls; `sorted_merge`
-says that what the four calls leave is a sorted permutation of the list.  The number of steps,
-`sortTime n`, is of the order n log n (`clog_split`, `time_split`), and the calls are nested
-⌈log₂ n⌉ + 1 deep.  Numbers are only compared and copied, so their size does not matter.
+The proof runs one pair of instructions (`steps_dispatcher_pair`) and then counts down: from the
+j-th pair on, with k in RR, the machine arrives at position j + k (`steps_dispatcher_from`).
+-/
+
+public section
+
+open ThreeSumApsp.WordRam
+
+namespace Light.Compiler
+
+open EndStatement (Instr)
+
+variable {W : ℕ} {code : List Instr} {disp n : ℕ}
+
+/-- The dispatcher for one more position. -/
+private theorem dispatcher_succ (n : ℕ) :
+    dispatcher (n + 1) = dispatcher n ++ [.sub cRR cRR cONE, .bltz cRR n] := by
+  simp [dispatcher, List.range_succ, List.flatMap_append]
+
+/-- Two instructions for each position. -/
+theorem length_dispatcher (n : ℕ) : (dispatcher n).length = 2 * n := by
+  simp [dispatcher, List.length_flatMap, Nat.mul_comm]
+
+/-- A shorter dispatcher is the beginning of a longer one. -/
+private theorem dispatcher_prefix {j n : ℕ} (h : j ≤ n) : dispatcher j <+: dispatcher n := by
+  induction n, h using Nat.le_induction with
+  | base => exact List.prefix_refl _
+  | succ n _ ih => exact ih.trans (dispatcher_succ n ▸ List.prefix_append _ _)
+
+/-- The two instructions for the position j. -/
+private theorem codeAt_dispatcher {j : ℕ} (hcode : CodeAt code disp (dispatcher n)) (hj : j < n) :
+    CodeAt code (disp + 2 * j) [.sub cRR cRR cONE, .bltz cRR j] := by
+  have upToPairCode : CodeAt code disp (dispatcher j ++ [.sub cRR cRR cONE, .bltz cRR j]) :=
+    dispatcher_succ j ▸ (dispatcher_prefix hj).trans hcode
+  exact upToPairCode.right.cast_pos (by rw [length_dispatcher])
+
+/-- The two instructions for the position j, when RR holds v: RR goes down by one, and the machine
+goes to j if that is negative and to the next pair if not. -/
+private theorem steps_dispatcher_pair {j : ℕ} (hcode : CodeAt code disp (dispatcher n))
+    (hj : j < n) (m : ℤ → BitVec W) (hone : m cONE = wd W 1) {v : ℤ} (hv : InRange W (v - 1)) :
+    Steps code 2 ⟨disp + 2 * j, Function.update m cRR (wd W v)⟩
+      ⟨if v - 1 < 0 then j else disp + 2 * (j + 1), Function.update m cRR (wd W (v - 1))⟩ := by
+  have pairCode := codeAt_dispatcher hcode hj
+  -- RR := RR - 1
+  have run₁ := steps_sub pairCode (Function.update_self cRR (wd W v) m)
+    (by cell_read using hone)
+  rw [Function.update_idem] at run₁
+  -- if RR < 0 go to j
+  exact run₁.trans (steps_bltz pairCode.tail (Function.update_self _ _ _) hv)
+
+/-- The dispatcher from its j-th pair of instructions on, when RR holds k: it arrives at position
+j + k.  The positions fit in a word (hn). -/
+private theorem steps_dispatcher_from (hcode : CodeAt code disp (dispatcher n))
+    (hn : 2 * (n : ℤ) < (2 : ℤ) ^ W) (m : ℤ → BitVec W) (hone : m cONE = wd W 1) (k j : ℕ)
+    (hjk : j + k < n) :
+    Steps code (2 * (k + 1)) ⟨disp + 2 * j, Function.update m cRR (wd W k)⟩
+      ⟨j + k, Function.update m cRR (wd W (-1))⟩ := by
+  induction k generalizing j with
+  | zero =>
+    simpa using steps_dispatcher_pair hcode (show j < n by omega) m hone (v := 0)
+      (by constructor <;> omega)
+  | succ k ih =>
+    have run := steps_dispatcher_pair hcode (show j < n by omega) m hone (v := k + 1)
+      (by constructor <;> omega)
+    rw [if_neg (by omega), add_sub_cancel_right] at run
+    rw [Nat.cast_succ]
+    -- 2 + 2 (k + 1) steps lead to the position j + 1 + k
+    exact ((run.trans (ih (j + 1) (by omega))).cast_count (by ring)).cast_pos (by ring)
+
+/-- From the beginning of the dispatcher, with the position r in RR, the machine arrives at position
+r after 2 (r + 1) steps; RR then holds -1, and no other cell has changed.  The positions fit in a
+word (hn). -/
+theorem steps_dispatcher {r : ℕ} (hcode : CodeAt code disp (dispatcher n)) (hr : r < n)
+    (hn : 2 * (n : ℤ) < (2 : ℤ) ^ W) (m : ℤ → BitVec W) (hone : m cONE = wd W 1)
+    (hRR : m cRR = wd W r) :
+    Steps code (2 * (r + 1)) ⟨disp, m⟩ ⟨r, Function.update m cRR (wd W (-1))⟩ := by
+  have := steps_dispatcher_from hcode hn m hone r 0 (by omega)
+  rwa [Nat.mul_zero, Nat.add_zero, Nat.zero_add, ← hRR, Function.update_eq_self] at this
+
+end Light.Compiler
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.Simulation` -/
+
+section
+
+/-!
+# The compiler is correct on statements: the simulation theorem
+
+A run of a statement of the light language in c steps is matched by a run of its code in at most
+stepsPerStep · c steps of the machine (`sim`).
+
+What never changes (the program, its code, the numbers of `Sizes`, and the facts that the code is in
+place and that a frame is wide enough for the text) forms the structure `Setting`.  The situation
+before the code of a statement runs is `Start`: the code is at pos, and the memory represents the
+state in the frame q, with room on the stack for the calls still allowed.  The situation afterwards
+is `Finished`: the machine has reached the position after the code, the memory represents the new
+state in the same frame, and only cells that the statement may write have changed.  `Simulates` says
+that `Start` leads to `Finished`.
+
+The theorem is an induction on the run, with one lemma for each rule of the semantics: `sim_skip`,
+`sim_set`, `sim_store`, `sim_seq`, `sim_iteTrue`, `sim_iteFalse`, `sim_whileFalse`,
+`sim_whileTrue`, `sim_call`.  Each of them first takes the code of the statement apart (`codeAt_ite`
+and its like say where the parts are) and then runs the parts in turn.  A call has four parts.
+Enter (`steps_callEnter`): arguments, new frame, position to return to, jump.  The body: the
+induction hypothesis.  Leave (`steps_callLeave`): return sequence and dispatcher.  Store the result
+in the caller's variable (`steps_setVar`).
+
+In the proofs S is the setting and B the situation at the start; the other letters are as in the
+file on the cells.
 -/
 
 @[expose] public section
 
-namespace Light
+open ThreeSumApsp.WordRam
 
-variable {lim : Limits} {P : Program}
+namespace Light.Compiler
 
-namespace MergeSort
+open EndStatement (Instr)
 
-/-- The local variables of sort: the arguments n, a and fr; h = ⌈n/2⌉; and a local that takes the
-results of the calls, which are not used. -/
-abbrev Len : ℕ := 0
-@[inherit_doc Len] abbrev Start : ℕ := 1
-@[inherit_doc Len] abbrev Free : ℕ := 2
-@[inherit_doc Len] abbrev Half : ℕ := 3
-@[inherit_doc Len] abbrev Unused : ℕ := 4
+/-! ## Where the parts of the code of a statement are -/
 
-end MergeSort
+section layout
 
-open MergeSort in
-/-- The two sorted halves are merged into the cells from fr and copied back. -/
-def sortJoin (pMerge pCopy : ℕ) : Stmt :=
-  .call pMerge [v Start, v Half, v Start +' v Half, v Len -' v Half, v Free] Unused ;;
-  .call pCopy [v Free, v Start, v Len] Unused
+variable {code : List Instr} {G : CodeLayout} {pos x p : ℕ} {e : Expr} {c : Cond} {s t : Stmt}
+  {args : List Expr}
 
-open MergeSort in
-/-- sort(n, a, fr).  The parameters are the procedure numbers of sort itself, half, merge and
-copy. -/
-def sortBody (pSort pHalf pMerge pCopy : ℕ) : Stmt :=
-  .ite (k 1 <' v Len) (
-    .call pHalf [v Len] Half ;;
-    .call pSort [v Half, v Start, v Free] Unused ;;
-    .call pSort [v Len -' v Half, v Start +' v Half, v Free] Unused ;;
-    sortJoin pMerge pCopy) .skip
+/-- The code of e, and the two instructions that store T₀ in x. -/
+private theorem codeAt_set (h : CodeAt code pos (compileStmt G (.set x e) pos)) :
+    CodeAt code pos (compileExpr e 0) ∧
+      CodeAt code (pos + e.size) [.sub cADDR cFP (cPool (2 * x)), .store cADDR (cT 0)] :=
+  ⟨h.left, h.right.cast_pos (by rw [length_compileExpr])⟩
 
-/-- The time of sort. -/
-def sortTime (n : ℕ) : ℕ := 61 * (n * Nat.clog 2 n) + 74 * (n - 1) + 4
+/-- The code of s, and the code of t. -/
+private theorem codeAt_seq (h : CodeAt code pos (compileStmt G (.seq s t) pos)) :
+    CodeAt code pos (compileStmt G s pos) ∧
+      CodeAt code (pos + s.size G.F) (compileStmt G t (pos + s.size G.F)) :=
+  ⟨h.left, h.right.cast_pos (by rw [length_compileStmt])⟩
 
-namespace MergeSort
+/-- The test, the first branch, the jump over the second branch, the second branch. -/
+private theorem codeAt_ite (h : CodeAt code pos (compileStmt G (.ite c s t) pos)) :
+    CodeAt code pos (compileCond c (pos + c.size + s.size G.F + 1)) ∧
+      CodeAt code (pos + c.size) (compileStmt G s (pos + c.size)) ∧
+      CodeAt code (pos + c.size + s.size G.F)
+        [.bltz cNEG (pos + c.size + s.size G.F + 1 + t.size G.F)] ∧
+      CodeAt code (pos + c.size + s.size G.F + 1)
+        (compileStmt G t (pos + c.size + s.size G.F + 1)) := by
+  rw [compileStmt] at h
+  refine ⟨h.left.left.left, h.left.left.right.cast_pos ?_, h.left.right.cast_pos ?_,
+    h.right.cast_pos ?_⟩ <;> simp +arith [length_compileCond, length_compileStmt]
 
-/-- The recursion for n ⌈log₂ n⌉. -/
-theorem clog_split {n : ℕ} (hn : 2 ≤ n) :
-    (n + 1) / 2 * Nat.clog 2 ((n + 1) / 2) + (n - (n + 1) / 2) * Nat.clog 2 (n - (n + 1) / 2) + n
-      ≤ n * Nat.clog 2 n := by
-  have h1 : Nat.clog 2 n = Nat.clog 2 ((n + 1) / 2) + 1 := by
-    simpa using Nat.clog_of_two_le (b := 2) (by norm_num) hn
-  have h2 : Nat.clog 2 (n - (n + 1) / 2) ≤ Nat.clog 2 ((n + 1) / 2) :=
-    Nat.clog_mono_right 2 (by omega)
-  have hh : (n + 1) / 2 ≤ n := by omega
-  rw [h1]
-  generalize (n + 1) / 2 = h at *
-  generalize Nat.clog 2 h = c at *
-  have a1 : (n - h) * Nat.clog 2 (n - h) ≤ (n - h) * c := Nat.mul_le_mul_left _ h2
-  have a2 : h * c + (n - h) * c = n * c := by
-    rw [← Nat.add_mul]
-    congr 1
-    omega
-  have a3 : n * (c + 1) = n * c + n := by ring
+/-- The test, the body, the jump back. -/
+private theorem codeAt_while (h : CodeAt code pos (compileStmt G (.while c s) pos)) :
+    CodeAt code pos (compileCond c (pos + c.size + s.size G.F + 1)) ∧
+      CodeAt code (pos + c.size) (compileStmt G s (pos + c.size)) ∧
+      CodeAt code (pos + c.size + s.size G.F) [.bltz cNEG pos] := by
+  rw [compileStmt] at h
+  refine ⟨h.left.left, h.left.right.cast_pos ?_, h.right.cast_pos ?_⟩ <;>
+    simp +arith [length_compileCond, length_compileStmt]
+
+/-- The arguments and the new frame, the jump to the procedure, and the two instructions that store
+the result. -/
+private theorem codeAt_call (h : CodeAt code pos (compileStmt G (.call p args x) pos)) :
+    CodeAt code pos (argsCode args 0 ++ newFrame G.F args.length (pos + callSize G.F args)) ∧
+      CodeAt code (pos + (argsSize args + (2 * G.F + 4))) [.bltz cNEG (G.entry.getD p 0)] ∧
+      CodeAt code (pos + callSize G.F args)
+        [.sub cADDR cFP (cPool (2 * x)), .store cADDR cRET] := by
+  rw [compileStmt, callCode] at h
+  refine ⟨h.left.left, h.left.right.cast_pos ?_, h.right.cast_pos ?_⟩ <;>
+    simp +arith [length_argsCode, length_newFrame, callSize]
+
+end layout
+
+/-! ## The setting -/
+
+/-- What the simulation assumes once and for all: the numbers are large enough (`Sizes`), and the
+program and its code fit them. -/
+structure Setting (W : ℕ) extends Sizes W where
+  /-- The light program. -/
+  P : Program
+  /-- The code of the whole program. -/
+  code : List Instr
+  /-- Every procedure body is at its entry, followed by the return sequence, all before the
+  dispatcher. -/
+  bodyAt : ∀ (p : ℕ) (b : Stmt), P[p]? = some b → ∃ e, entry[p]? = some e ∧
+    CodeAt code e (compileStmt toCodeLayout b e ++ epilogue toCodeLayout) ∧
+    e + b.size F + epilogueSize ≤ disp
+  /-- The dispatcher serves the positions before it. -/
+  dispatcherAt : CodeAt code disp (dispatcher disp)
+  /-- Every body has width at most F. -/
+  width : ∀ b ∈ P, b.width ≤ F
+
+/-- An upper bound for the number of machine steps that match one step of the light language, if the
+code before the dispatcher has n instructions.  Each rule of the semantics counts at least one step
+and, calls apart, runs a piece of code once, which takes at most n machine steps.  A call counts two
+steps, so it has 2 stepsPerStep = 4 n: at most n for its own code, n for the return sequence, 2 n
+for the dispatcher. -/
+def stepsPerStep (n : ℕ) : ℕ := 2 * n
+
+/-- At most n machine steps are within the bound for c ≥ 1 steps of the language. -/
+private theorem le_stepsPerStep_mul {a c n : ℕ} (h : a ≤ n) (hc : 1 ≤ c) :
+    a ≤ stepsPerStep n * c :=
+  calc a ≤ stepsPerStep n * 1 := by rw [stepsPerStep]; omega
+    _ ≤ stepsPerStep n * c := Nat.mul_le_mul_left _ hc
+
+/-- At most n machine steps, followed by b machine steps that are within the bound for k steps, are
+within the bound for c + k steps if c ≥ 1. -/
+private theorem add_le_stepsPerStep_mul {a b c k n : ℕ} (h : a ≤ n) (hc : 1 ≤ c)
+    (hb : b ≤ stepsPerStep n * k) : a + b ≤ stepsPerStep n * (c + k) :=
+  Nat.mul_add _ c k ▸ Nat.add_le_add (le_stepsPerStep_mul h hc) hb
+
+/-- The count for a call whose code is at pos and has size + 2 instructions: size steps to enter, b
+for the body, r + 2 (pos + size + 1) to leave, where r is the length of the return sequence, and 2
+to store the result.  The cost a of the arguments is not needed. -/
+private theorem call_le_stepsPerStep_mul {pos size b r a k n : ℕ} (hpos : pos + (size + 2) ≤ n)
+    (hr : r ≤ n) (hb : b ≤ stepsPerStep n * k) :
+    size + b + (r + 2 * (pos + size + 1)) + 2 ≤ stepsPerStep n * (a + 2 + k) := by
+  rw [Nat.mul_add (stepsPerStep n), Nat.mul_add (stepsPerStep n)]
+  have hK : stepsPerStep n * 2 = 4 * n := by rw [stepsPerStep]; omega
   omega
 
-/-- The program holds the four procedures. -/
-structure Procs (P : Program) (pSort pHalf pMerge pCopy : ℕ) : Prop where
-  sort : P[pSort]? = some (sortBody pSort pHalf pMerge pCopy)
-  half : P[pHalf]? = some halfBody
-  merge : P[pMerge]? = some mergeBody
-  copy : P[pCopy]? = some copyBody
+variable {W : ℕ} (S : Setting W)
 
-/-- The recursion for the number of steps. -/
-theorem time_split {n : ℕ} (hn : 2 ≤ n) :
-    61 * n + 70 + sortTime ((n + 1) / 2) + sortTime (n - (n + 1) / 2) ≤ sortTime n := by
-  have := clog_split hn
-  unfold sortTime
+/-- The situation before the code of the statement s runs, at nesting depth d of calls: the memory m
+represents the state σ in the frame q, and the following holds. -/
+structure Start (d : ℕ) (s : Stmt) (σ : State) (pos q : ℕ) (m : ℤ → BitVec W) : Prop
+    extends Framed S.toSizes σ q m where
+  /-- The code of s is at pos. -/
+  codeAt : CodeAt S.code pos (compileStmt S.toCodeLayout s pos)
+  /-- It ends at or before the dispatcher. -/
+  below : pos + s.size S.F ≤ S.disp
+  /-- F local variables and 2 F + 1 temporaries are enough for s. -/
+  width : s.width ≤ S.F
+  /-- The state holds words. -/
+  bounded : σ.Bounded S.lim
+  /-- The stack has room for this frame and for F + 1 cells for each further level of calls. -/
+  room : q + S.F + (S.F + 1) * (S.lim.depth - d) ≤ S.Q
+
+/-- The code of s, started as in `Start`, has matched a run of c steps that ends in σ': it has
+taken n machine steps and left the memory m'. -/
+structure Finished (s : Stmt) (σ' : State) (c pos q : ℕ) (m m' : ℤ → BitVec W) (n : ℕ) : Prop where
+  /-- The machine has reached the position after the code. -/
+  run : Steps S.code n ⟨pos, m⟩ ⟨pos + s.size S.F, m'⟩
+  /-- It took at most stepsPerStep machine steps for each step of the language. -/
+  le : n ≤ stepsPerStep S.disp * c
+  /-- The memory represents σ' in the same frame. -/
+  rel : Rel S.toSizes σ' q m'
+  /-- Only cells that a statement in the frame q may write have changed. -/
+  agree : AgreeOutside (Writable S.toSizes q) m m'
+
+/-- The code of s matches the run of s from σ to σ' in c steps. -/
+def Simulates (d : ℕ) (s : Stmt) (σ σ' : State) (c : ℕ) : Prop :=
+  ∀ (pos q : ℕ) (m : ℤ → BitVec W), Start S d s σ pos q m →
+    ∃ (m' : ℤ → BitVec W) (n : ℕ), Finished S s σ' c pos q m m' n
+
+variable {S} {d pos q : ℕ} {s s₁ s₂ : Stmt} {σ σ' σ₁ σ₂ : State} {m : ℤ → BitVec W}
+
+/-- The situation before a part t of the statement runs, in the same frame. -/
+private theorem Start.sub (B : Start S d s σ pos q m) {t : Stmt} {pos' : ℕ} {m' : ℤ → BitVec W}
+    (hcode : CodeAt S.code pos' (compileStmt S.toCodeLayout t pos'))
+    (hpos : pos' + t.size S.F ≤ S.disp) (hw : t.width ≤ S.F) (hσ : σ'.Bounded S.lim)
+    (R : Rel S.toSizes σ' q m') : Start S d t σ' pos' q m' :=
+  { rel := R, low := B.low, high := B.high, codeAt := hcode, below := hpos, width := hw,
+    bounded := hσ, room := B.room }
+
+/-- The room on the stack, seen from the frame of a procedure that is called. -/
+private theorem Start.room_succ (B : Start S d s σ pos q m) (hd : d < S.lim.depth) :
+    q + S.F + 1 + S.F + (S.F + 1) * (S.lim.depth - (d + 1)) ≤ S.Q := by
+  have := B.room
+  rw [show S.lim.depth - d = S.lim.depth - (d + 1) + 1 by omega, Nat.mul_succ] at this
   omega
 
-/-- What sort leaves: a sorted permutation of the list L at a; of the cells below fr only those of
-the list may have changed. -/
-def Sorted (μ : ℕ → ℤ) (a fr : ℕ) (L : List ℤ) (μ' : ℕ → ℤ) : Prop :=
-  (∃ L' : List ℤ, Seg μ' a L' ∧ L'.Perm L ∧ L'.Pairwise (· ≤ ·)) ∧
-    KeptBut μ μ' fr a L.length
+/-- The test of an if or a while that is at pos. -/
+private theorem Start.test (B : Start S d s σ pos q m) {c : Cond} {l : ℕ}
+    (hcode : CodeAt S.code pos (compileCond c l)) (hw : c.width ≤ S.F) (hs : c.Safe S.lim σ) :
+    Decides S.code S.F pos c.size l m (c.Holds σ) :=
+  decides_compileCond B.toFramed B.bounded c hcode hw hs
 
-/-- A list of at most one number is sorted. -/
-theorem sorted_refl {μ : ℕ → ℤ} {a fr : ℕ} {L : List ℤ} (hseg : Seg μ a L) (hL : L.length ≤ 1) :
-    Sorted μ a fr L μ := by
-  refine ⟨⟨L, hseg, .refl _, ?_⟩, .refl⟩
-  match L, hL with
-  | [], _ => exact .nil
-  | [x], _ => exact List.pairwise_singleton _ _
+/-! ## Statements without calls -/
 
-/-- The two halves are sorted one after the other, merged into the cells from fr, and copied
-back. -/
-theorem sorted_merge {μ μ₁ μ₂ μ₃ μ₄ : ℕ → ℤ} {a fr h m : ℕ} {L S₁ S₂ : List ℤ} (hh : h ≤ L.length)
-    (hP₁ : S₁.Perm (L.take h)) (hO₁ : S₁.Pairwise (· ≤ ·))
-    (hk₁ : KeptBut μ μ₁ fr a (L.take h).length) (hP₂ : S₂.Perm (L.drop h))
-    (hO₂ : S₂.Pairwise (· ≤ ·)) (hk₂ : KeptBut μ₁ μ₂ fr (a + h) (L.drop h).length)
-    (hk₃ : SameOutside μ₂ μ₃ fr m) (hS₄ : Seg μ₄ a (S₁.merge S₂))
-    (hk₄ : SameOutside μ₃ μ₄ a L.length) : Sorted μ a fr L μ₄ := by
-  refine ⟨⟨S₁.merge S₂, hS₄, ?_, hO₁.merge hO₂⟩, fun c hc => ?_⟩
-  · calc (S₁.merge S₂).Perm (S₁ ++ S₂) := List.merge_perm_append _
-      _ |>.Perm (L.take h ++ L.drop h) := hP₁.append hP₂
-      _ = L := List.take_append_drop h L
-  · have hl₁ : (L.take h).length = h := by simp; omega
-    have hl₂ : (L.drop h).length = L.length - h := by simp
-    have := hc.2
-    rw [hk₄ c hc.2, hk₃ c (Or.inl hc.1), hk₂ c ⟨hc.1, by omega⟩, hk₁ c ⟨hc.1, by omega⟩]
+/-- skip: no code, no step. -/
+private theorem sim_skip : Simulates S d .skip σ σ 0 := fun _ _ m B =>
+  ⟨m, 0, { run := Steps.refl _, le := Nat.zero_le _, rel := B.rel, agree := AgreeOutside.refl _ m }⟩
 
-variable {pSort pHalf pMerge pCopy : ℕ}
+/-- x := e: the code of e leaves the value in T₀, and two instructions store it in x. -/
+private theorem sim_set {x : ℕ} {e : Expr} (hs : e.Safe S.lim σ) :
+    Simulates S d (.set x e) σ { σ with loc := Function.update σ.loc x (e.val σ) }
+      (e.cost + 1) := by
+  intro pos q m B
+  obtain ⟨hx, he⟩ := Stmt.width_set_le_iff.1 B.width
+  obtain ⟨exprCode, setCode⟩ := codeAt_set B.codeAt
+  have hpos : pos + (e.size + 2) ≤ S.disp := B.below
+  -- T₀ := e
+  obtain ⟨val, A⟩ := effects_compileExpr_of_width B.toFramed e 0 he hs (by omega)
+  have A₁ := A.mono temps_subset_scratch
+  have run₁ := steps_straight _ pos m exprCode (straight_compileExpr e 0)
+  rw [length_compileExpr] at run₁
+  -- x := T₀
+  obtain ⟨m₂, run₂, R₂, A₂⟩ := steps_setVar (B.toFramed.same A₁) hx setCode val (by cells)
+  exact ⟨m₂, _, {
+    run := (run₁.trans run₂).cast_pos (by rw [Stmt.size, Nat.add_assoc])
+    le := le_stepsPerStep_mul (by omega) (by omega)
+    rel := R₂
+    agree := (A₁.mono scratch_subset_writable).trans A₂ }⟩
 
-/-- Two lists, one after the other in the memory, are merged into the cells from fr and copied
-back. -/
-theorem join_ends (C : Procs P pSort pHalf pMerge pCopy)
-    (hw : (lim.space : ℤ) ≤ lim.word) {d a fr h n : ℕ} {r : ℤ} {S₁ S₂ : List ℤ} {μ : ℕ → ℤ}
-    (hl₁ : S₁.length = h) (hl₂ : S₂.length = n - h) (hh : h ≤ n) (hn : 1 ≤ n) (hS₁ : Seg μ a S₁)
-    (hS₂ : Seg μ (a + h) S₂) (haf : a + n ≤ fr) (hfr : fr + n ≤ lim.space) (hd : d < lim.depth) :
-    Ends lim P d (sortJoin pMerge pCopy) ⟨frame [n, a, fr, h, r], μ⟩ (56 * n + 34) fun σ' =>
-      ∃ μ' : ℕ → ℤ, SameOutside μ μ' fr n ∧ Seg σ'.mem a (S₁.merge S₂) ∧
-        SameOutside μ' σ'.mem a n := by
-  have hlm : (S₁.merge S₂).length = n := by rw [List.length_merge]; omega
-  -- merge(a, h, a + h, n - h, fr)
-  have hmerge := merge_meets (d := d + 1) C.merge (a := a) (b := a + h) (dst := fr) (l := S₁)
-    (r := S₂) ⟨hw, hS₁, hS₂, by omega, by omega, by omega, Or.inl (by omega), Or.inl (by omega)⟩
-  rw [hl₁, hl₂, show h + (n - h) = n by omega] at hmerge
-  light_call hmerge with _ μ₁ ⟨hseg, hk₁⟩
-  -- copy(fr, a, n)
-  light_call (copy_meets C.copy (src := fr) (dst := a) (n := n) hw (by omega) (by omega)
-    (by omega)) with _ μ₂ ⟨hcopy, hk₂⟩
-  exact ⟨μ₁, hk₁, fun i hi => (hcopy i (by omega)).trans (hseg i hi), hk₂⟩
+/-- The cell at a := e: the code of a and e leaves the values in T₀ and T₁, and one instruction
+stores. -/
+private theorem sim_store {a e : Expr} (hsa : a.Safe S.lim σ) (hse : e.Safe S.lim σ)
+    (haddr : S.lim.Addr (a.val σ)) :
+    Simulates S d (.store a e) σ
+      { σ with mem := Function.update σ.mem (a.val σ).toNat (e.val σ) } (a.cost + e.cost + 1) := by
+  intro pos q m B
+  obtain ⟨ha, he⟩ := Stmt.width_store_le_iff.1 B.width
+  have hpos : pos + (a.size + e.size + 1) ≤ S.disp := B.below
+  -- T₀ := a; T₁ := e
+  obtain ⟨m₁, run₁, va, ve, A₁⟩ := steps_pair B.toFramed B.codeAt ha he hsa hse
+  -- the cell at T₀ := T₁
+  have run₂ := run₁.trans (steps_store (codeAt_after_pair B.codeAt) va (S.inRange_addr haddr))
+  rw [ve] at run₂
+  exact ⟨_, _, {
+    run := run₂.cast_pos (by rw [Stmt.size, Nat.add_assoc])
+    le := le_stepsPerStep_mul (by omega) (by omega)
+    rel := (B.rel.same A₁).setMem B.low haddr _
+    agree := (A₁.mono scratch_subset_writable).update (mem_writable_of_addr haddr) _ }⟩
 
-/-- The body of sort, given that the procedure sorts the lists of at most half the length, rounded
-up. -/
-theorem body_ends (C : Procs P pSort pHalf pMerge pCopy)
-    (hw : (lim.space : ℤ) ≤ lim.word) (h1 : (1 : ℤ) ≤ lim.word) {d a fr : ℕ} {L : List ℤ}
-    {μ : ℕ → ℤ} (hseg : Seg μ a L) (haf : a + L.length ≤ fr) (hfr : fr + L.length ≤ lim.space)
-    (hd : d < lim.depth)
-    (ih : ∀ (a' : ℕ) (L' : List ℤ) (μ' : ℕ → ℤ), 1 < L.length → 2 * L'.length ≤ L.length + 1 →
-      Seg μ' a' L' → a' + L'.length ≤ fr →
-      Meets lim P pSort (d + 1) [L'.length, a', fr] μ' (sortTime L'.length) fun _ =>
-        Sorted μ' a' fr L') :
-    Ends lim P d (sortBody pSort pHalf pMerge pCopy) ⟨frame [L.length, a, fr], μ⟩
-      (sortTime L.length) fun σ' => Sorted μ a fr L σ'.mem := by
-  -- if 1 < n
-  refine Ends.iteLast (fun hc => ?_) (fun hc => Ends.skip (sorted_refl hseg (by simpa using hc)))
-    (hT := by simp [sortTime])
-  have hn : 1 < L.length := by simpa using hc
-  have htime := time_split hn
-  have hhalf := half_meets (d := d + 1) C.half μ (h := L.length)
-    (le_trans (by exact_mod_cast (by omega : L.length + 1 ≤ lim.space)) hw)
-  have hlt : (L.length + 1) / 2 < L.length := by omega
-  have hpos : 1 ≤ (L.length + 1) / 2 := by omega
-  have htwice : 2 * ((L.length + 1) / 2) ≤ L.length + 1 := by omega
-  have htwice' : L.length ≤ 2 * ((L.length + 1) / 2) := by omega
-  generalize (L.length + 1) / 2 = h at *
-  have hl₁ : (L.take h).length = h := by simp; omega
-  have hl₂ : (L.drop h).length = L.length - h := by simp
-  -- h := half(n)
-  light_call hhalf with _ μ₀ ⟨rfl, hμ₀⟩
-  obtain rfl : μ = μ₀ := hμ₀.symm
-  -- sort(h, a, fr)
-  have hsort₁ := ih a (L.take h) μ hn (by omega) (hseg.take h) (by omega)
-  rw [hl₁] at hsort₁
-  light_call hsort₁ with _ μ₁ ⟨⟨S₁, hS₁, hP₁, hO₁⟩, hk₁⟩
-  have hseg₂ : Seg μ₁ (a + h) (L.drop h) :=
-    (hseg.drop h).congr fun i hi => hk₁ _ ⟨by omega, Or.inr (by omega)⟩
-  -- sort(n - h, a + h, fr)
-  have hsort₂ := ih (a + h) (L.drop h) μ₁ hn (by omega) hseg₂ (by omega)
-  rw [hl₂] at hsort₂
-  light_call hsort₂ with _ μ₂ ⟨⟨S₂, hS₂, hP₂, hO₂⟩, hk₂⟩
-  have hlS₁ := hP₁.length_eq
-  have hS₁' : Seg μ₂ a S₁ := hS₁.congr fun i hi => hk₂ _ ⟨by omega, Or.inl (by omega)⟩
-  -- merge and copy
-  refine (join_ends C hw (hP₁.length_eq.trans hl₁) (hP₂.length_eq.trans hl₂) hlt.le hn.le hS₁' hS₂
-    haf hfr hd).mono (by light_time) ?_
-  rintro _ ⟨μ₃, hk₃, hS₄, hk₄⟩
-  exact sorted_merge hlt.le hP₁ hO₁ hk₁ hP₂ hO₂ hk₂ hk₃ hS₄ hk₄
+/-- s₁; s₂: the code of s₁, then the code of s₂. -/
+private theorem sim_seq {c₁ c₂ : ℕ} (h₁ : Exec S.lim S.P d s₁ σ σ₁ c₁)
+    (ih₁ : Simulates S d s₁ σ σ₁ c₁) (ih₂ : Simulates S d s₂ σ₁ σ₂ c₂) :
+    Simulates S d (.seq s₁ s₂) σ σ₂ (c₁ + c₂) := by
+  intro pos q m B
+  obtain ⟨hw₁, hw₂⟩ := Stmt.width_seq_le_iff.1 B.width
+  obtain ⟨firstCode, secondCode⟩ := codeAt_seq B.codeAt
+  have hpos : pos + (s₁.size S.F + s₂.size S.F) ≤ S.disp := B.below
+  obtain ⟨m₁, n₁, run₁, le₁, R₁, A₁⟩ := ih₁ _ _ _ (B.sub firstCode (by omega) hw₁ B.bounded B.rel)
+  obtain ⟨m₂, n₂, run₂, le₂, R₂, A₂⟩ := ih₂ _ _ _
+    (B.sub secondCode (by omega) hw₂ (h₁.bounded B.bounded) R₁)
+  exact ⟨m₂, n₁ + n₂, {
+    run := (run₁.trans run₂).cast_pos (by rw [Stmt.size, Nat.add_assoc])
+    le := Nat.mul_add _ c₁ c₂ ▸ Nat.add_le_add le₁ le₂
+    rel := R₂
+    agree := A₁.trans A₂ }⟩
 
-/-- **sort(n, a, fr)** leaves a sorted permutation of the list at a.  Of the cells below fr only the
-n cells from a may change; the n cells from fr are used. -/
-theorem _root_.Light.sort_meets (C : Procs P pSort pHalf pMerge pCopy)
-    (hw : (lim.space : ℤ) ≤ lim.word) (h1 : (1 : ℤ) ≤ lim.word) {a fr : ℕ} {L : List ℤ} {μ : ℕ → ℤ}
-    (hseg : Seg μ a L) (haf : a + L.length ≤ fr) (hfr : fr + L.length ≤ lim.space) :
-    ∀ d, d + Nat.clog 2 L.length + 1 ≤ lim.depth →
-      Meets lim P pSort d [L.length, a, fr] μ (sortTime L.length) fun _ => Sorted μ a fr L := by
-  induction hn : L.length using Nat.strong_induction_on generalizing a L μ with
-  | _ n ih =>
-    subst hn
-    intro d hd
-    refine Meets.of_body C.sort (body_ends C hw h1 hseg haf hfr (by omega)
-      fun a' L' μ' hn hhalf hseg' haf' =>
-        ih L'.length (by omega) hseg' haf' (by omega) rfl (d + 1) ?_)
-    -- one level of calls fewer for half the length
-    have hclog : Nat.clog 2 L.length = Nat.clog 2 ((L.length + 1) / 2) + 1 := by
-      simpa using Nat.clog_of_two_le (b := 2) (by norm_num) hn
-    have := Nat.clog_mono_right 2 (by omega : L'.length ≤ (L.length + 1) / 2)
-    omega
+/-- if c then s₁ else s₂, when c holds: the test goes on to the code of s₁, and a jump leads over
+the code of s₂. -/
+private theorem sim_iteTrue {c : Cond} {k : ℕ} (hs : c.Safe S.lim σ) (holds : c.Holds σ)
+    (ih : Simulates S d s₁ σ σ' k) : Simulates S d (.ite c s₁ s₂) σ σ' (c.cost + 1 + k) := by
+  intro pos q m B
+  obtain ⟨hwc, hw₁, -⟩ := Stmt.width_ite_le_iff.1 B.width
+  obtain ⟨testCode, thenCode, jumpCode, -⟩ := codeAt_ite B.codeAt
+  have hpos : pos + (c.size + s₁.size S.F + 1 + s₂.size S.F) ≤ S.disp := B.below
+  -- the test
+  obtain ⟨m₀, n₀, le₀, A₀, run₀⟩ := (B.test testCode hwc hs).of_holds holds
+  -- the first branch
+  obtain ⟨m₁, n₁, run₁, le₁, R₁, A₁⟩ := ih _ _ _
+    (B.sub thenCode (by omega) hw₁ B.bounded (B.rel.same A₀))
+  -- the jump over the second branch
+  have run₂ := (run₀.trans run₁).trans (steps_jump jumpCode R₁.neg S.inRange_neg_one)
+  exact ⟨m₁, n₀ + 1 + n₁, {
+    run := (run₂.cast_count (by omega)).cast_pos (by rw [Stmt.size]; omega)
+    le := add_le_stepsPerStep_mul (by omega) (by omega) le₁
+    rel := R₁
+    agree := (A₀.mono scratch_subset_writable).trans A₁ }⟩
 
-end MergeSort
+/-- if c then s₁ else s₂, when c fails: the test jumps to the code of s₂. -/
+private theorem sim_iteFalse {c : Cond} {k : ℕ} (hs : c.Safe S.lim σ) (fails : ¬ c.Holds σ)
+    (ih : Simulates S d s₂ σ σ' k) : Simulates S d (.ite c s₁ s₂) σ σ' (c.cost + 1 + k) := by
+  intro pos q m B
+  obtain ⟨hwc, -, hw₂⟩ := Stmt.width_ite_le_iff.1 B.width
+  obtain ⟨testCode, -, -, elseCode⟩ := codeAt_ite B.codeAt
+  have hpos : pos + (c.size + s₁.size S.F + 1 + s₂.size S.F) ≤ S.disp := B.below
+  -- the test
+  obtain ⟨m₀, n₀, le₀, A₀, run₀⟩ := (B.test testCode hwc hs).of_fails fails
+  -- the second branch
+  obtain ⟨m₁, n₁, run₁, le₁, R₁, A₁⟩ := ih _ _ _
+    (B.sub elseCode (by omega) hw₂ B.bounded (B.rel.same A₀))
+  exact ⟨m₁, n₀ + n₁, {
+    run := (run₀.trans run₁).cast_pos (by rw [Stmt.size]; omega)
+    le := add_le_stepsPerStep_mul (by omega) (by omega) le₁
+    rel := R₁
+    agree := (A₀.mono scratch_subset_writable).trans A₁ }⟩
 
-end Light
+/-- while c do s, when c fails: the test jumps to the position after the loop. -/
+private theorem sim_whileFalse {c : Cond} (hs : c.Safe S.lim σ) (fails : ¬ c.Holds σ) :
+    Simulates S d (.while c s) σ σ (c.cost + 1) := by
+  intro pos q m B
+  obtain ⟨hwc, -⟩ := Stmt.width_while_le_iff.1 B.width
+  obtain ⟨testCode, -, -⟩ := codeAt_while B.codeAt
+  have hpos : pos + (c.size + s.size S.F + 1) ≤ S.disp := B.below
+  obtain ⟨m₀, n₀, le₀, A₀, run₀⟩ := (B.test testCode hwc hs).of_fails fails
+  exact ⟨m₀, n₀, {
+    run := run₀.cast_pos (by rw [Stmt.size]; omega)
+    le := le_stepsPerStep_mul (by omega) (by omega)
+    rel := B.rel.same A₀
+    agree := A₀.mono scratch_subset_writable }⟩
+
+/-- while c do s, when c holds: the test goes on to the code of s, a jump leads back to the test,
+and the loop runs again. -/
+private theorem sim_whileTrue {c : Cond} {k₁ k₂ : ℕ} (hs : c.Safe S.lim σ) (holds : c.Holds σ)
+    (h₁ : Exec S.lim S.P d s σ σ₁ k₁) (ih₁ : Simulates S d s σ σ₁ k₁)
+    (ih₂ : Simulates S d (.while c s) σ₁ σ₂ k₂) :
+    Simulates S d (.while c s) σ σ₂ (c.cost + 1 + k₁ + k₂) := by
+  intro pos q m B
+  obtain ⟨hwc, hw⟩ := Stmt.width_while_le_iff.1 B.width
+  obtain ⟨testCode, bodyCode, jumpCode⟩ := codeAt_while B.codeAt
+  have hpos : pos + (c.size + s.size S.F + 1) ≤ S.disp := B.below
+  -- the test
+  obtain ⟨m₀, n₀, le₀, A₀, run₀⟩ := (B.test testCode hwc hs).of_holds holds
+  -- the body
+  obtain ⟨m₁, n₁, run₁, le₁, R₁, A₁⟩ := ih₁ _ _ _
+    (B.sub bodyCode (by omega) hw B.bounded (B.rel.same A₀))
+  -- the jump back
+  have run₂ := (run₀.trans run₁).trans (steps_jump jumpCode R₁.neg S.inRange_neg_one)
+  -- the loop again
+  obtain ⟨m₃, n₃, run₃, le₃, R₃, A₃⟩ := ih₂ _ _ _
+    (B.sub B.codeAt B.below B.width (h₁.bounded B.bounded) R₁)
+  exact ⟨m₃, n₀ + 1 + n₁ + n₃, {
+    run := (run₂.trans run₃).cast_count (by omega)
+    le := Nat.mul_add _ _ k₂ ▸ Nat.add_le_add (add_le_stepsPerStep_mul (by omega) (by omega) le₁)
+        le₃
+    rel := R₃
+    agree := ((A₀.mono scratch_subset_writable).trans A₁).trans A₃ }⟩
+
+/-! ## Calls -/
+
+section call
+
+variable {p x : ℕ} {args : List Expr}
+
+/-- Entering a procedure: the arguments, the new frame with the position to return to, and the jump
+to the entry e.  Afterwards the memory represents the state in which the procedure starts, in the
+frame q + F + 1, and the stack cell before that frame holds the position after the jump.  Of the
+stack, only cells from q + F on have changed. -/
+private theorem steps_callEnter (B : Start S d (.call p args x) σ pos q m)
+    (hsa : ∀ e ∈ args, e.Safe S.lim σ) (hd : d < S.lim.depth) {e : ℕ}
+    (he : S.entry[p]? = some e) :
+    ∃ m₂, Steps S.code (callSize S.F args) ⟨pos, m⟩ ⟨e, m₂⟩ ∧
+      Rel S.toSizes ⟨frame (args.map (·.val σ)), σ.mem⟩ (q + S.F + 1) m₂ ∧
+      m₂ (cStack (q + S.F)) = wd W ((pos + callSize S.F args : ℕ) : ℤ) ∧
+      AgreeOutside (Writable S.toSizes (q + S.F)) m m₂ := by
+  obtain ⟨-, hlen, hwa⟩ := Stmt.width_call_le_iff.1 B.width
+  obtain ⟨frameCode, jumpCode, -⟩ := codeAt_call B.codeAt
+  have hpos : pos + (callSize S.F args + 2) ≤ S.disp := B.below
+  rw [List.getD_eq_getElem?_getD, he, Option.getD_some] at jumpCode
+  -- the arguments: there are at most F of them, each of width at most F
+  obtain ⟨vals, A⟩ := effects_argsCode B.toFramed args 0 hwa hsa (by omega)
+  have A₁ := A.mono temps_subset_scratch
+  -- the new frame
+  obtain ⟨R₂, hret, A₂⟩ := effects_newFrame (B.toFramed.same A₁)
+    ((Nat.le_add_right _ _).trans (B.room_succ hd)) args (by simpa using vals)
+    (ret := pos + callSize S.F args) (by omega)
+  have run₂ := steps_straight _ pos m frameCode
+    (List.forall_mem_append.2 ⟨straight_argsCode _ _, straight_newFrame _ _ _⟩)
+  rw [effects_append, List.length_append, length_argsCode, length_newFrame] at run₂
+  -- the jump
+  exact ⟨_, (run₂.trans (steps_jump jumpCode R₂.neg S.inRange_neg_one)).cast_count
+    (by rw [callSize]; omega), R₂, hret, (A₁.mono scratch_subset_writable).trans A₂⟩
+
+/-- Leaving a procedure whose frame is q + F + 1, when the stack cell before that frame holds the
+position ret: the return sequence and the dispatcher.  The machine arrives at ret; RET holds the
+result (local variable 0), FP points to the frame q, and otherwise only scratch cells have
+changed. -/
+private theorem steps_callLeave (S : Setting W) {ret : ℕ} (R : Rel S.toSizes σ (q + S.F + 1) m)
+    (hcode : CodeAt S.code pos (epilogue S.toCodeLayout))
+    (hret : m (cStack (q + S.F)) = wd W ret) (hlt : ret < S.disp) (hQ : q + S.F + 1 ≤ S.Q)
+    (hF : 0 < S.F) :
+    ∃ m', Steps S.code (epilogueSize + 2 * (ret + 1)) ⟨pos, m⟩ ⟨ret, m'⟩ ∧
+      m' cFP = wd W (cStack q) ∧ m' cRET = wd W (σ.loc 0) ∧
+      AgreeOutside (insert cFP (Scratch S.F)) m m' := by
+  have hN := S.offsets_le
+  -- RET := the cell at FP, which is local variable 0
+  have run₁ := steps_load (i := cRET) hcode R.fp (S.inRange_stack hQ)
+  rw [R.loc_zero hF] at run₁
+  have A₁ := (AgreeOutside.refl (Scratch S.F) m).update (a := cRET) (by cells) (wd W (σ.loc 0))
+  -- ADDR := FP + 2, the address of the stack cell before the frame
+  have run₂ := run₁.trans (steps_add hcode.tail (R.same A₁).fp ((R.same A₁).pool 2 (by omega)))
+  rw [cStack_succ_add] at run₂
+  have A₂ := A₁.update (a := cADDR) (by cells) (wd W (cStack (q + S.F)))
+  -- RR := the cell at ADDR, which holds ret
+  have run₃ := run₂.trans (steps_load hcode.tail.tail (Function.update_self _ _ _)
+    (S.inRange_stack (by omega)))
+  rw [A₂.read (by cells) hret] at run₃
+  have A₃ := A₂.update (a := cRR) (by cells) (wd W ret)
+  -- FP := FP + 2 (F + 1), the frame of the caller
+  have run₄ := run₃.trans (steps_add hcode.tail.tail.tail (R.same A₃).fp ((R.same A₃).pool _ hN))
+  rw [Nat.add_assoc q, cStack_add] at run₄
+  -- the jump to the dispatcher
+  have run₅ := run₄.trans (steps_jump hcode.tail.tail.tail.tail
+    (by cell_read using (R.same A₃).neg) S.inRange_neg_one)
+  -- the dispatcher, which leaves -1 in RR
+  have run₆ := run₅.trans (steps_dispatcher S.dispatcherAt hlt S.fits.pool_lt _
+    (by cell_read using (R.same A₃).one) (by cell_read))
+  exact ⟨_, run₆, by cell_read, by cell_read,
+    ((A₃.mono (by cells)).update (by cells) _).update (by cells) _⟩
+
+/-- x := p(args): enter, the body, leave, store the result. -/
+private theorem sim_call {body : Stmt} {k : ℕ} (hsa : ∀ e ∈ args, e.Safe S.lim σ)
+    (hp : S.P[p]? = some body) (hd : d < S.lim.depth)
+    (ih : Simulates S (d + 1) body ⟨frame (args.map (·.val σ)), σ.mem⟩ σ' k) :
+    Simulates S d (.call p args x) σ ⟨Function.update σ.loc x (σ'.loc 0), σ'.mem⟩
+      ((args.map Expr.cost).sum + 2 + k) := by
+  intro pos q m B
+  obtain ⟨hx, -, -⟩ := Stmt.width_call_le_iff.1 B.width
+  obtain ⟨e, he, procCode, hend⟩ := S.bodyAt p body hp
+  obtain ⟨-, -, resultCode⟩ := codeAt_call B.codeAt
+  have hpos : pos + (callSize S.F args + 2) ≤ S.disp := B.below
+  have hq := B.low
+  have hroom := B.room_succ hd
+  -- enter
+  obtain ⟨m₁, run₁, R₁, hret, A₁⟩ := steps_callEnter B hsa hd he
+  -- the body, in the frame q + F + 1
+  obtain ⟨m₂, n₂, run₂, le₂, R₂, A₂⟩ := ih e (q + S.F + 1) m₁
+    { rel := R₁, low := by omega, high := by omega, codeAt := procCode.left, below := by omega,
+      width := S.width body (List.mem_of_getElem? hp),
+      bounded := bounded_callFrame B.bounded args hsa, room := hroom }
+  -- the body writes the stack only from its frame on, so the position to return to is still there
+  have hret₂ := A₂.read (a := cStack (q + S.F)) (by cells) hret
+  -- leave
+  obtain ⟨m₃, run₃, hfp, hres, A₃⟩ := steps_callLeave S R₂
+    (procCode.right.cast_pos (by rw [length_compileStmt])) hret₂ (by omega) (by omega)
+    (Nat.zero_lt_of_lt hx)
+  -- since the call began, the stack has changed only from cell q + F on: the local variables of the
+  -- caller are as before, and the memory is as the procedure left it
+  have A : AgreeOutside (Writable S.toSizes (q + S.F)) m m₃ :=
+    (A₁.trans (A₂.mono (writable_subset_writable (by omega)))).trans
+      (A₃.mono (Set.insert_subset (by cells) scratch_subset_writable))
+  have I₃ : Framed S.toSizes ⟨σ.loc, σ'.mem⟩ q m₃ := ⟨R₂.of_agreeOutside A₃ (by cells) hfp
+    (fun y hy => A.read (by cells) (B.rel.loc y hy))
+    fun a ha => A₃.read (by cells) (R₂.mem a ha), hq, B.high⟩
+  -- store the result
+  obtain ⟨m₄, run₄, R₄, A₄⟩ := steps_setVar I₃ hx resultCode hres (by cells)
+  exact ⟨m₄, _, {
+    run := (((run₁.trans run₂).trans run₃).trans run₄).cast_pos (by rw [Stmt.size, Nat.add_assoc])
+    le := call_le_stepsPerStep_mul hpos (by omega) le₂
+    rel := R₄
+    agree := (A.mono (writable_subset_writable (by omega))).trans A₄ }⟩
+
+end call
+
+/-! ## The theorem -/
+
+/-- **The simulation theorem.**  The code of a statement matches every run of the statement. -/
+theorem sim (S : Setting W) {c : ℕ} (h : Exec S.lim S.P d s σ σ' c) :
+    Simulates S d s σ σ' c := by
+  induction h with
+  | skip => exact sim_skip
+  | set hs => exact sim_set hs
+  | store hsa hse haddr => exact sim_store hsa hse haddr
+  | seq h₁ _ ih₁ ih₂ => exact sim_seq h₁ ih₁ ih₂
+  | iteTrue hs holds _ ih => exact sim_iteTrue hs holds ih
+  | iteFalse hs fails _ ih => exact sim_iteFalse hs fails ih
+  | whileFalse hs fails => exact sim_whileFalse hs fails
+  | whileTrue hs holds h₁ _ ih₁ ih₂ => exact sim_whileTrue hs holds h₁ ih₁ ih₂
+  | call hsa hp hd _ ih => exact sim_call hsa hp hd ih
+
+end Light.Compiler
 
 end
 end

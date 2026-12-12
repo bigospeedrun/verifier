@@ -1,365 +1,26 @@
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
+import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.Group.Pi.Units
-import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Analysis.SpecialFunctions.Pow.NthRootLemmas
 import Mathlib.Data.Fintype.Powerset
-import Mathlib.Data.Int.Basic
 import Mathlib.Data.List.MinMax
 import Mathlib.Data.List.NodupEquivFin
 import Mathlib.Data.List.ProdSigma
-import Mathlib.Data.Nat.Factorization.Basic
-import Mathlib.Data.Nat.Log
-import Mathlib.Data.Real.Basic
+import Mathlib.Data.Nat.Choose.Sum
 import Mathlib.Data.ZMod.Basic
 import Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Card
 import Mathlib.NumberTheory.PrimeCounting
+import Mathlib.Order.Hom.PowersetCard
+import Mathlib.Order.PiLex
 import Mathlib.Tactic
+import Submission.M32
+import Submission.M35
 import Submission.M4
 import Submission.M5
 import Submission.M7
 
 set_option autoImplicit true
 set_option maxHeartbeats 800000
-
-/-! ### merged from `IncidenceCertificate` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open scoped BigOperators
-
-/-- Double-count surviving incidences across the prime pool. Exact witnesses
-survive every trial, while each remaining nonzero gap survives at most the
-multiplicity bound. -/
-theorem trial_mass_bound {P W : Type*} (pool : Finset P) (witnesses : Finset W)
-    (exactWitness : W → Bool) (survives : P → W → Bool) (multiplicity : ℕ)
-    (hexact : ∀ w ∈ witnesses, exactWitness w = true →
-      ∀ p ∈ pool, survives p w = true)
-    (hfalse : ∀ w ∈ witnesses, exactWitness w = false →
-      (∑ p ∈ pool, if survives p w then (1 : ℕ) else 0) ≤ multiplicity) :
-    (∑ p ∈ pool, ∑ w ∈ witnesses, if survives p w then (1 : ℕ) else 0) ≤
-      ∑ w ∈ witnesses, if exactWitness w then pool.card else multiplicity := by
-  rw [Finset.sum_comm]
-  apply Finset.sum_le_sum
-  intro w hw
-  cases h : exactWitness w
-  · simpa [h] using hfalse w hw h
-  · have eq : (∑ p ∈ pool, if survives p w then (1 : ℕ) else 0) = pool.card := by
-      calc
-        _ = ∑ _p ∈ pool, (1 : ℕ) := by
-          apply Finset.sum_congr rfl
-          intro p hp
-          simp [hexact w hw h p hp]
-        _ = _ := by simp
-    simp [eq]
-
-/-- The minimum trial count is bounded by the exact witness count from below
-and by the total possible false-witness contributions from above. -/
-theorem minimumTrial_bounds {P : Type*} (pool : Finset P) (count : P → ℕ)
-    (z falseMass multiplicity minimum : ℕ)
-    (hmin : ∀ p ∈ pool, minimum ≤ count p)
-    (attained : ∃ p ∈ pool, count p = minimum)
-    (htrue : ∀ p ∈ pool, z ≤ count p)
-    (htotal : (∑ p ∈ pool, count p) ≤ pool.card*z + multiplicity*falseMass) :
-    z ≤ minimum ∧ pool.card * minimum ≤ pool.card*z + multiplicity*falseMass := by
-  obtain ⟨p, hp, hval⟩ := attained
-  constructor
-  · simpa only [hval] using htrue p hp
-  · have bound : pool.card * minimum ≤ ∑ p ∈ pool, count p := by
-      simpa using (Finset.sum_le_sum hmin :
-        (∑ _p ∈ pool, minimum) ≤ ∑ p ∈ pool, count p)
-    exact bound.trans htotal
-
-theorem falseCertificate_sound {z minimum : ℕ} (h : z ≤ minimum)
-    (reject : minimum = 0) : z = 0 := by omega
-
-theorem trueCertificate_sound {poolSize multiplicity z falseMass minimum : ℕ}
-    (h : poolSize * minimum ≤ poolSize*z + multiplicity*falseMass)
-    (accept : multiplicity*(z+falseMass) < poolSize*minimum) : 0 < z := by
-  by_contra! hz
-  have : z = 0 := by omega
-  subst z
-  simp at h accept
-  omega
-
-/-- An undecided incidence consumes at least one unit of the available
-false-witness budget, even when it contains exact witnesses. -/
-theorem undecided_charge {poolSize multiplicity z falseMass minimum : ℕ}
-    (hpool : multiplicity ≤ poolSize) (htrue : z ≤ minimum)
-    (hzero : 0 < minimum)
-    (hdec : poolSize*minimum ≤ multiplicity*(z+falseMass)) :
-    poolSize-multiplicity ≤ multiplicity*falseMass := by
-  have hm : poolSize ≤ poolSize*minimum := by
-    simpa using Nat.mul_le_mul_left poolSize (show 1 ≤ minimum by omega)
-  have hz : poolSize*z ≤ poolSize*minimum := Nat.mul_le_mul_left _ htrue
-  by_cases h : z = 0
-  · subst z
-    simp at hdec
-    omega
-  · have h₁ : poolSize-multiplicity ≤ (poolSize-multiplicity)*z := by
-      simpa using Nat.mul_le_mul_left (poolSize-multiplicity) (show 1 ≤ z by omega)
-    rw [Nat.sub_mul] at h₁
-    rw [Nat.mul_add] at hdec
-    omega
-
-/-- The per-incidence charge sums to a bound on the entire survivor list. -/
-theorem survivor_charge {I : Type*} (survivors : Finset I) (falseMass : I → ℕ)
-    (poolSize multiplicity : ℕ)
-    (charge : ∀ i ∈ survivors, poolSize-multiplicity ≤ multiplicity*falseMass i) :
-    survivors.card * (poolSize-multiplicity) ≤ multiplicity * ∑ i ∈ survivors, falseMass i := by
-  simpa [Finset.mul_sum] using (Finset.sum_le_sum charge :
-    (∑ _i ∈ survivors, (poolSize-multiplicity)) ≤ ∑ i ∈ survivors, multiplicity*falseMass i)
-
-/-- Iterating the average contraction over greedy prime rounds. -/
-theorem primeRounds_contract (mass : ℕ → ℕ) (poolSize multiplicity : ℕ)
-    (step : ∀ j, poolSize * mass (j+1) ≤ multiplicity * mass j) (r : ℕ) :
-    poolSize^r * mass r ≤ multiplicity^r * mass 0 := by
-  induction r with
-  | zero => simp
-  | succ r ih =>
-    calc
-      _ = poolSize^r * (poolSize * mass (r+1)) := by rw [pow_succ, Nat.mul_assoc]
-      _ ≤ poolSize^r * (multiplicity * mass r) := Nat.mul_le_mul_left _ (step r)
-      _ = multiplicity * (poolSize^r * mass r) := by ac_rfl
-      _ ≤ multiplicity * (multiplicity^r * mass 0) := Nat.mul_le_mul_left _ ih
-      _ = _ := by rw [pow_succ]; ac_rfl
-
-end APSPResearch
-
-end
-
-/-! ### merged from `PrimeMultiplicity` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open scoped BigOperators
-
-/-- If a fixed round budget fits in half the original pool, removing used
-primes leaves at least half the original pool. -/
-theorem remainingPrimePool_half (pool used : Finset ℕ) (roundBudget : ℕ)
-    (hused : used.card ≤ roundBudget) (hpool : 2*roundBudget ≤ pool.card) :
-    pool.card ≤ 2*(pool \ used).card := by
-  have hu : (pool ∩ used).card ≤ used.card :=
-    Finset.card_le_card Finset.inter_subset_right
-  have partition := Finset.card_sdiff_add_card_inter pool used
-  omega
-
-/-- Distinct candidate primes that divide a nonzero signed gap have product
-at most the magnitude of that gap. -/
-theorem gapPrimePower_le (gap : ℤ) (hg : gap ≠ 0) (pool : Finset ℕ) (P : ℕ)
-    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
-    (divides : ∀ p ∈ pool, (p : ℤ) ∣ gap) :
-    P ^ pool.card ≤ gap.natAbs := by
-  have hn : gap.natAbs ≠ 0 := by simpa using hg
-  have subset : pool ⊆ gap.natAbs.primeFactors := by
-    intro p hp
-    exact (prime p hp).mem_primeFactors (Int.natCast_dvd.mp (divides p hp)) hn
-  calc
-    P ^ pool.card = ∏ _p ∈ pool, P := by simp
-    _ ≤ ∏ p ∈ pool, p := Finset.prod_le_prod' large
-    _ ≤ gap.natAbs := Nat.le_of_dvd (Nat.pos_of_ne_zero hn)
-      ((Finset.prod_dvd_prod_of_subset _ _ _ subset).trans (Nat.prod_primeFactors_dvd _))
-
-/-- The cutoff need only supply an upper bound on the gap and evidence that
-the next power of the lower prime endpoint exceeds it. -/
-theorem gapPrimeCard_le (gap : ℤ) (hg : gap ≠ 0) (pool : Finset ℕ) (P U cutoff : ℕ)
-    (hP : 0 < P) (bound : gap.natAbs ≤ U) (next : U < P^(cutoff+1))
-    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
-    (divides : ∀ p ∈ pool, (p : ℤ) ∣ gap) : pool.card ≤ cutoff := by
-  by_contra! h
-  have power := Nat.pow_le_pow_right hP (show cutoff+1 ≤ pool.card by omega)
-  have product := gapPrimePower_le gap hg pool P prime large divides
-  exact (not_lt_of_ge (power.trans (product.trans bound))) next
-
-/-- Filter the prime pool by the actual trial modulus. Divisibility by a
-trial product implies divisibility by its candidate prime. -/
-theorem trialPrimeCard_le (gap : ℤ) (hg : gap ≠ 0) (pool : Finset ℕ)
-    (m P U cutoff : ℕ) (hP : 0 < P) (bound : gap.natAbs ≤ U)
-    (next : U < P^(cutoff+1)) (prime : ∀ p ∈ pool, p.Prime)
-    (large : ∀ p ∈ pool, P ≤ p) :
-    (pool.filter fun p => ((m*p : ℕ) : ℤ) ∣ gap).card ≤ cutoff := by
-  apply gapPrimeCard_le gap hg _ P U cutoff hP bound next
-  · intro p hp
-    exact prime p (Finset.mem_filter.mp hp).1
-  · intro p hp
-    exact large p (Finset.mem_filter.mp hp).1
-  · intro p hp
-    have h := (Finset.mem_filter.mp hp).2
-    rw [Nat.cast_mul] at h
-    exact dvd_trans (dvd_mul_left (p : ℤ) (m : ℤ)) h
-
-/-- Instantiate the trial double count with actual signed-gap divisibility
-and the certified prime multiplicity cutoff. -/
-theorem modularTrialMass_bound {W : Type*} (pool : Finset ℕ) (witnesses : Finset W)
-    (gap : W → ℤ) (m P U cutoff : ℕ)
-    (hP : 0 < P) (next : U < P^(cutoff+1))
-    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
-    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
-    (∑ p ∈ pool, ∑ w ∈ witnesses, if ((m*p : ℕ) : ℤ) ∣ gap w then (1 : ℕ) else 0) ≤
-      ∑ w ∈ witnesses, if gap w = 0 then pool.card else cutoff := by
-  have hexact (w : W) (_ : w ∈ witnesses) (hw : decide (gap w = 0) = true)
-      (p : ℕ) (_ : p ∈ pool) : decide (((m*p : ℕ) : ℤ) ∣ gap w) = true := by
-    simp [of_decide_eq_true hw]
-  have hfalse (w : W) (hw : w ∈ witnesses) (hn : decide (gap w = 0) = false) :
-      (∑ p ∈ pool, if decide (((m*p : ℕ) : ℤ) ∣ gap w) then (1 : ℕ) else 0) ≤ cutoff := by
-    simpa only [Finset.card_eq_sum_ones, Finset.sum_filter, decide_eq_true_eq] using
-      trialPrimeCard_le (gap w) (of_decide_eq_false hn) pool m P U cutoff hP (bound w hw) next prime large
-  simpa only [decide_eq_true_eq] using
-    trial_mass_bound pool witnesses (fun w => decide (gap w = 0))
-      (fun p w => decide (((m*p : ℕ) : ℤ) ∣ gap w)) cutoff hexact hfalse
-
-end APSPResearch
-
-end
-
-/-! ### merged from `StageContraction` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-/-- Each round may have a different number of remaining primes. A common
-upper bound on the survival ratio still gives geometric decay. -/
-theorem varyingPool_contract (mass pool : ℕ → ℕ) (cutoff rounds : ℕ) (rate : ℝ)
-    (hrate : 0 ≤ rate) (hpool : ∀ j < rounds, 0 < pool j)
-    (ratio : ∀ j < rounds, (cutoff : ℝ) ≤ rate * pool j)
-    (step : ∀ j < rounds, pool j * mass (j+1) ≤ cutoff * mass j) :
-    (mass rounds : ℝ) ≤ rate^rounds * mass 0 := by
-  have aux : ∀ r ≤ rounds, (mass r : ℝ) ≤ rate^r * mass 0 := by
-    intro r
-    induction r with
-    | zero => simp
-    | succ r ih =>
-      intro hr
-      have hj : r < rounds := by omega
-      have poolR : (0 : ℝ) < pool r := by exact_mod_cast hpool r hj
-      have stepR : (pool r : ℝ) * mass (r+1) ≤ cutoff * mass r := by
-        exact_mod_cast step r hj
-      have bound : (mass (r+1) : ℝ) ≤ rate * mass r := by
-        apply le_of_mul_le_mul_left _ poolR
-        calc
-          _ ≤ (cutoff : ℝ) * mass r := stepR
-          _ ≤ (rate * pool r) * mass r :=
-            mul_le_mul_of_nonneg_right (ratio r hj) (by positivity)
-          _ = _ := by ring
-      calc
-        _ ≤ rate * mass r := bound
-        _ ≤ rate * (rate^r * mass 0) := mul_le_mul_of_nonneg_left (ih (by omega)) hrate
-        _ = _ := by rw [pow_succ]; ring
-  exact aux rounds le_rfl
-
-/-- The final certification charge turns accumulated false-mass decay
-into a halving bound on the undecided incidences. -/
-theorem certificationDecay_halves
-    (initialMass finalMass pool cutoff rounds active survivors blockSize : ℕ) (rate : ℝ)
-    (hrate : 0 ≤ rate) (hhalf : rate ≤ 1/2) (hpool : 0 < pool) (ratio : (cutoff : ℝ) ≤ rate * pool)
-    (decay : (finalMass : ℝ) ≤ rate^rounds * initialMass)
-    (initial : initialMass ≤ blockSize * active)
-    (charged : survivors * (pool-cutoff) ≤ cutoff * finalMass)
-    (enough : 4 * (blockSize : ℝ) * rate^(rounds+1) ≤ 1) :
-    2 * survivors ≤ active := by
-  have pm : (0 : ℝ) < pool := by exact_mod_cast hpool
-  have cut : (cutoff : ℝ) ≤ rate * pool := ratio
-  have twice : 2 * (cutoff : ℝ) ≤ pool := by
-    linarith only [cut, mul_le_mul_of_nonneg_right hhalf pm.le]
-  have cutoffLe : cutoff ≤ pool := by
-    exact_mod_cast (show (cutoff : ℝ) ≤ (pool : ℝ) by linarith)
-  have chargedR : (survivors : ℝ) * (pool - cutoff) ≤ cutoff * finalMass := by
-    exact_mod_cast (show (survivors : ℝ) * ((pool - cutoff : ℕ) : ℝ) ≤
-        (cutoff : ℝ) * finalMass by exact_mod_cast charged)
-  have initialR : (initialMass : ℝ) ≤ blockSize * active := by exact_mod_cast initial
-  have count : (survivors : ℝ) ≤ 2 * rate * finalMass := by
-    apply le_of_mul_le_mul_right _ pm
-    calc
-      _ ≤ 2 * ((survivors : ℝ) * (pool - cutoff)) := by
-        nlinarith only [mul_le_mul_of_nonneg_left twice (show 0 ≤ (survivors : ℝ) by positivity)]
-      _ ≤ 2 * ((cutoff : ℝ) * finalMass) := by linarith only [chargedR]
-      _ ≤ 2 * ((rate * pool) * finalMass) := by
-        gcongr
-      _ = _ := by ring
-  have finish : 2 * (survivors : ℝ) ≤ active := calc
-    _ ≤ 4 * rate * finalMass := by linarith only [count]
-    _ ≤ 4 * rate * (rate^rounds * initialMass) :=
-      mul_le_mul_of_nonneg_left decay (by positivity)
-    _ ≤ 4 * rate * (rate^rounds * (blockSize * active)) := by
-      gcongr
-    _ = (4 * blockSize * rate^(rounds+1)) * active := by rw [pow_succ]; ring
-    _ ≤ _ := by simpa using mul_le_mul_of_nonneg_right enough (show 0 ≤ (active : ℝ) by positivity)
-  exact_mod_cast finish
-
-/-- The full stage has one final certification trial after the greedy rounds.
-The conclusion also covers a zero cutoff or an empty active list. -/
-theorem certificationStage_halves (mass pool : ℕ → ℕ)
-    (cutoff rounds active survivors blockSize : ℕ) (rate : ℝ)
-    (hrate : 0 ≤ rate) (hhalf : rate ≤ 1/2)
-    (hpool : ∀ j ≤ rounds, 0 < pool j)
-    (ratio : ∀ j ≤ rounds, (cutoff : ℝ) ≤ rate * pool j)
-    (step : ∀ j < rounds, pool j * mass (j+1) ≤ cutoff * mass j)
-    (initial : mass 0 ≤ blockSize * active)
-    (charged : survivors * (pool rounds - cutoff) ≤ cutoff * mass rounds)
-    (enough : 4 * (blockSize : ℝ) * rate^(rounds+1) ≤ 1) :
-    2 * survivors ≤ active := by
-  have decay := varyingPool_contract mass pool cutoff rounds rate hrate
-    (fun j h => hpool j h.le) (fun j h => ratio j h.le) step
-  exact certificationDecay_halves (mass 0) (mass rounds) (pool rounds) cutoff rounds active
-    survivors blockSize rate hrate hhalf (hpool rounds le_rfl) (ratio rounds le_rfl)
-    decay initial charged enough
-
-/-- Integer root selection supplies the power condition for a full stage. -/
-theorem stageRoot_sufficient (blockSize rounds root : ℕ) (rate : ℝ)
-    (hroot : 0 < root) (hrate : 0 ≤ rate) (hratio : rate * root ≤ 1)
-    (hpower : 4 * blockSize ≤ root^(rounds+1)) :
-    4 * (blockSize : ℝ) * rate^(rounds+1) ≤ 1 := by
-  have hp : (4 : ℝ) * (blockSize : ℝ) ≤ (root : ℝ)^(rounds+1) := by
-    exact_mod_cast hpower
-  calc
-    _ ≤ (root : ℝ)^(rounds+1) * rate^(rounds+1) :=
-      mul_le_mul_of_nonneg_right hp (pow_nonneg hrate _)
-    _ = (rate * root)^(rounds+1) := by rw [mul_pow]; ac_rfl
-    _ ≤ _ := pow_le_one₀ (by positivity) hratio
-
-/-- Repeated halving empties the active list as soon as the corresponding
-power of two strictly exceeds its initial size. -/
-theorem halvingStages_empty (size : ℕ → ℕ) (stages : ℕ)
-    (half : ∀ j < stages, 2 * size (j+1) ≤ size j)
-    (budget : size 0 < 2^stages) : size stages = 0 := by
-  have bound : ∀ j ≤ stages, 2^j * size j ≤ size 0 := by
-    intro j
-    induction j with
-    | zero => simp
-    | succ j ih =>
-      intro hj
-      rw [pow_succ, Nat.mul_assoc]
-      exact (Nat.mul_le_mul_left _ (half j (by omega))).trans (ih (by omega))
-  by_contra! h
-  have pos : 1 ≤ size stages := by omega
-  have lower : 2^stages ≤ 2^stages * size stages := by
-    simpa using Nat.mul_le_mul_left (2^stages) pos
-  exact (not_lt_of_ge (lower.trans (bound stages le_rfl))) budget
-
-theorem halvingStages_log_budget (size : ℕ → ℕ)
-    (half : ∀ j < Nat.log 2 (size 0) + 1, 2 * size (j+1) ≤ size j) :
-    size (Nat.log 2 (size 0) + 1) = 0 :=
-  halvingStages_empty size _ half (Nat.lt_pow_succ_log_self (by decide) _)
-
-end APSPResearch
-
-end
 
 /-! ### merged from `PrimeSchedule` -/
 
@@ -518,20 +179,6 @@ theorem mem_foldedPrimePoolList {P p : ℕ} (hP : 0 < P) :
   exact ⟨fun ⟨⟨hu, hp⟩, hl⟩ => ⟨hp, hl, by omega⟩,
     fun ⟨hp, hl, hu⟩ => ⟨⟨by omega, hp⟩, hl⟩⟩
 
-/-- The verified sieve below `2P` and its list filter use at most this
-many word-RAM steps. The constants are those of upstream `sieveTime`
-and `tPoolFilter`, with room for scanning the full sieve output. -/
-theorem foldedPrimeEnumerationWork_le (P : ℕ) :
-    15 * (2*P-1) * (Nat.log 2 (2*P-1) + 5) + 35 + (30*(2*P) + 10) ≤
-      30*P*(Nat.log 2 (2*P)+7) + 45 := by
-  have hlog := Nat.log_mono_right (b := 2) (Nat.sub_le (2*P) 1)
-  have h := Nat.mul_le_mul
-    (Nat.mul_le_mul_left 15 (Nat.sub_le (2*P) 1))
-    (Nat.add_le_add_right hlog 5)
-  calc
-    _ ≤ 15*(2*P)*(Nat.log 2 (2*P)+5) + 35 + (30*(2*P)+10) :=
-      Nat.add_le_add_right (Nat.add_le_add_right h 35) _
-    _ = _ := by ring
 
 /-- The imported dyadic density bound gives a fixed constant for the remaining
 pool, provided the fixed number of used primes fits in half the original pool. -/
@@ -693,116 +340,7 @@ theorem foldedPrimePool_trialBounds (rounds : ℕ) :
     _ = c*(4*gapBits*root) := by ring
     _ ≤ _ := by simpa only [one_mul] using mul_le_mul_of_nonneg_left hs hc.le
 
-/-- The scheduled pool and integer root discharge the numerical premises
-of stage halving. There are `greedy` selections and one certification
-round, and the caller supplies the greedy and certification count invariants. -/
-theorem foldedPrimeStage_halves (greedy : ℕ) :
-    ∃ c : ℝ, 0 < c ∧ ∃ cutoff : ℕ, 2 ≤ cutoff ∧
-      ∀ (U gapBits blockSize active survivors : ℕ), 0 < U → 0 < blockSize →
-        Real.log U ≤ 4*c*gapBits →
-        ∀ (used : ℕ → Finset ℕ) (mass : ℕ → ℕ),
-        (∀ j ≤ greedy, (used j).card ≤ greedy) →
-        let P := foldedPrimePoolStart cutoff gapBits blockSize (greedy+1)
-        let count := fun j => ((foldedPrimePoolList P).toFinset \ used j).card
-        let limit := Nat.log P U
-        (∀ j < greedy, count j * mass (j+1) ≤ limit * mass j) →
-        mass 0 ≤ blockSize * active →
-        survivors * (count greedy - limit) ≤ limit * mass greedy →
-        2*survivors ≤ active := by
-  obtain ⟨c, hc, cutoff, hcutoff, trial⟩ := foldedPrimePool_trialBounds (greedy+1)
-  refine ⟨c, hc, cutoff, hcutoff, ?_⟩
-  intro U gapBits blockSize active survivors hU hb hbits used mass hused
-  dsimp only
-  let P := foldedPrimePoolStart cutoff gapBits blockSize (greedy+1)
-  let count := fun j => ((foldedPrimePoolList P).toFinset \ used j).card
-  let root := rationalPowerBlockSize (4*blockSize) 1 (greedy+1)
-  let rate : ℝ := 1/(root : ℝ)
-  intro step initial charge
-  have hpower : 4*blockSize ≤ root^(greedy+1) :=
-    (foldedPrimePoolStart_bounds cutoff gapBits blockSize (greedy+1)
-      hcutoff hb (by omega)).1
-  have hr : 2 ≤ root := by
-    by_contra! h
-    have hp := Nat.pow_le_pow_left (show root ≤ 1 by omega) (greedy+1)
-    simp only [one_pow] at hp
-    omega
-  have hrr : (2 : ℝ) ≤ root := by exact_mod_cast hr
-  have hrpos : (0 : ℝ) < root := by positivity
-  have hhalf : rate ≤ 1/2 := one_div_le_one_div_of_le (by norm_num) hrr
-  have hr0 : 0 ≤ rate := by positivity
-  have facts (j : ℕ) (hj : j ≤ greedy) : 0 < count j ∧
-      (Nat.log P U : ℝ) ≤ rate * count j := by
-    obtain ⟨hne, hratio, _⟩ := trial U gapBits blockSize hU hbits (used j)
-      ((hused j hj).trans (Nat.le_succ greedy))
-    have hm : 0 < count j := Finset.card_pos.mpr hne
-    exact ⟨hm, (div_le_iff₀ (by exact_mod_cast hm)).mp hratio⟩
-  have hrMul : rate * root ≤ 1 := by
-    dsimp [rate]
-    rw [div_mul_cancel₀ _ hrpos.ne']
-  exact certificationStage_halves mass count (Nat.log P U) greedy active survivors blockSize rate
-    hr0 hhalf (fun j hj => (facts j hj).1) (fun j hj => (facts j hj).2)
-    step initial charge (stageRoot_sufficient blockSize greedy root rate (by omega) hr0 hrMul hpower)
 
-/-- Numerical premises for the executable list-based stage. A sublist
-reachable after at most `greedy` deletions is exactly the sieve pool
-minus the primes missing from that sublist. -/
-theorem foldedPrimeStage_listBounds (greedy : ℕ) :
-    ∃ c : ℝ, 0 < c ∧ ∃ cutoff : ℕ, 2 ≤ cutoff ∧
-      ∀ (U gapBits blockSize : ℕ), 0 < U → 0 < blockSize →
-        Real.log U ≤ 4*c*gapBits →
-        let P := foldedPrimePoolStart cutoff gapBits blockSize (greedy+1)
-        let start := foldedPrimePoolList P
-        let root := rationalPowerBlockSize (4*blockSize) 1 (greedy+1)
-        let rate : ℝ := 1/(root : ℝ)
-        greedy < start.length ∧ start.Nodup ∧ 0 ≤ rate ∧ rate ≤ 1/2 ∧
-        4*(blockSize : ℝ)*rate^(greedy+1) ≤ 1 ∧
-        ∀ pool : List ℕ, List.Sublist pool start → start.length ≤ pool.length+greedy →
-          (Nat.log P U : ℝ) ≤ rate * pool.toFinset.card := by
-  obtain ⟨c, hc, threshold, ht, trial⟩ := foldedPrimePool_trialBounds (greedy+1)
-  refine ⟨c, hc, threshold, ht, ?_⟩
-  intro U gapBits blockSize hU hb hbits
-  dsimp only
-  let P := foldedPrimePoolStart threshold gapBits blockSize (greedy+1)
-  let start := foldedPrimePoolList P
-  let root := rationalPowerBlockSize (4*blockSize) 1 (greedy+1)
-  let rate : ℝ := 1/(root : ℝ)
-  have hstart : start.Nodup := (Finset.sort_nodup _ _).filter _
-  have hpow : 4*blockSize ≤ root^(greedy+1) :=
-    (foldedPrimePoolStart_bounds threshold gapBits blockSize (greedy+1) ht hb (by omega)).1
-  have hr2 : 2 ≤ root := by
-    by_contra! h
-    have hh := Nat.pow_le_pow_left (show root ≤ 1 by omega) (greedy+1)
-    simp only [one_pow] at hh
-    omega
-  have hr2' : (2 : ℝ) ≤ root := by exact_mod_cast hr2
-  have hrpos : (0 : ℝ) < root := by linarith
-  have hr0 : 0 ≤ rate := by positivity
-  have hhalf : rate ≤ 1/2 := one_div_le_one_div_of_le (by norm_num) hr2'
-  have hrMul : rate * root ≤ 1 := by dsimp [rate]; rw [div_mul_cancel₀ _ hrpos.ne']
-  have room : greedy < start.length := by
-    by_contra! h
-    obtain ⟨hne, _, _⟩ := trial U gapBits blockSize hU hbits start.toFinset
-      (by rw [List.toFinset_card_of_nodup hstart]; omega)
-    exact (by simpa [P, start] using hne : False)
-  refine ⟨room, hstart, hr0, hhalf,
-    stageRoot_sufficient blockSize greedy root rate (by omega) hr0 hrMul hpow, ?_⟩
-  intro pool hsub hlength
-  change start.length ≤ pool.length+greedy at hlength
-  have hpnd := hstart.sublist hsub
-  have hsubset : pool.toFinset ⊆ start.toFinset := fun p hp =>
-    List.mem_toFinset.mpr (hsub.subset (List.mem_toFinset.mp hp))
-  let used := start.toFinset \ pool.toFinset
-  have hused : used.card ≤ greedy+1 := by
-    dsimp [used]
-    rw [Finset.card_sdiff_of_subset hsubset, List.toFinset_card_of_nodup hstart,
-      List.toFinset_card_of_nodup hpnd]
-    omega
-  obtain ⟨hne, hratio, _⟩ := trial U gapBits blockSize hU hbits used hused
-  change (start.toFinset \ used).Nonempty at hne
-  change (Nat.log P U : ℝ)/(start.toFinset \ used).card ≤ rate at hratio
-  have he : start.toFinset \ used = pool.toFinset := Finset.sdiff_sdiff_eq_self hsubset
-  rw [he] at hne hratio
-  exact (div_le_iff₀ (by exact_mod_cast Finset.card_pos.mpr hne)).mp hratio
 
 end APSPResearch
 
@@ -917,21 +455,6 @@ theorem foldedScheduledModulus_rate
       (pow_le_pow_left₀ (by positivity) hupper' _)
 
 
-/-- A real affine trial ledger is bounded by its initial and final corners
-at every discrete phase, even when its slope is negative. -/
-theorem foldedPhase_affine_le_corners (start slope b : ℝ) {j rounds : ℕ}
-    (hb : 0 ≤ b) (hr : 0 < rounds) (hj : j ≤ rounds) :
-    start + slope*(b*j/rounds) ≤ max start (start+slope*b) := by
-  have hr' : (0 : ℝ) < rounds := by exact_mod_cast hr
-  have j0 : (0 : ℝ) ≤ j := by positivity
-  have hphase0 : 0 ≤ b*j/rounds := by positivity
-  have hphase1 : b*j/rounds ≤ b := by
-    apply (div_le_iff₀ hr').mpr
-    exact mul_le_mul_of_nonneg_left (by exact_mod_cast hj) hb
-  by_cases hs : 0 ≤ slope
-  · exact (add_le_add_right (mul_le_mul_of_nonneg_left hphase1 hs) start).trans (le_max_right ..)
-  · have hmul : slope*(b*j/rounds) ≤ 0 := mul_nonpos_of_nonpos_of_nonneg (le_of_not_ge hs) hphase0
-    exact (by linarith : start + slope*(b*j/rounds) ≤ start).trans (le_max_left ..)
 
 /-- Exact constants from the 24-prefix full-fold witness. -/
 def fullFoldWitnessBlock (n : ℕ) : ℕ :=
@@ -1027,18 +550,6 @@ theorem choosePrime_spec (pool : Finset ℕ) (score : ℕ → ℕ) (h : pool.Non
   rw [eq]
   exact Finset.min'_le _ _ (Finset.mem_image_of_mem score hp)
 
-theorem choosePrime_le_of_tie (pool : Finset ℕ) (score : ℕ → ℕ) (h : pool.Nonempty)
-    (p : ℕ) (hp : p ∈ pool) (tie : score p = score (choosePrime pool score h)) :
-    choosePrime pool score h ≤ p := by
-  let best := (pool.image score).min' (h.image score)
-  obtain ⟨q, hq, hscore⟩ := Finset.mem_image.mp (Finset.min'_mem _ (h.image score))
-  have minimum : score (choosePrime pool score h) ≤ best := by
-    have lower := (choosePrime_spec pool score h).2 q hq
-    exact lower.trans_eq hscore
-  have upper : best ≤ score (choosePrime pool score h) :=
-    Finset.min'_le _ _ (Finset.mem_image_of_mem score (choosePrime_spec pool score h).1)
-  exact Finset.min'_le (pool.filter fun x => score x = best) p
-    (Finset.mem_filter.mpr ⟨hp, tie.trans (le_antisymm minimum upper)⟩)
 
 /-- Each trial produces its payload and score together. Keep the payload
 of the first minimum, so the modulus update can reuse the winning counts. -/
@@ -1052,50 +563,11 @@ def bestPrimeTrial {A : Type*} (trial : ℕ → A × ℕ) :
     | none => some (p, current)
     | some best => if current.2 ≤ best.2.2 then some (p, current) else some best
 
-theorem bestPrimeTrial_spec {A : Type*} (trial : ℕ → A × ℕ) (pool : List ℕ) :
-    match bestPrimeTrial trial pool with
-    | none => pool = []
-    | some best => best.1 ∈ pool ∧ best.2 = trial best.1 ∧
-        ∀ p ∈ pool, best.2.2 ≤ (trial p).2 := by
-  induction pool with
-  | nil => rfl
-  | cons p rest ih =>
-    cases ht : bestPrimeTrial trial rest with
-    | none =>
-      have he : rest = [] := by simpa only [ht] using ih
-      subst rest
-      simp [bestPrimeTrial]
-    | some best =>
-      rw [ht] at ih
-      obtain ⟨hmem, hdata, hmin⟩ := ih
-      simp only [bestPrimeTrial, ht]
-      by_cases h : (trial p).2 ≤ best.2.2
-      · simp only [if_pos h]
-        refine ⟨List.mem_cons_self, trivial, ?_⟩
-        intro q hq
-        rcases List.mem_cons.mp hq with rfl | hq
-        · exact le_rfl
-        · exact h.trans (hmin _ hq)
-      · simp only [if_neg h]
-        refine ⟨List.mem_cons_of_mem _ hmem, hdata, ?_⟩
-        intro q hq
-        rcases List.mem_cons.mp hq with rfl | hq
-        · exact le_of_not_ge h
-        · exact hmin _ hq
 
 /-- Score a stored modular-count payload on the active block-major cells. -/
 def scoreTrialPayload (active : List ℕ) (payload : Array ℕ) : ℕ :=
   active.foldl (fun total index => total + payload[index]?.getD 0) 0
 
-theorem scoreTrialPayload_eq_sum (active : List ℕ) (payload : Array ℕ) :
-    scoreTrialPayload active payload = (active.map fun index => payload[index]?.getD 0).sum := by
-  have h (initial : ℕ) :
-      active.foldl (fun total index => total + payload[index]?.getD 0) initial =
-        initial + (active.map fun index => payload[index]?.getD 0).sum := by
-    induction active generalizing initial with
-    | nil => simp
-    | cons index rest ih => simp [ih, Nat.add_assoc]
-  simpa [scoreTrialPayload] using h 0
 
 /-- Every trial surviving a new modulus already survived the old modulus. -/
 theorem trial_dvd_old {m p : ℕ} {gap : ℤ} (h : ((m*p : ℕ) : ℤ) ∣ gap) :
@@ -1112,36 +584,7 @@ def totalWitnessCount {W : Type*} (witnesses : Finset W) (gap : W → ℤ) (m : 
 def exactWitnessCount {W : Type*} (witnesses : Finset W) (gap : W → ℤ) :=
   (witnesses.filter fun w => gap w = 0).card
 
-/-- Summing exact count cells over a duplicate-free active list agrees
-with counting witnesses tagged by their incidence index. -/
-theorem scoreTrialPayload_eq_indexedWitnessCount {I W : Type*} [DecidableEq I] [DecidableEq W]
-    (active : List I) (distinct : active.Nodup) (address : I → ℕ) (payload : Array ℕ)
-    (witnesses : I → Finset W) (gap : I → W → ℤ) (modulus : ℕ)
-    (correct : ∀ index ∈ active,
-      payload[address index]?.getD 0 = totalWitnessCount (witnesses index) (gap index) modulus) :
-    scoreTrialPayload (active.map address) payload =
-      totalWitnessCount (active.toFinset.sigma witnesses) (fun p => gap p.1 p.2) modulus := by
-  rw [scoreTrialPayload_eq_sum, List.map_map, totalWitnessCount, Finset.sum_sigma]
-  have listToSet (indices : List I) (hn : indices.Nodup) (f : I → ℕ) :
-      (indices.map f).sum = ∑ index ∈ indices.toFinset, f index := by
-    induction indices with
-    | nil => simp
-    | cons index rest ih =>
-      obtain ⟨hmem, ht⟩ := List.nodup_cons.mp hn
-      simp [List.toFinset_cons, Finset.sum_insert, hmem, ih ht]
-  rw [listToSet active distinct]
-  apply Finset.sum_congr rfl
-  intro index hi
-  exact correct index (List.mem_toFinset.mp hi)
 
-theorem scoreTrialPayload_eq_witnessCount {W : Type*} [DecidableEq W]
-    (active : List ℕ) (distinct : active.Nodup) (payload : Array ℕ)
-    (witnesses : ℕ → Finset W) (gap : ℕ → W → ℤ) (modulus : ℕ)
-    (correct : ∀ index ∈ active,
-      payload[index]?.getD 0 = totalWitnessCount (witnesses index) (gap index) modulus) :
-    scoreTrialPayload active payload =
-      totalWitnessCount (active.toFinset.sigma witnesses) (fun p => gap p.1 p.2) modulus :=
-  by simpa only [List.map_id] using scoreTrialPayload_eq_indexedWitnessCount active distinct id payload witnesses gap modulus correct
 
 theorem totalWitnessCount_split {W : Type*} (witnesses : Finset W)
     (gap : W → ℤ) (m : ℕ) :
@@ -1215,29 +658,6 @@ theorem greedyPrime_contract {W : Type*} (pool : Finset ℕ) (hne : pool.Nonempt
   exact minimizingPrime_contract pool witnesses gap m P U cutoff hP next prime large bound _
     (choosePrime_spec pool (fun p => totalWitnessCount witnesses gap (m*p)) hne).2
 
-/-- The executable trial selector has the contraction of a minimizing prime
-and returns the corresponding stored payload to the host. -/
-theorem bestPrimeTrial_contract {A W : Type*} (pool : List ℕ)
-    (trial : ℕ → A × ℕ) (best : ℕ × (A × ℕ))
-    (selected : bestPrimeTrial trial pool = some best)
-    (witnesses : Finset W) (gap : W → ℤ) (m P U cutoff : ℕ)
-    (hP : 0 < P) (next : U < P^(cutoff+1))
-    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
-    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U)
-    (score : ∀ p ∈ pool, (trial p).2 = totalWitnessCount witnesses gap (m*p)) :
-    best.1 ∈ pool ∧ best.2 = trial best.1 ∧
-      pool.toFinset.card * (falseWitnesses witnesses gap (m*best.1)).card ≤
-        cutoff * (falseWitnesses witnesses gap m).card := by
-  have hs := bestPrimeTrial_spec trial pool
-  rw [selected] at hs
-  obtain ⟨hmem, htrial, hmin⟩ := hs
-  refine ⟨hmem, htrial, minimizingPrime_contract pool.toFinset witnesses gap m P U cutoff
-    hP next (fun p hp => prime p (List.mem_toFinset.mp hp))
-    (fun p hp => large p (List.mem_toFinset.mp hp)) bound best.1 ?_⟩
-  intro p hp
-  have hp' := List.mem_toFinset.mp hp
-  rw [← score best.1 hmem, ← score p hp', ← htrial]
-  exact hmin p hp'
 
 /-- State shared by greedy rounds for one fixed active incidence list. -/
 structure GreedyPayloadState where
@@ -1253,35 +673,6 @@ def greedyPayloadStep (active : List ℕ) (read : ℕ → Array ℕ)
     (payload, scoreTrialPayload active payload)) state.remaining).map fun best =>
       (best.1, ⟨state.modulus*best.1, state.remaining.erase best.1, best.2.1⟩)
 
-theorem greedyPayloadStep_spec (active : List ℕ) (read : ℕ → Array ℕ)
-    (state : GreedyPayloadState) :
-    match greedyPayloadStep active read state with
-    | none => state.remaining = []
-    | some (chosen, next) =>
-      chosen ∈ state.remaining ∧ next.modulus = state.modulus*chosen ∧
-      next.remaining = state.remaining.erase chosen ∧
-      next.remaining.length + 1 = state.remaining.length ∧
-      next.payload = read next.modulus ∧
-      ∀ p ∈ state.remaining,
-        scoreTrialPayload active next.payload ≤ scoreTrialPayload active (read (state.modulus*p)) := by
-  let trial := fun p =>
-    let payload := read (state.modulus*p)
-    (payload, scoreTrialPayload active payload)
-  have hs := bestPrimeTrial_spec trial state.remaining
-  cases ht : bestPrimeTrial trial state.remaining with
-  | none =>
-    rw [ht] at hs
-    dsimp only [trial] at ht
-    simpa only [greedyPayloadStep, ht, Option.map_none] using hs
-  | some best =>
-    rw [ht] at hs
-    dsimp only [trial] at ht
-    obtain ⟨hmem, hdata, hmin⟩ := hs
-    simp only [greedyPayloadStep, ht, Option.map_some]
-    refine ⟨hmem, trivial, trivial, List.length_erase_add_one hmem, ?_, ?_⟩
-    · exact congrArg Prod.fst hdata
-    · intro p hp
-      simpa only [hdata] using hmin p hp
 
 /-- Run the scheduled greedy selections before the final certification scan. -/
 def runGreedyPayloadRounds (active : List ℕ) (read : ℕ → Array ℕ) :
@@ -1291,125 +682,14 @@ def runGreedyPayloadRounds (active : List ℕ) (read : ℕ → Array ℕ) :
     (greedyPayloadStep active read state).bind fun (_, next) =>
       runGreedyPayloadRounds active read rounds next
 
-theorem runGreedyPayloadRounds_spec (active : List ℕ) (read : ℕ → Array ℕ)
-    (rounds : ℕ) (state : GreedyPayloadState) (limit : ℕ)
-    (hroom : rounds < state.remaining.length)
-    (hlimit : ∀ p ∈ state.remaining, p ≤ limit)
-    (hdata : state.payload = read state.modulus) :
-    ∃ final, runGreedyPayloadRounds active read rounds state = some final ∧
-      final.remaining.length + rounds = state.remaining.length ∧
-      final.remaining <+ state.remaining ∧
-      final.payload = read final.modulus ∧
-      state.modulus ∣ final.modulus ∧
-      final.modulus ≤ state.modulus * limit^rounds := by
-  induction rounds generalizing state with
-  | zero => exact ⟨state, rfl, by simp, List.Sublist.refl _, hdata, dvd_rfl, by simp⟩
-  | succ rounds ih =>
-    have hs := greedyPayloadStep_spec active read state
-    cases hstep : greedyPayloadStep active read state with
-    | none =>
-      rw [hstep] at hs
-      simp [hs] at hroom
-    | some output =>
-      obtain ⟨p,next⟩ := output
-      rw [hstep] at hs
-      obtain ⟨hp, hmod, hremove, hlen, hnext, _⟩ := hs
-      have hsub : next.remaining <+ state.remaining := hremove ▸ List.erase_sublist
-      obtain ⟨final, hrun, hlength, hfinalSub, hfinalData, hdvd, hbound⟩ :=
-        ih next (by omega) (fun q hq => hlimit q (hsub.subset hq)) hnext
-      refine ⟨final, by simpa [runGreedyPayloadRounds, hstep] using hrun,
-        by omega, hfinalSub.trans hsub, hfinalData, ?_, ?_⟩
-      · exact (show state.modulus ∣ next.modulus by rw [hmod]; exact dvd_mul_right _ _).trans hdvd
-      · calc
-          final.modulus ≤ next.modulus * limit^rounds := hbound
-          _ ≤ (state.modulus * limit) * limit^rounds := by
-            rw [hmod]
-            exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (hlimit p hp))
-          _ = state.modulus * limit^(rounds+1) := by rw [pow_succ]; ac_rfl
 
-/-- A successful executable update satisfies the same false-mass
-inequality as the mathematical greedy selection. -/
-theorem greedyPayloadStep_contract {W : Type*} (active : List ℕ) (read : ℕ → Array ℕ)
-    (state final : GreedyPayloadState) (chosen : ℕ)
-    (step : greedyPayloadStep active read state = some (chosen,final))
-    (witnesses : Finset W) (gap : W → ℤ) (P U cutoff : ℕ)
-    (hP : 0 < P) (next : U < P^(cutoff+1))
-    (prime : ∀ p ∈ state.remaining, p.Prime)
-    (large : ∀ p ∈ state.remaining, P ≤ p)
-    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U)
-    (score : ∀ m, scoreTrialPayload active (read m) = totalWitnessCount witnesses gap m) :
-    state.remaining.toFinset.card * (falseWitnesses witnesses gap final.modulus).card ≤
-      cutoff * (falseWitnesses witnesses gap state.modulus).card := by
-  have hs := greedyPayloadStep_spec active read state
-  rw [step] at hs
-  obtain ⟨_, hmod, _, _, hdata, hmin⟩ := hs
-  rw [hmod]
-  apply minimizingPrime_contract state.remaining.toFinset witnesses gap state.modulus P U cutoff
-    hP next (fun p hp => prime p (List.mem_toFinset.mp hp))
-    (fun p hp => large p (List.mem_toFinset.mp hp)) bound chosen
-  intro p hp
-  have h := hmin p (List.mem_toFinset.mp hp)
-  rwa [hdata, score, score, hmod] at h
 
-/-- Iterate the contraction along the actual executable round states.
-The ratio hypothesis is needed only for sublists reachable within the
-round budget. -/
-theorem runGreedyPayloadRounds_contract {W : Type*} (active : List ℕ) (read : ℕ → Array ℕ)
-    (rounds : ℕ) (start final : GreedyPayloadState)
-    (run : runGreedyPayloadRounds active read rounds start = some final)
-    (witnesses : Finset W) (gap : W → ℤ) (P U cutoff : ℕ) (rate : ℝ)
-    (hrate : 0 ≤ rate) (hP : 0 < P) (next : U < P^(cutoff+1))
-    (prime : ∀ p ∈ start.remaining, p.Prime) (large : ∀ p ∈ start.remaining, P ≤ p)
-    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U)
-    (score : ∀ m, scoreTrialPayload active (read m) = totalWitnessCount witnesses gap m)
-    (ratio : ∀ pool : List ℕ, pool <+ start.remaining →
-      start.remaining.length ≤ pool.length + rounds →
-      (cutoff : ℝ) ≤ rate * pool.toFinset.card) :
-    ((falseWitnesses witnesses gap final.modulus).card : ℝ) ≤
-      rate^rounds * (falseWitnesses witnesses gap start.modulus).card := by
-  induction rounds generalizing start with
-  | zero =>
-    have he : start = final := Option.some.inj run
-    subst final
-    simp
-  | succ rounds ih =>
-    cases hs : greedyPayloadStep active read start with
-    | none => simp [runGreedyPayloadRounds, hs] at run
-    | some result =>
-      obtain ⟨p,state⟩ := result
-      have tailRun : runGreedyPayloadRounds active read rounds state = some final := by
-        simpa [runGreedyPayloadRounds, hs] using run
-      have hspec := greedyPayloadStep_spec active read start
-      rw [hs] at hspec
-      obtain ⟨hp, _, hremove, hlen, _, _⟩ := hspec
-      have hsub : state.remaining <+ start.remaining := hremove ▸ List.erase_sublist
-      have htail := ih state tailRun
-        (fun q hq => prime q (hsub.subset hq)) (fun q hq => large q (hsub.subset hq))
-        (fun pool hp hlength => ratio pool (hp.trans hsub) (by omega))
-      have step := greedyPayloadStep_contract active read start state p hs witnesses gap
-        P U cutoff hP next prime large bound score
-      have hpool : (0 : ℝ) < start.remaining.toFinset.card := by
-        exact_mod_cast Finset.card_pos.mpr ⟨p, List.mem_toFinset.mpr hp⟩
-      have hstep : ((falseWitnesses witnesses gap state.modulus).card : ℝ) ≤
-          rate * (falseWitnesses witnesses gap start.modulus).card := by
-        apply le_of_mul_le_mul_left _ hpool
-        calc
-          _ ≤ (cutoff : ℝ) * (falseWitnesses witnesses gap start.modulus).card := by exact_mod_cast step
-          _ ≤ (rate * start.remaining.toFinset.card) *
-              (falseWitnesses witnesses gap start.modulus).card :=
-            mul_le_mul_of_nonneg_right (ratio _ (List.Sublist.refl _) (by omega)) (by positivity)
-          _ = _ := by ring
-      calc
-        _ ≤ rate^rounds * (falseWitnesses witnesses gap state.modulus).card := htail
-        _ ≤ rate^rounds * (rate * (falseWitnesses witnesses gap start.modulus).card) :=
-          mul_le_mul_of_nonneg_left hstep (pow_nonneg hrate _)
-        _ = _ := by rw [pow_succ]; ring
 
 end APSPResearch
 
 end
 
-/-! ### merged from `EqualityStages` -/
+/-! ### merged from `SelectorRequestBuckets` -/
 
 section
 
@@ -1419,630 +699,571 @@ set_option cse true
 
 namespace APSPResearch
 
-inductive Certificate where
-  | yes
-  | no
-  | undecided
-  deriving DecidableEq
+open Light ThreeSumApsp
 
-def classifyTrial (pool cutoff minimum count : ℕ) : Certificate :=
-  if minimum = 0 then .no
-  else if cutoff * count < pool * minimum then .yes
-  else .undecided
+/-- Group requests by a dense selector key. Write request IDs first, then
+use the verified stable counting sort to produce IDs and bucket starts. -/
+def selectorRequestBucketsBody (pSort : ℕ) : Stmt :=
+  pass 6 (v 0) (v 1) (v 6) ;;
+  .call pSort [v 0,v 1,v 2,v 3,k 1,k 0,v 4,v 5] 0
 
-theorem classifyTrial_yes {pool cutoff minimum z f : ℕ}
-    (bound : pool*minimum ≤ pool*z + cutoff*f)
-    (h : classifyTrial pool cutoff minimum (z+f) = .yes) : 0 < z := by
-  unfold classifyTrial at h
-  split at h
-  · contradiction
-  · split at h
-    next accept => exact trueCertificate_sound bound accept
-    next => contradiction
 
-theorem classifyTrial_no {pool cutoff minimum z f : ℕ}
-    (bound : z ≤ minimum)
-    (h : classifyTrial pool cutoff minimum (z+f) = .no) : z = 0 := by
-  unfold classifyTrial at h
-  split at h
-  next reject => exact falseCertificate_sound bound reject
-  next => split at h <;> contradiction
+/-- Rank a tuple of bounded fields without enumerating tuples. -/
+def selectorKeyRank (radix digit : ℕ → ℕ) : ℕ → ℕ
+  | 0 => 0
+  | j+1 => selectorKeyRank radix digit j * radix j + digit j
 
-theorem classifyTrial_charge {pool cutoff minimum z f : ℕ}
-    (hcut : cutoff ≤ pool) (bound : z ≤ minimum)
-    (h : classifyTrial pool cutoff minimum (z+f) = .undecided) :
-    pool-cutoff ≤ cutoff*f := by
-  unfold classifyTrial at h
-  split at h
-  · contradiction
-  next nonzero =>
-    split at h
-    · contradiction
-    next undecided =>
-      exact undecided_charge hcut bound (Nat.pos_of_ne_zero nonzero) (Nat.le_of_not_gt undecided)
+def selectorKeySpace (radix : ℕ → ℕ) : ℕ → ℕ
+  | 0 => 1
+  | j+1 => selectorKeySpace radix j * radix j
 
-structure EqualityState (I P : Type*) where
-  active : Finset I
-  marked : Finset P
 
-namespace EqualityState
 
-variable {I P : Type*} [DecidableEq P]
 
-def next (pair : I → P) (classify : I → Certificate) (s : EqualityState I P) :
-    EqualityState I P :=
-  let marked := s.marked ∪ (s.active.filter fun i => classify i = .yes).image pair
-  ⟨s.active.filter fun i => classify i = .undecided ∧ pair i ∉ marked, marked⟩
+/-- Read radices and bounded fields in order and return their dense key. -/
+def selectorKeyRankBody : Stmt :=
+  .set 3 (k 0) ;;
+  .for 4 (v 0) (.set 3 (v 3 *' M (v 1 +' v 4) +' M (v 2 +' v 4))) ;;
+  .set 0 (v 3)
 
-def Invariant (initial : Finset I) (pair : I → P) (z : I → ℕ)
-    (s : EqualityState I P) : Prop :=
-  s.active ⊆ initial ∧
-  (∀ p ∈ s.marked, ∃ i ∈ initial, pair i = p ∧ 0 < z i) ∧
-  (∀ i ∈ initial, 0 < z i → pair i ∈ s.marked ∨ i ∈ s.active)
 
-omit [DecidableEq P] in
-theorem initial_invariant (initial : Finset I) (pair : I → P) (z : I → ℕ) :
-    Invariant initial pair z ⟨initial, ∅⟩ := by
-  simp [Invariant]
-  exact fun _ hi _ => hi
+/-- Produce one dense key per request from a contiguous table of fields. -/
+def selectorKeyTableBody (pRank : ℕ) : Stmt :=
+  .for 5 (v 0) (
+    .call pRank [v 1,v 3,v 2 +' v 5 *' v 1] 6 ;;
+    .store (v 4 +' v 5) (v 6)) ;;
+  .set 0 (k 0)
 
-theorem next_invariant {initial : Finset I} {pair : I → P} {z : I → ℕ}
-    {s : EqualityState I P} {classify : I → Certificate}
-    (h : Invariant initial pair z s)
-    (yes : ∀ i ∈ s.active, classify i = .yes → 0 < z i)
-    (no : ∀ i ∈ s.active, classify i = .no → z i = 0) :
-    Invariant initial pair z (next pair classify s) := by
-  obtain ⟨sub, sound, complete⟩ := h
-  refine ⟨fun i hi => sub (Finset.mem_filter.mp hi).1, ?_, ?_⟩
-  · intro p hp
-    rcases Finset.mem_union.mp hp with old | newMarked
-    · exact sound p old
-    · obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp newMarked
-      have mem := Finset.mem_filter.mp hi
-      exact ⟨i, sub mem.1, rfl, yes i mem.1 mem.2⟩
-  · intro i hi hz
-    rcases complete i hi hz with old | active
-    · exact Or.inl (Finset.mem_union_left _ old)
-    · by_cases marked : pair i ∈ (next pair classify s).marked
-      · exact Or.inl marked
-      · right
-        apply Finset.mem_filter.mpr
-        refine ⟨active, ?_, marked⟩
-        cases state : classify i
-        · exact (marked (Finset.mem_union_right _ (Finset.mem_image.mpr
-            ⟨i, Finset.mem_filter.mpr ⟨active, state⟩, rfl⟩))).elim
-        · exact ((Nat.ne_of_gt hz) (no i active state)).elim
-        · rfl
 
-omit [DecidableEq P] in
-theorem answer_exact {initial : Finset I} {pair : I → P} {z : I → ℕ}
-    {s : EqualityState I P} (h : Invariant initial pair z s) (empty : s.active = ∅) (p : P) :
-    p ∈ s.marked ↔ ∃ i ∈ initial, pair i = p ∧ 0 < z i := by
-  refine ⟨h.2.1 p, ?_⟩
-  rintro ⟨i, hi, rfl, hz⟩
-  simpa [empty] using h.2.2 i hi hz
+/-- Build dense keys and stably group the request IDs in one procedure. -/
+def selectorGroupRequestsBody (pKeys pBuckets : ℕ) : Stmt :=
+  .call pKeys [v 0,v 1,v 2,v 3,v 4] 9 ;;
+  .call pBuckets [v 0,v 5,v 6,v 4,v 7,v 8] 0
 
-def run (pair : I → P) (trial : ℕ → EqualityState I P → I → Certificate)
-    (initial : Finset I) : ℕ → EqualityState I P
-  | 0 => ⟨initial, ∅⟩
-  | j+1 => let s := run pair trial initial j; next pair (trial j s) s
 
-/-- The actual transition can only retain undecided incidences. Their
-charges are bounded by the false mass of the original active list. -/
-theorem next_charge (s : EqualityState I P) (pair : I → P)
-    (pool cutoff : ℕ) (minimum z f : I → ℕ) (hcut : cutoff ≤ pool)
-    (bounds : ∀ i ∈ s.active, z i ≤ minimum i) :
-    let t := next pair (fun i => classifyTrial pool cutoff (minimum i) (z i + f i)) s
-    t.active.card * (pool-cutoff) ≤ cutoff * ∑ i ∈ s.active, f i := by
-  dsimp only
-  set t := next pair (fun i => classifyTrial pool cutoff (minimum i) (z i + f i)) s
-  have sub : t.active ⊆ s.active := fun _ hi => (Finset.mem_filter.mp hi).1
-  have h := survivor_charge t.active f pool cutoff (fun i hi =>
-    classifyTrial_charge hcut (bounds i (sub hi)) (Finset.mem_filter.mp hi).2.1)
-  exact h.trans (Nat.mul_le_mul_left _ (Finset.sum_le_sum_of_subset_of_nonneg sub
-    (fun _ _ _ => Nat.zero_le _)))
+/-- Call the tile driver on each nonempty bucket. Each call receives the
+index of the bucket, the first request-ID address, and its length. -/
+def selectorVisitBucketsBody (pTile : ℕ) : Stmt :=
+  .set 4 (k 0) ;;
+  .while (v 4 <' v 0) (
+    .ite (M (v 1 +' v 4) <' M (v 1 +' v 4 +' k 1))
+      (.call pTile [v 3,v 4,v 2 +' M (v 1 +' v 4),
+        M (v 1 +' v 4 +' k 1) -' M (v 1 +' v 4)] 5)
+      .skip ;;
+    .set 4 (v 4 +' k 1))
 
-/-- Any implementation supplying sound stage certificates and the per-stage
-halving bound yields all exact answers after the logarithmic stage budget. -/
-theorem run_exact (initial : Finset I) (pair : I → P) (z : I → ℕ)
-    (trial : ℕ → EqualityState I P → I → Certificate)
-    (yes : ∀ j i, i ∈ (run pair trial initial j).active →
-      trial j (run pair trial initial j) i = .yes → 0 < z i)
-    (no : ∀ j i, i ∈ (run pair trial initial j).active →
-      trial j (run pair trial initial j) i = .no → z i = 0)
-    (half : ∀ j < Nat.log 2 initial.card + 1,
-      2*(run pair trial initial (j+1)).active.card ≤ (run pair trial initial j).active.card)
-    (p : P) :
-    p ∈ (run pair trial initial (Nat.log 2 initial.card + 1)).marked ↔
-      ∃ i ∈ initial, pair i = p ∧ 0 < z i := by
-  have inv : ∀ j, Invariant initial pair z (run pair trial initial j) := by
-    intro j
-    induction j with
-    | zero => exact initial_invariant initial pair z
-    | succ j ih => exact next_invariant ih (yes j) (no j)
-  have empty := halvingStages_log_budget (fun j => (run pair trial initial j).active.card) half
-  exact answer_exact (inv _) (Finset.card_eq_zero.mp empty) p
+def selectorVisitBucketsTime (buckets : ℕ) (start work : ℕ → ℕ) : ℕ :=
+  (∑ i ∈ Finset.range buckets, ((if start i < start (i+1) then work i else 0) + 80)) + 10
 
-/-- In a single concrete update, the modular trial bounds preserve correctness
-and the stage contraction supplies the list-size bound. -/
-theorem classifiedNext (initial : Finset I) (pair : I → P)
-    (s : EqualityState I P) (minimum z f : I → ℕ)
-    (mass pool : ℕ → ℕ) (cutoff rounds blockSize : ℕ) (rate : ℝ)
-    (inv : Invariant initial pair z s)
-    (lower : ∀ i ∈ s.active, z i ≤ minimum i)
-    (upper : ∀ i ∈ s.active,
-      pool rounds * minimum i ≤ pool rounds*z i + cutoff*f i)
-    (hrate : 0 ≤ rate) (hhalf : rate ≤ 1/2)
-    (hpool : ∀ j ≤ rounds, 0 < pool j)
-    (ratio : ∀ j ≤ rounds, (cutoff : ℝ) ≤ rate * pool j)
-    (step : ∀ j < rounds, pool j * mass (j+1) ≤ cutoff * mass j)
-    (first : mass 0 ≤ blockSize * s.active.card)
-    (last : (∑ i ∈ s.active, f i) = mass rounds)
-    (enough : 4*(blockSize : ℝ)*rate^(rounds+1) ≤ 1) :
-    let t := next pair (fun i => classifyTrial (pool rounds) cutoff (minimum i) (z i + f i)) s
-    Invariant initial pair z t ∧ 2*t.active.card ≤ s.active.card := by
-  dsimp only
-  refine ⟨next_invariant inv (fun i hi => classifyTrial_yes (upper i hi))
-    (fun i hi => classifyTrial_no (lower i hi)), ?_⟩
-  have hp : (0 : ℝ) ≤ pool rounds := by positivity
-  have hcut : cutoff ≤ pool rounds := by
-    exact_mod_cast (show (cutoff : ℝ) ≤ pool rounds by
-      linarith only [ratio rounds le_rfl, mul_le_mul_of_nonneg_right hhalf hp, hp])
-  have charge := next_charge s pair (pool rounds) cutoff minimum z f hcut lower
-  dsimp only at charge
-  rw [last] at charge
-  exact certificationStage_halves mass pool cutoff rounds _ _ blockSize rate
-    hrate hhalf hpool ratio step first charge enough
 
-end EqualityState
-end APSPResearch
-
-end
-
-/-! ### merged from `FinalTrial` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open scoped BigOperators
-
-/-- The final certificate uses the smallest modular count over the unused primes. -/
-def trialMinimum {W : Type*} (pool : Finset ℕ) (hne : pool.Nonempty)
-    (witnesses : Finset W) (gap : W → ℤ) (m : ℕ) : ℕ :=
-  let score := fun p => totalWitnessCount witnesses gap (m*p)
-  score (choosePrime pool score hne)
-
-/-- Scan one whole oracle payload per unused prime, keeping a vector
-of pointwise minima. The initial vector can use the block-size cap. -/
-def scanTrialMinima {cells : ℕ} (trials : List ℕ)
-    (read : ℕ → Vector ℕ cells) (initial : Vector ℕ cells) : Vector ℕ cells :=
-  trials.foldl (fun minima p =>
-    let counts := read p
-    Vector.ofFn fun i => min (minima.get i) (counts.get i)) initial
-
-private theorem scanTrialMinima_get {cells : ℕ} (trials : List ℕ)
-    (read : ℕ → Vector ℕ cells) (initial : Vector ℕ cells) (i : Fin cells) :
-    (scanTrialMinima trials read initial).get i =
-      trials.foldl (fun m p => min m ((read p).get i)) (initial.get i) := by
-  induction trials generalizing initial with
-  | nil => rfl
-  | cons p rest ih =>
-    unfold scanTrialMinima
-    simp only [List.foldl_cons]
-    rw [← scanTrialMinima, ih]
-    have h : (Vector.ofFn fun j => min (initial.get j) ((read p).get j)).get i =
-        min (initial.get i) ((read p).get i) := by
-      change (Vector.ofFn fun j => min (initial.get j) ((read p).get j))[i.val] = _
-      simp
-    rw [h]
-
-theorem scanTrialMinima_correct {W : Type*} {cells : ℕ} (trials : List ℕ)
-    (hne : trials.toFinset.Nonempty) (read : ℕ → Vector ℕ cells)
-    (initial : Vector ℕ cells) (i : Fin cells)
-    (witnesses : Finset W) (gap : W → ℤ) (m : ℕ)
-    (correct : ∀ p ∈ trials, (read p).get i = totalWitnessCount witnesses gap (m*p))
-    (cap : trialMinimum trials.toFinset hne witnesses gap m ≤ initial.get i) :
-    (scanTrialMinima trials read initial).get i =
-      trialMinimum trials.toFinset hne witnesses gap m := by
-  rw [scanTrialMinima_get]
-  let score := fun p => totalWitnessCount witnesses gap (m*p)
-  let best := choosePrime trials.toFinset score hne
-  have hb := choosePrime_spec trials.toFinset score hne
-  have inList : best ∈ trials := List.mem_toFinset.mp hb.1
-  have foldSpec (l : List ℕ) (a : ℕ) :
-      let result := l.foldl (fun v p => min v ((read p).get i)) a
-      result ≤ a ∧ (∀ p ∈ l, result ≤ (read p).get i) ∧
-        (score best ≤ a → (∀ p ∈ l, score best ≤ (read p).get i) → score best ≤ result) := by
-    induction l generalizing a with
-    | nil => simp
-    | cons p rest ih =>
-      dsimp only
-      rw [List.foldl_cons]
-      obtain ⟨h₁,h₂,h₃⟩ := ih (min a ((read p).get i))
-      refine ⟨h₁.trans (min_le_left _ _), ?_, ?_⟩
-      · intro q hq
-        rcases List.mem_cons.mp hq with rfl | hq
-        · exact h₁.trans (min_le_right _ _)
-        · exact h₂ _ hq
-      · intro ha hall
-        exact h₃ (le_min ha (hall _ List.mem_cons_self))
-          (fun q hq => hall q (List.mem_cons_of_mem _ hq))
-  obtain ⟨_, upper, lower⟩ := foldSpec trials (initial.get i)
-  change _ = score best
-  apply le_antisymm
-  · exact (upper best inList).trans_eq (correct best inList)
-  · apply lower cap
-    intro p hp
-    rw [correct p hp]
-    exact hb.2 p (List.mem_toFinset.mpr hp)
-
-/-- The prime cutoff and actual modular counts discharge both count
-hypotheses needed by the equality state transition. -/
-theorem trialMinimum_bounds {W : Type*} (pool : Finset ℕ) (hne : pool.Nonempty)
-    (witnesses : Finset W) (gap : W → ℤ) (m P U cutoff : ℕ)
-    (hP : 0 < P) (next : U < P^(cutoff+1))
-    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
-    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
-    let mu := trialMinimum pool hne witnesses gap m
-    exactWitnessCount witnesses gap ≤ mu ∧
-      pool.card * mu ≤ pool.card * exactWitnessCount witnesses gap +
-        cutoff * (falseWitnesses witnesses gap m).card := by
-  let score := fun p => totalWitnessCount witnesses gap (m*p)
-  let p := choosePrime pool score hne
-  change exactWitnessCount witnesses gap ≤ score p ∧
-    pool.card * score p ≤ pool.card * exactWitnessCount witnesses gap +
-      cutoff * (falseWitnesses witnesses gap m).card
-  have eq : score p = exactWitnessCount witnesses gap +
-      (falseWitnesses witnesses gap (m*p)).card :=
-    totalWitnessCount_split witnesses gap _
-  have contraction := greedyPrime_contract pool hne witnesses gap m P U cutoff
-    hP next prime large bound
-  change pool.card * (falseWitnesses witnesses gap (m*p)).card ≤ _ at contraction
-  rw [eq, Nat.mul_add]
-  exact ⟨Nat.le_add_right _ _, Nat.add_le_add_left contraction _⟩
-
-/-- A computable classifier stated entirely in terms of modular counts. -/
-def certifyIncidence {W : Type*} (pool : Finset ℕ) (hne : pool.Nonempty)
-    (witnesses : Finset W) (gap : W → ℤ) (m cutoff : ℕ) : Certificate :=
-  classifyTrial pool.card cutoff (trialMinimum pool hne witnesses gap m)
-    (totalWitnessCount witnesses gap m)
-
-theorem certifyIncidence_sound {W : Type*} (pool : Finset ℕ) (hne : pool.Nonempty)
-    (witnesses : Finset W) (gap : W → ℤ) (m P U cutoff : ℕ)
-    (hP : 0 < P) (next : U < P^(cutoff+1))
-    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
-    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
-    let c := certifyIncidence pool hne witnesses gap m cutoff
-    (c = .yes → 0 < exactWitnessCount witnesses gap) ∧
-      (c = .no → exactWitnessCount witnesses gap = 0) := by
-  obtain ⟨lower, upper⟩ := trialMinimum_bounds pool hne witnesses gap m P U cutoff
-    hP next prime large bound
-  dsimp [certifyIncidence]
-  rw [totalWitnessCount_split]
-  exact ⟨classifyTrial_yes upper, classifyTrial_no lower⟩
-
-/-- Use the streamed minima and the stored winning payload to classify
-one cell. The caller can reuse the same two vectors for all active cells. -/
-theorem scannedTrialClassification {W : Type*} {cells : ℕ} (trials : List ℕ)
-    (hne : trials.toFinset.Nonempty) (read : ℕ → Vector ℕ cells)
-    (initial previous : Vector ℕ cells) (i : Fin cells)
-    (witnesses : Finset W) (gap : W → ℤ) (m P U cutoff : ℕ)
-    (correct : ∀ p ∈ trials, (read p).get i = totalWitnessCount witnesses gap (m*p))
-    (cap : trialMinimum trials.toFinset hne witnesses gap m ≤ initial.get i)
-    (old : previous.get i = totalWitnessCount witnesses gap m)
-    (hP : 0 < P) (next : U < P^(cutoff+1)) (hcut : cutoff ≤ trials.toFinset.card)
-    (prime : ∀ p ∈ trials.toFinset, p.Prime) (large : ∀ p ∈ trials.toFinset, P ≤ p)
-    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
-    let certificate := classifyTrial trials.toFinset.card cutoff
-      ((scanTrialMinima trials read initial).get i) (previous.get i)
-    (certificate = .yes → 0 < exactWitnessCount witnesses gap) ∧
-      (certificate = .no → exactWitnessCount witnesses gap = 0) ∧
-      (certificate = .undecided →
-        trials.toFinset.card-cutoff ≤ cutoff*(falseWitnesses witnesses gap m).card) := by
-  dsimp only
-  rw [scanTrialMinima_correct trials hne read initial i witnesses gap m correct cap,
-    old, totalWitnessCount_split]
-  obtain ⟨hlower, hupper⟩ := trialMinimum_bounds trials.toFinset hne witnesses gap m P U cutoff
-    hP next prime large bound
-  exact ⟨classifyTrial_yes hupper, classifyTrial_no hlower, classifyTrial_charge hcut hlower⟩
-
-/-- Run the certification scan against the winning modulus and its saved
-payload. The remaining prime list is duplicate-free when drawn from the sieve. -/
-def certifyGreedyPayload (cells cap cutoff : ℕ) (read : ℕ → Array ℕ)
-    (state : GreedyPayloadState) : Vector Certificate cells :=
-  let minima := scanTrialMinima state.remaining
-    (fun p => Vector.ofFn fun i => (read (state.modulus*p))[i.val]?.getD 0)
-    (Vector.replicate cells cap)
-  Vector.ofFn fun i => classifyTrial state.remaining.length cutoff
-    (minima.get i) (state.payload[i.val]?.getD 0)
-
-theorem certifyGreedyPayload_sound {W : Type*} (cells cap cutoff : ℕ)
-    (read : ℕ → Array ℕ) (state : GreedyPayloadState) (i : Fin cells)
-    (witnesses : Finset W) (gap : W → ℤ) (P U : ℕ)
-    (hne : state.remaining.toFinset.Nonempty) (distinct : state.remaining.Nodup)
-    (stored : state.payload = read state.modulus)
-    (correct : ∀ m, (read m)[i.val]?.getD 0 = totalWitnessCount witnesses gap m)
-    (hcap : witnesses.card ≤ cap)
-    (hP : 0 < P) (next : U < P^(cutoff+1)) (hcut : cutoff ≤ state.remaining.length)
-    (prime : ∀ p ∈ state.remaining, p.Prime) (large : ∀ p ∈ state.remaining, P ≤ p)
-    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
-    let c := (certifyGreedyPayload cells cap cutoff read state).get i
-    (c = .yes → 0 < exactWitnessCount witnesses gap) ∧
-      (c = .no → exactWitnessCount witnesses gap = 0) ∧
-      (c = .undecided →
-        state.remaining.length-cutoff ≤ cutoff*(falseWitnesses witnesses gap state.modulus).card) := by
-  let asVector := fun a : Array ℕ => Vector.ofFn fun j : Fin cells => a[j.val]?.getD 0
-  have get (a : Array ℕ) : (asVector a).get i = a[i.val]?.getD 0 := by
-    change (Vector.ofFn fun j : Fin cells => a[j.val]?.getD 0)[i.val] = _
-    simp
-  have hlength : state.remaining.toFinset.card = state.remaining.length :=
-    List.toFinset_card_of_nodup distinct
-  have hlimit (m : ℕ) : totalWitnessCount witnesses gap m ≤ witnesses.card := by
-    unfold totalWitnessCount
-    rw [← Finset.card_filter]
-    exact Finset.card_filter_le _ _
-  have hi : (Vector.replicate cells cap).get i = cap := by
-    change (Vector.replicate cells cap)[i.val] = _
-    simp
-  have h := scannedTrialClassification state.remaining hne
-    (fun p => asVector (read (state.modulus*p))) (Vector.replicate cells cap)
-    (asVector state.payload) i witnesses gap state.modulus P U cutoff
-    (fun p _ => (get _).trans (correct _))
-    (by rw [hi]; exact (hlimit _).trans hcap)
-    (by rw [get, stored, correct]) hP next (by rwa [hlength])
-    (fun p hp => prime p (List.mem_toFinset.mp hp))
-    (fun p hp => large p (List.mem_toFinset.mp hp)) bound
-  have hget :
-      (certifyGreedyPayload cells cap cutoff read state).get i =
-        classifyTrial state.remaining.length cutoff
-          ((scanTrialMinima state.remaining (fun p => asVector (read (state.modulus*p)))
-            (Vector.replicate cells cap)).get i) (state.payload[i.val]?.getD 0) := by
-    change (certifyGreedyPayload cells cap cutoff read state)[i.val] = _
-    simp [certifyGreedyPayload, asVector]
-  simpa only [hget, hlength, get] using h
-
-/-- One stage consumes the greedy rounds' saved state directly. -/
-def runGreedyCertification (cells cap cutoff rounds : ℕ) (active : List ℕ)
-    (read : ℕ → Array ℕ) (start : GreedyPayloadState) : Option (Vector Certificate cells) :=
-  (runGreedyPayloadRounds active read rounds start).map (certifyGreedyPayload cells cap cutoff read)
-
-theorem runGreedyCertification_sound {W : Type*} (cells cap cutoff rounds : ℕ)
-    (active : List ℕ) (read : ℕ → Array ℕ) (start : GreedyPayloadState)
-    (i : Fin cells) (witnesses : Finset W) (gap : W → ℤ) (P U : ℕ)
-    (hroom : rounds < start.remaining.length)
-    (hsize : cutoff + rounds ≤ start.remaining.length)
-    (distinct : start.remaining.Nodup) (stored : start.payload = read start.modulus)
-    (correct : ∀ m, (read m)[i.val]?.getD 0 = totalWitnessCount witnesses gap m)
-    (hcap : witnesses.card ≤ cap) (hP : 0 < P) (next : U < P^(cutoff+1))
-    (prime : ∀ p ∈ start.remaining, p.Prime)
-    (large : ∀ p ∈ start.remaining, P ≤ p)
-    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
-    ∃ output, runGreedyCertification cells cap cutoff rounds active read start = some output ∧
-      (output.get i = .yes → 0 < exactWitnessCount witnesses gap) ∧
-      (output.get i = .no → exactWitnessCount witnesses gap = 0) := by
-  obtain ⟨final, hrun, hlen, hsub, hdata, _, _⟩ :=
-    runGreedyPayloadRounds_spec active read rounds start start.remaining.sum hroom
-      (fun p hp => List.le_sum_of_mem hp) stored
-  have hne : final.remaining.toFinset.Nonempty := by
-    cases h : final.remaining with
-    | nil =>
-      simp only [h, List.length_nil, zero_add] at hlen
+/-- The stable sort assigns each request to exactly its key's bucket. -/
+theorem selectorSortPos_in_bucket_iff (keyOf : ℕ → ℕ) {n i b : ℕ}
+    (hi : i < n) :
+    (cntLt keyOf b n ≤ sortPos keyOf n i ∧
+      sortPos keyOf n i < cntLt keyOf (b+1) n) ↔ keyOf i = b := by
+  constructor
+  · rintro ⟨hlo,hup⟩
+    have hselfLo : cntLt keyOf (keyOf i) n ≤ sortPos keyOf n i := by
+      unfold sortPos
       omega
-    | cons p rest =>
-      refine ⟨p, List.mem_toFinset.mpr ?_⟩
-      exact List.mem_cons_self
-  have h := certifyGreedyPayload_sound cells cap cutoff read final i witnesses gap P U
-    hne (distinct.sublist hsub) hdata correct hcap hP next (by omega)
-    (fun p hp => prime p (hsub.subset hp)) (fun p hp => large p (hsub.subset hp)) bound
-  exact ⟨_, by simp [runGreedyCertification, hrun], h.1, h.2.1⟩
+    have hselfUp := sortPos_lt_cntLt_succ (kf := keyOf) hi
+    rcases lt_trichotomy (keyOf i) b with h | h | h
+    · have := cntLt_mono_left (kf := keyOf) (show keyOf i+1 ≤ b by omega) n
+      omega
+    · exact h
+    · have := cntLt_mono_left (kf := keyOf) (show b+1 ≤ keyOf i by omega) n
+      omega
+  · rintro rfl
+    exact ⟨Nat.le_add_right _ _, sortPos_lt_cntLt_succ (kf := keyOf) hi⟩
 
-/-- The tagged false mass used by the greedy loop is the sum of the
-individual incidence masses charged by final certification. -/
-theorem taggedFalseWitnesses_card {I W : Type*} [DecidableEq W]
-    (active : Finset I) (witnesses : I → Finset W) (gap : I → W → ℤ) (m : ℕ) :
-    (falseWitnesses (active.sigma witnesses) (fun p => gap p.1 p.2) m).card =
-      ∑ i ∈ active, (falseWitnesses (witnesses i) (gap i) m).card := by
-  simp only [falseWitnesses, Finset.card_eq_sum_ones, Finset.sum_filter]
-  rw [Finset.sum_sigma]
 
-/-- When its greedy rounds reduce the tagged false mass, the executable
-certification scan leaves at most half the active incidences undecided. -/
-theorem certifyGreedyPayload_halves {W : Type*} [DecidableEq W]
-    (cells cap cutoff rounds : ℕ) (read : ℕ → Array ℕ)
-    (start final : GreedyPayloadState) (active : Finset (Fin cells))
-    (activeList : List ℕ) (run : runGreedyPayloadRounds activeList read rounds start = some final)
-    (witnesses : Fin cells → Finset W) (gap : Fin cells → W → ℤ)
-    (P U : ℕ) (rate : ℝ) (hP : 0 < P) (next : U < P^(cutoff+1))
-    (hrate : 0 ≤ rate) (hhalf : rate ≤ 1/2)
-    (prime : ∀ p ∈ start.remaining, p.Prime) (large : ∀ p ∈ start.remaining, P ≤ p)
-    (bound : ∀ i ∈ active, ∀ w ∈ witnesses i, (gap i w).natAbs ≤ U)
-    (score : ∀ m, scoreTrialPayload activeList (read m) =
-      totalWitnessCount (active.sigma witnesses) (fun p => gap p.1 p.2) m)
-    (correct : ∀ i ∈ active, ∀ m,
-      (read m)[i.val]?.getD 0 = totalWitnessCount (witnesses i) (gap i) m)
-    (hcap : ∀ i ∈ active, (witnesses i).card ≤ cap)
-    (hroom : rounds < start.remaining.length)
-    (distinct : start.remaining.Nodup) (stored : start.payload = read start.modulus)
-    (ratio : ∀ pool : List ℕ, List.Sublist pool start.remaining →
-      start.remaining.length ≤ pool.length + rounds →
-      (cutoff : ℝ) ≤ rate * pool.toFinset.card)
-    (enough : 4*(cap : ℝ)*rate^(rounds+1) ≤ 1) :
-    let certificates := certifyGreedyPayload cells cap cutoff read final
-    2 * (active.filter fun i => certificates.get i = .undecided).card ≤ active.card := by
-  obtain ⟨result, hrun, hlen, hsub, hdata, _, _⟩ :=
-    runGreedyPayloadRounds_spec activeList read rounds start start.remaining.sum hroom
-      (fun p hp => List.le_sum_of_mem hp) stored
-  have he : result = final := Option.some.inj (hrun.symm.trans run)
-  subst result
+
+
+
+/-- Sort a populated key table, then dispatch its occupied buckets. -/
+def selectorSortAndVisitBody (pBuckets pVisit : ℕ) : Stmt :=
+  .call pBuckets [v 0,v 1,v 2,v 3,v 4,v 5] 7 ;;
+  .call pVisit [v 4,v 5,v 2,v 6] 0
+
+
+/-- Pack two selector fields directly from their separate RAM columns. -/
+def selectorPairKeysBody : Stmt :=
+  .for 5 (v 0) (
+    .store (v 4 +' v 5) (M (v 1 +' v 5) *' v 3 +' M (v 2 +' v 5))) ;;
+  .set 0 (k 0)
+
+
+
+
+
+def selectorPairSortAndVisitBody (pKeys pDispatch : ℕ) : Stmt :=
+  .call pKeys [v 0,v 7,v 8,v 9,v 3] 10 ;;
+  .call pDispatch [v 0,v 1,v 2,v 3,v 4,v 5,v 6] 0
+
+
+/-- Gather one occupied tile's source addresses in stable request order. -/
+def selectorGatherTileReadsBody : Stmt :=
+  .for 5 (v 0) (
+    .store (v 3 +' v 5) (v 4 +' M (v 2 +' M (v 1 +' v 5)))) ;;
+  .set 0 (k 0)
+
+
+/-- Materialize a padded operand from a table of source addresses plus one.
+Zero in the address table means the corresponding operand word is zero. -/
+def selectorPackTileOperandBody : Stmt :=
+  .for 3 (v 0) (
+    .set 4 (M (v 1 +' v 3)) ;;
+    .ite (k 0 <' v 4)
+      (.store (v 2 +' v 3) (M (v 4 -' k 1)))
+      (.store (v 2 +' v 3) (k 0))) ;;
+  .set 0 (k 0)
+
+theorem selectorPackTileOperand_meets {lim : Limits} {P : Program}
+    {d entry count table dst : ℕ} {μ : ℕ → ℤ} (source : ℕ → ℕ)
+    (hentry : P[entry]? = some selectorPackTileOperandBody)
+    (hmap : ∀ j < count, μ (table+j) = (source j : ℤ))
+    (hsource : ∀ j < count, source j ≤ lim.space)
+    (hvalue : ∀ j < count, 0 < source j → |μ (source j-1)| ≤ lim.word)
+    (ht : table+count ≤ lim.space) (hd : dst+count ≤ lim.space)
+    (hdt : Apart dst count table count)
+    (hdisjoint : ∀ j < count, 0 < source j →
+      source j-1 < dst ∨ dst+count ≤ source j-1)
+    (hw : (lim.space : ℤ) ≤ lim.word) (hone : 1 ≤ lim.word) :
+    let packed := fun j => if source j = 0 then 0 else μ (source j-1)
+    Meets lim P entry d [count,table,dst] μ (45*count+20) fun _ mem =>
+      (∀ j < count, mem (dst+j) = packed j) ∧ SameOutside μ mem dst count := by
   dsimp only
-  let mass := fun m => (falseWitnesses (active.sigma witnesses) (fun p => gap p.1 p.2) m).card
-  let survivors := active.filter fun i => (certifyGreedyPayload cells cap cutoff read final).get i =
-    .undecided
-  have hdecay : (mass final.modulus : ℝ) ≤ rate^rounds * mass start.modulus :=
-    runGreedyPayloadRounds_contract activeList read rounds start final run (active.sigma witnesses)
-      (fun p => gap p.1 p.2) P U cutoff rate hrate hP next prime large
-      (fun w hw => bound w.1 (Finset.mem_sigma.mp hw).1 w.2 (Finset.mem_sigma.mp hw).2) score ratio
-  have hlen' : final.remaining.toFinset.card = final.remaining.length :=
-    List.toFinset_card_of_nodup (distinct.sublist hsub)
-  have hpos : 0 < final.remaining.toFinset.card := by omega
-  have hr := ratio _ hsub (by omega)
-  have hcut : cutoff ≤ final.remaining.length := by
-    rw [hlen'] at hr
-    have h := mul_le_mul_of_nonneg_right hhalf (show (0 : ℝ) ≤ final.remaining.length by positivity)
-    exact_mod_cast (show (cutoff : ℝ) ≤ final.remaining.length by linarith)
-  have hcharge : survivors.card * (final.remaining.length-cutoff) ≤ cutoff * mass final.modulus := by
-    rw [show mass final.modulus = ∑ i ∈ active,
-      (falseWitnesses (witnesses i) (gap i) final.modulus).card from taggedFalseWitnesses_card ..]
-    have hc := survivor_charge survivors
-      (fun i => (falseWitnesses (witnesses i) (gap i) final.modulus).card)
-      final.remaining.length cutoff (fun i hi => by
-        have ha := (Finset.mem_filter.mp hi).1
-        exact (certifyGreedyPayload_sound cells cap cutoff read final i (witnesses i) (gap i) P U
-          (Finset.card_pos.mp hpos) (distinct.sublist hsub) hdata (correct i ha) (hcap i ha)
-          hP next hcut (fun p hp => prime p (hsub.subset hp))
-          (fun p hp => large p (hsub.subset hp)) (bound i ha)).2.2 (Finset.mem_filter.mp hi).2)
-    exact hc.trans (Nat.mul_le_mul_left _ (Finset.sum_le_sum_of_subset_of_nonneg
-      (Finset.filter_subset _ _) (fun _ _ _ => Nat.zero_le _)))
-  have hinit : mass start.modulus ≤ cap*active.card := by
-    rw [show mass start.modulus = ∑ i ∈ active,
-      (falseWitnesses (witnesses i) (gap i) start.modulus).card from taggedFalseWitnesses_card ..]
-    calc
-      _ ≤ ∑ _i ∈ active, cap := Finset.sum_le_sum (fun i hi =>
-        (Finset.card_filter_le _ _).trans (hcap i hi))
-      _ = _ := by simp [Nat.mul_comm]
-  exact certificationDecay_halves (mass start.modulus) (mass final.modulus)
-    final.remaining.length cutoff rounds active.card survivors.card cap rate hrate hhalf
-    (by omega) (by simpa only [hlen'] using hr) hdecay hinit hcharge enough
+  apply Meets.of_body hentry
+  unfold selectorPackTileOperandBody
+  let f := fun j => if source j = 0 then 0 else μ (source j-1)
+  refine Ends.next (45*count+10)
+    (Ends.forScratch [4] (fun j mem => mem = wrote μ dst f j) count 35
+      wrote_zero.symm ?_ ?_ ?_ (by simp) (by simp) (by omega) ?_) ?_
+  · intro j loc mem hj hm
+    subst mem
+    have hr : wrote μ dst f j (table+j) = (source j : ℤ) :=
+      (wrote_rest (by unfold Apart at hdt; omega)).trans (hmap j hj)
+    have hbound := hsource j hj
+    light_set (source j : ℤ) using hr
+    refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
+    · intro hp
+      have hpN : 0 < source j := by simpa [Cond.Holds,Expr.val,frame,setLocal] using hp
+      have hv := hvalue j hj hpN
+      have ha : source j-1 < lim.space := by omega
+      have hread : wrote μ dst f j (source j-1) = μ (source j-1) :=
+        wrote_rest (by
+          have hh := hdisjoint j hj hpN
+          omega)
+      have hcast : ((source j : ℤ)-1).toNat = source j-1 := by omega
+      refine Ends.storeTo (dst+j) (f j) ?_ ?_ (by light_time)
+      · exact wrote_succ (μ := μ) (dst := dst) (f := f) (j := j)
+      · light_side [f, hpN.ne', hcast, hread]
+    · intro hz
+      have hzN : ¬ 0 < source j := by simpa [Cond.Holds,Expr.val,frame,setLocal] using hz
+      have hz' : source j = 0 := by omega
+      refine Ends.storeTo (dst+j) (f j) ?_ (by light_side [f,hz']) (by light_time)
+      exact wrote_succ (μ := μ) (dst := dst) (f := f) (j := j)
+  · intro loc mem hm
+    subst mem
+    exact Ends.setTo 0 ⟨fun j hj => wrote_done (μ := μ) (dst := dst) (f := f) hj,
+      sameOutside_wrote (μ := μ) (dst := dst) (f := f) (j := count) le_rfl⟩
+      (by light_side) (by light_time)
+  · intros
+    light_side
+  · light_time
+  · light_time
 
-/-- Initialize the executable stage at modulus one using the verified
-sieve interval and the computable per-gap trial cutoff. -/
-def scheduledGreedyCertification {cells : ℕ} (threshold U gapBits cap rounds : ℕ)
-    (active : Finset (Fin cells)) (read : ℕ → Array ℕ) : Option (Vector Certificate cells) :=
-  let P := foldedPrimePoolStart threshold gapBits cap (rounds+1)
-  runGreedyCertification cells cap (Nat.log P U) rounds ((active.sort (· ≤ ·)).map Fin.val) read
-    ⟨1, foldedPrimePoolList P, read 1⟩
+/-- Convert the aligned row and column fields into source addresses.
+Either field being zero marks a padded operand entry. Positive fields
+encode the row start and column offset, respectively, plus one. -/
+def selectorTileOperandMapBody : Stmt :=
+  .for 4 (v 0) (
+    .set 5 (M (v 1 +' v 4)) ;;
+    .set 6 (M (v 2 +' v 4)) ;;
+    .ite (v 5 =' k 0) (.store (v 3 +' v 4) (k 0))
+      (.ite (v 6 =' k 0) (.store (v 3 +' v 4) (k 0))
+        (.store (v 3 +' v 4) (v 5 +' (v 6 -' k 1))))) ;;
+  .set 0 (k 0)
 
-theorem scheduledGreedyCertification_spec {W : Type*} [DecidableEq W] (rounds : ℕ) :
-    ∃ c : ℝ, 0 < c ∧ ∃ threshold : ℕ, 2 ≤ threshold ∧
-      ∀ {cells : ℕ} (U gapBits cap : ℕ) (hU : 0 < U) (hcap : 0 < cap),
-        Real.log U ≤ 4*c*gapBits →
-        ∀ (active : Finset (Fin cells)) (read : ℕ → Array ℕ)
-          (witnesses : Fin cells → Finset W) (gap : Fin cells → W → ℤ),
-        (∀ i ∈ active, ∀ w ∈ witnesses i, (gap i w).natAbs ≤ U) →
-        (∀ m, scoreTrialPayload ((active.sort (· ≤ ·)).map Fin.val) (read m) =
-          totalWitnessCount (active.sigma witnesses) (fun p => gap p.1 p.2) m) →
-        (∀ i ∈ active, ∀ m, (read m)[i.val]?.getD 0 = totalWitnessCount (witnesses i) (gap i) m) →
-        (∀ i ∈ active, (witnesses i).card ≤ cap) →
-        ∃ output, scheduledGreedyCertification threshold U gapBits cap rounds active read = some output ∧
-          2 * (active.filter fun i => output.get i = .undecided).card ≤ active.card ∧
-          ∀ i ∈ active, (output.get i = .yes → 0 < exactWitnessCount (witnesses i) (gap i)) ∧
-            (output.get i = .no → exactWitnessCount (witnesses i) (gap i) = 0) := by
-  obtain ⟨c, hc, threshold, ht, schedule⟩ := foldedPrimeStage_listBounds rounds
-  refine ⟨c, hc, threshold, ht, ?_⟩
-  intro cells U gapBits cap hU hcap hbits active read witnesses gap bound score correct capBound
-  let P := foldedPrimePoolStart threshold gapBits cap (rounds+1)
-  let start : GreedyPayloadState := ⟨1, foldedPrimePoolList P, read 1⟩
-  let indices := (active.sort (· ≤ ·)).map Fin.val
-  let cutoff := Nat.log P U
-  let rate : ℝ := 1/(rationalPowerBlockSize (4*cap) 1 (rounds+1) : ℝ)
-  obtain ⟨hroom, distinct, hr, hhalf, enough, ratio⟩ := schedule U gapBits cap hU hcap hbits
-  have hP : 0 < P := by unfold P foldedPrimePoolStart; positivity
-  change rounds < start.remaining.length at hroom
-  have hPt : threshold ≤ P :=
-    (le_max_left _ _).trans (Nat.le_pow_clog (by decide) _)
-  have next : U < P^(cutoff+1) := Nat.lt_pow_succ_log_self (by omega) U
-  have prim (p : ℕ) (hp : p ∈ start.remaining) := (mem_foldedPrimePoolList hP).1 hp
-  obtain ⟨final, run, hlen, hsub, hdata, _, _⟩ :=
-    runGreedyPayloadRounds_spec indices read rounds start (2*P) hroom
-      (fun p hp => (prim p hp).2.2.le) rfl
-  let output := certifyGreedyPayload cells cap cutoff read final
-  refine ⟨output, ?_, ?_, ?_⟩
-  · change runGreedyCertification cells cap cutoff rounds indices read start = some output
-    simp [runGreedyCertification, run, output]
-  · exact certifyGreedyPayload_halves cells cap cutoff rounds read start final active indices run
-      witnesses gap P U rate hP next hr hhalf (fun p hp => (prim p hp).1)
-      (fun p hp => (prim p hp).2.1) bound score correct capBound hroom distinct rfl ratio enough
-  · intro i hi
-    have hnd := distinct.sublist hsub
-    have hlen' : final.remaining.toFinset.card = final.remaining.length :=
-      List.toFinset_card_of_nodup hnd
-    have hpos : 0 < final.remaining.toFinset.card := by omega
-    have hratio : (cutoff : ℝ) ≤ rate * final.remaining.toFinset.card :=
-      ratio _ hsub (show start.remaining.length ≤ final.remaining.length+rounds by omega)
-    have hlimit : cutoff ≤ final.remaining.length := by
-      rw [hlen'] at hratio
-      have h := mul_le_mul_of_nonneg_right hhalf (show (0 : ℝ) ≤ final.remaining.length by positivity)
-      exact_mod_cast (show (cutoff : ℝ) ≤ final.remaining.length by linarith)
-    have h := certifyGreedyPayload_sound cells cap cutoff read final i (witnesses i) (gap i)
-      P U (Finset.card_pos.mp hpos) hnd hdata (correct i hi) (capBound i hi) hP next hlimit
-      (fun p hp => (prim p (hsub.subset hp)).1)
-      (fun p hp => (prim p (hsub.subset hp)).2.1) (bound i hi)
-    exact ⟨h.1, h.2.1⟩
 
-/-- Execute one shared certification scan at each stage before updating
-the active incidences and marked pairs. -/
-def runScheduledEquality {cells : ℕ} {Pair : Type*} [DecidableEq Pair]
-    (threshold U gapBits cap rounds : ℕ) (pair : Fin cells → Pair)
-    (read : ℕ → Array ℕ) (initial : Finset (Fin cells)) :
-    ℕ → EqualityState (Fin cells) Pair
-  | 0 => ⟨initial, ∅⟩
-  | stages+1 =>
-    let state := runScheduledEquality threshold U gapBits cap rounds pair read initial stages
-    match scheduledGreedyCertification threshold U gapBits cap rounds state.active read with
-    | none => state
-    | some output => state.next pair output.get
+/-- Build the indexed source map and then gather the padded tile operand. -/
+def selectorMaterializeTileOperandBody (pMap pPack : ℕ) : Stmt :=
+  .call pMap [v 0,v 1,v 2,v 3] 5 ;;
+  .call pPack [v 0,v 3,v 4] 0
 
-theorem runScheduledEquality_exact {W Pair : Type*} [DecidableEq W] [DecidableEq Pair]
-    (rounds : ℕ) :
-    ∃ c : ℝ, 0 < c ∧ ∃ threshold : ℕ, 2 ≤ threshold ∧
-    ∀ {cells : ℕ} (U gapBits cap : ℕ), 0 < U → 0 < cap → Real.log U ≤ 4*c*gapBits →
-      ∀ (pair : Fin cells → Pair) (read : ℕ → Array ℕ) (initial : Finset (Fin cells))
-        (witnesses : Fin cells → Finset W) (gap : Fin cells → W → ℤ),
-      (∀ i ∈ initial, ∀ w ∈ witnesses i, (gap i w).natAbs ≤ U) →
-      (∀ active ⊆ initial, ∀ m, scoreTrialPayload ((active.sort (· ≤ ·)).map Fin.val) (read m) =
-        totalWitnessCount (active.sigma witnesses) (fun p => gap p.1 p.2) m) →
-      (∀ i ∈ initial, ∀ m, (read m)[i.val]?.getD 0 = totalWitnessCount (witnesses i) (gap i) m) →
-      (∀ i ∈ initial, (witnesses i).card ≤ cap) →
-      ∀ p, p ∈ (runScheduledEquality threshold U gapBits cap rounds pair read initial
-        (Nat.log 2 initial.card+1)).marked ↔
-          ∃ i ∈ initial, pair i = p ∧ 0 < exactWitnessCount (witnesses i) (gap i) := by
-  obtain ⟨c, hc, threshold, ht, stageSpec⟩ := scheduledGreedyCertification_spec (W := W) rounds
-  refine ⟨c, hc, threshold, ht, ?_⟩
-  intro cells U gapBits cap hU hcap hbits pair read initial witnesses gap bound score correct capBound p
-  let run := runScheduledEquality threshold U gapBits cap rounds pair read initial
-  let z := fun i => exactWitnessCount (witnesses i) (gap i)
-  have transition (j : ℕ) (inv : (run j).Invariant initial pair z) :
-      (run (j+1)).Invariant initial pair z ∧ 2*(run (j+1)).active.card ≤ (run j).active.card := by
-    obtain ⟨output, hstage, hhalf, hsound⟩ := stageSpec U gapBits cap hU hcap hbits
-      (run j).active read witnesses gap
-      (fun i hi => bound i (inv.1 hi)) (score _ inv.1)
-      (fun i hi => correct i (inv.1 hi)) (fun i hi => capBound i (inv.1 hi))
-    have heq : run (j+1) = (run j).next pair output.get := by
-      change (match scheduledGreedyCertification threshold U gapBits cap rounds (run j).active read with
-        | none => run j
-        | some result => (run j).next pair result.get) = _
-      rw [hstage]
-    rw [heq]
-    refine ⟨EqualityState.next_invariant inv (fun i hi => (hsound i hi).1)
-      (fun i hi => (hsound i hi).2), ?_⟩
-    apply le_trans _ hhalf
-    apply Nat.mul_le_mul_left
-    apply Finset.card_le_card
+
+/-- Expand one compact row tag against the compact column-tag array. -/
+def selectorExpandTileTagRowBody : Stmt :=
+  pass 4 (v 0) (v 1) (v 3) ;;
+  pass 4 (v 0) (v 2) (M (v 5 +' v 4)) ;;
+  .set 0 (k 0)
+
+
+/-- Expand both compact axes in row-major order. -/
+def selectorExpandTileTagsBody (pRow : ℕ) : Stmt :=
+  .for 6 (v 0) (
+    .call pRow [v 1,v 4 +' v 6 *' v 1,v 5 +' v 6 *' v 1,M (v 2 +' v 6),k 0,v 3] 7) ;;
+  .set 0 (k 0)
+
+
+def selectorPackCompactTileBody (pExpand pMaterialize : ℕ) : Stmt :=
+  .call pExpand [v 0,v 1,v 2,v 3,v 4,v 5] 8 ;;
+  .call pMaterialize [v 0 *' v 1,v 4,v 5,v 6,v 7] 0
+
+
+/-- A nonzero result is one plus the last coordinate that can increase. -/
+def selectorSubsetPivot (a : ℕ → ℕ) (n k : ℕ) : ℕ → ℕ
+  | 0 => 0
+  | i+1 => if a i < n-k+i then i+1 else selectorSubsetPivot a n k i
+
+theorem selectorSubsetPivot_spec (a : ℕ → ℕ) (n k : ℕ) :
+    ∀ i, selectorSubsetPivot a n k i ≤ i ∧
+      (∀ j < i, a j < n-k+j → j < selectorSubsetPivot a n k i) ∧
+      (0 < selectorSubsetPivot a n k i →
+        a (selectorSubsetPivot a n k i-1) < n-k+(selectorSubsetPivot a n k i-1)) := by
+  intro i
+  induction i with
+  | zero => simp [selectorSubsetPivot]
+  | succ i ih =>
+    by_cases hi : a i < n-k+i
+    · exact ⟨by simp [selectorSubsetPivot,hi],
+        fun j hj _ => by simpa [selectorSubsetPivot,hi] using hj,
+        fun _ => by simpa [selectorSubsetPivot,hi] using hi⟩
+    · rw [selectorSubsetPivot,if_neg hi]
+      refine ⟨ih.1.trans (Nat.le_succ _), ?_, ih.2.2⟩
+      intro j hj hj'
+      apply ih.2.1 j _ hj'
+      by_contra! h
+      have he : j = i := by omega
+      exact hi (he ▸ hj')
+
+/-- Scan only the coordinates of the current size-`k` subset. -/
+def selectorSubsetPivotBody : Stmt :=
+  .for 4 (v 0) (.ite (M (v 2 +' v 4) <' (v 1 -' v 0 +' v 4))
+    (.set 3 (v 4 +' k 1)) .skip) ;;
+  .set 0 (v 3)
+
+theorem selectorSubsetPivot_meets {lim : Limits} {P : Program}
+    {d entry k n ptr : ℕ} {μ : ℕ → ℤ} (a : ℕ → ℕ)
+    (hentry : P[entry]? = some selectorSubsetPivotBody)
+    (ha : ∀ j < k, μ (ptr+j) = (a j : ℤ))
+    (haFit : ∀ j < k, a j < n)
+    (hk : k ≤ n) (hp : ptr+k ≤ lim.space) (hn : (n : ℤ) ≤ lim.word)
+    (hw : (lim.space : ℤ) ≤ lim.word) (hone : 1 ≤ lim.word) :
+    Meets lim P entry d [k,n,ptr] μ (40*k+20) fun ret mem =>
+      ret = (selectorSubsetPivot a n k k : ℤ) ∧ mem = μ := by
+  apply Meets.of_body hentry
+  unfold selectorSubsetPivotBody
+  let state := fun j pivot => State.mk (frame [k,n,ptr,pivot,j]) μ
+  refine Ends.next (40*k+10)
+    (Ends.for (fun j σ => σ = state j (selectorSubsetPivot a n k j)) k 30
+      ?_ ?_ ?_ ?_ (by omega) ?_) ?_
+  · change (⟨Function.update (frame [k,n,ptr]) 4 0, μ⟩ : State) = state 0 0
+    congr 1
+    funext x
+    have hfr := frame_append_zeros [↑k,↑n,↑ptr] 2
+    rw [Function.update_apply]
+    by_cases hx : x = 4
+    · subst x
+      rfl
+    · simpa [state,hx] using congrFun hfr.symm x
+  · rintro j σ hj _ rfl
+    have hval := ha j hj
+    have haf := haFit j hj
+    have hfit := (selectorSubsetPivot_spec a n k j).1
+    refine Ends.iteLast ?_ ?_ (by light_side [state,hval]) (by light_time)
+    · intro htest
+      have ht : a j < n-k+j := by
+        simp [state,Cond.Holds,Expr.val,hval,frame] at htest
+        omega
+      refine Ends.setTo ((j+1 : ℕ) : ℤ) ?_ (by light_side) (by light_time)
+      simp [state,setLocal,update_frame_setLocal,selectorSubsetPivot,ht]
+    · intro htest
+      have ht : ¬ a j < n-k+j := by
+        simp [state,Cond.Holds,Expr.val,hval,frame] at htest
+        omega
+      refine Ends.skip ?_
+      simp [state,setLocal,update_frame_setLocal,selectorSubsetPivot,ht]
+  · rintro σ _ rfl
+    exact Ends.setTo (selectorSubsetPivot a n k k : ℤ) ⟨by simp [setLocal],rfl⟩
+      (by have h := (selectorSubsetPivot_spec a n k k).1; light_side) (by light_time)
+  · rintro j σ hj _ rfl
+    light_side [state]
+  · light_time
+  · light_time
+
+/-- Reset a subset suffix to consecutive coordinates beginning at the
+incremented pivot. -/
+def selectorSubsetSuffixBody : Stmt :=
+  pass 3 (v 0) (v 1) (v 2 +' v 3) ;;
+  .set 0 (k 1)
+
+theorem selectorSubsetSuffix_meets {lim : Limits} {P : Program}
+    {d entry len ptr first : ℕ} {μ : ℕ → ℤ}
+    (hentry : P[entry]? = some selectorSubsetSuffixBody)
+    (hp : ptr+len ≤ lim.space) (hfit : (first+len : ℕ) ≤ lim.word)
+    (hw : (lim.space : ℤ) ≤ lim.word) (hone : 1 ≤ lim.word) :
+    Meets lim P entry d [len,ptr,first] μ (16*len+15) fun ret mem =>
+      ret = 1 ∧ (∀ j < len, mem (ptr+j) = ((first+j : ℕ) : ℤ)) ∧
+      SameOutside μ mem ptr len := by
+  apply Meets.of_body hentry
+  unfold selectorSubsetSuffixBody
+  let f : ℕ → ℤ := fun j => ((first+j : ℕ) : ℤ)
+  refine Ends.next (15*len+6)
+    (Ends.pass (c := 3) (x := 0) (y := 1) (n := len) (dst := ptr) (e := v 2 +' v 3)
+      f ?_ ?_ hw hp rfl rfl (hT := by light_time)) (by omega)
+  · intro j hj
+    light_side [f]
+  · refine Ends.setVal 1 ⟨rfl,?_ ,?_⟩ (by light_side) (by light_time)
+    · exact fun j hj => wrote_done (μ := μ) (dst := ptr) (f := f) hj
+    · exact sameOutside_wrote (μ := μ) (dst := ptr) (f := f) (j := len) le_rfl
+
+/-- Advance the subset in place, returning zero exactly at the last subset. -/
+def selectorSubsetStepBody (pPivot pSuffix : ℕ) : Stmt :=
+  .call pPivot [v 0,v 1,v 2] 3 ;;
+  .ite (k 0 <' v 3)
+    (.call pSuffix [v 0 -' v 3 +' k 1,v 2 +' (v 3 -' k 1),
+      M (v 2 +' (v 3 -' k 1)) +' k 1] 0)
+    (.set 0 (k 0))
+
+theorem selectorSubsetStep_meets {lim : Limits} {P : Program}
+    {d entry pPivot pSuffix k n ptr : ℕ} {μ : ℕ → ℤ} (a : ℕ → ℕ)
+    (hentry : P[entry]? = some (selectorSubsetStepBody pPivot pSuffix))
+    (hPivot : P[pPivot]? = some selectorSubsetPivotBody)
+    (hSuffix : P[pSuffix]? = some selectorSubsetSuffixBody)
+    (ha : ∀ j < k, μ (ptr+j) = (a j : ℤ))
+    (haFit : ∀ j < k, a j < n)
+    (hk : k ≤ n) (hp : ptr+k ≤ lim.space) (hn : (n : ℤ) ≤ lim.word)
+    (hw : (lim.space : ℤ) ≤ lim.word) (hone : 1 ≤ lim.word) (hdepth : d < lim.depth) :
+    Meets lim P entry d [k,n,ptr] μ (60*k+95) fun ret mem =>
+      let p := selectorSubsetPivot a n k k
+      if p = 0 then ret = 0 ∧ mem = μ else
+        ret = 1 ∧
+        (∀ j < k, mem (ptr+j) = ((if j < p-1 then a j else a (p-1)+1+(j-(p-1)) : ℕ) : ℤ)) ∧
+        SameOutside μ mem ptr k := by
+  apply Meets.of_body hentry
+  unfold selectorSubsetStepBody
+  refine Ends.callToThen (selectorSubsetPivot_meets a hPivot ha haFit hk hp hn hw hone)
+    ?_ ?_ hdepth ?_
+  · rintro _ _ ⟨rfl,rfl⟩
+    let p := selectorSubsetPivot a n k k
+    have hspec := selectorSubsetPivot_spec a n k k
+    have hpk : p ≤ k := hspec.1
+    refine Ends.iteLast ?_ ?_ (by light_side [p]) (by light_time)
+    · intro hh
+      have hpos : 0 < p := by simpa [p,Cond.Holds,Expr.val,frame,setLocal] using hh
+      have hle : a (p-1) < n-k+(p-1) := hspec.2.2 hpos
+      have hj : p-1 < k := by omega
+      have ha₁ := ha (p-1) hj
+      have hfit : ((a (p-1)+1+(k-(p-1)) : ℕ) : ℤ) ≤ lim.word := by omega
+      have hcast : ((p : ℤ)-1).toNat = p-1 := by omega
+      have haddr : ((ptr : ℤ)+((p : ℤ)-1)).toNat = ptr+(p-1) := by omega
+      refine Ends.callTo (selectorSubsetSuffix_meets (len := k-(p-1)) (ptr := ptr+(p-1))
+        (first := a (p-1)+1) hSuffix (by omega) hfit hw hone) ?_ ?_ hdepth ?_
+      · rintro ret mem ⟨rfl,hvals,hkeep⟩
+        change if p = 0 then _ else _
+        rw [if_neg hpos.ne']
+        dsimp only
+        refine ⟨rfl,?_,?_⟩
+        · intro j hj'
+          by_cases hh' : j < p-1
+          · rw [if_pos hh',hkeep _ (Or.inl (by omega)),ha j hj']
+          · rw [if_neg hh']
+            have he : ptr+j = ptr+(p-1)+(j-(p-1)) := by omega
+            rw [he]
+            exact hvals _ (by omega)
+        · intro z hz
+          exact hkeep z (by omega)
+      · light_side [p,ha₁,hcast,haddr]
+      · light_time
+    · intro hh
+      have hzero : p = 0 := by
+        simp [Cond.Holds,Expr.val,frame,setLocal] at hh
+        omega
+      refine Ends.setTo 0 ?_ (by light_side) (by light_time)
+      · change if p = 0 then _ else _
+        simp [hzero,setLocal]
+  · light_side
+  · light_time
+
+/-- Visit the current subset, then advance until the successor reports the end. -/
+def selectorVisitSubsetsBody (pVisit pStep : ℕ) : Stmt :=
+  .set 4 (k 1) ;;
+  .while (k 0 <' v 4) (
+    .call pVisit [v 0,v 2,v 3] 5 ;;
+    .call pStep [v 0,v 1,v 2] 4) ;;
+  .set 0 (k 0)
+
+theorem selectorVisitSubsets_meets {lim : Limits} {P : Program}
+    {d entry pVisit pStep k n ptr ctx total step : ℕ} {μ : ℕ → ℤ}
+    (work : ℕ → ℕ) (inv seen : ℕ → (ℕ → ℤ) → Prop)
+    (hentry : P[entry]? = some (selectorVisitSubsetsBody pVisit pStep))
+    (hpos : 0 < total) (hinit : inv 0 μ)
+    (_hk : (k : ℤ) ≤ lim.word) (_hn : (n : ℤ) ≤ lim.word)
+    (_hp : (ptr : ℤ) ≤ lim.word) (_hc : (ctx : ℤ) ≤ lim.word)
+    (_hone : 1 ≤ lim.word) (hdepth : d < lim.depth)
+    (hvisit : ∀ j < total, ∀ mem, inv j mem →
+      Meets lim P pVisit (d+1) [k,ptr,ctx] mem (work j) fun _ out => seen j out)
+    (hstep : ∀ j < total, ∀ mem, seen j mem →
+      Meets lim P pStep (d+1) [k,n,ptr] mem step fun flag out =>
+        flag = (if j+1 < total then 1 else 0) ∧ inv (j+1) out) :
+    Meets lim P entry d [k,n,ptr,ctx] μ
+      ((∑ j ∈ Finset.range total, (work j+step+40))+20) fun _ out => inv total out := by
+  apply Meets.of_body hentry
+  unfold selectorVisitSubsetsBody
+  light_set (1 : ℤ)
+  refine Ends.next ((∑ j ∈ Finset.range total, (work j+step+40))+8) ?_ ?_
+  · refine (Ends.while (Q := fun σ => ∃ (scratch : ℤ) (mem : ℕ → ℤ),
+      σ = ⟨frame [k,n,ptr,ctx,0,scratch],mem⟩ ∧ inv total mem) (fun j σ => ∃ (scratch : ℤ) (mem : ℕ → ℤ),
+      σ = ⟨frame [k,n,ptr,ctx,(if j < total then 1 else 0),scratch],mem⟩ ∧ inv j mem)
+      total (fun j => work j+step+36) ?_ ?_ ?_).mono ?_ ?_
+    · refine ⟨0,μ,?_,hinit⟩
+      rw [if_pos hpos]
+      congr 1
+      exact (frame_append_zeros [k,n,ptr,ctx,1] 1).symm
+    · rintro j _ hj ⟨scratch,mem,rfl,hm⟩
+      rw [if_pos hj]
+      refine ⟨by light_side, by simp, ?_⟩
+      refine Ends.callToThen (hvisit j hj mem hm) ?_ ?_ hdepth ?_
+      · intro ret mid hvis
+        refine Ends.callTo (hstep j hj mid hvis) ?_ ?_ hdepth ?_
+        · rintro _ out ⟨rfl,hout⟩
+          exact ⟨ret,out,by simp [setLocal],hout⟩
+        · light_side
+        · light_time
+      · light_side
+      · light_time
+    · rintro _ ⟨scratch,mem,rfl,hm⟩
+      exact ⟨by light_side, by simp, ⟨scratch,mem,by simp,hm⟩⟩
+    · simp only [Cond.cost,Expr.cost,Nat.reduceAdd]
+      have hs := Finset.sum_le_sum (s := Finset.range total) (fun j _ =>
+        show 4+(work j+step+36) ≤ work j+step+40 by omega)
+      omega
+    · rintro _ ⟨scratch,mem,rfl,hm⟩
+      exact Ends.setTo 0 hm (by light_side) (by light_time)
+  · light_time
+
+/-- Initialize the smallest subset before invoking the visitor loop. -/
+def selectorInitVisitSubsetsBody (pInit pLoop : ℕ) : Stmt :=
+  .call pInit [v 0,v 2,k 0] 4 ;;
+  .call pLoop [v 0,v 1,v 2,v 3] 0
+
+theorem selectorInitVisitSubsets_meets {lim : Limits} {P : Program}
+    {d entry pInit pLoop k n ptr ctx T : ℕ} {μ : ℕ → ℤ}
+    (Q : ℤ → (ℕ → ℤ) → Prop)
+    (hentry : P[entry]? = some (selectorInitVisitSubsetsBody pInit pLoop))
+    (hInit : P[pInit]? = some selectorSubsetSuffixBody)
+    (hp : ptr+k ≤ lim.space) (hk : (k : ℤ) ≤ lim.word)
+    (_hn : (n : ℤ) ≤ lim.word) (_hc : (ctx : ℤ) ≤ lim.word)
+    (hw : (lim.space : ℤ) ≤ lim.word) (hone : 1 ≤ lim.word) (hdepth : d < lim.depth)
+    (hLoop : ∀ mem, (∀ i < k, mem (ptr+i) = (i : ℤ)) → SameOutside μ mem ptr k →
+      Meets lim P pLoop (d+1) [k,n,ptr,ctx] mem T Q) :
+    Meets lim P entry d [k,n,ptr,ctx] μ (16*k+T+45) Q := by
+  apply Meets.of_body hentry
+  unfold selectorInitVisitSubsetsBody
+  refine Ends.callToThen (selectorSubsetSuffix_meets (len := k) (ptr := ptr) (first := 0)
+    hInit hp (by simpa using hk) hw hone) ?_ ?_ hdepth ?_
+  · rintro _ mem ⟨_,hcoords,hframe⟩
+    refine Ends.callTo (hLoop mem (by simpa using hcoords) hframe) ?_ ?_ hdepth ?_
+    · intro ret out hret
+      exact hret
+    · light_side
+    · light_time
+  · light_side
+  · light_time
+
+/-- Connect the visitor loop to its actual in-place subset successor.
+The sequence hypotheses specify which subset is present at each iteration. -/
+theorem selectorVisitSubsetSequence_meets {lim : Limits} {P : Program}
+    {d entry pVisit pStep pPivot pSuffix k n ptr ctx total : ℕ} {μ : ℕ → ℤ}
+    (work : ℕ → ℕ) (subset : ℕ → ℕ → ℕ) (acc : ℕ → (ℕ → ℤ) → Prop)
+    (hentry : P[entry]? = some (selectorVisitSubsetsBody pVisit pStep))
+    (hstepCode : P[pStep]? = some (selectorSubsetStepBody pPivot pSuffix))
+    (hpivot : P[pPivot]? = some selectorSubsetPivotBody)
+    (hsuffix : P[pSuffix]? = some selectorSubsetSuffixBody)
+    (hpos : 0 < total) (hinit : acc 0 μ)
+    (hcoords : ∀ i < k, μ (ptr+i) = (subset 0 i : ℤ))
+    (hfit : ∀ j < total, ∀ i < k, subset j i < n)
+    (hk : k ≤ n) (hp : ptr+k ≤ lim.space) (hn : (n : ℤ) ≤ lim.word)
+    (hctx : (ctx : ℤ) ≤ lim.word) (hw : (lim.space : ℤ) ≤ lim.word)
+    (hone : 1 ≤ lim.word) (hdepth : d+1 < lim.depth)
+    (hseq : ∀ j < total, ∀ i < k,
+      let p := selectorSubsetPivot (subset j) n k k
+      subset (j+1) i = if p = 0 ∨ i < p-1 then subset j i else subset j (p-1)+1+(i-(p-1)))
+    (hstop : ∀ j < total, selectorSubsetPivot (subset j) n k k = 0 ↔ ¬ j+1 < total)
+    (hvisit : ∀ j < total, ∀ mem, acc j mem → (∀ i < k, mem (ptr+i) = (subset j i : ℤ)) →
+      Meets lim P pVisit (d+1) [k,ptr,ctx] mem (work j) fun _ out =>
+        acc (j+1) out ∧ (∀ i < k, out (ptr+i) = (subset j i : ℤ)))
+    (hstable : ∀ j ≤ total, ∀ mem out, acc j mem → SameOutside mem out ptr k → acc j out) :
+    Meets lim P entry d [k,n,ptr,ctx] μ
+      ((∑ j ∈ Finset.range total, (work j+(60*k+95)+40))+20) fun _ out => acc total out := by
+  let inv := fun j (mem : ℕ → ℤ) => acc j mem ∧ ∀ i < k, mem (ptr+i) = (subset j i : ℤ)
+  let seen := fun j (mem : ℕ → ℤ) => acc (j+1) mem ∧ ∀ i < k, mem (ptr+i) = (subset j i : ℤ)
+  refine (selectorVisitSubsets_meets work inv seen hentry hpos ⟨hinit,hcoords⟩
+    (by omega) hn (by omega) hctx hone (by omega)
+    (fun j hj mem hm => hvisit j hj mem hm.1 hm.2) ?_).mono le_rfl (fun _ _ h => h.1)
+  intro j hj mem hm
+  refine (selectorSubsetStep_meets (subset j) hstepCode hpivot hsuffix hm.2
+    (hfit j hj) hk hp hn hw hone hdepth).mono le_rfl ?_
+  intro ret out h
+  let p := selectorSubsetPivot (subset j) n k k
+  change (if p = 0 then ret = 0 ∧ out = mem else _) at h
+  by_cases hz : p = 0
+  · rw [if_pos hz] at h
+    obtain ⟨hret,rfl⟩ := h
+    refine ⟨?_,hm.1,?_⟩
+    · rw [if_neg ((hstop j hj).mp hz)]
+      exact hret
+    · intro i hi
+      rw [hseq j hj i hi]
+      simpa [p,hz] using hm.2 i hi
+  · rw [if_neg hz] at h
+    obtain ⟨hret,hcoords',hframe⟩ := h
+    have hs : j+1 < total := by
+      by_contra hh
+      exact hz ((hstop j hj).mpr hh)
+    refine ⟨by rwa [if_pos hs],hstable (j+1) (by omega) mem out hm.1 hframe,?_⟩
     intro i hi
-    obtain ⟨ha, ho, _⟩ := Finset.mem_filter.mp hi
-    exact Finset.mem_filter.mpr ⟨ha,ho⟩
-  have inv (j : ℕ) : (run j).Invariant initial pair z := by
-    induction j with
-    | zero => exact EqualityState.initial_invariant initial pair z
-    | succ j ih => exact (transition j ih).1
-  have hempty := halvingStages_log_budget (fun j => (run j).active.card)
-    (fun j _ => (transition j (inv j)).2)
-  exact EqualityState.answer_exact (inv _) (Finset.card_eq_zero.mp hempty) p
+    rw [hseq j hj i hi]
+    simpa [p,hz] using hcoords' i hi
+
+/-- Run the checked successor and visitor starting at the first subset,
+with no preinitialized coordinate table. -/
+theorem selectorInitVisitSubsetSequence_meets {lim : Limits} {P : Program}
+    {d entry pInit pLoop pVisit pStep pPivot pSuffix k n ptr ctx total : ℕ} {μ : ℕ → ℤ}
+    (work : ℕ → ℕ) (subset : ℕ → ℕ → ℕ) (acc : ℕ → (ℕ → ℤ) → Prop)
+    (hentry : P[entry]? = some (selectorInitVisitSubsetsBody pInit pLoop))
+    (hInit : P[pInit]? = some selectorSubsetSuffixBody)
+    (hLoop : P[pLoop]? = some (selectorVisitSubsetsBody pVisit pStep))
+    (hstepCode : P[pStep]? = some (selectorSubsetStepBody pPivot pSuffix))
+    (hpivot : P[pPivot]? = some selectorSubsetPivotBody)
+    (hsuffix : P[pSuffix]? = some selectorSubsetSuffixBody)
+    (hpos : 0 < total)
+    (hfirst : ∀ i < k, subset 0 i = i)
+    (hinitFrame : ∀ mem, SameOutside μ mem ptr k → acc 0 mem)
+    (hfit : ∀ j < total, ∀ i < k, subset j i < n)
+    (hk : k ≤ n) (hp : ptr+k ≤ lim.space) (hn : (n : ℤ) ≤ lim.word)
+    (hctx : (ctx : ℤ) ≤ lim.word) (hw : (lim.space : ℤ) ≤ lim.word)
+    (hone : 1 ≤ lim.word) (hdepth : d+2 < lim.depth)
+    (hseq : ∀ j < total, ∀ i < k,
+      let p := selectorSubsetPivot (subset j) n k k
+      subset (j+1) i = if p = 0 ∨ i < p-1 then subset j i else subset j (p-1)+1+(i-(p-1)))
+    (hstop : ∀ j < total, selectorSubsetPivot (subset j) n k k = 0 ↔ ¬ j+1 < total)
+    (hvisit : ∀ j < total, ∀ mem, acc j mem → (∀ i < k, mem (ptr+i) = (subset j i : ℤ)) →
+      Meets lim P pVisit (d+2) [k,ptr,ctx] mem (work j) fun _ out =>
+        acc (j+1) out ∧ (∀ i < k, out (ptr+i) = (subset j i : ℤ)))
+    (hstable : ∀ j ≤ total, ∀ mem out, acc j mem → SameOutside mem out ptr k → acc j out) :
+    Meets lim P entry d [k,n,ptr,ctx] μ
+      (16*k+(∑ j ∈ Finset.range total, (work j+(60*k+95)+40))+65) fun _ out => acc total out := by
+  have hcall := selectorInitVisitSubsets_meets (d := d)
+    (T := (∑ j ∈ Finset.range total, (work j+(60*k+95)+40))+20) (fun _ out => acc total out)
+    hentry hInit hp (by omega) hn hctx hw hone (by omega)
+    (fun mem hcoords hframe =>
+      selectorVisitSubsetSequence_meets (d := d+1) work subset acc hLoop hstepCode hpivot hsuffix
+        hpos (hinitFrame mem hframe) (fun i hi => by rw [hfirst i hi]; exact hcoords i hi)
+        hfit hk hp hn hctx hw hone (by omega) hseq hstop
+        (by simpa only [Nat.add_assoc,Nat.reduceAdd] using hvisit) hstable)
+  exact hcall.mono_time (by omega)
 
 end APSPResearch
 
@@ -2115,55 +1336,7 @@ theorem binaryMatrix_invertible_fraction (n : ℕ) :
   rw [div_pow, one_pow, hp, div_mul_cancel_left₀ (by positivity : (2 : ℝ)^i.val ≠ 0)]
   rw [one_div]
 
-/-- Finite double counting selects a candidate attaining at least the
-per-locator lower fraction. -/
-theorem goodLocators_average {U L : Type*} [Fintype U] [Nonempty U]
-    (locators : Finset L) (good : U → L → Bool) (fraction : ℝ)
-    (cover : ∀ locator ∈ locators,
-      fraction * Fintype.card U ≤ ∑ u : U, if good u locator then (1 : ℝ) else 0) :
-    ∃ u : U, fraction * locators.card ≤ (locators.filter (fun l => good u l)).card := by
-  classical
-  let score (u : U) := ∑ l ∈ locators, if good u l then (1 : ℝ) else 0
-  obtain ⟨u,hu,he⟩ := Finset.exists_mem_eq_sup' Finset.univ_nonempty score
-  have hcover := Finset.sum_le_sum cover
-  rw [Finset.sum_comm] at hcover
-  have hupper : (∑ v : U, score v) ≤ ∑ _v : U, score u := Finset.sum_le_sum fun v hv =>
-    (Finset.le_sup' score hv).trans_eq he
-  have hsum : fraction * locators.card * Fintype.card U ≤ score u * Fintype.card U := by
-    simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at hcover hupper
-    simpa only [mul_comm, mul_left_comm, mul_assoc] using hcover.trans hupper
-  have hpos : (0 : ℝ) < Fintype.card U := by exact_mod_cast Fintype.card_pos
-  refine ⟨u, ?_⟩
-  have hs : score u = ((locators.filter (fun l => good u l)).card : ℝ) := by
-    simp [score, Finset.sum_boole]
-  rw [← hs]
-  exact (mul_le_mul_iff_left₀ hpos).mp hsum
 
-/-- Independent families of restrictions retain the product of their two
-per-locator density bounds. -/
-theorem twoGoodLocators_average {U V L : Type*} [Fintype U] [Fintype V]
-    [Nonempty U] [Nonempty V] (locators : Finset L) (goodU : U → L → Bool) (goodV : V → L → Bool)
-    (coverU : ∀ l ∈ locators, (9/32 : ℝ)*Fintype.card U ≤
-      ∑ u : U, if goodU u l then (1 : ℝ) else 0)
-    (coverV : ∀ l ∈ locators, (9/32 : ℝ)*Fintype.card V ≤
-      ∑ v : V, if goodV v l then (1 : ℝ) else 0) :
-    ∃ u v, (81/1024 : ℝ)*locators.card ≤
-      (locators.filter fun l => goodU u l && goodV v l).card := by
-  have hcover (l : L) (hl : l ∈ locators) :
-      (81/1024 : ℝ)*Fintype.card (U × V) ≤
-        ∑ uv : U × V, if goodU uv.1 l && goodV uv.2 l then (1 : ℝ) else 0 := by
-    have he (u : U) (v : V) :
-        (if goodU u l && goodV v l then (1 : ℝ) else 0) =
-          (if goodU u l then 1 else 0)*(if goodV v l then 1 else 0) := by
-      cases goodU u l <;> cases goodV v l <;> simp
-    rw [Fintype.sum_prod_type]
-    simp only [he, ← Finset.mul_sum, ← Finset.sum_mul, Fintype.card_prod, Nat.cast_mul]
-    calc
-      _ = ((9/32 : ℝ)*Fintype.card U)*((9/32 : ℝ)*Fintype.card V) := by ring
-      _ ≤ _ := mul_le_mul (coverU l hl) (coverV l hl) (by positivity) (by positivity)
-  obtain ⟨⟨u,v⟩,huv⟩ := goodLocators_average locators
-    (fun uv : U × V => fun l => goodU uv.1 l && goodV uv.2 l) _ hcover
-  exact ⟨u,v,huv⟩
 
 /-- Splitting columns into a selected square and a free complement. -/
 def binaryColumnSplit {C D : Type*} {n : ℕ} (e : Fin n ⊕ D ≃ C) :
@@ -2220,102 +1393,11 @@ theorem goodRestriction_address_bijective {C D : Type*} [Fintype C] [Fintype D] 
     simp [g, Matrix.mulVec_mulVec]
   exact ⟨hleft.injective, hright.surjective⟩
 
-/-- Applying a block-diagonal encoder computes each local address independently. -/
-theorem blockBinaryAddress_apply {I : Type*} [Fintype I] [DecidableEq I]
-    {R C : I → Type*} [∀ i, Fintype (C i)]
-    (blocks : ∀ i, Matrix (R i) (C i) (ZMod 2))
-    (x : (Σ i, C i) → ZMod 2) (i : I) (j : R i) :
-    (Matrix.blockDiagonal' blocks *ᵥ x) ⟨i, j⟩ =
-      (blocks i *ᵥ fun c => x ⟨i, c⟩) j := by
-  simp only [Matrix.mulVec, dotProduct, Fintype.sum_sigma]
-  rw [Finset.sum_eq_single i]
-  · simp only [Matrix.blockDiagonal'_apply_eq]
-  · intro k _ hk
-    exact Finset.sum_eq_zero fun c _ => by
-      rw [Matrix.blockDiagonal'_apply_ne _ _ _ (Ne.symm hk), zero_mul]
-  · simp
 
-/-- Invertibility of the local restricted blocks implies invertibility of
-their assembled square block. -/
-theorem blockBinaryRestriction_isUnit {I : Type*} [Fintype I] [DecidableEq I]
-    {R : I → Type*} [∀ i, Fintype (R i)] [∀ i, DecidableEq (R i)]
-    (blocks : ∀ i, Matrix (R i) (R i) (ZMod 2)) (h : ∀ i, IsUnit (blocks i)) :
-    IsUnit (Matrix.blockDiagonal' blocks) := by
-  classical
-  have hu : IsUnit blocks := by
-    let u := fun i => (h i).unit
-    exact ⟨(MulEquiv.piUnits).symm u, funext fun i => (h i).unit_spec⟩
-  exact hu.map (Matrix.blockDiagonal'RingHom R (ZMod 2))
 
-/-- Retaining columns in the assembled matrix is the same as retaining
-columns locally before assembly. -/
-theorem blockBinaryRestriction_submatrix {I : Type*} [DecidableEq I]
-    {R C : I → Type*} (blocks : ∀ i, Matrix (R i) (C i) (ZMod 2))
-    (selected : ∀ i, R i → C i) :
-    (Matrix.blockDiagonal' blocks).submatrix id (fun p : Σ i, R i => ⟨p.1, selected p.1 p.2⟩) =
-      Matrix.blockDiagonal' (fun i => (blocks i).submatrix id (selected i)) := by
-  ext ⟨i, r⟩ ⟨j, c⟩
-  by_cases h : i = j
-  · subst j
-    simp only [Matrix.submatrix_apply, id_eq, Matrix.blockDiagonal'_apply_eq]
-  · simp only [Matrix.submatrix_apply, id_eq, Matrix.blockDiagonal'_apply_ne _ _ _ h]
 
-private theorem binarySquare_good_count (n : ℕ) :
-    (∑ M : Matrix (Fin n) (Fin n) (ZMod 2), if IsUnit M then (1 : ℝ) else 0) =
-      (Nat.card (Matrix (Fin n) (Fin n) (ZMod 2))ˣ : ℝ) := by
-  classical
-  let e : (Matrix (Fin n) (Fin n) (ZMod 2))ˣ ≃ {M : Matrix (Fin n) (Fin n) (ZMod 2) // IsUnit M} :=
-    { toFun := fun u => ⟨u,u.isUnit⟩
-      invFun := fun u => u.2.unit
-      left_inv := fun u => Units.ext (IsUnit.unit_spec u.isUnit)
-      right_inv := fun u => Subtype.ext (IsUnit.unit_spec u.2) }
-  have hc := Nat.card_congr e
-  rw [← hc.symm, Nat.card_eq_fintype_card]
-  simp [Finset.sum_boole, Fintype.card_subtype]
 
-theorem goodRestriction_fraction {C D : Type*} [Fintype C] [Fintype D]
-    [DecidableEq C] [DecidableEq D] {n : ℕ}
-    (e : Fin n ⊕ D ≃ C) :
-    (9/32 : ℝ)*Fintype.card (Matrix (Fin n) C (ZMod 2)) ≤
-      ∑ M : Matrix (Fin n) C (ZMod 2), if goodRestriction e M then (1 : ℝ) else 0 := by
-  classical
-  let S := Matrix (Fin n) (Fin n) (ZMod 2)
-  let R := Matrix (Fin n) D (ZMod 2)
-  let split := binaryColumnSplit e
-  have hc : Fintype.card (Matrix (Fin n) C (ZMod 2)) = Fintype.card S * Fintype.card R :=
-    (Fintype.card_congr split).trans (Fintype.card_prod _ _)
-  have hmat : (Fintype.card S : ℝ) = ((2 : ℝ)^n)^n := by
-    simp [S, Matrix, ZMod.card]
-  have hs : (9/32 : ℝ)*Fintype.card S ≤ (Nat.card Sˣ : ℝ) := by
-    rw [hmat]
-    have hp : (0 : ℝ) < ((2 : ℝ)^n)^n := by positivity
-    exact (le_div_iff₀ hp).mp (by rw [binaryMatrix_invertible_fraction n]; exact binaryBasisProbability_lower n)
-  have hsum : (∑ M : Matrix (Fin n) C (ZMod 2), if goodRestriction e M then (1 : ℝ) else 0) =
-      ∑ p : S × R, if IsUnit p.1 then (1 : ℝ) else 0 := by
-    apply Fintype.sum_equiv split
-    intro M
-    simp [goodRestriction,split]
-  rw [hsum, Fintype.sum_prod_type, hc, Nat.cast_mul, ← mul_assoc]
-  calc
-    _ ≤ (Nat.card Sˣ : ℝ) * Fintype.card R := mul_le_mul_of_nonneg_right hs (by positivity)
-    _ = _ := by
-      rw [← binarySquare_good_count n, Finset.sum_mul]
-      apply Finset.sum_congr rfl
-      intro M _
-      by_cases h : IsUnit M <;> simp [h]
 
-/-- A single pair of binary maps is good on at least the certified fraction
-of any finite family of selected sets with fixed selected and complement sizes. -/
-theorem binary_good_locators {C L : Type*} [Fintype C] [DecidableEq C]
-    (m k : ℕ) (locators : Finset L) (columns : L → (Fin m ⊕ Fin k ≃ C)) :
-    ∃ (Γ : Matrix (Fin m) C (ZMod 2)) (Ξ : Matrix (Fin k) C (ZMod 2)),
-      (81/1024 : ℝ)*locators.card ≤ (locators.filter fun l =>
-        goodRestriction (columns l) Γ && goodRestriction ((Equiv.sumComm _ _).trans (columns l)) Ξ).card :=
-  twoGoodLocators_average locators
-    (fun Γ l => goodRestriction (columns l) Γ)
-    (fun Ξ l => goodRestriction ((Equiv.sumComm _ _).trans (columns l)) Ξ)
-    (fun l _ => goodRestriction_fraction (columns l))
-    (fun l _ => goodRestriction_fraction ((Equiv.sumComm _ _).trans (columns l)))
 
 /-- Reindex a locator and its complement as the two column blocks. -/
 noncomputable def locatorColumns (m k : ℕ) (s : {s : Finset (Fin (m+k)) // s.card = m}) :
@@ -2341,19 +1423,6 @@ theorem locatorColumns_complement (m k : ℕ) (s : {s : Finset (Fin (m+k)) // s.
   simp only [Equiv.trans_apply, Equiv.sumCongr, Equiv.coe_fn_mk, Sum.map_inr]
   exact Subtype.property (p := fun x : Fin (m+k) => x ∈ ((s.val : Set (Fin (m+k)))ᶜ)) _
 
-theorem all_binary_good_locators (m k : ℕ) :
-    ∃ (Γ : Matrix (Fin m) (Fin (m+k)) (ZMod 2)) (Ξ : Matrix (Fin k) (Fin (m+k)) (ZMod 2)),
-      let good := (Finset.univ : Finset {s : Finset (Fin (m+k)) // s.card = m}).filter fun s =>
-        goodRestriction (locatorColumns m k s) Γ &&
-          goodRestriction ((Equiv.sumComm _ _).trans (locatorColumns m k s)) Ξ
-      (81/1024 : ℝ)*(Nat.choose (m+k) m : ℝ) ≤ good.card ∧ good.card ≤ Nat.choose (m+k) m := by
-  obtain ⟨Γ,Ξ,h⟩ := binary_good_locators m k Finset.univ (locatorColumns m k)
-  refine ⟨Γ,Ξ,?_,?_⟩
-  · simpa only [Finset.card_univ, Fintype.card_finset_len, Fintype.card_fin] using h
-  · simpa only [Finset.card_univ, Fintype.card_finset_len, Fintype.card_fin] using
-      (Finset.card_filter_le (s := (Finset.univ : Finset {s : Finset (Fin (m+k)) // s.card = m}))
-        (p := fun s => goodRestriction (locatorColumns m k s) Γ &&
-          goodRestriction ((Equiv.sumComm _ _).trans (locatorColumns m k s)) Ξ))
 
 /-- Choose the first maximizing column, evaluating the supplied score once
 per candidate in the list. -/
@@ -2414,37 +1483,7 @@ def columnExpectation {V : Type*} [Fintype V] (terminal : List V → ℚ) : ℕ 
   | 0, assigned => terminal assigned
   | n+1, assigned => (∑ v : V, columnExpectation terminal n (v :: assigned))/Fintype.card V
 
-/-- The recursive average is the uniform average over all ordered completions. -/
-theorem columnExpectation_sum {V : Type*} [Fintype V] [Nonempty V]
-    (terminal : List V → ℚ) (n : ℕ) (assigned : List V) :
-    columnExpectation terminal n assigned =
-      (∑ completion : Fin n → V, terminal ((List.ofFn completion).reverse ++ assigned)) /
-        (Fintype.card V : ℚ)^n := by
-  induction n generalizing assigned with
-  | zero => simp [columnExpectation]
-  | succ n ih =>
-    simp only [columnExpectation, ih, ← Finset.sum_div, div_div, pow_succ]
-    congr 1
-    rw [← Fintype.sum_prod_type (fun p : V × (Fin n → V) =>
-      terminal ((List.ofFn p.2).reverse ++ p.1 :: assigned))]
-    apply Fintype.sum_equiv (Fin.consEquiv (fun _ : Fin (n+1) => V))
-    intro p
-    rcases p with ⟨v, rest⟩
-    change terminal ((List.ofFn rest).reverse ++ v :: assigned) =
-      terminal ((List.ofFn (Fin.cons v rest)).reverse ++ assigned)
-    rw [List.ofFn_succ]
-    simp
 
-/-- For a success indicator, the conditional average is the fraction of
-completions satisfying the terminal predicate. -/
-theorem columnExpectation_success {V : Type*} [Fintype V] [Nonempty V]
-    (success : List V → Bool) (n : ℕ) (assigned : List V) :
-    columnExpectation (fun columns => if success columns then 1 else 0) n assigned =
-      ((Finset.univ.filter fun completion : Fin n → V =>
-        success ((List.ofFn completion).reverse ++ assigned)).card : ℚ) /
-        (Fintype.card V : ℚ)^n := by
-  rw [columnExpectation_sum, ← Finset.sum_filter]
-  simp
 
 section IndependentCompletions
 
@@ -2724,13 +1763,6 @@ def binaryTranslationGood {C D : Type*} [Fintype D] {n : ℕ}
     (shift : Fin n → ZMod 2) : Bool :=
   ((decodeBinaryAddress e M y (address + shift)).map fun x => decide (binaryWeight x ≤ cap)).getD false
 
-theorem binaryTranslationGood_iff {C D : Type*} [Fintype D] {n : ℕ}
-    (e : Fin n ⊕ D ≃ C) (M : Matrix (Fin n) C (ZMod 2))
-    (y : D → ZMod 2) (address : Fin n → ZMod 2) (cap : ℕ) (shift : Fin n → ZMod 2) :
-    binaryTranslationGood e M y address cap shift = true ↔
-      ∃ x, decodeBinaryAddress e M y (address + shift) = some x ∧ binaryWeight x ≤ cap := by
-  unfold binaryTranslationGood
-  cases decodeBinaryAddress e M y (address + shift) <;> simp
 
 /-- For every good block and fixed address, valid translations are in
 bijection with the decoded vectors satisfying the test. -/
@@ -2799,28 +1831,6 @@ def translationResidual {T Q : Type*} (candidates : List T) (fallback : T)
   let selected := bestTranslation candidates fallback accept requests
   requests.filter fun q => !(accept q selected)
 
-theorem translationResidual_contraction {T Q : Type*} [Fintype T]
-    (candidates : List T) (fallback : T) (complete : ∀ t, t ∈ candidates)
-    (accept : Q → T → Bool) (requests : Finset Q) (volume : ℕ)
-    (hvol : ∀ q ∈ requests, volume ≤ (Finset.univ.filter fun t => accept q t = true).card) :
-    Fintype.card T * (translationResidual candidates fallback accept requests).card ≤
-      (Fintype.card T - volume) * requests.card := by
-  let t := bestTranslation candidates fallback accept requests
-  have hscore := bestTranslation_covers_fraction candidates fallback complete accept requests volume hvol
-  have hpart := Finset.card_filter_add_card_filter_not (s := requests) (p := fun q => accept q t = true)
-  have hres : (requests.filter fun q => ¬accept q t = true) =
-      translationResidual candidates fallback accept requests := by
-    apply Finset.filter_congr
-    intro q _
-    change (¬accept q t = true) ↔ (!accept q t) = true
-    cases accept q t <;> decide
-  rw [hres] at hpart
-  have he := congrArg (Fintype.card T * ·) hpart
-  rw [Nat.mul_add] at he
-  rw [Nat.sub_mul]
-  dsimp only at hscore
-  change volume * requests.card ≤ Fintype.card T * (requests.filter fun q => accept q t = true).card at hscore
-  omega
 
 /-- Greedily build a translation list, stopping early when no request remains. -/
 def translationCover {T Q : Type*} (candidates : List T) (fallback : T)
@@ -2833,16 +1843,6 @@ def translationCover {T Q : Type*} (candidates : List T) (fallback : T)
       t :: translationCover candidates fallback accept rounds
         (requests.filter fun q => !(accept q t))
 
-theorem translationCover_length_le {T Q : Type*} (candidates : List T) (fallback : T)
-    (accept : Q → T → Bool) (rounds : ℕ) (requests : Finset Q) :
-    (translationCover candidates fallback accept rounds requests).length ≤ rounds := by
-  induction rounds generalizing requests with
-  | zero => rfl
-  | succ rounds ih =>
-    rw [translationCover]
-    split
-    · simp
-    · exact Nat.succ_le_succ (ih _)
 
 theorem translationCover_nodup_and_useful {T Q : Type*} [Fintype T]
     (candidates : List T) (fallback : T) (complete : ∀ t, t ∈ candidates)
@@ -2919,127 +1919,11 @@ def translationCoverWork {T Q : Type*} (candidates : List T) (fallback : T)
         translationCoverWork candidates fallback accept cost rounds
           (translationResidual candidates fallback accept requests)
 
-theorem translationCoverWork_le {T Q : Type*} (candidates : List T) (fallback : T)
-    (accept : Q → T → Bool) (cost : Q → T → ℕ) (bound rounds : ℕ)
-    (requests : Finset Q) (hcost : ∀ q ∈ requests, ∀ t, cost q t ≤ bound) :
-    translationCoverWork candidates fallback accept cost rounds requests ≤
-      translationCoverTests candidates fallback accept rounds requests * bound := by
-  induction rounds generalizing requests with
-  | zero => simp [translationCoverWork, translationCoverTests]
-  | succ rounds ih =>
-    rw [translationCoverWork, translationCoverTests]
-    split
-    · simp
-    · rw [Nat.add_mul]
-      apply Nat.add_le_add
-      · calc
-          _ ≤ ∑ _q ∈ requests, (candidates.length+1)*bound := by
-            apply Finset.sum_le_sum
-            intro q hq
-            rw [Nat.add_mul, Nat.one_mul]
-            apply Nat.add_le_add _ (hcost q hq _)
-            have hlist (ts : List T) : (ts.map (cost q)).sum ≤ ts.length * bound := by
-              induction ts with
-              | nil => simp
-              | cons t ts ihList =>
-                simpa only [List.map_cons, List.sum_cons, List.length_cons, Nat.add_mul,
-                  Nat.one_mul, Nat.add_comm] using Nat.add_le_add (hcost q hq t) ihList
-            exact hlist candidates
-          _ = _ := by simp [Nat.mul_left_comm, Nat.mul_comm]
-      · exact ih _ (fun q hq => hcost q (Finset.mem_filter.mp hq).1)
 
-theorem translationCoverTests_le {T Q : Type*} (candidates : List T) (fallback : T)
-    (accept : Q → T → Bool) (rounds : ℕ) (requests : Finset Q) :
-    translationCoverTests candidates fallback accept rounds requests ≤
-      (candidates.length+1)*requests.card*
-        (translationCover candidates fallback accept rounds requests).length := by
-  induction rounds generalizing requests with
-  | zero => simp [translationCoverTests, translationCover]
-  | succ rounds ih =>
-    rw [translationCoverTests, translationCover]
-    split
-    · simp
-    · let residual := translationResidual candidates fallback accept requests
-      have hcard : residual.card ≤ requests.card := Finset.card_filter_le _ _
-      change (candidates.length+1)*requests.card +
-        translationCoverTests candidates fallback accept rounds residual ≤
-        (candidates.length+1)*requests.card *
-          ((translationCover candidates fallback accept rounds residual).length+1)
-      simpa only [Nat.mul_add, Nat.mul_one, Nat.add_comm] using
-        Nat.add_le_add_left ((ih residual).trans
-          (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hcard))) ((candidates.length+1)*requests.card)
 
-theorem translationCoverTests_le_alphabet {T Q : Type*} [Fintype T]
-    (candidates : List T) (fallback : T) (complete : ∀ t, t ∈ candidates)
-    (accept : Q → T → Bool) (volume rounds : ℕ) (requests : Finset Q) (hv : 0 < volume)
-    (hvol : ∀ q ∈ requests, volume ≤ (Finset.univ.filter fun t => accept q t = true).card) :
-    translationCoverTests candidates fallback accept rounds requests ≤
-      (candidates.length+1)*requests.card*Fintype.card T :=
-  (translationCoverTests_le candidates fallback accept rounds requests).trans
-    (Nat.mul_le_mul_left _ (translationCover_length_le_alphabet candidates fallback complete
-      accept volume rounds requests hv hvol))
 
-theorem translationCover_or_residual {T Q : Type*} (candidates : List T) (fallback : T)
-    (accept : Q → T → Bool) (rounds : ℕ) (requests : Finset Q) (q : Q) (hq : q ∈ requests) :
-    (∃ t ∈ translationCover candidates fallback accept rounds requests, accept q t = true) ∨
-      q ∈ (translationResidual candidates fallback accept)^[rounds] requests := by
-  induction rounds generalizing requests with
-  | zero => exact Or.inr hq
-  | succ rounds ih =>
-    have hn : requests.card ≠ 0 := (Finset.card_pos.mpr ⟨q, hq⟩).ne'
-    rw [translationCover, if_neg hn, Function.iterate_succ_apply]
-    let t := bestTranslation candidates fallback accept requests
-    by_cases h : accept q t = true
-    · exact Or.inl ⟨t, List.mem_cons_self, h⟩
-    · have hres : q ∈ translationResidual candidates fallback accept requests :=
-        Finset.mem_filter.mpr ⟨hq, by simpa using h⟩
-      rcases ih _ hres with ⟨v, hv, ha⟩ | hr
-      · exact Or.inl ⟨v, List.mem_cons_of_mem _ hv, ha⟩
-      · exact Or.inr hr
 
-theorem translationResidual_iterate_le {T Q : Type*} [Fintype T]
-    (candidates : List T) (fallback : T) (complete : ∀ t, t ∈ candidates)
-    (accept : Q → T → Bool) (volume rounds : ℕ) (requests : Finset Q)
-    (hvol : ∀ q ∈ requests, volume ≤ (Finset.univ.filter fun t => accept q t = true).card) :
-    let ratio := ((Fintype.card T - volume : ℕ) : ℚ) / Fintype.card T
-    (((translationResidual candidates fallback accept)^[rounds] requests).card : ℚ) ≤
-      ratio^rounds * requests.card := by
-  let _ : Nonempty T := ⟨fallback⟩
-  let ratio := ((Fintype.card T - volume : ℕ) : ℚ) / Fintype.card T
-  have ha : (0 : ℚ) < Fintype.card T := by exact_mod_cast Fintype.card_pos
-  have hr : 0 ≤ ratio := by positivity
-  induction rounds generalizing requests with
-  | zero => simp
-  | succ rounds ih =>
-    let residual := translationResidual candidates fallback accept requests
-    have hs : ∀ q ∈ residual, volume ≤ (Finset.univ.filter fun t => accept q t = true).card :=
-      fun q hq => hvol q (Finset.mem_filter.mp hq).1
-    have hstep : (residual.card : ℚ) ≤ ratio * requests.card := by
-      unfold ratio
-      rw [div_mul_eq_mul_div]
-      apply (le_div_iff₀ ha).mpr
-      rw [mul_comm (residual.card : ℚ)]
-      exact_mod_cast translationResidual_contraction candidates fallback complete accept requests volume hvol
-    rw [Function.iterate_succ_apply]
-    calc
-      _ ≤ ratio^rounds * residual.card := ih _ hs
-      _ ≤ ratio^rounds * (ratio * requests.card) := mul_le_mul_of_nonneg_left hstep (pow_nonneg hr _)
-      _ = _ := by rw [← mul_assoc, ← pow_succ]
 
-theorem translationCover_complete {T Q : Type*} [Fintype T]
-    (candidates : List T) (fallback : T) (complete : ∀ t, t ∈ candidates)
-    (accept : Q → T → Bool) (volume rounds : ℕ) (requests : Finset Q)
-    (hvol : ∀ q ∈ requests, volume ≤ (Finset.univ.filter fun t => accept q t = true).card)
-    (hrounds : (((Fintype.card T - volume : ℕ) : ℚ) / Fintype.card T)^rounds * requests.card < 1)
-    (q : Q) (hq : q ∈ requests) :
-    ∃ t ∈ translationCover candidates fallback accept rounds requests, accept q t = true := by
-  rcases translationCover_or_residual candidates fallback accept rounds requests q hq with h | h
-  · exact h
-  · have hlt := (translationResidual_iterate_le candidates fallback complete accept volume rounds requests hvol).trans_lt hrounds
-    have hpos := Finset.card_pos.mpr ⟨q, h⟩
-    have hn : ((translationResidual candidates fallback accept)^[rounds] requests).card < 1 := by
-      exact_mod_cast hlt
-    omega
 
 /-- Use one halving period for each bit of the initial request count. -/
 def translationCoverRounds (alphabet volume requestBits : ℕ) : ℕ :=
@@ -3094,32 +1978,6 @@ def decodeBinaryFiber {C D : Type*} [Fintype D] {n : ℕ}
     (y : D → ZMod 2) (address : Fin n → ZMod 2) : Option (C → ZMod 2) :=
   (decodeBinaryAddress e M y address).map fun x => Sum.elim x y ∘ e.symm
 
-/-- Every address has exactly one full input vector in the specified fiber,
-and the executable decoder returns that vector. -/
-theorem decodeBinaryFiber_spec {C D : Type*} [Fintype C] [Fintype D] {n : ℕ}
-    (e : Fin n ⊕ D ≃ C) (M : Matrix (Fin n) C (ZMod 2))
-    (h : goodRestriction e M = true) (y : D → ZMod 2) (address : Fin n → ZMod 2) :
-    ∃ v : C → ZMod 2, decodeBinaryFiber e M y address = some v ∧
-      M *ᵥ v = address ∧ (∀ j, v (e (.inr j)) = y j) ∧
-      ∀ w : C → ZMod 2, M *ᵥ w = address → (∀ j, w (e (.inr j)) = y j) → w = v := by
-  have hbij := goodRestriction_address_bijective e M h y
-  obtain ⟨x, hx⟩ := hbij.surjective address
-  let v := Sum.elim x y ∘ e.symm
-  refine ⟨v, ?_, hx, ?_, ?_⟩
-  · rw [← hx, decodeBinaryFiber, decodeBinaryAddress_correct e M h y x]
-    rfl
-  · intro j
-    simp [v]
-  · intro w hw hwfixed
-    let z := fun j : Fin n => w (e (.inl j))
-    have hz : Sum.elim z y ∘ e.symm = w := by
-      funext j
-      obtain ⟨j, rfl⟩ := e.surjective j
-      cases j with
-      | inl j => simp [z]
-      | inr j => simpa using (hwfixed j).symm
-    have hzx : z = x := hbij.injective (by simpa only [hz, hx] using hw)
-    rw [← hz, hzx]
 
 /-- Pack binary coordinates into an array index, with the first coordinate
 as the most significant bit. -/
@@ -3138,19 +1996,6 @@ def decodeBinaryFiberIndex {C D : Type*} [Fintype D] {n : ℕ}
     (y : D → ZMod 2) (index : Fin (2^n)) : Option (C → ZMod 2) :=
   decodeBinaryFiber e M y ((binaryAddressIndex n).symm index)
 
-theorem decodeBinaryFiberIndex_spec {C D : Type*} [Fintype C] [Fintype D] {n : ℕ}
-    (e : Fin n ⊕ D ≃ C) (M : Matrix (Fin n) C (ZMod 2))
-    (h : goodRestriction e M = true) (y : D → ZMod 2) (index : Fin (2^n)) :
-    ∃ v : C → ZMod 2, decodeBinaryFiberIndex e M y index = some v ∧
-      binaryAddressIndex n (M *ᵥ v) = index ∧ (∀ j, v (e (.inr j)) = y j) ∧
-      ∀ w : C → ZMod 2, binaryAddressIndex n (M *ᵥ w) = index →
-        (∀ j, w (e (.inr j)) = y j) → w = v := by
-  obtain ⟨v, hd, hv, hy, huniq⟩ :=
-    decodeBinaryFiber_spec e M h y ((binaryAddressIndex n).symm index)
-  refine ⟨v, hd, ?_, hy, ?_⟩
-  · rw [hv, Equiv.apply_symm_apply]
-  · intro w hw
-    exact huniq w ((binaryAddressIndex n).eq_symm_apply.mpr hw)
 
 private def binaryEliminateColumns {d : ℕ} (pivot : Fin d → ZMod 2) (row : Fin d)
     (cols : List (Fin d → ZMod 2)) : List (Fin d → ZMod 2) :=
@@ -3219,36 +2064,12 @@ def binaryIndependentWithWork {d : ℕ} : List (Fin d → ZMod 2) → Bool × �
 termination_by cols => cols.length
 decreasing_by simp [binaryEliminateColumns]
 
-theorem binaryIndependentWithWork_spec {d : ℕ} (cols : List (Fin d → ZMod 2)) :
-    (binaryIndependentWithWork cols).1 = binaryIndependent cols ∧
-    (binaryIndependentWithWork cols).2 ≤ d*cols.length^2 := by
-  cases cols with
-  | nil => simp [binaryIndependentWithWork, binaryIndependent]
-  | cons pivot cols =>
-    rw [binaryIndependentWithWork, binaryIndependent]
-    split
-    · simp only [List.length_cons, true_and]
-      have h : 1 ≤ (cols.length+1)^2 := pow_pos (Nat.succ_pos _) _
-      simpa using Nat.mul_le_mul_left d h
-    · rename_i row _
-      obtain ⟨hb, hw⟩ := binaryIndependentWithWork_spec (binaryEliminateColumns pivot row cols)
-      simp only [binaryEliminateColumns, List.length_map] at hw
-      refine ⟨hb, (Nat.add_le_add_right hw _).trans ?_⟩
-      rw [← Nat.mul_add, List.length_cons]
-      exact Nat.mul_le_mul_left d (by nlinarith)
-termination_by cols.length
-decreasing_by simp [binaryEliminateColumns]
 
 /-- Form the square restriction matrix from a list of retained columns. -/
 def binaryRestrictionMatrix {d : ℕ} (cols : List (Fin d → ZMod 2))
     (h : cols.length = d) : Matrix (Fin d) (Fin d) (ZMod 2) :=
   fun i j => cols.get (Fin.cast h.symm j) i
 
-theorem binaryRestrictionMatrix_isUnit {d : ℕ} (cols : List (Fin d → ZMod 2))
-    (h : cols.length = d) :
-    IsUnit (binaryRestrictionMatrix cols h) ↔ LinearIndependent (ZMod 2) cols.get := by
-  rw [← Matrix.linearIndependent_cols_iff_isUnit]
-  exact linearIndependent_equiv (Fin.castOrderIso h.symm).toEquiv
 
 /-- The indexed encoder can enumerate the same retained columns in any order. -/
 theorem goodRestriction_iff_retainedColumns {C D : Type*} {d : ℕ}
@@ -3309,20 +2130,6 @@ theorem goodRestriction_iff_retainedIndices {n d : ℕ} {D : Type*}
   rw [← hindex]
   simp [order, List.get_eq_getElem]
 
-/-- Uniform continuations of the two coordinate lists are independent. -/
-theorem columnExpectation_prod {U V : Type*} [Fintype U] [Fintype V]
-    (left : List U → ℚ) (right : List V → ℚ)
-    (k : ℕ) (assigned : List (U × V)) :
-    columnExpectation (fun cols => left (cols.map Prod.fst) * right (cols.map Prod.snd))
-      k assigned =
-      columnExpectation left k (assigned.map Prod.fst) *
-        columnExpectation right k (assigned.map Prod.snd) := by
-  induction k generalizing assigned with
-  | zero => rfl
-  | succ k ih =>
-    simp only [columnExpectation, ih, List.map_cons, Fintype.card_prod, Nat.cast_mul]
-    rw [div_mul_div_comm, Fintype.sum_prod_type, Finset.sum_mul]
-    simp only [Finset.mul_sum]
 
 /-- Sample one ambient column per mask entry and retain only selected columns. -/
 def maskedColumnExpectation {V : Type*} [Fintype V] (terminal : List V → ℚ) :
@@ -3477,29 +2284,7 @@ def chooseLocatorColumnsWithTrace {S : Type*} [LinearOrder S]
       (extendLocatorFamily selected v assigned)
     ((v :: result.1.1, result.1.2), entries.length :: result.2)
 
-omit [Fintype U] [Fintype V] in
-theorem chooseLocatorColumnsWithTrace_spec {S : Type*} [LinearOrder S]
-    (candidates : List (U × V)) (fallback : U × V)
-    (score : List (I → Bool × Bool) → (I → List U × List V) → S)
-    (mask : List (I → Bool × Bool)) (assigned : I → List U × List V) :
-    chooseLocatorColumnsWithTrace candidates fallback score mask assigned =
-      (chooseLocatorColumns candidates fallback score mask assigned,
-        List.replicate mask.length candidates.length) := by
-  induction mask generalizing assigned with
-  | nil => rfl
-  | cons selected mask ih =>
-    simp only [chooseLocatorColumnsWithTrace, chooseLocatorColumns, bestColumn, ih,
-      List.length_map, List.length_cons, List.replicate_succ]
 
-omit [Fintype U] [Fintype V] in
-theorem chooseLocatorColumnsWithTrace_sum {S : Type*} [LinearOrder S]
-    (candidates : List (U × V)) (fallback : U × V)
-    (score : List (I → Bool × Bool) → (I → List U × List V) → S)
-    (mask : List (I → Bool × Bool)) (assigned : I → List U × List V) :
-    (chooseLocatorColumnsWithTrace candidates fallback score mask assigned).2.sum =
-      mask.length * candidates.length := by
-  rw [chooseLocatorColumnsWithTrace_spec]
-  simp [List.sum_replicate]
 
 /-- Read the selected columns in chronological order into the two restrictions
 for each locator. The stored restriction lists have reverse chronological order. -/
@@ -3508,24 +2293,6 @@ def replayLocatorColumns {I U V : Type*} (mask : List (I → Bool × Bool))
     I → List U × List V :=
   (mask.zip columns).foldl (fun state (selected, v) => extendLocatorFamily selected v state) assigned
 
-omit [Fintype U] [Fintype V] in
-theorem replayLocatorColumns_filterMap (mask : List (I → Bool × Bool))
-    (columns : List (U × V)) (assigned : I → List U × List V) (i : I) :
-    replayLocatorColumns mask columns assigned i =
-      (((mask.zip columns).filterMap (fun (f, v) => if (f i).1 then some v.1 else none)).reverse ++
-        (assigned i).1,
-       ((mask.zip columns).filterMap (fun (f, v) => if (f i).2 then some v.2 else none)).reverse ++
-        (assigned i).2) := by
-  induction mask generalizing columns assigned with
-  | nil => rfl
-  | cons selected mask ih =>
-    cases columns with
-    | nil => simp [replayLocatorColumns]
-    | cons v columns =>
-      change replayLocatorColumns mask columns (extendLocatorFamily selected v assigned) i = _
-      rw [ih]
-      cases hl : (selected i).1 <;> cases hr : (selected i).2 <;>
-        simp [extendLocatorFamily, hl, hr]
 
 omit [Fintype U] [Fintype V] in
 theorem replayLocatorColumns_indexed {J : Type*} (indices : List J)
@@ -3570,29 +2337,6 @@ theorem chooseLocatorColumns_replay {S : Type*} [LinearOrder S]
         (bestColumn candidates fallback (fun v => score mask (extendLocatorFamily selected v assigned)))
         assigned)
 
-omit [Fintype U] [Fintype V] in
-theorem replayLocatorColumns_lengths (mask : List (I → Bool × Bool))
-    (columns : List (U × V)) (assigned : I → List U × List V)
-    (h : columns.length = mask.length) (i : I) :
-    let result := replayLocatorColumns mask columns assigned i
-    result.1.length = (assigned i).1.length + (mask.map fun f => (f i).1).count true ∧
-    result.2.length = (assigned i).2.length + (mask.map fun f => (f i).2).count true := by
-  induction mask generalizing columns assigned with
-  | nil =>
-    obtain rfl := List.length_eq_zero_iff.mp h
-    simp [replayLocatorColumns]
-  | cons selected mask ih =>
-    cases columns with
-    | nil => simp at h
-    | cons v columns =>
-      have hlen : columns.length = mask.length := by simpa using h
-      have hnext := ih columns (extendLocatorFamily selected v assigned) hlen
-      simp only [replayLocatorColumns, List.zip_cons_cons, List.foldl_cons, List.map_cons]
-      rcases hnext with ⟨hl, hr⟩
-      unfold replayLocatorColumns at hl hr
-      rw [hl, hr]
-      cases hl' : (selected i).1 <;> cases hr' : (selected i).2 <;>
-        simp [extendLocatorFamily, hl', hr'] <;> omega
 
 theorem chooseLocatorColumns_preserves (family : Finset I) (terminal : List U → List V → ℚ)
     (candidates : List (U × V)) (fallback : U × V) (complete : ∀ v, v ∈ candidates)
@@ -3695,52 +2439,8 @@ def binaryLocatorFamilyEliminationWork {I : Type*} {m k : ℕ} (family : Finset 
   ∑ i ∈ family, ((binaryIndependentWithWork (assigned i).1).2 +
     (binaryIndependentWithWork (assigned i).2).2)
 
-theorem binaryLocatorFamilyEliminationWork_le {I : Type*} {m k : ℕ} (family : Finset I)
-    (assigned : I → List (Fin m → ZMod 2) × List (Fin k → ZMod 2))
-    (h : ∀ i ∈ family, (assigned i).1.length ≤ m ∧ (assigned i).2.length ≤ k) :
-    binaryLocatorFamilyEliminationWork family assigned ≤ family.card * (m^3+k^3) := by
-  unfold binaryLocatorFamilyEliminationWork
-  calc
-    _ ≤ ∑ _i ∈ family, (m^3+k^3) := by
-      apply Finset.sum_le_sum
-      intro i hi
-      obtain ⟨hl, hr⟩ := h i hi
-      have hleft := (binaryIndependentWithWork_spec (assigned i).1).2
-      have hright := (binaryIndependentWithWork_spec (assigned i).2).2
-      refine Nat.add_le_add (hleft.trans ?_) (hright.trans ?_)
-      · rw [show m^3 = m*m^2 by ring]
-        exact Nat.mul_le_mul_left m (Nat.pow_le_pow_left hl 2)
-      · rw [show k^3 = k*k^2 by ring]
-        exact Nat.mul_le_mul_left k (Nat.pow_le_pow_left hr 2)
-    _ = _ := by simp
 
-/-- Committing a column transfers one selected position from the remaining
-mask to the assigned list, preserving the total size on each side. -/
-theorem extendLocatorFamily_totalLengths {I U V : Type*} (selected : I → Bool × Bool)
-    (v : U × V) (mask : List (I → Bool × Bool)) (assigned : I → List U × List V)
-    (i : I) :
-    let next := extendLocatorFamily selected v assigned i
-    next.1.length + ((mask.map fun f => (f i).1).count true) =
-      (assigned i).1.length + (((selected :: mask).map fun f => (f i).1).count true) ∧
-    next.2.length + ((mask.map fun f => (f i).2).count true) =
-      (assigned i).2.length + (((selected :: mask).map fun f => (f i).2).count true) := by
-  cases hl : (selected i).1 <;> cases hr : (selected i).2 <;>
-    simp [extendLocatorFamily, hl, hr] <;> omega
 
-theorem binaryLocatorFamilyEliminationWork_candidate_le {I : Type*} {m k : ℕ}
-    (family : Finset I) (selected : I → Bool × Bool) (mask : List (I → Bool × Bool))
-    (assigned : I → List (Fin m → ZMod 2) × List (Fin k → ZMod 2))
-    (candidate : (Fin m → ZMod 2) × (Fin k → ZMod 2))
-    (h : ∀ i ∈ family,
-      (assigned i).1.length + (((selected :: mask).map fun f => (f i).1).count true) = m ∧
-      (assigned i).2.length + (((selected :: mask).map fun f => (f i).2).count true) = k) :
-    binaryLocatorFamilyEliminationWork family (extendLocatorFamily selected candidate assigned) ≤
-      family.card * (m^3+k^3) := by
-  apply binaryLocatorFamilyEliminationWork_le
-  intro i hi
-  have ⟨hl, hr⟩ := extendLocatorFamily_totalLengths selected candidate mask assigned i
-  obtain ⟨hm, hk⟩ := h i hi
-  omega
 
 /-- Charge both elimination tests for each candidate, then continue with
 the column chosen by the integer scorer. -/
@@ -3754,39 +2454,6 @@ def binaryLocatorEliminationWork {I : Type*} {m k : ℕ} (family : Finset I)
     binaryLocatorEliminationWork family candidates mask (extend v) +
       (candidates.map fun c => binaryLocatorFamilyEliminationWork family (extend c)).sum
 
-theorem binaryLocatorEliminationWork_le {I : Type*} {m k : ℕ} (family : Finset I)
-    (candidates : List ((Fin m → ZMod 2) × (Fin k → ZMod 2)))
-    (mask : List (I → Bool × Bool))
-    (assigned : I → List (Fin m → ZMod 2) × List (Fin k → ZMod 2))
-    (h : ∀ i ∈ family,
-      (assigned i).1.length + ((mask.map fun f => (f i).1).count true) = m ∧
-      (assigned i).2.length + ((mask.map fun f => (f i).2).count true) = k) :
-    binaryLocatorEliminationWork family candidates mask assigned ≤
-      mask.length * (candidates.length * (family.card * (m^3+k^3))) := by
-  induction mask generalizing assigned with
-  | nil => simp [binaryLocatorEliminationWork]
-  | cons selected mask ih =>
-    let extend := fun v => extendLocatorFamily selected v assigned
-    let best := bestColumn candidates (0, 0)
-      (fun c => binaryLocatorFamilyNumerator m k family mask (extend c))
-    let cost := fun c => binaryLocatorFamilyEliminationWork family (extend c)
-    let B := family.card * (m^3+k^3)
-    have hc (c) : cost c ≤ B :=
-      binaryLocatorFamilyEliminationWork_candidate_le family selected mask assigned c h
-    have hround (cs : List ((Fin m → ZMod 2) × (Fin k → ZMod 2))) : (cs.map cost).sum ≤ cs.length * B := by
-      induction cs with
-      | nil => simp
-      | cons c cs hs =>
-        simpa only [List.map_cons, List.sum_cons, List.length_cons, Nat.add_mul, Nat.one_mul,
-          Nat.add_comm] using Nat.add_le_add (hc c) hs
-    have hi := ih (extend best) (by
-      intro i hi
-      exact (extendLocatorFamily_totalLengths selected best mask assigned i).imp
-        (fun hl => hl.trans (h i hi).1) (fun hr => hr.trans (h i hi).2))
-    change binaryLocatorEliminationWork family candidates mask (extend best) +
-      (candidates.map cost).sum ≤ (mask.length+1) * (candidates.length * B)
-    rw [Nat.add_mul, Nat.one_mul]
-    exact Nat.add_le_add hi (hround candidates)
 
 /-- All candidates at a round share a dyadic denominator, with a bounded numerator. -/
 theorem binaryLocatorFamilyScore_dyadic {I : Type*} (m k : ℕ) (family : Finset I)
@@ -3876,14 +2543,6 @@ theorem binaryLocatorMasks_counts {I : Type*} {n : ℕ} (subset : I → Finset (
   · simpa [binaryLocatorMasks, List.count, List.countP_eq_length_filter, retainedIndices,
       List.filter_map, Function.comp_def] using retainedIndices_length (subset i)ᶜ
 
-theorem binaryLocatorMasks_replay {I : Type*} {m k n : ℕ}
-    (subset : I → Finset (Fin n)) (Γ : Matrix (Fin m) (Fin n) (ZMod 2))
-    (Ξ : Matrix (Fin k) (Fin n) (ZMod 2)) (i : I) :
-    replayLocatorColumns (binaryLocatorMasks subset)
-      (List.ofFn fun j => (Γ.col j, Ξ.col j)) (fun _ => ([], [])) i =
-      ((retainedIndices (subset i)).map Γ.col, (retainedIndices (subset i)ᶜ).map Ξ.col) := by
-  rw [List.ofFn_eq_map]
-  simp [binaryLocatorMasks, replayLocatorColumns_indexed, retainedIndices]
 
 private theorem binaryInitialScore_lower (d : ℕ) :
     (9/32 : ℚ) ≤ independentScore 2 d (2^d) 0 d true := by
@@ -3899,38 +2558,6 @@ private theorem binaryInitialScore_lower (d : ℕ) :
   exact (show (9/32 : ℝ) ≤ (independentScore 2 d (2^d) 0 d true : ℝ) by
     simpa [independentScore, independentScoreNumerator] using hprob)
 
-open Classical in
-theorem binaryLocatorColumns_goodCount {I : Type*} (m k : ℕ) (family : Finset I)
-    (candidates : List ((Fin m → ZMod 2) × (Fin k → ZMod 2)))
-    (complete : ∀ v, v ∈ candidates) (mask : List (I → Bool × Bool))
-    (leftCount : ∀ i ∈ family, (mask.map fun f => (f i).1).count true = m)
-    (rightCount : ∀ i ∈ family, (mask.map fun f => (f i).2).count true = k) :
-    let score := locatorFamilyScore family 2 m k (binaryIndependent (d := m)) (binaryIndependent (d := k))
-    let final := (chooseLocatorColumns candidates (0, 0) score mask (fun _ => ([], []))).2
-    (81/1024 : ℚ) * family.card ≤ ((family.filter fun i =>
-      LinearIndependent (ZMod 2) (final i).1.get ∧
-      LinearIndependent (ZMod 2) (final i).2.get).card : ℚ) := by
-  dsimp only
-  have hgreedy := chooseLocatorColumns_goodCount family candidates (0, 0) complete
-    binaryIndependent binaryIndependent binaryIndependent_correct binaryIndependent_correct
-    2 m k (by simp) (by simp [Module.finrank_fintype_fun_eq_card])
-    (by simp [Module.finrank_fintype_fun_eq_card])
-    mask (fun _ => ([], []))
-  dsimp only at hgreedy
-  refine le_trans ?_ hgreedy
-  unfold locatorFamilyScore
-  calc
-    (81/1024 : ℚ) * family.card = ∑ _i ∈ family, (81/1024 : ℚ) := by simp [mul_comm]
-    _ ≤ _ := by
-      apply Finset.sum_le_sum
-      intro i hi
-      simp only [leftCount i hi, rightCount i hi, List.length_nil, Fintype.card_fun,
-        Fintype.card_fin, ZMod.card, binaryIndependent]
-      have hm := binaryInitialScore_lower m
-      have hk := binaryInitialScore_lower k
-      have h := mul_le_mul hm hk (by norm_num) (by linarith)
-      norm_num at h ⊢
-      exact h
 
 private abbrev BinaryLocator (m k : ℕ) :=
   {s : Finset (Fin (m+k)) // s.card = m}
@@ -3956,30 +2583,7 @@ theorem binaryLocatorIndex_right (m k : ℕ) (s : BinaryLocator m k) (j : Fin k)
     binaryLocatorIndex m k s (.inr j) ∉ s.val := by
   exact Subtype.property (p := fun j : Fin (m+k) => j ∉ s.val) _
 
-theorem binaryLocatorFamily_card_le (m k : ℕ) (family : Finset (BinaryLocator m k)) :
-    family.card ≤ 2^(m+k) := by
-  have h := Fintype.card_le_of_injective
-    (fun s : family => s.val.val) (Subtype.val_injective.comp Subtype.val_injective)
-  simpa using h
 
-theorem binaryLocatorFamilyNumerator_fits (m k : ℕ) (family : Finset (BinaryLocator m k))
-    (mask : List (BinaryLocator m k → Bool × Bool))
-    (assigned : BinaryLocator m k → List (Fin m → ZMod 2) × List (Fin k → ZMod 2))
-    (hmask : mask.length ≤ m+k) :
-    binaryLocatorFamilyNumerator m k family mask assigned < 2^((m+k)^2+(m+k)+1) := by
-  have h := (binaryLocatorFamilyScore_dyadic m k family mask assigned).1
-  have hexp : (m+k)*mask.length ≤ (m+k)^2 := by
-    rw [pow_two]
-    exact Nat.mul_le_mul_left _ hmask
-  calc
-    _ ≤ family.card * 2^((m+k)*mask.length) := h
-    _ ≤ 2^(m+k) * 2^((m+k)^2) :=
-      Nat.mul_le_mul (binaryLocatorFamily_card_le m k family) (Nat.pow_le_pow_right (by decide) hexp)
-    _ = 2^((m+k)^2+(m+k)) := by rw [← pow_add, Nat.add_comm]
-    _ < _ := by
-      rw [pow_succ (2 : ℕ) ((m+k)^2+(m+k))]
-      have := Nat.two_pow_pos ((m+k)^2+(m+k))
-      omega
 
 /-- Assemble the greedy output columns into the two rectangular encoder matrices. -/
 def chooseBinaryLocatorMatrices (m k : ℕ) (family : Finset (BinaryLocator m k))
@@ -3994,65 +2598,6 @@ def chooseBinaryLocatorMatrices (m k : ℕ) (family : Finset (BinaryLocator m k)
   let get := fun j : Fin (m+k) => chosen.get (Fin.cast hlen.symm j)
   (fun i j => (get j).1 i, fun i j => (get j).2 i)
 
-open Classical in
-theorem chooseBinaryLocatorMatrices_goodCount (m k : ℕ) (family : Finset (BinaryLocator m k))
-    (candidates : List ((Fin m → ZMod 2) × (Fin k → ZMod 2)))
-    (complete : ∀ v, v ∈ candidates) :
-    let matrices := chooseBinaryLocatorMatrices m k family candidates
-    (81/1024 : ℚ) * family.card ≤ ((family.filter fun s =>
-      goodRestriction (locatorColumns m k s) matrices.1 &&
-        goodRestriction ((Equiv.sumComm _ _).trans (locatorColumns m k s)) matrices.2).card : ℚ) := by
-  let mask := binaryLocatorMasks (fun s : BinaryLocator m k => s.val)
-  let score := locatorFamilyScore family 2 m k (binaryIndependent (d := m)) (binaryIndependent (d := k))
-  let initial : BinaryLocator m k → List (Fin m → ZMod 2) × List (Fin k → ZMod 2) :=
-    fun _ => ([], [])
-  let result := chooseLocatorColumns candidates (0, 0) score mask initial
-  let matrices := chooseBinaryLocatorMatrices m k family candidates
-  have hchosen : List.ofFn (fun j => (matrices.1.col j, matrices.2.col j)) = result.1 := by
-    let chosen := (chooseLocatorColumns candidates (0, 0)
-      (binaryLocatorFamilyNumerator m k family) mask initial).1
-    have hlen : chosen.length = m+k := by
-      change (chooseLocatorColumns candidates (0, 0)
-        (binaryLocatorFamilyNumerator m k family) mask initial).1.length = m+k
-      rw [chooseLocatorColumns_length]
-      simp [mask, binaryLocatorMasks]
-    have hpair : List.ofFn (fun j => (matrices.1.col j, matrices.2.col j)) = chosen := by
-      change List.ofFn (fun j : Fin (m+k) => chosen.get (Fin.cast hlen.symm j)) = chosen
-      apply List.ext_get
-      · simpa using hlen.symm
-      · intro i hi hj
-        rw [List.get_ofFn]
-        rfl
-    exact hpair.trans (congrArg Prod.fst
-      (chooseLocatorColumns_binaryNumerator m k family candidates mask initial))
-  have hdensity := binaryLocatorColumns_goodCount m k family candidates complete mask
-    (fun s _ => (binaryLocatorMasks_counts Subtype.val s).1.trans s.property)
-    (fun s _ => (binaryLocatorMasks_counts Subtype.val s).2.trans (by
-      simp [Finset.card_compl, s.property]))
-  refine hdensity.trans_eq ?_
-  congr 1
-  apply congrArg Finset.card
-  apply Finset.filter_congr
-  intro s _
-  have hstate : result.2 s =
-      ((retainedIndices s.val).map matrices.1.col,
-        (retainedIndices s.valᶜ).map matrices.2.col) := by
-    change (chooseLocatorColumns candidates (0, 0) score mask initial).2 s = _
-    rw [chooseLocatorColumns_replay]
-    change replayLocatorColumns mask result.1 initial s = _
-    rw [← hchosen]
-    exact binaryLocatorMasks_replay Subtype.val matrices.1 matrices.2 s
-  change (LinearIndependent (ZMod 2) (result.2 s).1.get ∧
-    LinearIndependent (ZMod 2) (result.2 s).2.get) ↔ _
-  rw [hstate]
-  simp only [Bool.and_eq_true]
-  rw [goodRestriction_iff_retainedIndices s.val _ (locatorColumns_selected m k s)
-    (locatorColumns_complement m k s)]
-  rw [goodRestriction_iff_retainedIndices s.valᶜ _]
-  · intro j
-    simpa using locatorColumns_complement m k s j
-  · intro j
-    simpa using locatorColumns_selected m k s j
 
 /-- Enumerate binary column vectors by their leading coordinate. -/
 def binaryColumnCandidates : (d : ℕ) → List (Fin d → ZMod 2)
@@ -4061,13 +2606,6 @@ def binaryColumnCandidates : (d : ℕ) → List (Fin d → ZMod 2)
     let tail := binaryColumnCandidates d
     (tail.map (Fin.cons 0)) ++ (tail.map (Fin.cons 1))
 
-theorem binaryColumnCandidates_length (d : ℕ) :
-    (binaryColumnCandidates d).length = 2^d := by
-  induction d with
-  | zero => rfl
-  | succ d ih =>
-    simp only [binaryColumnCandidates, List.length_append, List.length_map, ih, pow_succ]
-    omega
 
 theorem mem_binaryColumnCandidates (d : ℕ) (v : Fin d → ZMod 2) :
     v ∈ binaryColumnCandidates d := by
@@ -4145,13 +2683,6 @@ theorem singleBinaryLocatorColumns_length {I : Type*} (d : ℕ) (family : Finset
   unfold singleBinaryLocatorColumns
   rw [chooseLocatorColumns_length, List.length_map]
 
-theorem singleBinaryLocatorScoreEvaluations {I : Type*} (d : ℕ) (family : Finset I)
-    (mask : List (I → Bool)) :
-    (chooseLocatorColumnsWithTrace ((binaryColumnCandidates d).map fun v =>
-      (v, (0 : Fin 0 → ZMod 2))) (0, 0) (binaryLocatorFamilyNumerator d 0 family)
-      (mask.map fun f i => (f i, false)) (fun _ => ([], []))).2.sum =
-      mask.length * 2^d := by
-  rw [chooseLocatorColumnsWithTrace_sum, List.length_map, List.length_map, binaryColumnCandidates_length]
 
 /-- Charge the elimination work of a single pass with a singleton unused factor. -/
 def singleBinaryLocatorEliminationWork {I : Type*} (d : ℕ) (family : Finset I)
@@ -4159,15 +2690,6 @@ def singleBinaryLocatorEliminationWork {I : Type*} (d : ℕ) (family : Finset I)
   binaryLocatorEliminationWork family ((binaryColumnCandidates d).map fun v =>
     (v, (0 : Fin 0 → ZMod 2))) (mask.map fun f i => (f i, false)) (fun _ => ([], []))
 
-theorem singleBinaryLocatorEliminationWork_le {I : Type*} (d : ℕ) (family : Finset I)
-    (mask : List (I → Bool)) (hsize : ∀ i ∈ family, (mask.map fun f => f i).count true = d) :
-    singleBinaryLocatorEliminationWork d family mask ≤ mask.length * (2^d * (family.card*d^3)) := by
-  unfold singleBinaryLocatorEliminationWork
-  have h := binaryLocatorEliminationWork_le family ((binaryColumnCandidates d).map fun v =>
-    (v, (0 : Fin 0 → ZMod 2))) (mask.map fun f i => (f i, false)) (fun _ => ([], [])) (by
-    intro i hi
-    simp [List.map_map, Function.comp_def, hsize i hi, List.count_replicate])
-  simpa [binaryColumnCandidates_length] using h
 
 private def singleBinaryMask {I : Type*} {n : ℕ} (subset : I → Finset (Fin n)) :
     List (I → Bool) :=
@@ -4268,22 +2790,7 @@ theorem binaryBallVolume_pos (n cap : ℕ) : 0 < binaryBallVolume n cap := by
   refine ⟨0, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩⟩
   simp [binaryWeight]
 
-theorem binaryBallVolume_le (n cap : ℕ) : binaryBallVolume n cap ≤ 2^n := by
-  have h := Finset.card_filter_le (s := (Finset.univ : Finset (Fin n → ZMod 2)))
-    (p := fun v => binaryWeight v ≤ cap)
-  simpa only [binaryBallVolume, Finset.card_univ, Fintype.card_fun, Fintype.card_fin, ZMod.card] using h
 
-/-- The radius layer alone gives the entropy lower bound needed for the
-number of translations. -/
-theorem binaryBallVolume_log_lower (n cap : ℕ) (hcap : cap ≤ n) :
-    selectionEntropy n cap - Real.log ((n : ℝ)+1) ≤ Real.log (binaryBallVolume n cap) := by
-  have hchoose : n.choose cap ≤ binaryBallVolume n cap := by
-    rw [binaryBallVolume_eq_sum_choose]
-    exact Finset.single_le_sum (fun j _ => Nat.zero_le (n.choose j))
-      (Finset.mem_range.mpr (Nat.lt_succ_self cap))
-  have hpos : 0 < (n.choose cap : ℝ) := by exact_mod_cast Nat.choose_pos hcap
-  exact (log_choose_entropy_bounds n cap hcap).1.trans
-    (Real.log_le_log hpos (by exact_mod_cast hchoose))
 
 /-- Below half weight, the largest binomial coefficient controls the
 whole ball up to its number of shells. -/
@@ -4312,22 +2819,7 @@ theorem binaryBallVolume_entropy_upper (n cap : ℕ) (hcap : cap ≤ n / 2) :
     ((∑ j ∈ Finset.range (cap+1), n.choose j : ℕ) : ℝ) ≤
       ((cap : ℝ)+1) * n.choose cap).trans (mul_le_mul_of_nonneg_left hchoose (by positivity))
 
-/-- The alphabet-to-ball ratio costs the complementary entropy, up to the
-factor (n+1) from the finite binomial lower bound. -/
-theorem binaryTranslationRatio_log_upper (n cap : ℕ) (hcap : cap ≤ n) :
-    Real.log ((2 : ℝ)^n / binaryBallVolume n cap) ≤
-      n * Real.log 2 - selectionEntropy n cap + Real.log ((n : ℝ)+1) := by
-  have hv : 0 < (binaryBallVolume n cap : ℝ) := by exact_mod_cast binaryBallVolume_pos n cap
-  rw [Real.log_div (by positivity) hv.ne', Real.log_pow]
-  linarith only [binaryBallVolume_log_lower n cap hcap]
 
-theorem binaryTranslationRatio_upper (n cap : ℕ) (hcap : cap ≤ n) :
-    (2 : ℝ)^n / binaryBallVolume n cap ≤
-      ((n : ℝ)+1) * Real.exp (n * Real.log 2 - selectionEntropy n cap) := by
-  have hv : 0 < (binaryBallVolume n cap : ℝ) := by exact_mod_cast binaryBallVolume_pos n cap
-  have h := Real.exp_le_exp.mpr (binaryTranslationRatio_log_upper n cap hcap)
-  rw [Real.exp_log (by positivity), Real.exp_add, Real.exp_log (by positivity), mul_comm] at h
-  exact h
 
 /-- Construct the shared binary translation list for all requests of one shape. -/
 def binaryTranslationCover {Q : Type*} (n cap requestBits : ℕ) (requests : Finset Q)
@@ -4335,28 +2827,7 @@ def binaryTranslationCover {Q : Type*} (n cap requestBits : ℕ) (requests : Fin
   translationCover (binaryColumnCandidates n) 0 accept
     (translationCoverRounds (2^n) (binaryBallVolume n cap) requestBits) requests
 
-theorem binaryTranslationCover_complete {Q C D : Type*} [Fintype C] [Fintype D]
-    (n cap requestBits : ℕ) (requests : Finset Q) (hsize : requests.card < 2^requestBits)
-    (e : Q → (Fin n ⊕ D ≃ C)) (M : Q → Matrix (Fin n) C (ZMod 2))
-    (fixed : Q → D → ZMod 2) (address : Q → Fin n → ZMod 2)
-    (hgood : ∀ q ∈ requests, goodRestriction (e q) (M q) = true)
-    (q : Q) (hq : q ∈ requests) :
-    let accept := fun q => binaryTranslationGood (e q) (M q) (fixed q) (address q) cap
-    ∃ shift ∈ binaryTranslationCover n cap requestBits requests accept, accept q shift = true := by
-  let accept := fun q => binaryTranslationGood (e q) (M q) (fixed q) (address q) cap
-  apply translationCover_complete (binaryColumnCandidates n) 0 (mem_binaryColumnCandidates n)
-    accept (binaryBallVolume n cap) _ requests _ _ q hq
-  · intro j hj
-    exact (binaryTranslationGood_card (e j) (M j) (hgood j hj) (fixed j) (address j) cap).ge
-  · have h := translationCoverRounds_suffice (2^n) (binaryBallVolume n cap) requestBits requests.card
-      (binaryBallVolume_pos n cap) (binaryBallVolume_le n cap) hsize
-    simpa only [Fintype.card_fun, Fintype.card_fin, ZMod.card] using h
 
-theorem binaryTranslationCover_length_le {Q : Type*} (n cap requestBits : ℕ)
-    (requests : Finset Q) (accept : Q → (Fin n → ZMod 2) → Bool) :
-    (binaryTranslationCover n cap requestBits requests accept).length ≤
-      translationCoverRounds (2^n) (binaryBallVolume n cap) requestBits :=
-  translationCover_length_le _ _ _ _ _
 
 /-- Assign each request to one shift in the shared list, breaking ties by position. -/
 def routeTranslation {T Q : Type*} (shifts : List T) (accept : Q → T → Bool) (q : Q) :
@@ -4421,79 +2892,16 @@ theorem sum_routedTranslationPair {T U Q R : Type*} [AddCommMonoid R]
     if i₀.val = i.val ∧ j₀.val = j.val then value q else 0) = value q
   simp [Fin.val_inj, ite_and]
 
-theorem binaryTranslationCover_route {Q C D : Type*} [Fintype C] [Fintype D]
-    (n cap requestBits : ℕ) (requests : Finset Q) (hsize : requests.card < 2^requestBits)
-    (e : Q → (Fin n ⊕ D ≃ C)) (M : Q → Matrix (Fin n) C (ZMod 2))
-    (fixed : Q → D → ZMod 2) (address : Q → Fin n → ZMod 2)
-    (hgood : ∀ q ∈ requests, goodRestriction (e q) (M q) = true)
-    (q : Q) (hq : q ∈ requests) :
-    let accept := fun q => binaryTranslationGood (e q) (M q) (fixed q) (address q) cap
-    let shifts := binaryTranslationCover n cap requestBits requests accept
-    ∃ j : Fin shifts.length, routeTranslation shifts accept q = some j.val ∧
-      accept q (shifts.get j) = true ∧ ∀ i : Fin shifts.length, i < j → accept q (shifts.get i) = false := by
-  let accept := fun q => binaryTranslationGood (e q) (M q) (fixed q) (address q) cap
-  let shifts := binaryTranslationCover n cap requestBits requests accept
-  obtain ⟨shift, hm, ha⟩ := binaryTranslationCover_complete n cap requestBits requests hsize e M
-    fixed address hgood q hq
-  have hfind : shifts.findIdx? (accept q) = some (shifts.findIdx (accept q)) :=
-    List.findIdx?_eq_some_of_exists ⟨shift, hm, ha⟩
-  obtain ⟨hlt, htrue, hfirst⟩ := List.findIdx?_eq_some_iff_getElem.mp hfind
-  refine ⟨⟨_, hlt⟩, hfind, htrue, ?_⟩
-  intro i hi
-  exact Bool.eq_false_iff.mpr (hfirst i.val hi)
 
-theorem binaryTranslationCoverTests_le {Q C D : Type*} [Fintype C] [Fintype D]
-    (n cap rounds : ℕ) (requests : Finset Q)
-    (e : Q → (Fin n ⊕ D ≃ C)) (M : Q → Matrix (Fin n) C (ZMod 2))
-    (fixed : Q → D → ZMod 2) (address : Q → Fin n → ZMod 2)
-    (hgood : ∀ q ∈ requests, goodRestriction (e q) (M q) = true) :
-    translationCoverTests (binaryColumnCandidates n) 0
-      (fun q => binaryTranslationGood (e q) (M q) (fixed q) (address q) cap) rounds requests ≤
-        (2^n+1)*requests.card*2^n := by
-  have h := translationCoverTests_le_alphabet (binaryColumnCandidates n) 0
-    (mem_binaryColumnCandidates n)
-    (fun q => binaryTranslationGood (e q) (M q) (fixed q) (address q) cap)
-    (binaryBallVolume n cap) rounds requests (binaryBallVolume_pos n cap)
-    (fun q hq => (binaryTranslationGood_card (e q) (M q) (hgood q hq) (fixed q) (address q) cap).ge)
-  simpa only [binaryColumnCandidates_length, Fintype.card_fun, Fintype.card_fin, ZMod.card] using h
 
 /-- The complete ambient alphabet for the two encoder matrices. -/
 def binaryColumnPairCandidates (m k : ℕ) :
     List ((Fin m → ZMod 2) × (Fin k → ZMod 2)) :=
   (binaryColumnCandidates m).product (binaryColumnCandidates k)
 
-theorem binaryColumnPairCandidates_length (m k : ℕ) :
-    (binaryColumnPairCandidates m k).length = 2^(m+k) := by
-  calc
-    _ = (binaryColumnCandidates m).length * (binaryColumnCandidates k).length :=
-      List.length_product _ _
-    _ = _ := by rw [binaryColumnCandidates_length, binaryColumnCandidates_length, pow_add]
 
-theorem mem_binaryColumnPairCandidates (m k : ℕ) (v : (Fin m → ZMod 2) × (Fin k → ZMod 2)) :
-    v ∈ binaryColumnPairCandidates m k :=
-  List.mem_product.mpr ⟨mem_binaryColumnCandidates m v.1, mem_binaryColumnCandidates k v.2⟩
 
-theorem binaryLocatorScoreEvaluations (m k : ℕ) (family : Finset (BinaryLocator m k)) :
-    (chooseLocatorColumnsWithTrace (binaryColumnPairCandidates m k) (0, 0)
-      (binaryLocatorFamilyNumerator m k family)
-      (binaryLocatorMasks fun s : BinaryLocator m k => s.val)
-      (fun _ => ([], []))).2.sum = (m+k)*2^(m+k) := by
-  rw [chooseLocatorColumnsWithTrace_sum, binaryColumnPairCandidates_length]
-  simp [binaryLocatorMasks]
 
-theorem jointBinaryLocatorEliminationWork_le (m k : ℕ)
-    (family : Finset (BinaryLocator m k)) :
-    binaryLocatorEliminationWork family (binaryColumnPairCandidates m k)
-      (binaryLocatorMasks fun s : BinaryLocator m k => s.val) (fun _ => ([], [])) ≤
-      (m+k) * (2^(m+k) * (family.card * (m^3+k^3))) := by
-  have h := binaryLocatorEliminationWork_le family (binaryColumnPairCandidates m k)
-    (binaryLocatorMasks fun s : BinaryLocator m k => s.val) (fun _ => ([], [])) (by
-      intro i _
-      have ⟨hl, hr⟩ := binaryLocatorMasks_counts Subtype.val i
-      simp only [List.length_nil, Nat.zero_add]
-      exact ⟨hl.trans i.property, hr.trans (by simp [Finset.card_compl, i.property])⟩)
-  rw [binaryColumnPairCandidates_length] at h
-  exact h.trans_eq (by simp [binaryLocatorMasks])
 
 /-- Select the left encoder, then select the right encoder on the locators
 retained by the left pass. -/
@@ -4554,27 +2962,6 @@ def twoPassBinaryLocatorEliminationWork (m k : ℕ) (family : Finset (BinaryLoca
   singleBinaryLocatorEliminationWork m family (singleBinaryMask Subtype.val) +
     singleBinaryLocatorEliminationWork k survivors (singleBinaryMask fun s => s.valᶜ)
 
-theorem twoPassBinaryLocatorEliminationWork_le (m k : ℕ) (family : Finset (BinaryLocator m k)) :
-    twoPassBinaryLocatorEliminationWork m k family ≤
-      family.card * ((m+k)*(2^m*m^3 + 2^k*k^3)) := by
-  let left := singleBinaryLocatorMatrix m family Subtype.val
-  let survivors := family.filter fun s =>
-    binaryIndependent ((retainedIndices s.val).map left.col) = true
-  have hcount {n : ℕ} (subset : BinaryLocator m k → Finset (Fin n)) (s) :
-      ((singleBinaryMask subset).map fun f => f s).count true = (subset s).card := by
-    simpa only [singleBinaryMask, binaryLocatorMasks, List.map_map, Function.comp_def, Prod.fst]
-      using (binaryLocatorMasks_counts subset s).1
-  have hl := singleBinaryLocatorEliminationWork_le m family (singleBinaryMask Subtype.val)
-    (fun s _ => (hcount Subtype.val s).trans s.property)
-  have hr := singleBinaryLocatorEliminationWork_le k survivors (singleBinaryMask fun s => s.valᶜ)
-    (fun s _ => (hcount (fun s => s.valᶜ) s).trans (by simp [Finset.card_compl, s.property]))
-  simp only [singleBinaryMask, List.length_map, List.length_finRange] at hl hr
-  have hsub : survivors.card ≤ family.card := Finset.card_filter_le _ _
-  have hr' := hr.trans (Nat.mul_le_mul_left (m+k)
-    (Nat.mul_le_mul_left (2^k) (Nat.mul_le_mul_right (k^3) hsub)))
-  calc
-    _ ≤ (m+k)*(2^m*(family.card*m^3)) + (m+k)*(2^k*(family.card*k^3)) := Nat.add_le_add hl hr'
-    _ = _ := by ring
 
 abbrev BinaryLocatorMatrixPair (m k : ℕ) :=
   Matrix (Fin m) (Fin (m+k)) (ZMod 2) × Matrix (Fin k) (Fin (m+k)) (ZMod 2)
@@ -4610,58 +2997,8 @@ def binaryLocatorResidual (m k : ℕ) (family : Finset (BinaryLocator m k)) :
     Finset (BinaryLocator m k) :=
   family.filter fun s => !binaryLocatorGood (deterministicBinaryLocatorMatrices m k family) s
 
-theorem binaryLocatorResidual_card (m k : ℕ) (family : Finset (BinaryLocator m k)) :
-    ((binaryLocatorResidual m k family).card : ℚ) ≤ (943/1024 : ℚ)*family.card := by
-  classical
-  let matrices := deterministicBinaryLocatorMatrices m k family
-  let good := binaryLocatorGood matrices
-  have hgood := deterministicBinaryLocatorMatrices_goodCount m k family
-  change (81/1024 : ℚ)*family.card ≤ ((family.filter fun s =>
-    (goodRestriction (locatorColumns m k s) matrices.1 &&
-      goodRestriction ((Equiv.sumComm _ _).trans (locatorColumns m k s)) matrices.2) = true).card : ℚ) at hgood
-  have hf := Finset.filter_congr (s := family) (fun s _ => binaryLocatorGood_iff matrices s)
-  rw [← hf] at hgood
-  have hsum := Finset.card_filter_add_card_filter_not (s := family) (p := fun s => good s = true)
-  have hres : (family.filter fun s => ¬good s = true) = binaryLocatorResidual m k family := by
-    apply Finset.filter_congr
-    intro s _
-    change (¬good s = true) ↔ (!good s) = true
-    cases good s <;> decide
-  rw [hres] at hsum
-  have hsum' : ((family.filter fun s => good s = true).card : ℚ) +
-      (binaryLocatorResidual m k family).card = family.card := by exact_mod_cast hsum
-  linarith
 
-theorem binaryLocatorResidual_iterate_card (m k rounds : ℕ) (family : Finset (BinaryLocator m k)) :
-    (((binaryLocatorResidual m k)^[rounds] family).card : ℚ) ≤
-      (943/1024 : ℚ)^rounds * family.card := by
-  induction rounds with
-  | zero => simp
-  | succ rounds ih =>
-    rw [Function.iterate_succ_apply']
-    calc
-      _ ≤ (943/1024 : ℚ) * (((binaryLocatorResidual m k)^[rounds] family).card : ℚ) :=
-        binaryLocatorResidual_card m k _
-      _ ≤ (943/1024 : ℚ) * ((943/1024 : ℚ)^rounds * family.card) :=
-        mul_le_mul_of_nonneg_left ih (by norm_num)
-      _ = _ := by rw [pow_succ]; ring
 
-theorem binaryLocatorResidual_empty (m k r : ℕ) (family : Finset (BinaryLocator m k))
-    (hr : family.card < 2^r) :
-    (binaryLocatorResidual m k)^[16*r] family = ∅ := by
-  have hsmall : (943/1024 : ℚ)^16 ≤ 1/2 := by norm_num
-  have hpow : (943/1024 : ℚ)^(16*r) ≤ (1/2 : ℚ)^r := by
-    rw [pow_mul]
-    exact pow_le_pow_left₀ (by positivity) hsmall _
-  have hcard : (family.card : ℚ) < (2 : ℚ)^r := by exact_mod_cast hr
-  have hlt : ((((binaryLocatorResidual m k)^[16*r] family).card : ℕ) : ℚ) < 1 := calc
-    _ ≤ (943/1024 : ℚ)^(16*r) * family.card := binaryLocatorResidual_iterate_card m k _ _
-    _ ≤ (1/2 : ℚ)^r * family.card := mul_le_mul_of_nonneg_right hpow (by positivity)
-    _ < (1/2 : ℚ)^r * 2^r := mul_lt_mul_of_pos_left hcard (by positivity)
-    _ = 1 := by rw [← mul_pow]; norm_num
-  apply Finset.card_eq_zero.mp
-  have hn : ((binaryLocatorResidual m k)^[16*r] family).card < 1 := by exact_mod_cast hlt
-  omega
 
 /-- Build the matrix pairs for the covering rounds. Each pair is reused to
 compute the family passed to the next round. -/
@@ -4673,149 +3010,36 @@ def binaryLocatorCover (m k : ℕ) :
     let residual := family.filter fun s => !binaryLocatorGood matrices s
     matrices :: binaryLocatorCover m k rounds residual
 
-theorem binaryLocatorCover_length (m k rounds : ℕ) (family : Finset (BinaryLocator m k)) :
-    (binaryLocatorCover m k rounds family).length = rounds := by
-  induction rounds generalizing family with
-  | zero => rfl
-  | succ rounds ih => simp [binaryLocatorCover, ih]
 
-theorem binaryLocatorCover_or_residual (m k rounds : ℕ) (family : Finset (BinaryLocator m k))
-    (s : BinaryLocator m k) (hs : s ∈ family) :
-    (∃ pair ∈ binaryLocatorCover m k rounds family, binaryLocatorGood pair s = true) ∨
-      s ∈ (binaryLocatorResidual m k)^[rounds] family := by
-  induction rounds generalizing family with
-  | zero => exact Or.inr hs
-  | succ rounds ih =>
-    let matrices := deterministicBinaryLocatorMatrices m k family
-    by_cases hgood : binaryLocatorGood matrices s = true
-    · exact Or.inl ⟨matrices, List.mem_cons_self, hgood⟩
-    · have hres : s ∈ binaryLocatorResidual m k family := by
-        exact Finset.mem_filter.mpr ⟨hs, by simpa using hgood⟩
-      rw [Function.iterate_succ_apply]
-      rcases ih _ hres with ⟨pair, hp, hg⟩ | hl
-      · exact Or.inl ⟨pair, List.mem_cons_of_mem _ hp, hg⟩
-      · exact Or.inr hl
 
-theorem binaryLocatorCover_covers (m k r : ℕ) (family : Finset (BinaryLocator m k))
-    (hr : family.card < 2^r) (s : BinaryLocator m k) (hs : s ∈ family) :
-    ∃ pair ∈ binaryLocatorCover m k (16*r) family,
-      (goodRestriction (locatorColumns m k s) pair.1 &&
-        goodRestriction ((Equiv.sumComm _ _).trans (locatorColumns m k s)) pair.2) = true := by
-  rcases binaryLocatorCover_or_residual m k (16*r) family s hs with ⟨pair, hp, hg⟩ | h
-  · exact ⟨pair, hp, (binaryLocatorGood_iff pair s).mp hg⟩
-  · rw [binaryLocatorResidual_empty m k r family hr] at h
-    exact (Finset.notMem_empty _ h).elim
 
-theorem binaryLocatorCover_reversibleAddresses (m k r : ℕ)
-    (family : Finset (BinaryLocator m k)) (hr : family.card < 2^r)
-    (s : BinaryLocator m k) (hs : s ∈ family) :
-    ∃ pair ∈ binaryLocatorCover m k (16*r) family,
-      let e := locatorColumns m k s
-      let e' := (Equiv.sumComm _ _).trans e
-      (∀ y : Fin k → ZMod 2, Function.Bijective
-        (fun x : Fin m → ZMod 2 => pair.1 *ᵥ (Sum.elim x y ∘ e.symm))) ∧
-      (∀ y : Fin m → ZMod 2, Function.Bijective
-        (fun x : Fin k → ZMod 2 => pair.2 *ᵥ (Sum.elim x y ∘ e'.symm))) := by
-  obtain ⟨pair, hp, hg⟩ := binaryLocatorCover_covers m k r family hr s hs
-  simp only [Bool.and_eq_true] at hg
-  obtain ⟨hl, hr⟩ := hg
-  exact ⟨pair, hp, goodRestriction_address_bijective _ _ hl,
-    goodRestriction_address_bijective _ _ hr⟩
 
 /-- Pick the first usable encoder pair for a locator. -/
 def routeBinaryLocator {m k : ℕ} (pairs : List (BinaryLocatorMatrixPair m k))
     (s : BinaryLocator m k) : Option (BinaryLocatorMatrixPair m k) :=
   pairs.find? (fun pair => binaryLocatorGood pair s)
 
-theorem routeBinaryLocator_decodes {m k : ℕ} (pairs : List (BinaryLocatorMatrixPair m k))
-    (s : BinaryLocator m k) (pair : BinaryLocatorMatrixPair m k)
-    (h : routeBinaryLocator pairs s = some pair) :
-    let e := binaryLocatorIndex m k s
-    let e' := (Equiv.sumComm _ _).trans e
-    (∀ (x : Fin m → ZMod 2) (y : Fin k → ZMod 2),
-      decodeBinaryAddress e pair.1 y (pair.1 *ᵥ (Sum.elim x y ∘ e.symm)) = some x) ∧
-    (∀ (x : Fin k → ZMod 2) (y : Fin m → ZMod 2),
-      decodeBinaryAddress e' pair.2 y (pair.2 *ᵥ (Sum.elim x y ∘ e'.symm)) = some x) := by
-  have hg := (binaryLocatorGood_iff_index pair s _ (binaryLocatorIndex_left m k s)
-    (binaryLocatorIndex_right m k s)).mp
-    (List.find?_some (p := fun p => binaryLocatorGood p s) h)
-  simp only [Bool.and_eq_true] at hg
-  exact ⟨fun x y => decodeBinaryAddress_correct _ _ hg.1 y x,
-    fun x y => decodeBinaryAddress_correct _ _ hg.2 y x⟩
 
-theorem routeBinaryLocator_cover {m k r : ℕ} (family : Finset (BinaryLocator m k))
-    (hr : family.card < 2^r) (s : BinaryLocator m k) (hs : s ∈ family) :
-    ∃ pair, routeBinaryLocator (binaryLocatorCover m k (16*r) family) s = some pair := by
-  obtain ⟨pair, hp, hg⟩ := binaryLocatorCover_covers m k r family hr s hs
-  have hb := (binaryLocatorGood_iff pair s).mpr hg
-  cases he : routeBinaryLocator (binaryLocatorCover m k (16*r) family) s with
-  | some p => exact ⟨p, rfl⟩
-  | none => exact (List.find?_eq_none.mp he pair hp hb).elim
 
 /-- A complete cover with a round count determined by the ambient dimension. -/
 def completeBinaryLocatorCover (m k : ℕ) (family : Finset (BinaryLocator m k)) :
     List (BinaryLocatorMatrixPair m k) :=
   binaryLocatorCover m k (16*(m+k+1)) family
 
-theorem completeBinaryLocatorCover_routes (m k : ℕ) (family : Finset (BinaryLocator m k))
-    (s : BinaryLocator m k) (hs : s ∈ family) :
-    ∃ pair, routeBinaryLocator (completeBinaryLocatorCover m k family) s = some pair := by
-  apply routeBinaryLocator_cover family _ s hs
-  exact (binaryLocatorFamily_card_le m k family).trans_lt
-    (by rw [pow_succ]; have := Nat.two_pow_pos (m+k); omega)
 
 /-- Record the route as a position in the precomputed cover. -/
 def routeBinaryLocatorIndex {m k : ℕ} (pairs : List (BinaryLocatorMatrixPair m k))
     (s : BinaryLocator m k) : Option ℕ :=
   pairs.findIdx? fun pair => binaryLocatorGood pair s
 
-theorem completeBinaryLocatorCover_routeIndex (m k : ℕ) (family : Finset (BinaryLocator m k))
-    (s : BinaryLocator m k) (hs : s ∈ family) :
-    let pairs := completeBinaryLocatorCover m k family
-    ∃ j : Fin pairs.length, routeBinaryLocatorIndex pairs s = some j.val ∧
-      binaryLocatorGood (pairs.get j) s = true := by
-  let pairs := completeBinaryLocatorCover m k family
-  obtain ⟨pair, hpair⟩ := completeBinaryLocatorCover_routes m k family s hs
-  have hg := List.find?_some (p := fun pair => binaryLocatorGood pair s) hpair
-  have hm := List.mem_of_find?_eq_some hpair
-  have hidx : pairs.findIdx? (fun pair => binaryLocatorGood pair s) =
-      some (pairs.findIdx fun pair => binaryLocatorGood pair s) :=
-    List.findIdx?_eq_some_of_exists ⟨pair, hm, hg⟩
-  obtain ⟨hlt, hgood, _⟩ := List.findIdx?_eq_some_iff_getElem.mp hidx
-  exact ⟨⟨_, hlt⟩, hidx, hgood⟩
 
 /-- A block route stores one local cover index per block. -/
 abbrev BinaryBlockRoute {I : Type*} (m k : I → ℕ)
     (families : ∀ i, Finset (BinaryLocator (m i) (k i))) :=
   ∀ i, Fin (completeBinaryLocatorCover (m i) (k i) (families i)).length
 
-theorem binaryBlockRoute_card {I : Type*} [Fintype I] [DecidableEq I] (m k : I → ℕ)
-    (families : ∀ i, Finset (BinaryLocator (m i) (k i))) :
-    Fintype.card (BinaryBlockRoute m k families) = ∏ i, 16*(m i+k i+1) := by
-  unfold BinaryBlockRoute
-  rw [Fintype.card_pi]
-  simp [completeBinaryLocatorCover, binaryLocatorCover_length]
 
-theorem binaryBlockRoute_card_le {I : Type*} [Fintype I] [DecidableEq I] (m k : I → ℕ)
-    (families : ∀ i, Finset (BinaryLocator (m i) (k i))) (B : ℕ)
-    (hB : ∀ i, m i+k i ≤ B) :
-    Fintype.card (BinaryBlockRoute m k families) ≤ (16*(B+1))^Fintype.card I := by
-  rw [binaryBlockRoute_card]
-  calc
-    _ ≤ ∏ _i : I, 16*(B+1) :=
-      Finset.prod_le_prod' fun i _ => Nat.mul_le_mul_left _ (Nat.add_le_add_right (hB i) _)
-    _ = _ := by simp
 
-theorem binaryBlockRoute_exists {I : Type*} (m k : I → ℕ)
-    (families : ∀ i, Finset (BinaryLocator (m i) (k i)))
-    (sites : ∀ i, BinaryLocator (m i) (k i)) (h : ∀ i, sites i ∈ families i) :
-    ∃ route : BinaryBlockRoute m k families, ∀ i,
-      let pairs := completeBinaryLocatorCover (m i) (k i) (families i)
-      routeBinaryLocatorIndex pairs (sites i) = some (route i).val ∧
-        binaryLocatorGood (pairs.get (route i)) (sites i) = true := by
-  choose route hroute using fun i =>
-    completeBinaryLocatorCover_routeIndex (m i) (k i) (families i) (sites i) (h i)
-  exact ⟨route, hroute⟩
 
 /-- Pick a local pair from each precomputed cover. Outside the covered family,
 the missing local pair is represented by a zero block. -/
@@ -4825,52 +3049,8 @@ def routedBinaryBlocks {I : Type*} (m k : I → ℕ)
     BinaryLocatorMatrixPair (m i) (k i) :=
   (routeBinaryLocator (covers i) (sites i)).getD (0, 0)
 
-theorem routedBinaryBlocks_goodRestriction {I : Type*} (m k : I → ℕ)
-    (families : ∀ i, Finset (BinaryLocator (m i) (k i)))
-    (sites : ∀ i, BinaryLocator (m i) (k i)) (h : ∀ i, sites i ∈ families i) (i : I) :
-    let pair := routedBinaryBlocks m k (fun j => completeBinaryLocatorCover (m j) (k j) (families j)) sites i
-    let e := binaryLocatorIndex (m i) (k i) (sites i)
-    goodRestriction e pair.1 = true ∧
-      goodRestriction ((Equiv.sumComm _ _).trans e) pair.2 = true := by
-  obtain ⟨pair, hp⟩ := completeBinaryLocatorCover_routes (m i) (k i) (families i) (sites i) (h i)
-  have hg := (binaryLocatorGood_iff_index pair (sites i) _
-    (binaryLocatorIndex_left _ _ (sites i)) (binaryLocatorIndex_right _ _ (sites i))).mp
-    (List.find?_some (p := fun pair => binaryLocatorGood pair (sites i)) hp)
-  simpa [routedBinaryBlocks, hp, Bool.and_eq_true] using hg
 
-/-- Assemble the square restrictions of the routed local pairs. Each
-side is invertible when all local sites belong to their covered families. -/
-theorem routedBinaryBlocks_restrictions_isUnit {I : Type*} [Fintype I] [DecidableEq I] (m k : I → ℕ)
-    (families : ∀ i, Finset (BinaryLocator (m i) (k i)))
-    (sites : ∀ i, BinaryLocator (m i) (k i)) (h : ∀ i, sites i ∈ families i) :
-    let pairs := routedBinaryBlocks m k (fun j => completeBinaryLocatorCover (m j) (k j) (families j)) sites
-    let e := fun i => binaryLocatorIndex (m i) (k i) (sites i)
-    IsUnit (Matrix.blockDiagonal' fun i => (binaryColumnSplit (e i) (pairs i).1).1) ∧
-      IsUnit (Matrix.blockDiagonal' fun i =>
-        (binaryColumnSplit ((Equiv.sumComm _ _).trans (e i)) (pairs i).2).1) := by
-  dsimp only
-  constructor <;> apply blockBinaryRestriction_isUnit <;> intro i
-  · exact of_decide_eq_true (routedBinaryBlocks_goodRestriction m k families sites h i).1
-  · exact of_decide_eq_true (routedBinaryBlocks_goodRestriction m k families sites h i).2
 
-theorem routedBinaryBlocks_global_isUnit {I : Type*} [Fintype I] [DecidableEq I] (m k : I → ℕ)
-    (families : ∀ i, Finset (BinaryLocator (m i) (k i)))
-    (sites : ∀ i, BinaryLocator (m i) (k i)) (h : ∀ i, sites i ∈ families i) :
-    let pairs := routedBinaryBlocks m k (fun j => completeBinaryLocatorCover (m j) (k j) (families j)) sites
-    let e := fun i => binaryLocatorIndex (m i) (k i) (sites i)
-    IsUnit ((Matrix.blockDiagonal' fun i => (pairs i).1).submatrix id
-      (fun p : Σ i, Fin (m i) => ⟨p.1, e p.1 (.inl p.2)⟩)) ∧
-    IsUnit ((Matrix.blockDiagonal' fun i => (pairs i).2).submatrix id
-      (fun p : Σ i, Fin (k i) => ⟨p.1, e p.1 (.inr p.2)⟩)) := by
-  dsimp only
-  let pairs := routedBinaryBlocks m k (fun j => completeBinaryLocatorCover (m j) (k j) (families j)) sites
-  let e := fun i => binaryLocatorIndex (m i) (k i) (sites i)
-  have hunit := routedBinaryBlocks_restrictions_isUnit m k families sites h
-  constructor
-  · exact (blockBinaryRestriction_submatrix (fun i => (pairs i).1)
-      (fun i (j : Fin (m i)) => e i (.inl j))).symm ▸ hunit.1
-  · exact (blockBinaryRestriction_submatrix (fun i => (pairs i).2)
-      (fun i (j : Fin (k i)) => e i (.inr j))).symm ▸ hunit.2
 
 /-- Total locator incidences across the families processed by the cover. -/
 def binaryLocatorCoverVolume (m k : ℕ) : ℕ → Finset (BinaryLocator m k) → ℕ
@@ -4878,19 +3058,6 @@ def binaryLocatorCoverVolume (m k : ℕ) : ℕ → Finset (BinaryLocator m k) �
   | rounds+1, family =>
     family.card + binaryLocatorCoverVolume m k rounds (binaryLocatorResidual m k family)
 
-theorem binaryLocatorCoverVolume_le (m k rounds : ℕ) (family : Finset (BinaryLocator m k)) :
-    81 * binaryLocatorCoverVolume m k rounds family ≤ 1024 * family.card := by
-  induction rounds generalizing family with
-  | zero => simp [binaryLocatorCoverVolume]
-  | succ rounds ih =>
-    have hc := binaryLocatorResidual_card m k family
-    have hnext : 1024 * (binaryLocatorResidual m k family).card ≤ 943 * family.card := by
-      have hq : (1024 : ℚ) * (binaryLocatorResidual m k family).card ≤ 943 * family.card := by
-        linarith
-      exact_mod_cast hq
-    have hrec := (ih (binaryLocatorResidual m k family)).trans hnext
-    simp only [binaryLocatorCoverVolume, Nat.mul_add]
-    omega
 
 /-- Sum the two-pass elimination charge over the residual families of the cover. -/
 def binaryLocatorCoverEliminationWork (m k : ℕ) : ℕ → Finset (BinaryLocator m k) → ℕ
@@ -4899,24 +3066,6 @@ def binaryLocatorCoverEliminationWork (m k : ℕ) : ℕ → Finset (BinaryLocato
     twoPassBinaryLocatorEliminationWork m k family +
       binaryLocatorCoverEliminationWork m k rounds (binaryLocatorResidual m k family)
 
-theorem binaryLocatorCoverEliminationWork_le (m k rounds : ℕ) (family : Finset (BinaryLocator m k)) :
-    81 * binaryLocatorCoverEliminationWork m k rounds family ≤
-      1024 * family.card * ((m+k)*(2^m*m^3 + 2^k*k^3)) := by
-  let perLocator := (m+k)*(2^m*m^3 + 2^k*k^3)
-  have hwork : ∀ rounds family, binaryLocatorCoverEliminationWork m k rounds family ≤
-      binaryLocatorCoverVolume m k rounds family * perLocator := by
-    intro rounds family
-    induction rounds generalizing family with
-    | zero => simp [binaryLocatorCoverEliminationWork, binaryLocatorCoverVolume]
-    | succ rounds ih =>
-      simp only [binaryLocatorCoverEliminationWork, binaryLocatorCoverVolume, Nat.add_mul]
-      exact Nat.add_le_add (twoPassBinaryLocatorEliminationWork_le m k family)
-        (ih (binaryLocatorResidual m k family))
-  calc
-    _ ≤ 81 * (binaryLocatorCoverVolume m k rounds family * perLocator) :=
-      Nat.mul_le_mul_left _ (hwork rounds family)
-    _ = (81 * binaryLocatorCoverVolume m k rounds family) * perLocator := by rw [Nat.mul_assoc]
-    _ ≤ _ := Nat.mul_le_mul_right _ (binaryLocatorCoverVolume_le m k rounds family)
 
 /-- Add to the assigned columns one column at a time using an exact score evaluator. -/
 def chooseColumns {V : Type*} (candidates : List V) (fallback : V)
@@ -4926,43 +3075,957 @@ def chooseColumns {V : Type*} (candidates : List V) (fallback : V)
     let v := bestColumn candidates fallback (fun v => potential n (v :: assigned))
     chooseColumns candidates fallback potential n (v :: assigned)
 
-theorem chooseColumns_length {V : Type*} (candidates : List V) (fallback : V)
-    (potential : ℕ → List V → ℚ) (n : ℕ) (assigned : List V) :
-    (chooseColumns candidates fallback potential n assigned).length = assigned.length+n := by
-  induction n generalizing assigned with
-  | zero => simp [chooseColumns]
-  | succ n ih => simp only [chooseColumns, ih, List.length_cons]; omega
 
-/-- A greedy extension preserves the conditional lower bound. A rank-based
-evaluator can be used in place of enumerating all completions. -/
-theorem chooseColumns_preserves {V : Type*} [Fintype V] (candidates : List V) (fallback : V)
-    (complete : ∀ v, v ∈ candidates) (potential : ℕ → List V → ℚ)
-    (step : ∀ n assigned, potential (n+1) assigned ≤
-      (∑ v : V, potential n (v :: assigned))/Fintype.card V) (n : ℕ) (assigned : List V) :
-    potential n assigned ≤ potential 0 (chooseColumns candidates fallback potential n assigned) := by
-  let _ : Nonempty V := ⟨fallback⟩
-  have hcard : (0 : ℚ) < Fintype.card V := by exact_mod_cast Fintype.card_pos
-  have hne : candidates ≠ [] := fun he => by simpa [he] using complete fallback
-  induction n generalizing assigned with
-  | zero => rfl
-  | succ n ih =>
-    let score (v : V) := potential n (v :: assigned)
-    let column := bestColumn candidates fallback score
-    have hmax := (bestColumn_spec candidates fallback score hne).2
-    have hmean : (∑ v : V, score v)/Fintype.card V ≤ score column := by
-      apply (div_le_iff₀ hcard).mpr
-      calc
-        _ ≤ ∑ _v : V, score column := Finset.sum_le_sum fun v _ => hmax v (complete v)
-        _ = _ := by simp [mul_comm]
-    exact (step n assigned).trans (hmean.trans (ih (column :: assigned)))
 
-theorem chooseColumns_expectation {V : Type*} [Fintype V] (candidates : List V) (fallback : V)
-    (complete : ∀ v, v ∈ candidates) (terminal : List V → ℚ) (n : ℕ) (assigned : List V) :
-    columnExpectation terminal n assigned ≤
-      terminal (chooseColumns candidates fallback (columnExpectation terminal) n assigned) :=
-  chooseColumns_preserves candidates fallback complete (columnExpectation terminal) (fun _ _ => le_rfl) n assigned
 
 end APSP.PriceCertificate
+
+end
+
+/-! ### merged from `UpstreamPrimeErase` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light
+
+/-- Replace the chosen prime by the last live entry and return the new length.
+The order of the remaining pool is immaterial to the argmin specification. -/
+def primeEraseBody : Stmt :=
+  .store (v 0 +' v 1) (M (v 0 +' v 2)) ;;
+  .set 0 (v 2)
+
+theorem primeErase_meets {lim : Limits} {P : Program} {d entry base chosen last : ℕ}
+    {μ : ℕ → ℤ} {pool : ℕ → ℕ}
+    (hentry : P[entry]? = some primeEraseBody)
+    (hpool : ∀ i ≤ last, μ (base+i) = (pool i : ℤ))
+    (hchosen : chosen ≤ last) (hspace : base+last < lim.space)
+    (hword : (lim.space : ℤ) ≤ lim.word) (hvalue : (pool last : ℤ) ≤ lim.word) :
+    Meets lim P entry d [base, chosen, last] μ 20 fun ret μ' =>
+      ret = (last : ℤ) ∧
+      (∀ i < last, μ' (base+i) = if i = chosen then (pool last : ℤ) else pool i) ∧
+      SameOutside μ μ' base (last+1) := by
+  apply Meets.of_body hentry
+  have hlast := hpool last (by omega)
+  unfold primeEraseBody
+  refine Ends.storeToThen (base+chosen) (pool last : ℤ) ?_ ?_ ?_
+  · refine Ends.setTo (last : ℤ) ⟨by simp, ?_, ?_⟩ ?_ ?_
+    · intro i hi
+      change Function.update μ (base+chosen) (pool last : ℤ) (base+i) = _
+      by_cases heq : i = chosen
+      · subst i
+        simp
+      · rw [Function.update_of_ne (by omega), if_neg heq]
+        exact hpool i (by omega)
+    · intro i hi
+      change Function.update μ (base+chosen) (pool last : ℤ) i = μ i
+      unfold Outside at hi
+      rw [Function.update_of_ne (by omega)]
+    · light_side
+    · light_time
+  · light_side [hlast]
+  · light_time
+
+/-- Swapping into the deleted slot removes exactly the chosen value from
+a pool with distinct entries. -/
+theorem primeErase_mem {pool : ℕ → ℕ} {chosen last p : ℕ}
+    (hchosen : chosen ≤ last)
+    (hdistinct : ∀ i ≤ last, ∀ j ≤ last, pool i = pool j → i = j) :
+    (∃ i < last, (if i = chosen then pool last else pool i) = p) ↔
+      (∃ i ≤ last, pool i = p) ∧ p ≠ pool chosen := by
+  constructor
+  · rintro ⟨i, hi, hp⟩
+    split at hp
+    · refine ⟨⟨last, le_rfl, hp⟩, fun heq => ?_⟩
+      have := hdistinct last le_rfl chosen hchosen (hp.trans heq)
+      omega
+    · rename_i hne
+      exact ⟨⟨i, hi.le, hp⟩, fun heq => hne (hdistinct i hi.le chosen hchosen (hp.trans heq))⟩
+  · rintro ⟨⟨i, hi, hp⟩, hne⟩
+    have hic : i ≠ chosen := fun h => hne (hp.symm.trans (congrArg pool h))
+    by_cases hilast : i = last
+    · subst i
+      exact ⟨chosen, by omega, by simpa using hp⟩
+    · exact ⟨i, by omega, by simpa [hic] using hp⟩
+
+/-- Deletion preserves the distinctness invariant for the next host round. -/
+theorem primeErase_distinct {pool : ℕ → ℕ} {chosen last : ℕ}
+    (hdistinct : ∀ i ≤ last, ∀ j ≤ last, pool i = pool j → i = j) :
+    ∀ i < last, ∀ j < last,
+      (if i = chosen then pool last else pool i) =
+        (if j = chosen then pool last else pool j) → i = j := by
+  intro i hi j hj h
+  by_cases hic : i = chosen <;> by_cases hjc : j = chosen
+  · exact hic.trans hjc.symm
+  · simp only [hic, hjc, ite_true, ite_false] at h
+    have := hdistinct last le_rfl j hj.le h
+    omega
+  · simp only [hic, hjc, ite_true, ite_false] at h
+    have := hdistinct i hi.le last le_rfl h
+    omega
+  · simp only [hic, hjc, ite_false] at h
+    exact hdistinct i hi.le j hj.le h
+
+/-- The machine procedure realizes removal on the live set and supplies
+the invariant for a subsequent call. Stale cells outside the new live
+prefix are excluded by its returned length. -/
+theorem primeErase_livePool_meets {lim : Limits} {P : Program} {d entry base chosen last : ℕ}
+    {μ : ℕ → ℤ} {pool : ℕ → ℕ}
+    (hentry : P[entry]? = some primeEraseBody)
+    (hpool : ∀ i ≤ last, μ (base+i) = (pool i : ℤ))
+    (hdistinct : ∀ i ≤ last, ∀ j ≤ last, pool i = pool j → i = j)
+    (hchosen : chosen ≤ last) (hspace : base+last < lim.space)
+    (hword : (lim.space : ℤ) ≤ lim.word) (hvalue : (pool last : ℤ) ≤ lim.word) :
+    Meets lim P entry d [base, chosen, last] μ 20 fun ret μ' =>
+      ret = (last : ℤ) ∧ SameOutside μ μ' base (last+1) ∧
+      ∃ live : ℕ → ℕ,
+        (∀ i < last, μ' (base+i) = (live i : ℤ)) ∧
+        (∀ i < last, ∀ j < last, live i = live j → i = j) ∧
+        ∀ p : ℕ, (∃ i < last, live i = p) ↔ (∃ i ≤ last, pool i = p) ∧ p ≠ pool chosen := by
+  refine (primeErase_meets hentry hpool hchosen hspace hword hvalue).mono le_rfl ?_
+  rintro ret μ' ⟨hret, hread, hframe⟩
+  refine ⟨hret, hframe, (fun i => if i = chosen then pool last else pool i), ?_, ?_, ?_⟩
+  · intro i hi
+    by_cases h : i = chosen <;> simpa [h] using hread i hi
+  · exact primeErase_distinct hdistinct
+  · intro p
+    exact primeErase_mem hchosen hdistinct
+
+/-- Save the selected prime's contribution before its slot is overwritten.
+The caller tracks the shortened pool length. -/
+def primeSelectBody (pErase : ℕ) : Stmt :=
+  .set 4 (v 3 *' M (v 0 +' v 1)) ;;
+  .call pErase [v 0, v 1, v 2] 5 ;;
+  .set 0 (v 4)
+
+theorem primeSelect_meets {lim : Limits} {P : Program}
+    {d entry pErase base chosen last modulus : ℕ}
+    {μ : ℕ → ℤ} {pool : ℕ → ℕ}
+    (hentry : P[entry]? = some (primeSelectBody pErase))
+    (herase : P[pErase]? = some primeEraseBody)
+    (hpool : ∀ i ≤ last, μ (base+i) = (pool i : ℤ))
+    (hdistinct : ∀ i ≤ last, ∀ j ≤ last, pool i = pool j → i = j)
+    (hchosen : chosen ≤ last) (hspace : base+last < lim.space)
+    (hword : (lim.space : ℤ) ≤ lim.word) (hvalue : (pool last : ℤ) ≤ lim.word)
+    (hmod : (modulus : ℤ) ≤ lim.word) (hprime : (pool chosen : ℤ) ≤ lim.word)
+    (hprod : (modulus : ℤ) * pool chosen ≤ lim.word) (hdepth : d < lim.depth) :
+    Meets lim P entry d [base, chosen, last, modulus] μ 60 fun ret μ' =>
+      ret = (modulus : ℤ) * pool chosen ∧ SameOutside μ μ' base (last+1) ∧
+      ∃ live : ℕ → ℕ,
+        (∀ i < last, μ' (base+i) = (live i : ℤ)) ∧
+        (∀ i < last, ∀ j < last, live i = live j → i = j) ∧
+        ∀ p : ℕ, (∃ i < last, live i = p) ↔ (∃ i ≤ last, pool i = p) ∧ p ≠ pool chosen := by
+  apply Meets.of_body hentry
+  unfold primeSelectBody
+  have hchosenval := hpool chosen hchosen
+  have hnonneg : (0 : ℤ) ≤ (modulus : ℤ) * pool chosen := by positivity
+  refine Ends.setToThen ((modulus : ℤ) * pool chosen) ?_ ?_ ?_
+  · refine Ends.callToThen
+      (primeErase_livePool_meets (d := d+1) herase hpool hdistinct hchosen hspace hword hvalue)
+      ?_ ?_ hdepth ?_
+    · rintro ret μ' ⟨rfl, hframe, hlive⟩
+      exact Ends.setTo (x := 0) ((modulus : ℤ) * pool chosen)
+        ⟨by simp, hframe, hlive⟩ (by light_side) (by light_time)
+    · light_side
+    · light_time
+  · light_side [hchosenval]
+  · light_time
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorSubsetEnumeration` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+def SelectorSubsetValid (n k : ℕ) (a : ℕ → ℕ) : Prop :=
+  (∀ i < k, a i < n) ∧ ∀ i j, i < j → j < k → a i < a j
+
+def SelectorSubsetLexLT (k : ℕ) (a b : ℕ → ℕ) : Prop :=
+  ∃ j < k, a j < b j ∧ ∀ i < j, a i = b i
+
+def selectorSubsetNext (a : ℕ → ℕ) (n k : ℕ) : ℕ → ℕ :=
+  fun j =>
+    let i := selectorSubsetPivot a n k k - 1
+    if j < i then a j else a i + 1 + (j - i)
+
+theorem SelectorSubsetValid.gap {n k a} (h : SelectorSubsetValid n k a)
+    {i j : ℕ} (hij : i ≤ j) (hj : j < k) : a i + (j - i) ≤ a j := by
+  induction j with
+  | zero =>
+    have : i = 0 := by omega
+    subst i
+    simp
+  | succ j ih =>
+    by_cases hi : i ≤ j
+    · have hprev := ih hi (by omega)
+      have hinc := h.2 j (j + 1) (by omega) hj
+      omega
+    · have : i = j + 1 := by omega
+      subst i
+      simp
+
+theorem SelectorSubsetValid.cap {n k a} (h : SelectorSubsetValid n k a)
+    (hkn : k ≤ n) {j : ℕ} (hj : j < k) : a j ≤ n - k + j := by
+  have hlast := h.1 (k - 1) (by omega)
+  have hgap := h.gap (i := j) (j := k - 1) (by omega) (by omega)
+  omega
+
+theorem SelectorSubsetValid.floor {n k a} (h : SelectorSubsetValid n k a)
+    {j : ℕ} (hj : j < k) : j ≤ a j := by
+  have hg := h.gap (i := 0) (j := j) (by omega) hj
+  omega
+
+theorem selectorSubsetPivot_eq_zero_iff {n k a} (h : SelectorSubsetValid n k a)
+    (hkn : k ≤ n) : selectorSubsetPivot a n k k = 0 ↔
+      ∀ j < k, a j = n - k + j := by
+  obtain ⟨hp, hlast, hsmall⟩ := selectorSubsetPivot_spec a n k k
+  constructor
+  · intro hz j hj
+    have hc := h.cap hkn hj
+    by_contra hne
+    have hlt : a j < n - k + j := by omega
+    have := hlast j hj hlt
+    omega
+  · intro hmax
+    by_contra hne
+    have hpos : 0 < selectorSubsetPivot a n k k := by omega
+    have he := hmax (selectorSubsetPivot a n k k - 1) (by omega)
+    have := hsmall hpos
+    omega
+
+theorem selectorSubsetNext_valid {n k a} (h : SelectorSubsetValid n k a)
+    (hkn : k ≤ n) (hp : 0 < selectorSubsetPivot a n k k) :
+    SelectorSubsetValid n k (selectorSubsetNext a n k) := by
+  obtain ⟨hpk, _, hsmall⟩ := selectorSubsetPivot_spec a n k k
+  let i := selectorSubsetPivot a n k k - 1
+  have hik : i < k := by dsimp [i]; omega
+  have hsmall' : a i < n - k + i := hsmall hp
+  change SelectorSubsetValid n k (fun j => if j < i then a j else a i + 1 + (j - i))
+  constructor
+  · intro j hj
+    change (if j < i then a j else a i + 1 + (j - i)) < n
+    split
+    · exact h.1 j hj
+    · omega
+  · intro j l hjl hl
+    by_cases hli : l < i
+    · simpa [if_pos hli, if_pos (show j < i by omega)] using h.2 j l hjl hl
+    · by_cases hji : j < i
+      · have hji' := h.2 j i hji hik
+        simp only [if_pos hji, if_neg hli]
+        omega
+      · simp only [if_neg hji, if_neg hli]
+        omega
+
+theorem selectorSubsetNext_lt {n k a}
+    (hp : 0 < selectorSubsetPivot a n k k) :
+    SelectorSubsetLexLT k a (selectorSubsetNext a n k) := by
+  obtain ⟨hpk, _, _⟩ := selectorSubsetPivot_spec a n k k
+  let i := selectorSubsetPivot a n k k - 1
+  have hik : i < k := by dsimp [i]; omega
+  refine ⟨i, hik, ?_, ?_⟩
+  · change a i < (if i < i then a i else a i + 1 + (i - i))
+    simp
+  · intro j hj
+    change a j = (if j < i then a j else a i + 1 + (j - i))
+    simp [hj]
+
+theorem selectorSubsetNext_immediate {n k a b}
+    (hb : SelectorSubsetValid n k b) (hkn : k ≤ n)
+    (hp : 0 < selectorSubsetPivot a n k k)
+    (hab : SelectorSubsetLexLT k a b) :
+    ¬ SelectorSubsetLexLT k b (selectorSubsetNext a n k) := by
+  obtain ⟨_, hlast, _⟩ := selectorSubsetPivot_spec a n k k
+  obtain ⟨j, hjk, hjlt, hjpre⟩ := hab
+  let i := selectorSubsetPivot a n k k - 1
+  have hji : j ≤ i := by
+    have hc := hb.cap hkn hjk
+    have hlt := hlast j hjk (by omega : a j < n - k + j)
+    dsimp [i]
+    omega
+  intro hbn
+  obtain ⟨l, hlk, hllt, hlpre⟩ := hbn
+  change b l < (if l < i then a l else a i + 1 + (l - i)) at hllt
+  change ∀ x < l, b x = (if x < i then a x else a i + 1 + (x - i)) at hlpre
+  by_cases hjlt' : j < i
+  · by_cases hlj : l < j
+    · rw [if_pos (show l < i by omega), ← hjpre l hlj] at hllt
+      omega
+    · by_cases heq : l = j
+      · subst l
+        rw [if_pos hjlt'] at hllt
+        omega
+      · have he := hlpre j (by omega)
+        rw [if_pos hjlt'] at he
+        omega
+  · have heq : j = i := by omega
+    by_cases hli : l < i
+    · rw [if_pos hli, ← hjpre l (by omega)] at hllt
+      omega
+    · subst j
+      have hgap := hb.gap (i := i) (j := l) (by omega) hlk
+      rw [if_neg hli] at hllt
+      omega
+
+
+/-- Increasing, fixed-length subsets, ordered lexicographically by their entries. -/
+def SelectorSubset (n k : ℕ) :=
+  { a : Lex (Fin k → Fin n) // StrictMono (ofLex a) }
+noncomputable instance (n k : ℕ) : LinearOrder (SelectorSubset n k) :=
+  inferInstanceAs (LinearOrder { a : Lex (Fin k → Fin n) // StrictMono (ofLex a) })
+
+instance {n k : ℕ} : Finite (SelectorSubset n k) :=
+  Finite.of_injective (fun a => ofLex a.val) (fun _ _ h => Subtype.ext (congrArg toLex h))
+
+noncomputable instance {n k : ℕ} : Fintype (SelectorSubset n k) := Fintype.ofFinite _
+
+def SelectorSubset.coords {n k : ℕ} (a : SelectorSubset n k) (i : ℕ) : ℕ :=
+  if hi : i < k then (ofLex a.val ⟨i, hi⟩).val else 0
+
+theorem SelectorSubset.coords_valid {n k : ℕ} (a : SelectorSubset n k) :
+    SelectorSubsetValid n k a.coords := by
+  constructor
+  · intro i hi
+    simp [coords, hi]
+  · intro i j hij hj
+    have hi : i < k := hij.trans hj
+    simpa [coords, hi, hj] using a.prop (show (⟨i, hi⟩ : Fin k) < ⟨j, hj⟩ from hij)
+
+def SelectorSubset.ofCoords {n k : ℕ} {a : ℕ → ℕ} (h : SelectorSubsetValid n k a) :
+    SelectorSubset n k :=
+  ⟨toLex (fun i => ⟨a i, h.1 i i.isLt⟩), fun i j hij => h.2 i j hij j.isLt⟩
+
+theorem SelectorSubset.ofCoords_coords {n k : ℕ} {a : ℕ → ℕ}
+    (h : SelectorSubsetValid n k a) {i : ℕ} (hi : i < k) :
+    (ofCoords h).coords i = a i := by simp [coords, hi, ofCoords]
+
+theorem SelectorSubset.lt_iff_coords {n k : ℕ} {a b : SelectorSubset n k} :
+    a < b ↔ SelectorSubsetLexLT k a.coords b.coords := by
+  change Pi.Lex (· < ·) (· < ·) (ofLex a.val) (ofLex b.val) ↔ _
+  constructor
+  · rintro ⟨i, hpre, hi⟩
+    refine ⟨i.val, i.isLt, ?_, ?_⟩
+    · simpa [coords, i.isLt] using hi
+    · intro j hj
+      have hjk : j < k := hj.trans i.isLt
+      simpa [coords, hjk] using congrArg Fin.val (hpre ⟨j, hjk⟩ hj)
+  · rintro ⟨i, hik, hi, hpre⟩
+    refine ⟨⟨i, hik⟩, ?_, ?_⟩
+    · intro j hj
+      apply Fin.ext
+      simpa [coords, j.isLt] using hpre j.val hj
+    · simpa [coords, hik] using hi
+
+def SelectorSubset.embeddingEquiv (n k : ℕ) : SelectorSubset n k ≃ (Fin k ↪o Fin n) where
+  toFun a := OrderEmbedding.ofStrictMono (ofLex a.val) a.prop
+  invFun a := ⟨toLex a, a.strictMono⟩
+  left_inv _ := rfl
+  right_inv a := by ext i; rfl
+
+theorem SelectorSubset.card (n k : ℕ) : Fintype.card (SelectorSubset n k) = n.choose k := by
+  classical
+  refine (Fintype.card_congr ((embeddingEquiv n k).trans Set.powersetCard.ofFinEmbEquiv)).trans ?_
+  rw [← Nat.card_eq_fintype_card, Set.powersetCard.card]
+  simp
+
+noncomputable def SelectorSubset.enumerate (n k : ℕ) :
+    Fin (n.choose k) ≃o SelectorSubset n k := by
+  classical
+  refine ((Finset.univ : Finset (SelectorSubset n k)).orderIsoOfFin (by simp [card])).trans ?_
+  exact { toEquiv := ⟨Subtype.val, fun x => ⟨x, Finset.mem_univ x⟩, fun _ => rfl, fun _ => rfl⟩
+          map_rel_iff' := Iff.rfl }
+
+
+theorem SelectorSubset.initial_rank {n k : ℕ} (hkn : k ≤ n) :
+    ((enumerate n k).symm (ofCoords (a := id) (by
+      exact ⟨fun i hi => hi.trans_le hkn, fun _ _ hij _ => hij⟩))).val = 0 := by
+  let a := ofCoords (a := id) (by
+    exact ⟨fun i hi => hi.trans_le hkn, fun _ _ hij _ => hij⟩)
+  let r := (enumerate n k).symm a
+  change r.val = 0
+  by_contra h
+  have hz : 0 < n.choose k := by have := r.isLt; omega
+  let z : Fin (n.choose k) := ⟨0, hz⟩
+  have hza : enumerate n k z < a := by
+    rw [← (enumerate n k).apply_symm_apply a]
+    exact (enumerate n k).strictMono (show z < r from Nat.pos_of_ne_zero h)
+  obtain ⟨j, hj, hlt, _⟩ := lt_iff_coords.mp hza
+  have hf := (enumerate n k z).coords_valid.floor hj
+  have he : a.coords j = j := ofCoords_coords _ hj
+  omega
+
+theorem SelectorSubset.pivot_zero_iff_last {n k : ℕ} (a : SelectorSubset n k)
+    (hkn : k ≤ n) :
+    selectorSubsetPivot a.coords n k k = 0 ↔
+      ((enumerate n k).symm a).val + 1 = n.choose k := by
+  let r := (enumerate n k).symm a
+  have hr : r.val < n.choose k := r.isLt
+  change selectorSubsetPivot a.coords n k k = 0 ↔ r.val + 1 = n.choose k
+  constructor
+  · intro hp
+    by_contra he
+    let s : Fin (n.choose k) := ⟨r.val + 1, by omega⟩
+    have hlt := (enumerate n k).strictMono (show r < s from Nat.lt_succ_self _)
+    have ha : enumerate n k r = a := (enumerate n k).apply_symm_apply a
+    rw [ha] at hlt
+    obtain ⟨j, hj, hlt, _⟩ := lt_iff_coords.mp hlt
+    have hmax := (selectorSubsetPivot_eq_zero_iff a.coords_valid hkn).mp hp j hj
+    have hcap := (enumerate n k s).coords_valid.cap hkn hj
+    omega
+  · intro he
+    by_contra hp
+    have hp' : 0 < selectorSubsetPivot a.coords n k k := Nat.pos_of_ne_zero hp
+    let b := ofCoords (selectorSubsetNext_valid a.coords_valid hkn hp')
+    have hlt : a < b := by
+      obtain ⟨j, hj, hlt, hpre⟩ := selectorSubsetNext_lt hp'
+      apply lt_iff_coords.mpr
+      refine ⟨j, hj, ?_, fun i hi => ?_⟩
+      · simpa only [b, ofCoords_coords _ hj] using hlt
+      · simpa only [b, ofCoords_coords _ (hi.trans hj)] using hpre i hi
+    have hlarge := (enumerate n k).symm.strictMono hlt
+    have hbound := ((enumerate n k).symm b).isLt
+    change r.val < ((enumerate n k).symm b).val at hlarge
+    omega
+
+theorem SelectorSubset.next_rank {n k : ℕ} (a : SelectorSubset n k) (hkn : k ≤ n)
+    (hp : 0 < selectorSubsetPivot a.coords n k k) :
+    ((enumerate n k).symm (ofCoords
+      (selectorSubsetNext_valid a.coords_valid hkn hp))).val =
+      ((enumerate n k).symm a).val + 1 := by
+  let b := ofCoords (selectorSubsetNext_valid a.coords_valid hkn hp)
+  let r := (enumerate n k).symm a
+  let s := (enumerate n k).symm b
+  have hr : enumerate n k r = a := (enumerate n k).apply_symm_apply a
+  have hs : enumerate n k s = b := (enumerate n k).apply_symm_apply b
+  have hlt : a < b := by
+    obtain ⟨j, hj, hlt, hpre⟩ := selectorSubsetNext_lt hp
+    apply lt_iff_coords.mpr
+    refine ⟨j, hj, ?_, fun i hi => ?_⟩
+    · simpa only [b, ofCoords_coords _ hj] using hlt
+    · simpa only [b, ofCoords_coords _ (hi.trans hj)] using hpre i hi
+  have hrs : r.val < s.val := (enumerate n k).symm.strictMono hlt
+  change s.val = r.val + 1
+  by_contra he
+  have hsbound : s.val < n.choose k := s.isLt
+  let t : Fin (n.choose k) := ⟨r.val + 1, by omega⟩
+  have hrt : r < t := Nat.lt_succ_self _
+  have hts : t < s := by change r.val + 1 < s.val; omega
+  let c := enumerate n k t
+  have hac : a < c := hr ▸ (enumerate n k).strictMono hrt
+  have hcb : c < b := hs ▸ (enumerate n k).strictMono hts
+  have hnext := selectorSubsetNext_immediate c.coords_valid hkn hp (lt_iff_coords.mp hac)
+  apply hnext
+  obtain ⟨j, hj, hlt, hpre⟩ := lt_iff_coords.mp hcb
+  refine ⟨j, hj, ?_, fun i hi => ?_⟩
+  · simpa only [b, ofCoords_coords _ hj] using hlt
+  · simpa only [b, ofCoords_coords _ (hi.trans hj)] using hpre i hi
+
+
+/-- The terminal index repeats the final subset, so a stop leaves the table intact. -/
+noncomputable def selectorSubsetSequence {n k : ℕ} (hkn : k ≤ n) (j : ℕ) :
+    SelectorSubset n k :=
+  SelectorSubset.enumerate n k
+    ⟨min j (n.choose k - 1), by have := Nat.choose_pos hkn; omega⟩
+
+theorem selectorSubsetSequence_rank {n k : ℕ} (hkn : k ≤ n) (j : ℕ) :
+    ((SelectorSubset.enumerate n k).symm (selectorSubsetSequence hkn j)).val =
+      min j (n.choose k - 1) := by
+  simp [selectorSubsetSequence]
+
+theorem selectorSubsetSequence_first {n k : ℕ} (hkn : k ≤ n) :
+    ∀ i < k, (selectorSubsetSequence hkn 0).coords i = i := by
+  let a := SelectorSubset.ofCoords (a := id) (by
+    exact ⟨fun i hi => hi.trans_le hkn, fun _ _ hij _ => hij⟩)
+  have he : selectorSubsetSequence hkn 0 = a := by
+    apply (SelectorSubset.enumerate n k).symm.injective
+    apply Fin.ext
+    rw [selectorSubsetSequence_rank, Nat.zero_min]
+    exact (SelectorSubset.initial_rank hkn).symm
+  intro i hi
+  rw [he]
+  exact SelectorSubset.ofCoords_coords _ hi
+
+theorem selectorSubsetSequence_stop {n k : ℕ} (hkn : k ≤ n) {j : ℕ}
+    (hj : j < n.choose k) :
+    selectorSubsetPivot (selectorSubsetSequence hkn j).coords n k k = 0 ↔
+      ¬ j + 1 < n.choose k := by
+  rw [SelectorSubset.pivot_zero_iff_last _ hkn, selectorSubsetSequence_rank]
+  omega
+
+theorem selectorSubsetSequence_step {n k : ℕ} (hkn : k ≤ n) {j : ℕ}
+    (hj : j < n.choose k) {i : ℕ} (hi : i < k) :
+    let a := (selectorSubsetSequence hkn j).coords
+    let p := selectorSubsetPivot a n k k
+    (selectorSubsetSequence hkn (j+1)).coords i =
+      if p = 0 ∨ i < p-1 then a i else a (p-1)+1+(i-(p-1)) := by
+  let a := selectorSubsetSequence hkn j
+  let p := selectorSubsetPivot a.coords n k k
+  change (selectorSubsetSequence hkn (j+1)).coords i =
+    if p = 0 ∨ i < p-1 then a.coords i else a.coords (p-1)+1+(i-(p-1))
+  by_cases hp : p = 0
+  · have hlast := (selectorSubsetSequence_stop hkn hj).mp hp
+    have he : selectorSubsetSequence hkn (j+1) = a := by
+      apply (SelectorSubset.enumerate n k).symm.injective
+      apply Fin.ext
+      change ((SelectorSubset.enumerate n k).symm (selectorSubsetSequence hkn (j+1))).val =
+        ((SelectorSubset.enumerate n k).symm (selectorSubsetSequence hkn j)).val
+      rw [selectorSubsetSequence_rank, selectorSubsetSequence_rank]
+      omega
+    simp [he, hp]
+  · have hp' : 0 < p := Nat.pos_of_ne_zero hp
+    have hnext : j + 1 < n.choose k := by
+      by_contra hh
+      exact hp ((selectorSubsetSequence_stop hkn hj).mpr hh)
+    let b := SelectorSubset.ofCoords (selectorSubsetNext_valid a.coords_valid hkn hp')
+    have he : selectorSubsetSequence hkn (j+1) = b := by
+      apply (SelectorSubset.enumerate n k).symm.injective
+      apply Fin.ext
+      rw [selectorSubsetSequence_rank, show ((SelectorSubset.enumerate n k).symm b).val =
+        ((SelectorSubset.enumerate n k).symm a).val + 1 from a.next_rank hkn hp']
+      change min (j+1) (n.choose k-1) =
+        ((SelectorSubset.enumerate n k).symm (selectorSubsetSequence hkn j)).val + 1
+      rw [selectorSubsetSequence_rank]
+      omega
+    rw [he, show b.coords i = selectorSubsetNext a.coords n k i from
+      SelectorSubset.ofCoords_coords _ hi]
+    simp [selectorSubsetNext, ← show p = selectorSubsetPivot a.coords n k k from rfl, hp]
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorSubsetVisitor` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light ThreeSumApsp
+
+/-- Visit every size-`k` subset exactly once in lexicographic order.
+All enumeration state is maintained by the fixed in-place RAM routine. -/
+theorem selectorVisitAllSubsets_meets {lim : Limits} {P : Program}
+    {d entry pInit pLoop pVisit pStep pPivot pSuffix k n ptr ctx : ℕ} {μ : ℕ → ℤ}
+    (work : ℕ → ℕ) (acc : ℕ → (ℕ → ℤ) → Prop)
+    (hentry : P[entry]? = some (selectorInitVisitSubsetsBody pInit pLoop))
+    (hInit : P[pInit]? = some selectorSubsetSuffixBody)
+    (hLoop : P[pLoop]? = some (selectorVisitSubsetsBody pVisit pStep))
+    (hstepCode : P[pStep]? = some (selectorSubsetStepBody pPivot pSuffix))
+    (hpivot : P[pPivot]? = some selectorSubsetPivotBody)
+    (hsuffix : P[pSuffix]? = some selectorSubsetSuffixBody)
+    (hinitFrame : ∀ mem, SameOutside μ mem ptr k → acc 0 mem)
+    (hk : k ≤ n) (hp : ptr+k ≤ lim.space) (hn : (n : ℤ) ≤ lim.word)
+    (hctx : (ctx : ℤ) ≤ lim.word) (hw : (lim.space : ℤ) ≤ lim.word)
+    (hone : 1 ≤ lim.word) (hdepth : d+2 < lim.depth)
+    (hvisit : ∀ j < n.choose k, ∀ mem, acc j mem → (∀ i < k, mem (ptr+i) = ((selectorSubsetSequence hk j).coords i : ℤ)) →
+      Meets lim P pVisit (d+2) [k,ptr,ctx] mem (work j) fun _ out =>
+        acc (j+1) out ∧ (∀ i < k, out (ptr+i) = ((selectorSubsetSequence hk j).coords i : ℤ)))
+    (hstable : ∀ j ≤ n.choose k, ∀ mem out, acc j mem → SameOutside mem out ptr k → acc j out) :
+    Meets lim P entry d [k,n,ptr,ctx] μ
+      (16*k+(∑ j ∈ Finset.range (n.choose k), (work j+(60*k+95)+40))+65) fun _ out => acc (n.choose k) out := by
+  exact selectorInitVisitSubsetSequence_meets work ((fun j => (selectorSubsetSequence hk j).coords)) acc
+    hentry hInit hLoop hstepCode hpivot hsuffix (Nat.choose_pos hk)
+    (selectorSubsetSequence_first hk) hinitFrame
+    (fun j _ i hi => (selectorSubsetSequence hk j).coords_valid.1 i hi)
+    hk hp hn hctx hw hone hdepth
+    (fun _ hj _ hi => selectorSubsetSequence_step hk hj hi)
+    (fun _ hj => selectorSubsetSequence_stop hk hj) hvisit hstable
+
+/-- An outer subset visitor runs the inner visitor using three dimensions
+loaded from a shared context. The outer coordinates remain available to
+the inner callback through that context. -/
+def selectorVisitNestedSubsetsBody (pInner : ℕ) : Stmt :=
+  .call pInner [M (v 2),M (v 2 +' k 1),M (v 2 +' k 2),v 2] 0
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorTagStreamPacking` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light ThreeSumApsp
+
+/-- A compact positive-tag stream extended with zero tags to fill its tile axis. -/
+def selectorPaddedTag (tags : List ℤ) (i : ℕ) : ℕ :=
+  if h : i < tags.length then tags[i].toNat else 0
+
+
+/-- Clear the unused suffix of a tag stream. Arguments are axis capacity,
+live-count address, and tag-array base. -/
+def selectorPadTagStreamBody : Stmt :=
+  .set 3 (M (v 1)) ;;
+  .set 4 (v 0 -' v 3) ;;
+  .set 5 (v 2 +' v 3) ;;
+  pass 6 (v 4) (v 5) (k 0) ;;
+  .set 0 (k 0)
+
+
+
+/-- Tile packer from two variable-length positive streams. Arguments are
+capacities, cursor addresses, stream bases, and compact packer buffers. -/
+def selectorPackTagStreamsBody (pPad pCompact : ℕ) : Stmt :=
+  .call pPad [v 0,v 2,v 4] 10 ;;
+  .call pPad [v 1,v 3,v 5] 10 ;;
+  .call pCompact [v 0,v 1,v 4,v 5,v 6,v 7,v 8,v 9] 0
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowGroupedBucketRanks` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light ThreeSumApsp
+
+/-- Invert one stable bucket to original source IDs. The value stored
+for each source is its consecutive rank within the occupied group. -/
+def selectorLowGroupedBucketRanksBody : Stmt :=
+  .for 4 (v 3) (.store (v 0 +' M (v 2 +' v 4)) (v 4)) ;;
+  .set 0 (k 0)
+
+def selectorLowGroupedBucketRanksTime (count : ℕ) : ℕ := 35*count+20
+
+
+/-- This is the order of the already sorted bucket, including the
+stable order of repeated group keys. -/
+def selectorLowGroupedRankOf (key : ℕ → ℕ) (n i : ℕ) : ℕ :=
+  sortPos key n i - cntLt key (key i) n
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowCyclicScanRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Count one cyclic window in an unpadded raw axis. Every slot wraps
+at most once because both the starting position and width fit. -/
+def selectorLowCyclicCountBody : Stmt :=
+  .for 6 (v 2)
+    (.ite (v 3 +' v 6 <' v 1)
+      (.set 7 (v 3 +' v 6)) (.set 7 (v 3 +' v 6 -' v 1)) ;;
+      .ite (M (v 0 +' v 7) =' v 4) (.set 5 (v 5 +' k 1)) .skip ;;
+      .set 7 (k 0)) ;;
+  .set 0 (v 5)
+
+def selectorLowCyclicCountTime (width : ℕ) : ℕ := 90*width+30
+
+def selectorLowCyclicPrefixCount (len start width : ℕ) (word : ℕ → ℕ) (symbol : ℕ) : ℕ :=
+  ((Finset.range width).filter (fun j => word ((start+j)%len) = symbol)).card
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowCyclicOwnerRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Read the starts in increasing order. Once a first good start has
+been found, the remaining outer iterations leave the result unchanged. -/
+def selectorLowCyclicFirstBody (pCount : ℕ) : Stmt :=
+  .set 5 (v 1) ;;
+  .for 6 (v 1)
+    (.ite (v 5 =' v 1)
+      (.call pCount [v 0,v 1,v 2,v 6,v 3] 7 ;;
+        .ite (v 4 <' v 7) .skip (.set 5 (v 6)) ;;
+        .set 7 (k 0))
+      .skip) ;;
+  .set 0 (v 5)
+
+def selectorLowCyclicFirstTime (len width : ℕ) : ℕ :=
+  len*(selectorLowCyclicCountTime width+110)+50
+
+/-- The prefix scan's sentinel is the physical axis length. -/
+def selectorLowFirstWithin (len cap : ℕ) (count : ℕ → ℕ) : ℕ → ℕ
+  | 0 => len
+  | j+1 => if selectorLowFirstWithin len cap count j = len ∧ count j ≤ cap
+      then j else selectorLowFirstWithin len cap count j
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitAPanelsDfsMath` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 emit, A panels: the depth-first subset order (pure)
+
+`l2weaSubs W lo m` lists the size-`m` subsets of `[lo, W)` as increasing lists, in the order
+of a depth-first visit (first element first). `l2weaDfs W act lo m f` is the list of values the
+native visitor writes: `f·∏_{y ∈ s} act y` for every listed subset `s`.
+
+* `l2weaDfs_eq`: the values are the products over the listed subsets;
+* `l2weaSubs_length`: there are `C(W-lo, m)` of them;
+* `l2weaSubs_enum`: the `t`-th listed subset of `[0, W)` is the `t`-th subset of
+  `SelectorSubset.enumerate W m` (lexicographic rank);
+* `l2weaTime_le`: the visit time `l2weaTime` is `O(C(N+1, m))`.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Finset
+
+/-- The size-`m` subsets of `[lo, W)`, as increasing lists, in depth-first order. -/
+def l2weaSubs (W : ℕ) : ℕ → ℕ → List (List ℕ)
+  | _, 0 => [[]]
+  | lo, m+1 => (List.range (W-m-lo)).flatMap fun i => (l2weaSubs W (lo+i+1) m).map ((lo+i) :: ·)
+
+/-- The values written by the depth-first visitor from flag `f`. -/
+def l2weaDfs (W : ℕ) (act : ℕ → ℤ) : ℕ → ℕ → ℤ → List ℤ
+  | _, 0, f => [f]
+  | lo, m+1, f => (List.range (W-m-lo)).flatMap fun i => l2weaDfs W act (lo+i+1) m (f*act (lo+i))
+
+theorem l2weaDfs_eq (W : ℕ) (act : ℕ → ℤ) (m : ℕ) :
+    ∀ lo f, l2weaDfs W act lo m f = (l2weaSubs W lo m).map fun s => f*(s.map act).prod := by
+  induction m with
+  | zero => intro lo f; simp [l2weaDfs, l2weaSubs]
+  | succ m ih =>
+    intro lo f
+    simp only [l2weaDfs, l2weaSubs, List.map_flatMap, List.map_map]
+    congr 1
+    funext i
+    rw [ih]
+    congr 1
+    funext s
+    simp [mul_assoc]
+
+theorem l2wea_sum_range_choose (N m : ℕ) :
+    ∑ i ∈ range (N-m), (N-i-1).choose m = N.choose (m+1) := by
+  rcases Nat.lt_or_ge N (m+1) with h|h
+  · rw [show N-m = 0 by omega, Nat.choose_eq_zero_of_lt h]; simp
+  · have e : ∑ i ∈ range (N-m), (N-i-1).choose m = ∑ z ∈ Icc m (N-1), z.choose m := by
+      refine Finset.sum_nbij' (fun i => N-i-1) (fun z => N-1-z) ?_ ?_ ?_ ?_ ?_
+      · intro i hi; simp only [mem_range] at hi; simp only [mem_Icc]; omega
+      · intro z hz; simp only [mem_Icc] at hz; simp only [mem_range]; omega
+      · intro i hi; simp only [mem_range] at hi; omega
+      · intro z hz; simp only [mem_Icc] at hz; omega
+      · intro i _; rfl
+    rw [e, Nat.sum_Icc_choose, show N-1+1 = N by omega]
+
+theorem l2wea_flatMap_length {α : Type*} (n : ℕ) (f : ℕ → List α) :
+    ((List.range n).flatMap f).length = ∑ i ∈ range n, (f i).length := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [List.range_succ, List.flatMap_append, List.length_append, ih, sum_range_succ]; simp
+
+theorem l2weaSubs_length (W m : ℕ) : ∀ lo, (l2weaSubs W lo m).length = (W-lo).choose m := by
+  induction m with
+  | zero => intro lo; simp [l2weaSubs]
+  | succ m ih =>
+    intro lo
+    simp only [l2weaSubs]
+    rw [l2wea_flatMap_length]
+    simp only [List.length_map, ih]
+    have e : W-m-lo = (W-lo)-m := by omega
+    rw [e, ← l2wea_sum_range_choose (W-lo) m]
+    exact Finset.sum_congr rfl fun i _ => by congr 1; omega
+
+theorem l2weaDfs_length (W : ℕ) (act : ℕ → ℤ) (lo m : ℕ) (f : ℤ) :
+    (l2weaDfs W act lo m f).length = (W-lo).choose m := by
+  rw [l2weaDfs_eq, List.length_map, l2weaSubs_length]
+
+/-! ## Shape of the listed subsets -/
+
+theorem l2weaSubs_mem (W m : ℕ) : ∀ lo, ∀ s ∈ l2weaSubs W lo m,
+    s.length = m ∧ s.Pairwise (· < ·) ∧ ∀ y ∈ s, lo ≤ y ∧ y < W := by
+  induction m with
+  | zero => intro lo s hs; simp [l2weaSubs] at hs; subst hs; simp
+  | succ m ih =>
+    intro lo s hs
+    simp only [l2weaSubs, List.mem_flatMap, List.mem_range, List.mem_map] at hs
+    obtain ⟨i, hi, s', hs', rfl⟩ := hs
+    obtain ⟨h1, h2, h3⟩ := ih _ s' hs'
+    refine ⟨by simp [h1], List.pairwise_cons.mpr ⟨fun y hy => by have := h3 y hy; omega, h2⟩, ?_⟩
+    intro y hy
+    rcases List.mem_cons.mp hy with rfl|hy
+    · omega
+    · have := h3 y hy; omega
+
+/-- The lexicographic order of increasing lists of length `m`, through their coordinates. -/
+def l2weaLex (m : ℕ) (s s' : List ℕ) : Prop :=
+  SelectorSubsetLexLT m (fun i => s.getD i 0) (fun i => s'.getD i 0)
+
+theorem l2weaLex_cons_lt {m a b : ℕ} {s s' : List ℕ} (h : a < b) :
+    l2weaLex (m+1) (a :: s) (b :: s') :=
+  ⟨0, by omega, by simpa using h, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
+
+theorem l2weaLex_cons_eq {m a : ℕ} {s s' : List ℕ} (h : l2weaLex m s s') :
+    l2weaLex (m+1) (a :: s) (a :: s') := by
+  obtain ⟨p, hp, hlt, hpre⟩ := h
+  refine ⟨p+1, by omega, by simpa using hlt, fun i hi => ?_⟩
+  rcases i with _|i
+  · simp
+  · simpa using hpre i (by omega)
+
+theorem l2weaSubs_sorted (W m : ℕ) : ∀ lo, (l2weaSubs W lo m).Pairwise (l2weaLex m) := by
+  induction m with
+  | zero => intro lo; simp [l2weaSubs]
+  | succ m ih =>
+    intro lo
+    simp only [l2weaSubs]
+    rw [List.pairwise_flatMap]
+    refine ⟨fun i _ => ?_, ?_⟩
+    · exact (List.pairwise_map).mpr ((ih _).imp fun h => l2weaLex_cons_eq h)
+    · refine (List.pairwise_lt_range).imp_of_mem ?_
+      intro i j _ _ hij s hs s' hs'
+      simp only [List.mem_map] at hs hs'
+      obtain ⟨u, -, rfl⟩ := hs
+      obtain ⟨u', -, rfl⟩ := hs'
+      exact l2weaLex_cons_lt (by omega)
+
+/-! ## The listed order is the lexicographic enumeration -/
+
+theorem l2weaSubs_valid {W m : ℕ} {s : List ℕ} (hs : s ∈ l2weaSubs W 0 m) :
+    SelectorSubsetValid W m (fun i => s.getD i 0) := by
+  obtain ⟨h1, h2, h3⟩ := l2weaSubs_mem W m 0 s hs
+  refine ⟨fun i hi => ?_, fun i j hij hj => ?_⟩
+  · show s.getD i 0 < W
+    rw [List.getD_eq_getElem _ _ (by omega)]
+    exact (h3 _ (List.getElem_mem _)).2
+  · show s.getD i 0 < s.getD j 0
+    rw [List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
+    exact List.pairwise_iff_getElem.mp h2 i j (by omega) (by omega) hij
+
+/-- The `t`-th listed subset as a `SelectorSubset`. -/
+def l2weaSubAt (W m : ℕ) (t : Fin (W.choose m)) : SelectorSubset W m :=
+  SelectorSubset.ofCoords (l2weaSubs_valid (s := (l2weaSubs W 0 m)[t.val]'(by
+    rw [l2weaSubs_length, Nat.sub_zero]; exact t.isLt)) (List.getElem_mem _))
+
+theorem l2weaSubAt_strictMono (W m : ℕ) : StrictMono (l2weaSubAt W m) := by
+  intro t t' htt'
+  have hl := l2weaSubs_length W m 0
+  rw [Nat.sub_zero] at hl
+  have hp := List.pairwise_iff_getElem.mp (l2weaSubs_sorted W m 0) t.val t'.val
+    (by rw [hl]; exact t.isLt) (by rw [hl]; exact t'.isLt) htt'
+  apply SelectorSubset.lt_iff_coords.mpr
+  obtain ⟨p, hpm, hlt, hpre⟩ := hp
+  refine ⟨p, hpm, ?_, fun i hi => ?_⟩
+  · simp only [l2weaSubAt, SelectorSubset.ofCoords_coords _ hpm]; exact hlt
+  · simp only [l2weaSubAt, SelectorSubset.ofCoords_coords _ (hi.trans hpm)]; exact hpre i hi
+
+theorem l2weaSubAt_eq (W m : ℕ) : l2weaSubAt W m = SelectorSubset.enumerate W m := by
+  classical
+  have hc : (Finset.univ : Finset (SelectorSubset W m)).card = W.choose m := by
+    simp [SelectorSubset.card]
+  have h1 := Finset.orderEmbOfFin_unique hc (f := l2weaSubAt W m) (fun _ => Finset.mem_univ _)
+    (l2weaSubAt_strictMono W m)
+  funext t
+  rw [h1]
+  have h2 : ∀ g : Fin (W.choose m) ≃o SelectorSubset W m, g = SelectorSubset.enumerate W m →
+      (Finset.univ.orderEmbOfFin hc) t = g t := by
+    intro g hg
+    have h3 := Finset.orderEmbOfFin_unique hc (f := g) (fun _ => Finset.mem_univ _) g.strictMono
+    rw [h3]
+  exact h2 _ rfl
+
+/-- (rank) The `t`-th listed subset has the coordinates of the `t`-th lexicographic subset. -/
+theorem l2weaSubs_enum {W m : ℕ} (t : Fin (W.choose m)) {i : ℕ} (hi : i < m) :
+    ((l2weaSubs W 0 m)[t.val]'(by rw [l2weaSubs_length, Nat.sub_zero]; exact t.isLt)).getD i 0 =
+      (SelectorSubset.enumerate W m t).coords i := by
+  rw [← l2weaSubAt_eq]
+  simp only [l2weaSubAt, SelectorSubset.ofCoords_coords _ hi]
+
+/-! ## Time of the visitor -/
+
+/-- The time of the visit of size `m` with `N = W-lo` positions left: `a` for a leaf, and `b`
+plus `c` per child for an inner node. -/
+def l2weaTime (a b c : ℕ) : ℕ → ℕ → ℕ
+  | _, 0 => a
+  | N, m+1 => b+∑ i ∈ range (N-m), (c+l2weaTime a b c (N-i-1) m)
+
+theorem l2weaTime_le (a b c : ℕ) (m : ℕ) :
+    ∀ N, m ≤ N+1 → l2weaTime a b c N m+c ≤ (a+b+c)*(N+1).choose m := by
+  induction m with
+  | zero => intro N _; simp [l2weaTime]
+  | succ m ih =>
+    intro N hN
+    simp only [l2weaTime]
+    have hs : ∑ i ∈ range (N-m), (c+l2weaTime a b c (N-i-1) m) ≤
+        ∑ i ∈ range (N-m), (a+b+c)*(N-i).choose m := by
+      refine Finset.sum_le_sum fun i hi => ?_
+      simp only [mem_range] at hi
+      have := ih (N-i-1) (by omega)
+      rw [show N-i-1+1 = N-i by omega] at this
+      omega
+    have e2 := l2wea_sum_range_choose (N+1) m
+    rw [show N+1-m = (N-m)+1 by omega, Finset.sum_range_succ,
+      show N+1-(N-m)-1 = m by omega, Nat.choose_self] at e2
+    have e3 : ∑ i ∈ range (N-m), (N+1-i-1).choose m = ∑ i ∈ range (N-m), (N-i).choose m :=
+      Finset.sum_congr rfl fun i _ => by congr 1; omega
+    rw [e3] at e2
+    have he : ∑ i ∈ range (N-m), (a+b+c)*(N-i).choose m = (a+b+c)*((N+1).choose (m+1)-1) := by
+      rw [← Finset.mul_sum]; congr 1; omega
+    have hC : 1 ≤ (N+1).choose (m+1) := Nat.choose_pos (by omega)
+    have hm : (a+b+c)*((N+1).choose (m+1)-1)+(a+b+c) = (a+b+c)*(N+1).choose (m+1) := by
+      rw [← Nat.mul_succ]; congr 1; omega
+    omega
+
+end Frontier
+end APSPResearch
 
 end
 

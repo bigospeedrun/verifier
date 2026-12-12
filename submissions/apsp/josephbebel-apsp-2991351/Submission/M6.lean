@@ -1,731 +1,25 @@
-import Mathlib.Algebra.BigOperators.Ring.Finset
-import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import Mathlib.Algebra.Order.Ring.Nat
-import Mathlib.Algebra.Order.Ring.Star
-import Mathlib.Algebra.Order.Star.Real
-import Mathlib.Algebra.Order.Sub.Basic
-import Mathlib.Analysis.Convex.Topology
-import Mathlib.Analysis.LocallyConvex.Separation
-import Mathlib.Analysis.SpecialFunctions.Log.Basic
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.Polynomial.Coeff
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
-import Mathlib.Data.Finset.Powerset
-import Mathlib.Data.Int.Star
-import Mathlib.Data.List.MinMax
-import Mathlib.Data.List.Sublists
-import Mathlib.Data.Nat.Choose.Bounds
-import Mathlib.Data.Nat.Log
-import Mathlib.Data.Nat.SuccPred
-import Mathlib.Data.Real.Basic
+import Mathlib.Data.Fintype.Option
+import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Fintype.Sigma
+import Mathlib.Data.Nat.Choose.Sum
+import Mathlib.Data.ZMod.Basic
+import Mathlib.Data.ZMod.Defs
 import Mathlib.Logic.Equiv.Fin.Basic
-import Mathlib.Order.Lattice.Nat
+import Mathlib.RingTheory.Coprime.Lemmas
 import Mathlib.Tactic
-import Mathlib.Tactic.Linarith
-import Lean
+import Mathlib.Tactic.Basic
 import Lean.Data.Json
 import Std.Data.HashMap
 import Std.Data.HashMap.Lemmas
-import Submission.M33
 import Submission.M4
 import Submission.M5
 import Submission.M8
 
 set_option autoImplicit true
 set_option maxHeartbeats 800000
-
-/-
-Copyright (c) 2026 Jeroen Zuiddam. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Jeroen Zuiddam
--/
-
-/-! ### merged from `AsymptoticSpectrumDistance.Prerequisites.AsymptoticSpectrumDuality.Duality` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# Strassen's Spectral Duality Theorem
-
-This file proves Strassen's duality theorem: the asymptotic preorder is characterized
-by monotonicity under all spectral points (maximal Strassen preorder homomorphisms).
-
-## Main Results
-
-* `spectral_duality` : a ≲ b ↔ ∀ φ : SpectralPoint, φ(a) ≤ φ(b) (Theorem 2.4)
-
-## Proof Strategy
-
-The proof follows Strassen (1988):
-
-1. **Forward direction (easy)**: If a ≲ b, then for any spectral point φ (which
-   corresponds to a maximal preorder p via φ = phiFromPreorder p), we have
-   a ≤_p b (by completeness), hence φ(a) ≤ φ(b) (by monotonicity of φ).
-
-2. **Backward direction (completeness)**: If ∀ spectral points φ, φ(a) ≤ φ(b),
-   then for all maximal preorders p, we have phiFromPreorder p a ≤ phiFromPreorder p b.
-   By phi_reflects_of_maximal, this means a ≤_p b for all maximal p.
-   By completeness, a ≲ b.
-
-## References
-
-* Strassen (1988), The asymptotic spectrum of tensors, Theorem 2.4
--/
-
-namespace AsymptoticSpectrumDuality
-
-open StrassenPreorder
-
-variable {S : Type*} [CommSemiring S]
-
-/-! ### Spectral Points -/
-
-/-- A spectral point is a nonnegative real-valued semiring homomorphism that is
-    monotone with respect to the base Strassen preorder.
-
-    In our formalization, spectral points correspond bijectively to maximal
-    Strassen preorders via the φ construction. -/
-structure SpectralPoint (p : StrassenPreorder S) where
-  /-- The underlying function -/
-  toFun : S → ℝ
-  /-- φ is a semiring homomorphism (zero) -/
-  map_zero : toFun 0 = 0
-  /-- φ is a semiring homomorphism (one) -/
-  map_one : toFun 1 = 1
-  /-- φ is a semiring homomorphism (add) -/
-  map_add : ∀ a b, toFun (a + b) = toFun a + toFun b
-  /-- φ is a semiring homomorphism (mul) -/
-  map_mul : ∀ a b, toFun (a * b) = toFun a * toFun b
-  /-- φ is monotone under p -/
-  monotone : ∀ a b, p.rel a b → toFun a ≤ toFun b
-  /-- φ takes nonnegative values -/
-  nonneg : ∀ a, 0 ≤ toFun a
-
-instance (p : StrassenPreorder S) : CoeFun (SpectralPoint p) (fun _ => S → ℝ) where
-  coe := SpectralPoint.toFun
-
-/-! ### From Maximal Preorders to Spectral Points -/
-
-/-- Construct a spectral point from a maximal Strassen preorder.
-    Uses the φ function from HomConstruction. -/
-noncomputable def spectralPointOfMaximal (p : StrassenPreorder S) (hmax : p.IsMaximal) :
-    SpectralPoint p where
-  toFun := phiFromPreorder p
-  map_zero := phi_zero p
-  map_one := phi_one p
-  map_add := by
-    intro a b
-    have htotal := maximal_is_total p hmax
-    exact phi_add p htotal a b
-  map_mul := by
-    intro a b
-    have htotal := maximal_is_total p hmax
-    exact phi_mul p htotal a b
-  monotone := fun a b hab => phi_monotone p hab
-  nonneg := by
-    intro a
-    -- φ(a) = inf { r/s : sa ≤ r }, all ratios are nonnegative
-    apply le_csInf (phiSet_nonempty p a)
-    intro x ⟨r, s, _, _, hx⟩
-    subst hx
-    exact div_nonneg (Nat.cast_nonneg r) (Nat.cast_nonneg s)
-
-/-! ### Main Duality Theorem -/
-
-/-- Helper: spectral points preserve natural number powers -/
-private theorem spectral_map_pow (φ : SpectralPoint p) (a : S) (n : ℕ) :
-    φ (a ^ n) = (φ a) ^ n := by
-  induction n with
-  | zero => simp only [pow_zero, φ.map_one]
-  | succ n ih =>
-    rw [pow_succ, pow_succ, φ.map_mul, ih]
-
-/-- Helper: spectral points preserve natural number casts -/
-private theorem spectral_map_nat (φ : SpectralPoint p) (n : ℕ) :
-    φ (n : S) = (n : ℝ) := by
-  induction n with
-  | zero => simp only [Nat.cast_zero, φ.map_zero]
-  | succ n ih =>
-    simp only [Nat.cast_succ, φ.map_add, φ.map_one, ih]
-
-/-- Forward direction: if a ≲_p b then φ(a) ≤ φ(b) for all spectral points φ -/
-theorem asymp_implies_spectral (p : StrassenPreorder S) {a b : S}
-    (hasym : AsympRel p a b) (φ : SpectralPoint p) : φ a ≤ φ b := by
-  -- The key argument: if φ(a) > φ(b), then φ(a)^n grows faster than φ(b)^n * x(n)
-  -- which contradicts a^n ≤ b^n * x(n) with x(n)^{1/n} → 1
-  -- Convert to Tendsto form using AsympRel_iff_tendsto
-  obtain ⟨x, hx_rel, hx_lim⟩ := (AsympRel_iff_tendsto p a b).mp hasym
-  -- For each n ≥ 1, p.rel (a^n) (b^n * x(n)), so φ(a^n) ≤ φ(b^n * x(n))
-  have hphi_bound : ∀ n, n ≥ 1 → φ a ^ n ≤ φ b ^ n * (x n : ℝ) := by
-    intro n hn
-    have hrel := hx_rel n hn
-    have hmono := φ.monotone _ _ hrel
-    rw [spectral_map_pow, φ.map_mul, spectral_map_pow, spectral_map_nat] at hmono
-    exact hmono
-  -- Now use the limit condition to get φ(a) ≤ φ(b)
-  by_contra hgt
-  push_neg at hgt
-  -- hgt : φ b < φ a
-  -- If φ(b) = 0, then φ(a) > 0, so φ(a)^n > 0 but φ(b)^n * x(n) = 0
-  -- contradicting hphi_bound for n ≥ 1
-  by_cases hb0 : φ b = 0
-  · -- φ(b) = 0, so φ(a) > 0
-    have ha_pos : 0 < φ a := by
-      have := φ.nonneg a
-      linarith
-    -- For n = 1: φ(a) ≤ 0 * x(1) = 0, contradiction
-    have h1 := hphi_bound 1 (Nat.le_refl 1)
-    simp only [pow_one, hb0, zero_mul] at h1
-    linarith
-  · -- φ(b) > 0 (since φ(b) ≥ 0 by nonneg and φ(b) ≠ 0)
-    have hb_pos : 0 < φ b := (φ.nonneg b).lt_of_ne' hb0
-    -- For large n, (φ(a)/φ(b))^n > x(n), contradicting hphi_bound
-    -- Since φ(a)/φ(b) > 1 and x(n)^{1/n} → 1
-    have hratio : 1 < φ a / φ b := by
-      rw [one_lt_div₀ hb_pos]
-      exact hgt
-    -- From hphi_bound: (φ(a)/φ(b))^n ≤ x(n)
-    -- Since φ(a)/φ(b) > 1 and x(n)^{1/n} → 1, this is impossible for large n
-    set r := φ a / φ b with hr_def
-    have hr_pos : 0 < r := by positivity
-    have heps : 0 < r - 1 := by linarith
-    -- Since x(n)^{1/n} → 1 and r > 1, eventually x(n)^{1/n} < r
-    have hlim_near : ∀ᶠ n in Filter.atTop, (x n : ℝ) ^ (1 / (n : ℝ)) < r := by
-      have := Metric.tendsto_atTop.mp hx_lim (r - 1) heps
-      simp only [Real.dist_eq] at this
-      obtain ⟨N, hN⟩ := this
-      filter_upwards [Filter.eventually_ge_atTop N] with n hn
-      specialize hN n hn
-      have hlt : (x n : ℝ) ^ (1 / (n : ℝ)) - 1 < r - 1 := (abs_lt.mp hN).2
-      linarith
-    -- Eventually x(n)^{1/n} < r, so x(n) < r^n
-    have hxn_lt : ∀ᶠ n in Filter.atTop, (x n : ℝ) < r ^ n := by
-      filter_upwards [hlim_near, Filter.eventually_ge_atTop 1] with n hlim hn
-      have hn_ne : n ≠ 0 := Nat.one_le_iff_ne_zero.mp hn
-      have hn_pos : (0 : ℝ) < n := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn_ne)
-      have h1 : (x n : ℝ) ^ (1 / (n : ℝ)) < r := hlim
-      have h2 : ((x n : ℝ) ^ (1 / (n : ℝ))) ^ (n : ℝ) < r ^ (n : ℝ) := by
-        apply Real.rpow_lt_rpow (Real.rpow_nonneg (Nat.cast_nonneg _) _) h1
-        exact hn_pos
-      rw [← Real.rpow_mul (Nat.cast_nonneg _), one_div, inv_mul_cancel₀ (ne_of_gt hn_pos),
-          Real.rpow_one, Real.rpow_natCast] at h2
-      exact h2
-    -- But hphi_bound gives r^n ≤ x(n) for n ≥ 1
-    have hphi_ratio : ∀ n, n ≥ 1 → r ^ n ≤ (x n : ℝ) := by
-      intro n hn
-      have hb := hphi_bound n hn
-      have hb_pow_pos : 0 < φ b ^ n := by positivity
-      rw [mul_comm] at hb
-      calc r ^ n = (φ a / φ b) ^ n := by rfl
-        _ = φ a ^ n / φ b ^ n := by rw [div_pow]
-        _ ≤ (x n : ℝ) := by rwa [div_le_iff₀ hb_pow_pos]
-    -- Contradiction: eventually r^n > x(n) but r^n ≤ x(n)
-    obtain ⟨N, hN⟩ := Filter.eventually_atTop.mp hxn_lt
-    have hcontra := hN (max N 1) (le_max_left _ _)
-    have hbound := hphi_ratio (max N 1) (le_max_right _ _)
-    linarith
-
-/-- Backward direction: if φ(a) ≤ φ(b) for all maximal extensions' spectral points,
-    then a ≲_p b -/
-theorem spectral_implies_asymp (p : StrassenPreorder S) {a b : S}
-    (hspec : ∀ q : StrassenPreorder S, ∀ _hpq : p ≤ q, ∀ hqmax : q.IsMaximal,
-             (spectralPointOfMaximal q hqmax) a ≤
-             (spectralPointOfMaximal q hqmax) b) :
-    AsympRel p a b := by
-  -- By completeness, a ≲ b iff a ≤_q b for all maximal q ⊇ p
-  rw [asymp_iff_forall_maximal]
-  intro q hpq hqmax
-  -- We have spectralPointOfMaximal q a ≤ spectralPointOfMaximal q b
-  have hspec_q := hspec q hpq hqmax
-  -- spectralPointOfMaximal q = phiFromPreorder q
-  -- By phi_reflects_of_maximal, phiFromPreorder q a ≤ phiFromPreorder q b iff q.rel a b
-  rw [phi_reflects_of_maximal q hqmax]
-  exact hspec_q
-
-/-- Strassen's spectral duality theorem (abstract version):
-    a ≲_p b iff φ(a) ≤ φ(b) for all spectral points of maximal extensions of p.
-
-    This is the abstract algebraic statement. For the graph-theoretic version,
-    we would instantiate S = GraphSemiring and p = cohomomorphism preorder. -/
-theorem spectral_duality_abstract (p : StrassenPreorder S) (a b : S) :
-    AsympRel p a b ↔
-    ∀ q : StrassenPreorder S, ∀ _hpq : p ≤ q, ∀ hqmax : q.IsMaximal,
-      (spectralPointOfMaximal q hqmax) a ≤
-      (spectralPointOfMaximal q hqmax) b := by
-  constructor
-  · -- Forward
-    intro hasym q hpq hqmax
-    -- a ≲_p b and p ≤ q, so a ≲_q b
-    have hasym_q : AsympRel q a b := by
-      obtain ⟨x, hx_rel, hx_lim⟩ := hasym
-      refine ⟨x, ?_, hx_lim⟩
-      intro n hn
-      exact hpq _ _ (hx_rel n hn)
-    -- By completeness, a ≤_q b
-    have hqab : q.rel a b := asymp_implies_maximal q hqmax hasym_q
-    -- By phi_monotone, spectralPointOfMaximal q a ≤ spectralPointOfMaximal q b
-    exact phi_monotone q hqab
-  · -- Backward
-    exact spectral_implies_asymp p
-
-end AsymptoticSpectrumDuality
-
-end
-
-/-! ### merged from `PricePolygon` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSP.PriceCertificate
-
-open scoped BigOperators
-
-/-- The interpolation weight on the second vertex lies in the open segment
-when a cut has opposite strict signs at the two endpoints. -/
-theorem crossing_weight (left right : ℝ) (hl : left < 0) (hr : 0 < right) :
-    let t := -left / (right-left)
-    0 < t ∧ t < 1 ∧ (1-t)*left+t*right = 0 := by
-  have hd : 0 < right-left := sub_pos.mpr (hl.trans hr)
-  dsimp
-  refine ⟨div_pos (neg_pos.mpr hl) hd, (div_lt_one hd).2 (by linarith), ?_⟩
-  field_simp
-  ring
-
-/-- Nonnegative profile coordinates permit replacing all affine coefficients
-by the certified upper endpoints used in the replay. -/
-theorem affine_interval_upper {S : Type*} [Fintype S]
-    (profile slope : S → ℝ) (constant : ℝ)
-    (slopeBounds : S → Interval) (constantBounds : Interval)
-    (hn : ∀ s, 0 ≤ profile s)
-    (hs : ∀ s, (slopeBounds s).Contains (slope s))
-    (hc : constantBounds.Contains constant) :
-    constant + (∑ s, slope s * profile s) ≤
-      (constantBounds.hi : ℝ) + ∑ s, ((slopeBounds s).hi : ℝ) * profile s :=
-  add_le_add hc.2 (Finset.sum_le_sum fun s _ =>
-    mul_le_mul_of_nonneg_right (hs s).2 (hn s))
-
-/-- A vertex check may use a different affine profile bound at every vertex. -/
-theorem polygon_bound {I V S : Type*} [Fintype I] [Fintype V] [Fintype S]
-    (v : V → I → ℝ) (weight : V → ℝ) (price excess : I → ℝ)
-    (cap profile : S → ℝ) (mass budget : ℝ)
-    (constant threshold : V → ℝ) (slope : V → S → ℝ)
-    (hw : ∀ j, 0 ≤ weight j) (hnorm : ∑ j, weight j = 1)
-    (hprice : ∀ i, price i = ∑ j, weight j * v j i)
-    (hn : ∀ s, 0 ≤ profile s) (hc : ∀ s, profile s ≤ cap s)
-    (hm : ∑ s, profile s = mass)
-    (hmajor : ∀ j, (∑ i, v j i * excess i) ≤ constant j + ∑ s, slope j s * profile s)
-    (hcheck : ∀ j, constant j + threshold j * mass +
-      ∑ s, max 0 (slope j s - threshold j) * cap s ≤ budget) :
-    (∑ i, price i * excess i) ≤ budget := by
-  have hv j : (∑ i, v j i * excess i) ≤ budget :=
-    (hmajor j).trans ((cappedSimplex_bound cap profile (slope j) mass
-      (threshold j) (constant j) hn hc hm).trans (hcheck j))
-  calc
-    _ = ∑ j, weight j * ∑ i, v j i * excess i := by
-      simp only [hprice, Finset.sum_mul, Finset.mul_sum, mul_assoc]
-      exact Finset.sum_comm
-    _ ≤ ∑ j, weight j * budget :=
-      Finset.sum_le_sum fun j _ => mul_le_mul_of_nonneg_left (hv j) (hw j)
-    _ = budget := by rw [← Finset.sum_mul, hnorm, one_mul]
-
-/-- A closed binary partition allows either child on a cutting hyperplane. -/
-inductive PricePartition (P A : Type*) where
-  | leaf (action : A)
-  | cut (side : P → ℝ) (inside outside : PricePartition P A)
-
-namespace PricePartition
-
-def Covers {P A : Type*} (valid : P → A → Prop) :
-    PricePartition P A → Set P → Prop
-  | .leaf a, domain => ∀ p ∈ domain, valid p a
-  | .cut side inside outside, domain =>
-      inside.Covers valid {p | p ∈ domain ∧ side p ≤ 0} ∧
-      outside.Covers valid {p | p ∈ domain ∧ 0 ≤ side p}
-
-theorem covers_sound {P A : Type*} (valid : P → A → Prop)
-    (tree : PricePartition P A) (domain : Set P) (h : tree.Covers valid domain) :
-    ∀ p ∈ domain, ∃ a, valid p a := by
-  induction tree generalizing domain with
-  | leaf a => exact fun p hp => ⟨a, h p hp⟩
-  | cut side inside outside ihIn ihOut =>
-      intro p hp
-      rcases le_total (side p) 0 with hin | hout
-      · exact ihIn _ h.1 p ⟨hp, hin⟩
-      · exact ihOut _ h.2 p ⟨hp, hout⟩
-
-end PricePartition
-end APSP.PriceCertificate
-
-end
-
-/-! ### merged from `ClipCoverage` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSP.PriceCertificate
-
-open scoped BigOperators
-
-/-- Checking a crossing interpolant is equivalent to its denominator-free
-linear inequality. The cut may retain an endpoint already on the boundary. -/
-theorem crossing_check (l r u v : ℝ) (hl : l ≤ 0) (hr : 0 < r)
-    (h : (1 - (-l / (r-l))) * u + (-l / (r-l)) * v ≤ 0) :
-    r*u-l*v ≤ 0 := by
-  have hd : 0 < r-l := sub_pos.mpr (hl.trans_lt hr)
-  have eq : (1 - (-l / (r-l))) * u + (-l / (r-l)) * v =
-      (r*u-l*v)/(r-l) := by
-    field_simp
-    ring
-  rw [eq] at h
-  simpa only [zero_mul] using (div_le_iff₀ hd).mp h
-
-/-- An affine inequality checked on retained vertices and every crossing pair
-holds on the kept half of the hull. Values represent excess over the budget,
-and side values are signed distances up to any common positive factor. -/
-theorem clipped_affine_bound {L R : Type*} [Fintype L] [Fintype R]
-    (wl : L → ℝ) (wr : R → ℝ) (leftSide leftValue : L → ℝ)
-    (rightSide rightValue : R → ℝ)
-    (hwl : ∀ i, 0 ≤ wl i) (hwr : ∀ j, 0 ≤ wr j)
-    (hl : ∀ i, leftSide i ≤ 0) (hr : ∀ j, 0 < rightSide j)
-    (hv : ∀ i, leftValue i ≤ 0)
-    (cross : ∀ i j, rightSide j * leftValue i - leftSide i * rightValue j ≤ 0)
-    (kept : (∑ i, wl i * leftSide i) + (∑ j, wr j * rightSide j) ≤ 0) :
-    (∑ i, wl i * leftValue i) + (∑ j, wr j * rightValue j) ≤ 0 := by
-  let A := ∑ i, wl i * (-leftSide i)
-  let B := ∑ j, wr j * rightSide j
-  let U := ∑ i, wl i * leftValue i
-  let V := ∑ j, wr j * rightValue j
-  change U + V ≤ 0
-  have hA : 0 ≤ A := Finset.sum_nonneg fun i _ => mul_nonneg (hwl i) (neg_nonneg.mpr (hl i))
-  have hB : 0 ≤ B := Finset.sum_nonneg fun j _ => mul_nonneg (hwr j) (hr j).le
-  have hU : U ≤ 0 := Finset.sum_nonpos fun i _ => mul_nonpos_of_nonneg_of_nonpos (hwl i) (hv i)
-  have hBA : B ≤ A := by
-    dsimp [A, B]
-    simp only [mul_neg, Finset.sum_neg_distrib]
-    linarith
-  rcases hA.eq_or_lt with ha | ha
-  · have hb : B = 0 := le_antisymm (hBA.trans ha.ge) hB
-    have zeroWeight (j : R) : wr j = 0 := by
-      have single : wr j * rightSide j ≤ B :=
-        Finset.single_le_sum (fun k _ => mul_nonneg (hwr k) (hr k).le) (Finset.mem_univ j)
-      rw [hb] at single
-      exact le_antisymm (nonpos_of_mul_nonpos_left single (hr j)) (hwr j)
-    simpa [V, zeroWeight] using hU
-  · have combined : B * U + A * V ≤ 0 := by
-      dsimp [A, B, U, V]
-      simp only [Finset.sum_mul, Finset.mul_sum]
-      have swap :
-          (∑ j : R, ∑ i : L, wl i * (-leftSide i) * (wr j * rightValue j)) =
-          (∑ i : L, ∑ j : R, wl i * (-leftSide i) * (wr j * rightValue j)) :=
-        Finset.sum_comm
-      rw [swap]
-      rw [← Finset.sum_add_distrib]
-      apply Finset.sum_nonpos
-      intro i _
-      rw [← Finset.sum_add_distrib]
-      apply Finset.sum_nonpos
-      intro j _
-      convert mul_nonpos_of_nonneg_of_nonpos (mul_nonneg (hwl i) (hwr j)) (cross i j) using 1
-      ring
-    have scaled : A * (U+V) ≤ 0 := by
-      have h := mul_le_mul_of_nonpos_right hBA hU
-      linarith only [combined, h, mul_add A U V]
-    exact nonpos_of_mul_nonpos_right scaled ha
-
-section FiniteClip
-
-variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-
-/-- Interpolate to the cut between a retained point and a rejected point. -/
-noncomputable def crossingPoint (side : E →L[ℝ] ℝ) (x y : E) : E :=
-  let t := -side x / (side y-side x)
-  (1-t) • x + t • y
-
-/-- Retained vertices and intersections for all pairs that straddle the cut. -/
-def clipCandidates (side : E →L[ℝ] ℝ) (vertices : Set E) : Set E :=
-  {x | x ∈ vertices ∧ side x ≤ 0} ∪
-    (fun p : E × E => crossingPoint side p.1 p.2) ''
-      {p | p.1 ∈ vertices ∧ p.2 ∈ vertices ∧ side p.1 < 0 ∧ 0 < side p.2}
-
-theorem clipCandidates_finite (side : E →L[ℝ] ℝ) {vertices : Set E}
-    (hv : vertices.Finite) : (clipCandidates side vertices).Finite := by
-  apply Set.Finite.union (hv.subset (fun _ h => h.1))
-  apply Set.Finite.image
-  exact (hv.prod hv).subset (fun _ h => ⟨h.1,h.2.1⟩)
-
-/-- The all-pairs clipping rule covers the kept half of the original hull. -/
-theorem convexHull_clipCandidates (side : E →L[ℝ] ℝ) {vertices : Set E}
-    (hv : vertices.Finite) {x : E} (hx : x ∈ convexHull ℝ vertices)
-    (hside : side x ≤ 0) :
-    x ∈ convexHull ℝ (clipCandidates side vertices) := by
-  classical
-  let hull := convexHull ℝ (clipCandidates side vertices)
-  by_contra hn
-  have hd : Disjoint ({x} : Set E) hull :=
-    Set.disjoint_left.mpr (by simpa only [Set.mem_singleton_iff, forall_eq] using hn)
-  obtain ⟨f, lo, hi, hleft, hgap, hright⟩ :=
-    geometric_hahn_banach_closed_compact (convex_singleton x) isClosed_singleton
-      (convex_convexHull ℝ _) ((clipCandidates_finite side hv).isCompact_convexHull ℝ) hd
-  let excess := fun p : E => hi - f p
-  have hvalid (p : E) (hp : p ∈ clipCandidates side vertices) : excess p ≤ 0 :=
-    sub_nonpos.mpr (hright p (subset_convexHull ℝ _ hp)).le
-  obtain ⟨I, _, w, z, hw, hsum, hvertices, hz⟩ := mem_convexHull_iff_exists_fintype.mp hx
-  let P := fun i : I => side (z i) ≤ 0
-  let L := {i : I // P i}
-  let R := {i : I // ¬ P i}
-  have hsumSide : ∑ i, w i * side (z i) = side x := by
-    rw [← hz, map_sum]
-    simp [smul_eq_mul]
-  have hsumExcess : ∑ i, w i * excess (z i) = excess x := by
-    have hsumF : ∑ i, w i * f (z i) = f x := by
-      rw [← hz, map_sum]
-      simp [smul_eq_mul]
-    simp only [excess, mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, hsum, one_mul] at *
-    rw [hsumF]
-  have hresult := clipped_affine_bound
-    (fun i : L => w i.val) (fun j : R => w j.val)
-    (fun i : L => side (z i.val)) (fun i : L => excess (z i.val))
-    (fun j : R => side (z j.val)) (fun j : R => excess (z j.val))
-    (fun i => hw i.val) (fun j => hw j.val) (fun i => i.property)
-    (fun j => lt_of_not_ge j.property)
-    (fun i => hvalid (z i.val) (Or.inl ⟨hvertices i.val,i.property⟩))
-    (by
-      intro i j
-      have hj : 0 < side (z j.val) := lt_of_not_ge j.property
-      rcases i.property.eq_or_lt with hzero | hlt
-      · rw [hzero, zero_mul, sub_zero]
-        exact mul_nonpos_of_nonneg_of_nonpos hj.le
-          (hvalid (z i.val) (Or.inl ⟨hvertices i.val,i.property⟩))
-      · have hp : crossingPoint side (z i.val) (z j.val) ∈ clipCandidates side vertices :=
-          Or.inr ⟨(z i.val,z j.val), ⟨hvertices i.val,hvertices j.val,hlt,hj⟩, rfl⟩
-        have hb := hvalid _ hp
-        apply crossing_check _ _ _ _ i.property hj
-        have he :
-            excess (crossingPoint side (z i.val) (z j.val)) =
-              (1-(-side (z i.val)/(side (z j.val)-side (z i.val)))) * excess (z i.val) +
-              (-side (z i.val)/(side (z j.val)-side (z i.val))) * excess (z j.val) := by
-          unfold crossingPoint excess
-          simp only [map_add, map_smul, smul_eq_mul]
-          ring
-        exact he ▸ hb)
-    (by
-      rw [Fintype.sum_subtype_add_sum_subtype P (fun i => w i * side (z i)), hsumSide]
-      exact hside)
-  rw [Fintype.sum_subtype_add_sum_subtype P (fun i => w i * excess (z i)), hsumExcess] at hresult
-  have hfx := hleft x (Set.mem_singleton x)
-  dsimp [excess] at hresult
-  linarith
-
-end FiniteClip
-
-abbrev RationalPrice (n : ℕ) := Fin n → ℚ
-
-def realPrice {n : ℕ} (x : RationalPrice n) : Fin n → ℝ := fun i => x i
-
-private def sumCoordinates : (n : ℕ) → (Fin n → ℚ) → ℚ
-  | 0, _ => 0
-  | n + 1, f => f 0 + sumCoordinates n (fun i => f i.succ)
-
-private theorem sumCoordinates_eq_sum (n : ℕ) (f : Fin n → ℚ) :
-    sumCoordinates n f = ∑ i, f i := by
-  induction n with
-  | zero => simp [sumCoordinates]
-  | succ n ih => rw [sumCoordinates, Fin.sum_univ_succ, ih]
-
-private def rationalSide {n : ℕ} (normal x : RationalPrice n) : ℚ :=
-  sumCoordinates n (fun i => normal i * x i)
-
-noncomputable def realPriceSide {n : ℕ} (normal : RationalPrice n) :
-    (Fin n → ℝ) →L[ℝ] ℝ :=
-  ∑ i, (normal i : ℝ) • ContinuousLinearMap.proj i
-
-private theorem realPriceSide_cast {n : ℕ} (normal x : RationalPrice n) :
-    realPriceSide normal (realPrice x) = (rationalSide normal x : ℝ) := by
-  simp [realPriceSide, rationalSide, sumCoordinates_eq_sum, realPrice, smul_eq_mul, Rat.cast_sum]
-
-private def rationalCrossing {n : ℕ} (normal x y : RationalPrice n) : RationalPrice n :=
-  let t := -rationalSide normal x / (rationalSide normal y-rationalSide normal x)
-  fun i => (1-t)*x i+t*y i
-
-private theorem realPrice_crossing {n : ℕ} (normal x y : RationalPrice n) :
-    realPrice (rationalCrossing normal x y) =
-      crossingPoint (realPriceSide normal) (realPrice x) (realPrice y) := by
-  ext i
-  simp only [rationalCrossing, crossingPoint, realPriceSide_cast,
-    Pi.add_apply, Pi.smul_apply, smul_eq_mul, realPrice]
-  push_cast
-  rfl
-
-/-- The exact rational all-pairs clip retains boundary points and adds intersections
-for pairs with strict opposite signs. -/
-def clipRationalPrices {n : ℕ} (normal : RationalPrice n) (vertices : List (RationalPrice n)) :
-    List (RationalPrice n) :=
-  (vertices.filter fun x => rationalSide normal x ≤ 0) ++
-  (vertices.filter fun x => rationalSide normal x < 0).flatMap fun x =>
-    (vertices.filter fun y => 0 < rationalSide normal y).map (rationalCrossing normal x)
-
-def priceSet {n : ℕ} (vertices : List (RationalPrice n)) : Set (Fin n → ℝ) :=
-  realPrice '' {x | x ∈ vertices}
-
-def simplexPriceVertices (n : ℕ) : List (RationalPrice n) :=
-  (List.finRange n).map fun i j => if j = i then 1 else 0
-
-theorem simplexPriceVertices_cover {n : ℕ} (price : Fin n → ℝ)
-    (hn : ∀ i, 0 ≤ price i) (hs : ∑ i, price i = 1) :
-    price ∈ convexHull ℝ (priceSet (simplexPriceVertices n)) := by
-  let basis (i : Fin n) : RationalPrice n := fun j => if j = i then 1 else 0
-  refine mem_convexHull_of_exists_fintype price (fun i => realPrice (basis i))
-    hn hs (fun i => ⟨basis i, ?_, rfl⟩) ?_
-  · exact List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩
-  · ext j
-    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, realPrice, basis]
-    simp [apply_ite]
-
-theorem clipRationalPrices_covers {n : ℕ} (normal : RationalPrice n)
-    (vertices : List (RationalPrice n)) (price : Fin n → ℝ)
-    (hv : price ∈ convexHull ℝ (priceSet vertices)) (hp : realPriceSide normal price ≤ 0) :
-    price ∈ convexHull ℝ (priceSet (clipRationalPrices normal vertices)) := by
-  classical
-  have hfinite : (priceSet vertices).Finite := (List.finite_toSet vertices).image _
-  have hclip := convexHull_clipCandidates (realPriceSide normal) hfinite hv hp
-  apply convexHull_mono _ hclip
-  intro point hpoint
-  rcases hpoint with hleft | hcross
-  · obtain ⟨⟨x, hx, rfl⟩, hside⟩ := hleft
-    have ht : rationalSide normal x ≤ 0 := by
-      rw [realPriceSide_cast] at hside
-      exact_mod_cast hside
-    refine ⟨x, ?_, rfl⟩
-    simp only [Set.mem_ofPred_eq, clipRationalPrices, List.mem_append, List.mem_filter,
-      decide_eq_true_eq]
-    exact Or.inl ⟨hx, ht⟩
-  · obtain ⟨⟨x,y⟩, ⟨hx,hy,hxl,hyr⟩, rfl⟩ := hcross
-    obtain ⟨qx, hqx, rfl⟩ := hx
-    obtain ⟨qy, hqy, rfl⟩ := hy
-    have hneg : rationalSide normal qx < 0 := by
-      rw [realPriceSide_cast] at hxl
-      exact_mod_cast hxl
-    have hpos : 0 < rationalSide normal qy := by
-      rw [realPriceSide_cast] at hyr
-      exact_mod_cast hyr
-    refine ⟨rationalCrossing normal qx qy, ?_, realPrice_crossing normal qx qy⟩
-    simp only [Set.mem_ofPred_eq, clipRationalPrices, List.mem_append, List.mem_flatMap,
-      List.mem_filter, decide_eq_true_eq]
-    exact Or.inr ⟨qx, ⟨hqx,hneg⟩, List.mem_map.mpr
-      ⟨qy, List.mem_filter.mpr ⟨hqy, decide_eq_true hpos⟩, rfl⟩⟩
-
-private def onRationalSegment {n : ℕ} (point left right : RationalPrice n) : Bool :=
-  (List.finRange n).any fun i =>
-    if right i = left i then false
-    else
-      let t := (point i - left i) / (right i - left i)
-      decide (0 ≤ t ∧ t ≤ 1) &&
-        (List.finRange n).all fun j => decide (point j = (1-t)*left j+t*right j)
-
-/-- A pruning check accepts when each source point is kept or lies on a
-segment between two kept points. The check uses exact rational arithmetic. -/
-def checkPricePruning {n : ℕ} (source kept : List (RationalPrice n)) : Bool :=
-  source.all fun point =>
-    (kept.any fun candidate => (List.finRange n).all fun i => decide (point i = candidate i)) ||
-      kept.any fun left => kept.any fun right =>
-      onRationalSegment point left right
-
-theorem checkPricePruning_sound {n : ℕ} (source kept : List (RationalPrice n))
-    (checked : checkPricePruning source kept = true) :
-    convexHull ℝ (priceSet source) ⊆ convexHull ℝ (priceSet kept) := by
-  apply convexHull_min _ (convex_convexHull ℝ _)
-  rintro _ ⟨point,hpoint,rfl⟩
-  have h := List.all_eq_true.mp checked point hpoint
-  rw [Bool.or_eq_true] at h
-  rcases h with hmem | hseg
-  · obtain ⟨candidate, hcandidate, heq⟩ := List.any_eq_true.mp hmem
-    have hpoint : point = candidate := funext fun i =>
-      of_decide_eq_true (List.all_eq_true.mp heq i (List.mem_finRange i))
-    exact subset_convexHull ℝ _ ⟨candidate, hcandidate, congrArg realPrice hpoint.symm⟩
-  · obtain ⟨left,hl,hseg⟩ := List.any_eq_true.mp hseg
-    obtain ⟨right,hr,hseg⟩ := List.any_eq_true.mp hseg
-    obtain ⟨i,_,hi⟩ := List.any_eq_true.mp hseg
-    let t := (point i - left i) / (right i-left i)
-    by_cases he : right i = left i
-    · simp [he] at hi
-    · simp only [if_neg he, Bool.and_eq_true, decide_eq_true_eq] at hi
-      have hlo : (0 : ℝ) ≤ (t : ℚ) := by exact_mod_cast hi.1.1
-      have hhi : ((t : ℚ) : ℝ) ≤ 1 := by exact_mod_cast hi.1.2
-      have hc := convex_convexHull ℝ (priceSet kept)
-        (subset_convexHull ℝ _ ⟨left,hl,rfl⟩)
-        (subset_convexHull ℝ _ ⟨right,hr,rfl⟩)
-        (sub_nonneg.mpr hhi) hlo (show (1-(t : ℝ))+(t : ℝ) = 1 by ring)
-      have hrep : realPrice point =
-          (1-(t : ℝ)) • realPrice left+(t : ℝ) • realPrice right := by
-        ext j
-        have hj := of_decide_eq_true (List.all_eq_true.mp hi.2 j (List.mem_finRange j))
-        change (point j : ℝ) = (1-(t : ℝ))*(left j : ℝ)+(t : ℝ)*(right j : ℝ)
-        exact_mod_cast hj
-      rw [hrep]
-      exact hc
-
-/-- A checked pruned output may replace the all-pairs clip in the tree traversal. -/
-theorem checkedPriceClip_covers {n : ℕ} (normal : RationalPrice n)
-    (source kept : List (RationalPrice n)) (price : Fin n → ℝ)
-    (checked : checkPricePruning (clipRationalPrices normal source) kept = true)
-    (hp : price ∈ convexHull ℝ (priceSet source)) (hside : realPriceSide normal price ≤ 0) :
-    price ∈ convexHull ℝ (priceSet kept) :=
-  checkPricePruning_sound _ _ checked (clipRationalPrices_covers normal source price hp hside)
-
-inductive RationalPriceTree (n : ℕ) (A : Type*) where
-  | leaf (action : A)
-  | cut (normal : RationalPrice n) (left right : RationalPriceTree n A)
-
-namespace RationalPriceTree
-
-def vertexChecks {n : ℕ} {A : Type*} (check : A → RationalPrice n → Prop) :
-    RationalPriceTree n A → List (RationalPrice n) → Prop
-  | .leaf action, vertices => ∀ vertex ∈ vertices, check action vertex
-  | .cut normal left right, vertices =>
-    left.vertexChecks check (clipRationalPrices normal vertices) ∧
-      right.vertexChecks check (clipRationalPrices (-normal) vertices)
-
-/-- If the checks certify a linear inequality at every visited vertex, every
-price in the starting hull has a leaf whose inequality holds. -/
-theorem vertexChecks_sound {n : ℕ} {A : Type*}
-    (measure : A → (Fin n → ℝ) →L[ℝ] ℝ) (bound : A → ℝ)
-    (check : A → RationalPrice n → Prop)
-    (sound : ∀ a v, check a v → measure a (realPrice v) < bound a)
-    (tree : RationalPriceTree n A) (vertices : List (RationalPrice n))
-    (checked : tree.vertexChecks check vertices)
-    (price : Fin n → ℝ) (hp : price ∈ convexHull ℝ (priceSet vertices)) :
-    ∃ a, measure a price < bound a := by
-  induction tree generalizing vertices with
-  | leaf a =>
-    refine ⟨a, ?_⟩
-    have hsub : priceSet vertices ⊆ {x | measure a x < bound a} := by
-      rintro _ ⟨v,hv,rfl⟩
-      exact sound a v (checked v hv)
-    exact convexHull_min hsub
-      (convex_halfSpace_lt (measure a).toLinearMap.isLinear (bound a)) hp
-  | cut normal left right ihl ihr =>
-    obtain ⟨hl,hr⟩ := checked
-    rcases le_total (realPriceSide normal price) 0 with hs | hs
-    · exact ihl _ hl (clipRationalPrices_covers normal vertices price hp hs)
-    · have hneg : realPriceSide (-normal) price ≤ 0 := by
-        simpa [realPriceSide, Finset.sum_neg_distrib] using (neg_nonpos.mpr hs)
-      exact ihr _ hr (clipRationalPrices_covers (-normal) vertices price hp hneg)
-
-end RationalPriceTree
-
-end APSP.PriceCertificate
-
-end
 
 /-! ### merged from `PriceTreeReplay` -/
 
@@ -1611,24 +905,6 @@ private def fillLogCache (logs : Std.HashMap ℚ Interval) (args : List ℚ) :
     Std.HashMap ℚ Interval :=
   args.foldl (fun cache y => if cache.contains y then cache else cache.insert y (logInterval y)) logs
 
-private theorem fillLogCache_sound (logs : Std.HashMap ℚ Interval) (args : List ℚ)
-    (h : cacheSound logs) : cacheSound (fillLogCache logs args) := by
-  induction args generalizing logs with
-  | nil => exact h
-  | cons y ys ih =>
-    unfold fillLogCache
-    rw [List.foldl_cons]
-    apply ih
-    split
-    · exact h
-    · intro x value hx
-      rw [Std.HashMap.getElem?_insert] at hx
-      split at hx
-      next he =>
-        have heq : y = x := eq_of_beq he
-        subst x
-        exact (Option.some.inj hx).symm
-      next _ => exact h x value hx
 
 private def pricedVertexFromRows (g : Geometry) (weights : ℚ) (p r : List ℚ)
     (rows : List (List Interval)) : Except String (ℚ × ℚ) := do
@@ -1793,76 +1069,7 @@ private def replayVertices (g : Geometry) (node : ReplayLeaf) (actions : List Ac
     let next := if sensitivity > 0 then minOption headroom (some (-excess/sensitivity)) else headroom
     replayVertices g node actions weights rest next logs
 
-private theorem replayVertex_uncached (g : Geometry) (node : ReplayLeaf) (actions : List Action)
-    (weights : ℚ) (price : List ℚ) (logs : Std.HashMap ℚ Interval)
-    (result : (ℚ × ℚ) × Std.HashMap ℚ Interval)
-    (hs : cacheSound logs)
-    (h : replayVertex g node actions weights price logs = .ok result) :
-    cacheSound result.2 ∧ ∃ r, referenceAt node price = .ok r ∧
-      pricedVertex {} g actions weights price r = .ok result.1 := by
-  cases href : referenceAt node price with
-  | error err => simp [replayVertex, href, Bind.bind, Except.bind] at h
-  | ok r =>
-    let cache := actions.foldl (fun acc a =>
-      fillLogCache acc (requiredLogs g.sizes r g.c g.v a.depth a.owners)) logs
-    have hfold (acts : List Action) (initial : Std.HashMap ℚ Interval)
-        (hv : cacheSound initial) : cacheSound
-        (acts.foldl (fun acc a =>
-          fillLogCache acc (requiredLogs g.sizes r g.c g.v a.depth a.owners)) initial) := by
-      induction acts generalizing initial with
-      | nil => exact hv
-      | cons a rest ih => exact ih _ (fillLogCache_sound _ _ hv)
-    have hc : cacheSound cache := hfold actions logs hs
-    have he : cachedLog ({} : Std.HashMap ℚ Interval) = logInterval := by
-      apply cachedLog_eq
-      intro y value hy
-      simp at hy
-    have hsame : pricedVertex cache g actions weights price r =
-        pricedVertex {} g actions weights price r := by
-      simp only [pricedVertex, cachedLog_eq cache hc, he]
-    cases hv : pricedVertex cache g actions weights price r with
-    | error err =>
-      change (_ : Except String ((ℚ × ℚ) × Std.HashMap ℚ Interval)) = _ at h
-      simp [replayVertex, href, Bind.bind, Except.bind, cache, hv] at h
-    | ok pair =>
-      have heq : (pair, cache) = result := by
-        apply Except.ok.inj
-        simpa only [replayVertex, href, Bind.bind, Except.bind, show
-          pricedVertex (actions.foldl (fun acc a => fillLogCache acc
-            (requiredLogs g.sizes r g.c g.v a.depth a.owners)) logs) g actions weights price r =
-          .ok pair from hv, Functor.map, Except.map, Pure.pure, Except.pure] using h
-      rw [← heq]
-      exact ⟨hc, r, rfl, hsame.symm.trans hv⟩
 
-private theorem replayVertices_checks (g : Geometry) (node : ReplayLeaf) (actions : List Action)
-    (weights : ℚ) (polygon : List (List ℚ)) (headroom : Option ℚ)
-    (logs : Std.HashMap ℚ Interval) (result : Option ℚ × Std.HashMap ℚ Interval)
-    (sound : cacheSound logs)
-    (accepted : replayVertices g node actions weights polygon headroom logs = .ok result) :
-    cacheSound result.2 ∧ ∀ p ∈ polygon, ∃ r value, referenceAt node p = .ok r ∧
-      pricedVertex {} g actions weights p r = .ok value := by
-  induction polygon generalizing headroom logs result with
-  | nil =>
-    obtain rfl := Except.ok.inj accepted
-    exact ⟨sound, by simp⟩
-  | cons price rest ih =>
-    cases he : replayVertex g node actions weights price logs with
-    | error err =>
-      simp [replayVertices, he, Bind.bind, Except.bind] at accepted
-    | ok vertexResult =>
-      obtain ⟨⟨excess, sensitivity⟩, nextCache⟩ := vertexResult
-      have ht : replayVertices g node actions weights rest
-          (if sensitivity > 0 then minOption headroom (some (-excess/sensitivity)) else headroom)
-          nextCache = .ok result := by
-        simpa only [replayVertices, Bind.bind, Except.bind, he] using accepted
-      obtain ⟨hs, r, href, hvertex⟩ :=
-        replayVertex_uncached g node actions weights price logs _ sound he
-      obtain ⟨hs', hrest⟩ := ih _ _ _ hs ht
-      refine ⟨hs', ?_⟩
-      intro p hp
-      rcases List.mem_cons.mp hp with rfl | hp
-      · exact ⟨r, _, href, hvertex⟩
-      · exact hrest p hp
 
 private def walkLeaf (clipOnly : Bool) (g : Geometry) (node : ReplayLeaf) (polygon : List (List ℚ))
     (logs : Std.HashMap ℚ Interval) : Except String (Summary × Std.HashMap ℚ Interval) := do
@@ -1871,25 +1078,6 @@ private def walkLeaf (clipOnly : Bool) (g : Geometry) (node : ReplayLeaf) (polyg
   let (headroom, logs) ← replayVertices g node actions (actions.map Action.weight).sum polygon none logs
   return (⟨1, polygon.length, headroom⟩, logs)
 
-private theorem walkLeaf_checks (g : Geometry) (node : ReplayLeaf) (polygon : List (List ℚ))
-    (logs : Std.HashMap ℚ Interval) (result : Summary × Std.HashMap ℚ Interval)
-    (sound : cacheSound logs)
-    (h : walkLeaf false g node polygon logs = .ok result) :
-    cacheSound result.2 ∧ ∃ actions, leafActions g node = .ok actions ∧
-      ∀ p ∈ polygon, ∃ r value, referenceAt node p = .ok r ∧
-        pricedVertex {} g actions (actions.map Action.weight).sum p r = .ok value := by
-  cases ha : leafActions g node with
-  | error err => simp [walkLeaf, ha, Bind.bind, Except.bind] at h
-  | ok actions =>
-    cases hv : replayVertices g node actions (actions.map Action.weight).sum polygon none logs with
-    | error err => simp [walkLeaf, ha, hv, Bind.bind, Except.bind] at h
-    | ok v =>
-      obtain ⟨newSound, hvertices⟩ := replayVertices_checks _ _ _ _ _ _ _ _ sound hv
-      have he : (⟨1, polygon.length, v.1⟩, v.2) = result := by
-        apply Except.ok.inj (ε := String)
-        simpa [walkLeaf, ha, hv, Bind.bind, Except.bind, Pure.pure, Except.pure] using h
-      rw [← he]
-      exact ⟨newSound, actions, rfl, hvertices⟩
 
 private def walk (clipOnly : Bool) (g : Geometry) (tree : ReplayTree) (polygon : List (List ℚ))
     (logs : Std.HashMap ℚ Interval) : Except String (Summary × Std.HashMap ℚ Interval) := do
@@ -1909,53 +1097,6 @@ private def leafAccepted (g : Geometry) (node : ReplayLeaf)
     ∀ p ∈ polygon, ∃ r value, referenceAt node p = .ok r ∧
       pricedVertex {} g actions (actions.map Action.weight).sum p r = .ok value
 
-private theorem walk_checks (g : Geometry)
-    (tree : ReplayTree) (polygon : List (List ℚ))
-    (logs : Std.HashMap ℚ Interval) (result : Summary × Std.HashMap ℚ Interval)
-    (sound : cacheSound logs) (h : walk false g tree polygon logs = .ok result) :
-    cacheSound result.2 ∧ checkedLeaves (leafAccepted g) tree polygon := by
-  induction tree generalizing polygon logs result with
-  | leaf node =>
-    cases polygon with
-    | nil =>
-      have he : ({}, logs) = result := Except.ok.inj h
-      rw [← he]
-      exact ⟨sound, Or.inl rfl⟩
-    | cons head tail =>
-      obtain ⟨hs, hv⟩ := walkLeaf_checks g node (head :: tail) logs result sound h
-      exact ⟨hs, Or.inr hv⟩
-  | cut normal inside outside ihl ihr =>
-    cases polygon with
-    | nil =>
-      have he : ({}, logs) = result := Except.ok.inj h
-      rw [← he]
-      exact ⟨sound, Or.inl rfl⟩
-    | cons head tail =>
-      rw [walk] at h
-      simp only [List.isEmpty_cons, Bool.false_eq_true, ite_false] at h
-      cases hl : checkedClip (head :: tail) normal (-1) with
-      | error err => simp [hl, Bind.bind, Except.bind] at h
-      | ok left =>
-        cases hr : checkedClip (head :: tail) normal 1 with
-        | error err => simp [hl, hr, Bind.bind, Except.bind] at h
-        | ok right =>
-          cases hil : walk false g inside left logs with
-          | error err => simp [hl, hr, hil, Bind.bind, Except.bind] at h
-          | ok resultLeft =>
-            cases hir : walk false g outside right resultLeft.2 with
-            | error err =>
-              obtain ⟨summary, cache⟩ := resultLeft
-              simp [hl, hr, hil, hir, Bind.bind, Except.bind] at h
-            | ok resultRight =>
-              obtain ⟨hsLeft, hvLeft⟩ := ihl _ _ _ sound hil
-              obtain ⟨hsRight, hvRight⟩ := ihr _ _ _ hsLeft hir
-              obtain ⟨summary, cache⟩ := resultLeft
-              obtain ⟨summaryRight, cacheRight⟩ := resultRight
-              have he : cacheRight = result.2 := by
-                simp [hl, hr, hil, hir, Bind.bind, Except.bind,
-                  Pure.pure, Except.pure] at h
-                exact congrArg Prod.snd h
-              exact ⟨he ▸ hsRight, Or.inr ⟨left,right,hl,hr,hvLeft,hvRight⟩⟩
 
 private def rootPolygon : List (List ℚ) := [[1,0,0],[0,1,0],[0,0,1]]
 
@@ -1986,20 +1127,6 @@ private theorem leaf_priced_sound (g : Geometry) (node : ReplayLeaf) (polygon : 
   exact ⟨actions,ha,fun _ hp =>
     convexHull_min hsub (convex_halfSpace_lt measure.toLinearMap.isLinear 0) hp⟩
 
-private theorem walk_simplex_cover (g : Geometry) (tree : ReplayTree)
-    (logs : Std.HashMap ℚ Interval) (result : Summary × Std.HashMap ℚ Interval)
-    (sound : cacheSound logs) (accepted : walk false g tree rootPolygon logs = .ok result)
-    (valid : ReplayLeaf → (Fin 3 → ℝ) → Prop)
-    (leafSound : ∀ data polygon, leafAccepted g data polygon → ∀ p,
-      p ∈ convexHull ℝ (priceSet (polygon.map listPrice)) → valid data p)
-    (price : Fin 3 → ℝ) (hn : ∀ i, 0 ≤ price i)
-    (hs : (∑ i, price i) = 1) :
-    ∃ data ∈ tree.leaves, valid data price := by
-  have root : rootPolygon.map listPrice = simplexPriceVertices 3 := by decide
-  apply checkedLeaves_cover _ valid leafSound tree rootPolygon
-    (walk_checks g tree rootPolygon logs result sound accepted).2
-  rw [root]
-  exact simplexPriceVertices_cover price hn hs
 
 private def leafMenu (g : Geometry) (tree : ReplayTree) : List (List Action) :=
   tree.leaves.filterMap fun data => (leafActions g data).toOption
@@ -2028,21 +1155,6 @@ private theorem checked_priced_sound (g : Geometry) (tree : ReplayTree)
       exact ⟨actions, ha, hs p hm⟩) tree rootPolygon checked price hroot
   exact ⟨actions, List.mem_filterMap.mpr ⟨data, hmem, by simp [hactions, Except.toOption]⟩, h⟩
 
-private theorem walk_priced_sound (g : Geometry) (tree : ReplayTree)
-    (result : Summary × Std.HashMap ℚ Interval)
-    (accepted : walk false g tree rootPolygon {} = .ok result)
-    (profile : List ℝ)
-    (hvalid : List.Forall₂ (fun (c : ℚ) x => 0 ≤ x ∧ x ≤ (c : ℝ)) g.sizes profile)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (hprofile : profile.sum = (g.v : ℝ))
-    (price : Fin 3 → ℝ) (hn : ∀ i, 0 ≤ price i) (hp : (∑ i, price i) = 1) :
-    ∃ actions ∈ leafMenu g tree, priceFunctional (actions.map Action.weight).sum g.budgets
-      (actionMixtureCosts g actions profile) price < 0 := by
-  have cache : cacheSound ({} : Std.HashMap ℚ Interval) := by
-    intro y v hv
-    simp at hv
-  exact checked_priced_sound g tree (walk_checks _ _ _ _ _ cache accepted).2
-    profile hvalid hc hxi hs hprofile price hn hp
 
 private def decodeReplay (decrease : ℚ) (witness : Json) : Except String (Geometry × ReplayTree) := do
   let b ← fieldRat witness "b"
@@ -2145,45 +1257,19 @@ theorem checkLeafVertexFromAtoms_sound (g : Geometry) (node : ReplayLeaf)
 def certifiedLogTable (entries : List (ℚ × Interval)) : Prop :=
   ∀ entry ∈ entries, entry.2 = logInterval entry.1
 
-theorem certifiedLogTable_nil : certifiedLogTable [] := by
-  simp [certifiedLogTable]
 
-theorem certifiedLogTable_cons {y : ℚ} {value : Interval} {entries : List (ℚ × Interval)}
-    (hvalue : value = logInterval y) (hentries : certifiedLogTable entries) :
-    certifiedLogTable ((y,value) :: entries) := by
-  intro entry hm
-  rcases List.mem_cons.mp hm with rfl | h
-  · exact hvalue
-  · exact hentries entry h
 
 private def tableLog (entries : List (ℚ × Interval)) (y : ℚ) : Interval :=
   match entries.find? (fun entry => entry.1 == y) with
   | some entry => entry.2
   | none => logInterval y
 
-private theorem tableLog_eq (entries : List (ℚ × Interval)) (h : certifiedLogTable entries) :
-    tableLog entries = logInterval := by
-  funext y
-  unfold tableLog
-  cases he : entries.find? (fun entry => entry.1 == y) with
-  | none => rfl
-  | some entry =>
-    have hm := List.mem_of_find?_eq_some he
-    have hk : entry.1 = y := eq_of_beq
-      (List.find?_some (p := fun entry : ℚ × Interval => entry.1 == y) he)
-    exact (h entry hm).trans (congrArg logInterval hk)
 
 /-- Check a vertex with explicitly supplied interval values. -/
 def checkLeafVertexFromTable (entries : List (ℚ × Interval)) (g : Geometry)
     (node : ReplayLeaf) (price : List ℚ) : Bool :=
   checkLeafVertexWith (tableLog entries) g node price
 
-/-- Certified table entries can be shared across arbitrarily many vertex proofs. -/
-theorem checkLeafVertexFromTable_sound (entries : List (ℚ × Interval))
-    (h : certifiedLogTable entries) (g : Geometry) (node : ReplayLeaf) (price : List ℚ)
-    (accepted : checkLeafVertexFromTable entries g node price = true) :
-    checkLeafVertex g node price = true := by
-  simpa only [checkLeafVertexFromTable, tableLog_eq entries h, checkLeafVertex] using accepted
 
 def checkDecodedAt (g : Geometry) : ReplayTree → List (List ℚ) → Bool
   | _, [] => true
@@ -2546,182 +1632,9 @@ private theorem continuous_actionBudgetExcess (g : Geometry) (n : ℕ)
     exact (continuous_replayActionCosts n g.sizes g.sizes g.c g.v a.depth a.owners a.a a.k g.xi
       i.val).sub continuous_const
 
-/-- One sufficiently large fixed part count transfers the accepted price
-budgets to the actual action-specific means of the integral assignment.
-The profile projection can discard bookkeeping coordinates. -/
-theorem checkDecoded_assigned_cost_allowance (g : Geometry) (tree : ReplayTree)
-    (accepted : checkDecoded g tree = true) (hbudgets : g.budgets.length = 3)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (nonnegative : ∀ i : Fin g.sizes.length, 0 ≤ g.sizes.get i)
-    (hv : 0 ≤ g.v) (hv' : g.v ≤ 1)
-    {dim : ℕ} (unit : Fin dim) (B : ℚ) (hB : 0 ≤ B)
-    (domain : Set (Fin dim → ℝ)) (hcompact : IsCompact domain)
-    (project : (Fin dim → ℝ) → (Fin g.sizes.length → ℝ)) (hproject : Continuous project)
-    (ε : ℝ) (hε : 0 < ε) :
-    let H := Fintype.card (MenuAction g tree)
-    let decode := (Fintype.equivFin (MenuAction g tree)).symm
-    ∃ F : ℕ, 0 < F ∧ ∀ (counts : Fin F → Fin dim → ℚ),
-      (∀ f, counts f unit = 1) → (∀ f d, |counts f d| ≤ B) →
-      meanPartCounts counts ∈ domain →
-      project (meanPartCounts counts) ∈ cappedProfiles
-        (fun i : Fin g.sizes.length => (g.sizes.get i : ℝ)) (g.v : ℝ) →
-      (∀ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        assignmentOK counts (fun a => (quota a : ℚ)/F) quota B assign →
-        ∀ a, actionPartCounts counts quota assign a ∈ domain) →
-      ∃ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        (∑ a, quota a = F) ∧
-        chooseAssignment counts (fun a => (quota a : ℚ)/F) quota B = some assign ∧
-        ∀ i, (∑ a, (quota a : ℝ)/F *
-          actionBudgetExcess g (List.ofFn (project (actionPartCounts counts quota assign a)))
-            (decode a).action i) ≤ ε := by
-  dsimp only
-  let H := Fintype.card (MenuAction g tree)
-  let decode := (Fintype.equivFin (MenuAction g tree)).symm
-  let cost (x : Fin dim → ℝ) (a : Fin H) (i : Fin 3) :=
-    actionBudgetExcess g (List.ofFn (project x)) (decode a).action i
-  obtain ⟨ρ, hρ, hdiscrepancy⟩ := assignment_cost_allowance domain hcompact cost
-    (fun a i => (continuous_actionBudgetExcess g _ (decode a).action i).comp hproject) ε hε
-  obtain ⟨minParts, hparts⟩ := exists_nat_gt ((H*dim : ℝ)*B/ρ)
-  obtain ⟨F, hF, hFmin, hpolicy⟩ := checkDecoded_shell_assignment g tree accepted hbudgets
-    hc hxi hs nonnegative hv hv' minParts
-  refine ⟨F, hF, ?_⟩
-  intro counts hunit hcounts hmean hfeasible hdomain
-  obtain ⟨quota, hquota, hbudget, hassign⟩ := hpolicy _ hfeasible
-  obtain ⟨assign, hfind⟩ := hassign dim counts unit B hunit hB hcounts
-  have hok := chooseAssignment_sound counts _ quota B assign hfind
-  have hscale : (H*dim : ℝ)*B/F < ρ := by
-    apply (div_lt_iff₀ (by exact_mod_cast hF)).mpr
-    have hFReal : (minParts : ℝ) ≤ F := by exact_mod_cast hFmin
-    have hh := (div_lt_iff₀ hρ).mp (hparts.trans_le hFReal)
-    simpa only [mul_comm ρ] using hh
-  refine ⟨quota, assign, hquota, hfind, fun i => ?_⟩
-  have ha := hdiscrepancy F hF counts quota B assign hB hscale hquota hok hmean
-    (hdomain quota assign hok) i
-  exact ha.trans (add_le_of_nonpos_left (hbudget i))
 
-/-- A nearby feasible profile supplies quotas for the actual counts.
-Both the geometric assignment error and the profile repair are charged
-to the same fixed cost allowance. -/
-theorem checkDecoded_nearby_assignment (g : Geometry) (tree : ReplayTree)
-    (accepted : checkDecoded g tree = true) (hbudgets : g.budgets.length = 3)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (nonnegative : ∀ i : Fin g.sizes.length, 0 ≤ g.sizes.get i)
-    (hv : 0 ≤ g.v) (hv' : g.v ≤ 1)
-    {dim : ℕ} (unit : Fin dim) (B : ℚ) (hB : 0 ≤ B)
-    (domain : Set (Fin dim → ℝ)) (hcompact : IsCompact domain)
-    (project : (Fin dim → ℝ) → (Fin g.sizes.length → ℝ)) (hproject : Continuous project)
-    (ε : ℝ) (hε : 0 < ε) :
-    let H := Fintype.card (MenuAction g tree)
-    let decode := (Fintype.equivFin (MenuAction g tree)).symm
-    ∃ F : ℕ, 0 < F ∧ ∃ ρ : ℝ, 0 < ρ ∧ ∀ (counts : Fin F → Fin dim → ℚ),
-      (∀ f, counts f unit = 1) → (∀ f d, |counts f d| ≤ B) →
-      meanPartCounts counts ∈ domain →
-      ∀ ideal ∈ domain, (∀ d, |meanPartCounts counts d - ideal d| < ρ) →
-      project ideal ∈ cappedProfiles
-        (fun i : Fin g.sizes.length => (g.sizes.get i : ℝ)) (g.v : ℝ) →
-      (∀ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        assignmentOK counts (fun a => (quota a : ℚ)/F) quota B assign →
-        ∀ a, actionPartCounts counts quota assign a ∈ domain) →
-      ∃ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        (∑ a, quota a = F) ∧
-        chooseAssignment counts (fun a => (quota a : ℚ)/F) quota B = some assign ∧
-        ∀ i, (∑ a, (quota a : ℝ)/F *
-          actionBudgetExcess g (List.ofFn (project (actionPartCounts counts quota assign a)))
-            (decode a).action i) ≤ ε := by
-  dsimp only
-  let H := Fintype.card (MenuAction g tree)
-  let decode := (Fintype.equivFin (MenuAction g tree)).symm
-  let cost (x : Fin dim → ℝ) (a : Fin H) (i : Fin 3) :=
-    actionBudgetExcess g (List.ofFn (project x)) (decode a).action i
-  obtain ⟨δ, hδ, hdiscrepancy⟩ := weighted_action_cost_discrepancy domain hcompact cost
-    (fun a i => (continuous_actionBudgetExcess g _ (decode a).action i).comp hproject) ε hε
-  let ρ := δ/4
-  have hρ : 0 < ρ := by positivity
-  obtain ⟨minParts, hparts⟩ := exists_nat_gt ((H*dim : ℝ)*B/ρ)
-  obtain ⟨F, hF, hFmin, hpolicy⟩ := checkDecoded_shell_assignment g tree accepted hbudgets
-    hc hxi hs nonnegative hv hv' minParts
-  refine ⟨F, hF, ρ, hρ, ?_⟩
-  intro counts hunit hcounts _ ideal hideal hnear hfeasible hdomain
-  obtain ⟨quota, hquota, hbudget, hassign⟩ := hpolicy _ hfeasible
-  obtain ⟨assign, hfind⟩ := hassign dim counts unit B hunit hB hcounts
-  have hok := chooseAssignment_sound counts _ quota B assign hfind
-  have hscale : (H*dim : ℝ)*B/F < ρ := by
-    apply (div_lt_iff₀ (by exact_mod_cast hF)).mpr
-    have hFReal : (minParts : ℝ) ≤ F := by exact_mod_cast hFmin
-    have hh := (div_lt_iff₀ hρ).mp (hparts.trans_le hFReal)
-    simpa only [mul_comm ρ] using hh
-  let weight (a : Fin H) : ℝ := (quota a : ℝ)/F
-  have hn (a) : 0 ≤ weight a := by dsimp [weight]; positivity
-  have hsW : ∑ a, weight a = 1 := by
-    have hh : (∑ a, (quota a : ℝ)) = (F : ℝ) := by exact_mod_cast hquota
-    change (∑ a : Fin H, (quota a : ℝ)/F) = 1
-    rw [← Finset.sum_div, hh]
-    exact div_self (by exact_mod_cast hF.ne')
-  have herr (a : Fin H) (d : Fin dim) :
-      |weight a * (actionPartCounts counts quota assign a d - ideal d)| < δ/2 := by
-    have h₁ := (assignmentOK_weighted_discrepancy hF counts quota B hB assign hok a d).trans_lt hscale
-    have hle : weight a ≤ 1 :=
-      hsW ▸ Finset.single_le_sum (fun a _ => hn a) (Finset.mem_univ a)
-    have h₂ : |weight a * (meanPartCounts counts d - ideal d)| < ρ := by
-      rw [abs_mul, abs_of_nonneg (hn a)]
-      exact (mul_le_of_le_one_left (abs_nonneg _) hle).trans_lt (hnear d)
-    have h := abs_add_le
-      (weight a * (actionPartCounts counts quota assign a d - meanPartCounts counts d))
-      (weight a * (meanPartCounts counts d - ideal d))
-    rw [← mul_add, sub_add_sub_cancel] at h
-    linarith only [h, h₁, h₂, show ρ = δ/4 from rfl]
-  refine ⟨quota, assign, hquota, hfind, fun i => ?_⟩
-  have ha := (abs_le.mp (hdiscrepancy ideal hideal (actionPartCounts counts quota assign)
-    (hdomain quota assign hok) weight hn hsW herr i)).2
-  have hb := hbudget i
-  change (∑ a, weight a * cost ideal a i) ≤ 0 at hb
-  change (∑ a, weight a * cost (actionPartCounts counts quota assign a) a i) ≤ ε
-  linarith only [ha, hb]
 
-/-- Bounded part counts give the compact domain automatically. Only
-the projected overall shell profile needs a separate feasibility proof. -/
-theorem checkDecoded_bounded_assignment (g : Geometry) (tree : ReplayTree)
-    (accepted : checkDecoded g tree = true) (hbudgets : g.budgets.length = 3)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (nonnegative : ∀ i : Fin g.sizes.length, 0 ≤ g.sizes.get i)
-    (hv : 0 ≤ g.v) (hv' : g.v ≤ 1)
-    {dim : ℕ} (unit : Fin dim) (B : ℚ) (hB : 0 ≤ B)
-    (project : (Fin dim → ℝ) → (Fin g.sizes.length → ℝ)) (hproject : Continuous project)
-    (ε : ℝ) (hε : 0 < ε) :
-    let H := Fintype.card (MenuAction g tree)
-    let decode := (Fintype.equivFin (MenuAction g tree)).symm
-    ∃ F : ℕ, 0 < F ∧ ∀ (counts : Fin F → Fin dim → ℚ),
-      (∀ f, counts f unit = 1) → (∀ f d, |counts f d| ≤ B) →
-      project (meanPartCounts counts) ∈ cappedProfiles
-        (fun i : Fin g.sizes.length => (g.sizes.get i : ℝ)) (g.v : ℝ) →
-      ∃ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        (∑ a, quota a = F) ∧
-        chooseAssignment counts (fun a => (quota a : ℚ)/F) quota B = some assign ∧
-        ∀ i, (∑ a, (quota a : ℝ)/F *
-          actionBudgetExcess g (List.ofFn (project (actionPartCounts counts quota assign a)))
-            (decode a).action i) ≤ ε := by
-  dsimp only
-  obtain ⟨F, hF, hpolicy⟩ := checkDecoded_assigned_cost_allowance g tree accepted hbudgets
-    hc hxi hs nonnegative hv hv' unit B hB (Set.Icc (fun _ => -(B : ℝ)) (fun _ => (B : ℝ)))
-    isCompact_Icc project hproject ε hε
-  refine ⟨F, hF, ?_⟩
-  intro counts hunit hcounts hfeasible
-  exact hpolicy counts hunit hcounts (meanPartCounts_mem_box hF counts B hcounts) hfeasible
-    (fun quota assign hok a => actionPartCounts_mem_box hF counts quota B hcounts assign hok a)
 
-theorem replayDecoded_sound (g : Geometry) (tree : ReplayTree) (summary : Summary)
-    (accepted : replayDecoded g tree = .ok summary)
-    (profile : List ℝ)
-    (valid : List.Forall₂ (fun (c : ℚ) x => 0 ≤ x ∧ x ≤ (c : ℝ)) g.sizes profile)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (hprofile : profile.sum = (g.v : ℝ)) (price : Fin 3 → ℝ)
-    (hn : ∀ i, 0 ≤ price i) (hp : (∑ i, price i) = 1) :
-    ∃ actions ∈ decodedMenu g tree, priceFunctional (actions.map Action.weight).sum g.budgets
-      (actionMixtureCosts g actions profile) price < 0 := by
-  cases hw : walk false g tree rootPolygon {} with
-  | error err => simp [replayDecoded, hw, Except.map] at accepted
-  | ok result =>
-    exact walk_priced_sound g tree result hw profile valid hc hxi hs hprofile price hn hp
 
 private def replayWith (clipOnly : Bool) (decrease : ℚ) (witness : Json) : Except String Summary := do
   let (g, tree) ← decodeReplay decrease witness
@@ -2736,78 +1649,7 @@ def replay : Json → Except String Summary := replayAtBudgetDecrease 0
 
 def replayClipCoverage : Json → Except String Summary := replayWith true 0
 
-/-- Conditional on successful exact replay, each normalized nonnegative price
-admits a certified action mixture with strictly negative real priced excess. -/
-theorem replay_sound (witness : Json) (decrease : ℚ) (summary : Summary) (g : Geometry)
-    (menu : List (List Action)) (hmenu : witnessMenu witness decrease = .ok menu)
-    (accepted : replayAtBudgetDecrease decrease witness = .ok summary)
-    (decoded : witnessGeometry witness decrease = .ok g)
-    (profile : List ℝ)
-    (valid : List.Forall₂ (fun (c : ℚ) x => 0 ≤ x ∧ x ≤ (c : ℝ)) g.sizes profile)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (hprofile : profile.sum = (g.v : ℝ)) (price : Fin 3 → ℝ)
-    (hn : ∀ i, 0 ≤ price i) (hp : (∑ i, price i) = 1) :
-    ∃ actions ∈ menu, priceFunctional (actions.map Action.weight).sum g.budgets
-      (actionMixtureCosts g actions profile) price < 0 := by
-  cases he : decodeReplay decrease witness with
-  | error err => simp [witnessGeometry, he, Except.map] at decoded
-  | ok input =>
-    obtain ⟨geometry, tree⟩ := input
-    have hg : geometry = g := by
-      exact Except.ok.inj (ε := String) (by simpa [witnessGeometry, he, Except.map] using decoded)
-    subst g
-    have hm : leafMenu geometry tree = menu := by
-      exact Except.ok.inj (ε := String) (by simpa [witnessMenu, he, Except.map] using hmenu)
-    subst menu
-    cases hw : walk false geometry tree rootPolygon {} with
-    | error err => simp [replayAtBudgetDecrease, replayWith, replayDecoded, he, hw, Bind.bind, Except.bind, Except.map] at accepted
-    | ok result =>
-      exact walk_priced_sound geometry tree result hw profile valid hc hxi hs
-        hprofile price hn hp
 
-/-- Exact replay acceptance certifies a convex combination of finitely many
-witness mixtures whose excess is nonpositive in all three budgets. -/
-theorem replay_mixture_budget (witness : Json) (decrease : ℚ) (summary : Summary) (g : Geometry)
-    (menu : List (List Action)) (hmenu : witnessMenu witness decrease = .ok menu)
-    (accepted : replayAtBudgetDecrease decrease witness = .ok summary)
-    (decoded : witnessGeometry witness decrease = .ok g)
-    (profile : List ℝ)
-    (valid : List.Forall₂ (fun (c : ℚ) x => 0 ≤ x ∧ x ≤ (c : ℝ)) g.sizes profile)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (hprofile : profile.sum = (g.v : ℝ)) :
-    ∃ (J : Type) (_ : Fintype J) (weight : J → ℝ) (actions : J → Fin menu.length),
-      (∀ j, 0 ≤ weight j) ∧ ∑ j, weight j = 1 ∧
-      ∀ i, (∑ j, weight j *
-        mixtureExcess ((menu.get (actions j)).map Action.weight).sum g.budgets
-          (actionMixtureCosts g (menu.get (actions j)) profile) i) ≤ 0 := by
-  let excess (j : Fin menu.length) :=
-    mixtureExcess ((menu.get j).map Action.weight).sum g.budgets
-      (actionMixtureCosts g (menu.get j) profile)
-  let scaled (j : Fin menu.length) (i : Fin 3) :=
-    (listPrice [1,1,1/1000] i : ℝ) * excess j i
-  have hpriced (price : Fin 3 → ℝ) (hp : ∀ i, 0 ≤ price i)
-      (hpsum : ∑ i, price i = 1) :
-      ∃ j, (∑ i, price i * scaled j i) ≤ 0 := by
-    obtain ⟨actions, hm, hh⟩ := replay_sound witness decrease summary g menu hmenu accepted decoded
-      profile valid hc hxi hs hprofile price hp hpsum
-    obtain ⟨j, rfl⟩ := List.get_of_mem hm
-    rw [priceFunctional_eq_sum] at hh
-    exact ⟨j, hh.le⟩
-  have hnonempty : Nonempty (Fin menu.length) := by
-    obtain ⟨j,_⟩ := hpriced (fun _ => 1/3) (fun _ => by norm_num)
-      (by norm_num [Fin.sum_univ_three])
-    exact ⟨j⟩
-  obtain ⟨J, inst, weight, actions, hn, hsum, hcost⟩ :=
-    prices_imply_mixture scaled hpriced hnonempty
-  let _ : Fintype J := inst
-  refine ⟨J, inst, weight, actions, hn, hsum, ?_⟩
-  intro i
-  have hpos : (0 : ℝ) < (listPrice [1,1,1/1000] i : ℚ) := by
-    fin_cases i <;> norm_num [listPrice]
-  change (∑ j, weight j * excess (actions j) i) ≤ 0
-  apply nonpos_of_mul_nonpos_left _ hpos
-  rw [Finset.sum_mul]
-  exact (Finset.sum_congr rfl (fun j _ => by unfold scaled; ring)).le.trans (hcost i)
 
 end APSP.PriceCertificate.PriceTreeReplay
 
@@ -2844,46 +1686,9 @@ open ActionReplay (logInterval logInterval_sound_pos)
 def budgetDecrease (headroom : ℚ) : ℚ :=
   (max 0 (⌊headroom * 10^14⌋ - 1) : ℤ) / (10^14 : ℚ)
 
-theorem budgetDecrease_lt (headroom : ℚ) (h : 0 < headroom) :
-    budgetDecrease headroom < headroom := by
-  unfold budgetDecrease
-  apply (div_lt_iff₀ (by norm_num)).2
-  by_cases hh : 0 ≤ ⌊headroom * 10^14⌋ - 1
-  · rw [max_eq_right hh, Int.cast_sub, Int.cast_one]
-    have bound := Int.floor_le (headroom * (10^14 : ℚ))
-    linarith
-  · rw [max_eq_left (le_of_not_ge hh), Int.cast_zero]
-    positivity
 
-/-- With positive sensitivity, the strict certificate margin is preserved
-when both priced budgets decrease by less than their common headroom. -/
-theorem tightened_excess {excess sensitivity headroom decrease : ℝ}
-    (hs : 0 < sensitivity) (hr : headroom ≤ -excess/sensitivity)
-    (hd : decrease < headroom) : excess + sensitivity*decrease < 0 := by
-  have h := (lt_div_iff₀ hs).mp (hd.trans_le hr)
-  linarith only [h, mul_comm sensitivity decrease]
 
-theorem tightened_excess_zero_sensitivity {excess decrease : ℝ}
-    (hexcess : excess < 0) : excess + 0*decrease < 0 := by
-  simpa using hexcess
 
-/-- Startup and reads both inherit the same added saving after the two
-budgets are lowered. The exact high gain can only improve startup. -/
-theorem charged_final_savings (e b gain gainLower reference reserve eps eta tau decrease : ℝ)
-    (he : 0 ≤ e) (lower : gainLower ≤ gain) :
-    let delta := 3-reference+reserve
-    let startupBudget := gainLower-delta/e-decrease
-    let readBudget := (b-delta)/e-decrease
-    e ≠ 0 →
-    delta + e*(decrease-eps)-eta-tau ≤ e*(gain-startupBudget-eps)-eta-tau ∧
-    b-e*(readBudget+eps)-eta-tau = delta + e*(decrease-eps)-eta-tau := by
-  dsimp only
-  intro hn
-  constructor
-  · have cancel : e * ((3-reference+reserve)/e) = 3-reference+reserve := by field_simp
-    nlinarith only [cancel, mul_le_mul_of_nonneg_left lower he]
-  · field_simp
-    ring
 
 /-- A rational threshold sufficient for the final startup and read savings of
 the saved endpoint, with the stated balance, prime-pool and overhead charges. -/
@@ -2894,20 +1699,6 @@ theorem savedEndpoint_savings (decrease : ℝ) (h : (20342514 : ℝ)/10^15 ≤ d
       3 - (29913519478954 : ℝ)/10^13 + 1/10^12 := by
   linarith only [h]
 
-/-- This single exact comparison on the replay output suffices for the
-rounded decrease required by the saved endpoint. -/
-theorem savedEndpoint_headroom (headroom : ℚ) (h : (2034253 : ℚ)/10^14 ≤ headroom) :
-    (20342514 : ℚ)/10^15 ≤ budgetDecrease headroom := by
-  have hmul : (2034253 : ℚ) ≤ headroom * 10^14 := by linarith
-  have hfloor : (2034253 : ℤ) ≤ ⌊headroom * 10^14⌋ := by
-    exact Int.le_floor.mpr (by exact_mod_cast hmul)
-  unfold budgetDecrease
-  apply (le_div_iff₀ (by norm_num)).2
-  have hmax : (2034252 : ℤ) ≤ max 0 (⌊headroom * 10^14⌋ - 1) :=
-    (by omega : (2034252 : ℤ) ≤ ⌊headroom * 10^14⌋ - 1).trans (le_max_right _ _)
-  have hr : (2034252 : ℚ) ≤ ((max 0 (⌊headroom * 10^14⌋ - 1) : ℤ) : ℚ) := by
-    exact_mod_cast hmax
-  exact (show (20342514 : ℚ)/10^15 * 10^14 ≤ 2034252 by norm_num).trans hr
 
 /-- The rational value returned by the full executable replay. The
 comparison here is checked by the kernel. -/
@@ -2915,15 +1706,10 @@ def reportedHeadroom : ℚ :=
   7010785692179398146858626046833894349462541772736082948875 /
   344636228365349063198918105481875550285966391204794871179225595904
 
-theorem reportedHeadroom_sufficient : (2034253 : ℚ)/10^14 ≤ reportedHeadroom := by
-  norm_num [reportedHeadroom]
 
 /-- A direct budget decrease that suffices for the saved endpoint. -/
 def savedBudgetDecrease : ℚ := 20342514 / 10^15
 
-theorem savedBudgetDecrease_below_report : savedBudgetDecrease < reportedHeadroom := by
-  exact (show savedBudgetDecrease < (2034253 : ℚ)/10^14 by
-    norm_num [savedBudgetDecrease]).trans_le reportedHeadroom_sufficient
 
 /-- The two final-phase savings follow directly from the tightened budgets
 used by the executable price checker. -/
@@ -3230,131 +2016,10 @@ theorem saved_replay_low_encoder_phases (x : ℝ) :
   have hS := mul_le_mul_of_nonneg_left hres he
   constructor <;> norm_num at hxb hR hS ⊢ <;> nlinarith only [hxb, hR, hS]
 
-private theorem binaryEntropy_lower_from_logs (p bound : ℚ) (hp : 0 < p) (hp' : p < 1)
-    (hbound : 0 ≤ bound)
-    (h : bound*(logInterval 2).hi <
-      -p*(logInterval p).hi-(1-p)*(logInterval (1-p)).hi) :
-    (bound : ℝ) < binomialEntropy 1 (p : ℝ) := by
-  have hR : (bound : ℝ)*((logInterval 2).hi : ℝ) <
-      -(p : ℝ)*((logInterval p).hi : ℝ) - (1-(p : ℝ))*((logInterval (1-p)).hi : ℝ) := by
-    simpa only [Rat.cast_mul, Rat.cast_sub, Rat.cast_neg, Rat.cast_one] using
-      (Rat.cast_lt.mpr h : ((_ : ℚ) : ℝ) < ((_ : ℚ) : ℝ))
-  have h₁ := (logInterval_sound_pos p hp).2
-  have h₂ := (logInterval_sound_pos (1-p) (by linarith)).2
-  have h₃ := (logInterval_sound_pos 2 (by decide)).2
-  have hpR : 0 ≤ (p : ℝ) := by exact_mod_cast hp.le
-  have hqR : 0 ≤ 1-(p : ℝ) := by exact_mod_cast (show 0 ≤ 1-p by linarith)
-  have hbR : 0 ≤ (bound : ℝ) := by exact_mod_cast hbound
-  simp only [Rat.cast_sub, Rat.cast_one, Rat.cast_ofNat] at h₂ h₃
-  have ha := mul_le_mul_of_nonneg_left h₁ hpR
-  have hb := mul_le_mul_of_nonneg_left h₂ hqR
-  have hc := mul_le_mul_of_nonneg_left h₃ hbR
-  rw [binomialEntropy_mul_log, lt_div_iff₀ (Real.log_pos (by norm_num))]
-  simp only [Real.log_one, mul_zero, zero_sub]
-  linarith only [hR, ha, hb, hc]
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem savedFullFoldGamma_lower : (13/100 : ℝ) < savedFullFoldGamma := by
-  have h := binaryEntropy_lower_from_logs ((1/2-8024864471460624/10^17)/(9107/1000)) (26/100)
-    (by norm_num) (by norm_num) (by norm_num) (by decide +kernel)
-  unfold savedFullFoldGamma
-  norm_num at h ⊢
-  linarith
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-/-- The designated window fits even at twice the saved cutoff fraction. -/
-theorem saved_replay_window_capacity :
-    let p : ℚ := (1/2-2*(8024864471460624/10^17))/(9107/1000)
-    (1/10^12 : ℝ) < (9107/1000)*(binomialEntropy 1 (p : ℝ)/2)-1/5 := by
-  have h := binaryEntropy_lower_from_logs ((1/2-2*(8024864471460624/10^17))/(9107/1000))
-    (1/5) (by norm_num) (by norm_num) (by norm_num) (by decide +kernel)
-  dsimp only
-  norm_num at h ⊢
-  linarith
 
-/-- The residual-window derivative guard at the saved cutoff. -/
-theorem saved_replay_window_derivative :
-    let v : ℝ := 8024864471460624/10^17
-    let c : ℝ := 10107/1000
-    let gp := -Real.log ((c-1)/(1/2-v)-1)/((c-1)*(2*Real.log 2))
-    (1/10^12 : ℝ) < Real.log ((1-v)/v)/Real.log 2 +
-      (1/5)*gp/(2*savedFullFoldGamma^2) := by
-  dsimp only
-  have hl : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hg := savedFullFoldGamma_lower
-  have hg0 : 0 < savedFullFoldGamma := by linarith
-  have h₁ := Real.log_lt_log (show 0 < (2 : ℝ)^3 by positivity)
-    (show (2 : ℝ)^3 < (1-8024864471460624/10^17)/(8024864471460624/10^17) by norm_num)
-  have h₂ := Real.log_lt_log
-    (show 0 < (10107/1000-1 : ℝ)/(1/2-8024864471460624/10^17)-1 by norm_num)
-    (show (10107/1000-1 : ℝ)/(1/2-8024864471460624/10^17)-1 < (2 : ℝ)^5 by norm_num)
-  rw [Real.log_pow] at h₁ h₂
-  have hmain : (3 : ℝ) < Real.log ((1-8024864471460624/10^17)/(8024864471460624/10^17))/Real.log 2 := by
-    rw [lt_div_iff₀ hl]
-    exact_mod_cast h₁
-  have hp : (-(5/((10107/1000-1)*2)) : ℝ) <
-      -Real.log ((10107/1000-1)/(1/2-8024864471460624/10^17)-1)/
-        ((10107/1000-1)*(2*Real.log 2)) := by
-    rw [lt_div_iff₀ (by positivity : 0 < (10107/1000-1 : ℝ)*(2*Real.log 2))]
-    norm_num at h₂ ⊢
-    linarith only [h₂]
-  have hpenalty : (-2 : ℝ) <
-      (1/5)*(-Real.log ((10107/1000-1)/(1/2-8024864471460624/10^17)-1)/
-        ((10107/1000-1)*(2*Real.log 2)))/(2*savedFullFoldGamma^2) := by
-    rw [lt_div_iff₀ (by positivity : 0 < 2*savedFullFoldGamma^2)]
-    have hsq := mul_pos (sub_pos.mpr hg) (show 0 < savedFullFoldGamma+13/100 by positivity)
-    norm_num at hp ⊢
-    nlinarith only [hp, hsq]
-  linarith only [hmain, hpenalty]
 
-/-- The verified word-RAM copy uses `16 * len + 6` steps. The count
-payload length includes the ceiling in the number of middle blocks. -/
-theorem savedFullFoldCopyWork_le (n blockSize : ℕ) (hn : 1 ≤ n)
-    (hs : 0 < blockSize)
-    (hblock : (n : ℝ) ^ (4460277595135337/10^17 : ℝ) ≤ 2 * (blockSize : ℝ)) :
-    (↑(16 * ((n + blockSize - 1) / blockSize * (n*n)) + 6 : ℕ) : ℝ) ≤
-      54 * (n : ℝ) ^ (29913519478954/10^13-1/10^12 : ℝ) := by
-  let b : ℝ := 4460277595135337/10^17
-  let blocks := (n + blockSize - 1) / blockSize
-  have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
-  have hpos : (0 : ℝ) < n := by positivity
-  have hs' : (0 : ℝ) < blockSize := by exact_mod_cast hs
-  have hdiv : (blocks : ℝ) * blockSize ≤ n + blockSize := by
-    exact_mod_cast (Nat.div_mul_le_self (n + blockSize - 1) blockSize).trans (Nat.sub_le _ _)
-  have hp : (n : ℝ)^b * (n : ℝ)^(1-b) = n := by
-    rw [← Real.rpow_add hpos]
-    ring_nf
-    rw [Real.rpow_one]
-  have hk : 1 ≤ (n : ℝ)^(1-b) :=
-    Real.one_le_rpow hn' (by norm_num [b])
-  have hblocks : (blocks : ℝ) ≤ 3*(n : ℝ)^(1-b) := by
-    apply le_of_mul_le_mul_right _ hs'
-    have h := mul_le_mul_of_nonneg_right hblock (show 0 ≤ (n : ℝ)^(1-b) by positivity)
-    have h' := mul_le_mul_of_nonneg_left hk hs'.le
-    change (n : ℝ)^b * (n : ℝ)^(1-b) ≤ _ at h
-    rw [hp] at h
-    nlinarith only [hdiv, h, h']
-  have hlen := mul_le_mul_of_nonneg_right hblocks (show 0 ≤ (n : ℝ)^2 by positivity)
-  have hsq : (n : ℝ)^2 = (n : ℝ)^(2 : ℝ) := by
-    rw [← Real.rpow_natCast]
-    norm_num
-  have hlen' : (blocks : ℝ) * (n : ℝ)^2 ≤ 3 * (n : ℝ)^(1-b+2) := by
-    calc
-      _ ≤ 3 * (n : ℝ)^(1-b) * (n : ℝ)^2 := hlen
-      _ = _ := by rw [mul_assoc, hsq, ← Real.rpow_add hpos]
-  have hexp : 1-b+2 ≤ (29913519478954/10^13-1/10^12 : ℝ) := by norm_num [b]
-  have hpow := Real.rpow_le_rpow_of_exponent_le hn' hexp
-  have hupper : 1 ≤ (n : ℝ)^(29913519478954/10^13-1/10^12 : ℝ) :=
-    Real.one_le_rpow hn' (by norm_num)
-  change (↑(16 * (blocks * (n*n)) + 6 : ℕ) : ℝ) ≤ _
-  push_cast
-  rw [← pow_two]
-  have hsize := hlen'.trans (mul_le_mul_of_nonneg_left hpow (by norm_num : (0 : ℝ) ≤ 3))
-  have h54 (u : ℝ) (hu : 1 ≤ u) : 6 + 16 * (3 * u) ≤ 54 * u := by linarith
-  simpa only [add_comm] using (add_le_add_right (mul_le_mul_of_nonneg_left hsize (by norm_num : (0 : ℝ) ≤ 16)) 6).trans
-    (h54 _ hupper)
 
 /-- Charged savings for the eleven terms of the saved full-fold ledger. -/
 noncomputable def savedFullFoldPhaseSavings (x : ℝ) : List ℝ :=
@@ -3397,356 +2062,16 @@ theorem savedFullFoldPhaseSavings_lower (x : ℝ)
   simp only [savedFullFoldPhaseSavings, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with h | h | h | h | h | h | h | h | h | h | h <;> subst s <;> assumption
 
-/-- Summing all power-law bounds in any prime phase retains the full
-certified margin below the saved endpoint. -/
-theorem savedFullFoldPhaseWork_le (n x : ℝ) (hn : 1 ≤ n)
-    (hx : 0 ≤ x) (hxb : x ≤ ((4460277595135337/10^17 : ℚ) : ℝ)) :
-    ((savedFullFoldPhaseSavings x).map (fun s => n^(3-s))).sum ≤
-      11*n^(29913519478954/10^13-1/10^12 : ℝ) := by
-  let upper := n^(29913519478954/10^13-1/10^12 : ℝ)
-  have hpow (s : ℝ) (hs : s ∈ savedFullFoldPhaseSavings x) : n^(3-s) ≤ upper := by
-    apply Real.rpow_le_rpow_of_exponent_le hn
-    linarith only [savedFullFoldPhaseSavings_lower x hx hxb s hs]
-  have hsum (xs : List ℝ) (hxs : ∀ s ∈ xs, n^(3-s) ≤ upper) :
-      (xs.map (fun s => n^(3-s))).sum ≤ (xs.length : ℝ)*upper := by
-    induction xs with
-    | nil => simp
-    | cons s ss ih =>
-      simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.cast_add, Nat.cast_one, add_mul,
-        one_mul]
-      rw [add_comm ((ss.length : ℝ)*upper) upper]
-      exact add_le_add (hxs s List.mem_cons_self) (ih fun t ht => hxs t (List.mem_cons_of_mem s ht))
-  have h := hsum (savedFullFoldPhaseSavings x) hpow
-  have hlen : (savedFullFoldPhaseSavings x).length = 11 := rfl
-  simpa only [hlen, Nat.cast_ofNat] using h
 
-/-- The phase of an actual trial is indexed by the number of factors in
-its test modulus, including the newly appended candidate prime. -/
-theorem savedFullFoldPhaseWork_by_factorCount (n factors : ℕ) (hn : 1 ≤ n)
-    (hfactors : factors ≤ APSPResearch.fullFoldWitnessPrimeRounds) :
-    let x := APSPResearch.fullFoldWitnessBlockExponent * (factors : ℝ) /
-      APSPResearch.fullFoldWitnessPrimeRounds
-    ((savedFullFoldPhaseSavings x).map (fun s => (n : ℝ)^(3-s))).sum ≤
-      11*(n : ℝ)^(29913519478954/10^13-1/10^12 : ℝ) := by
-  dsimp only
-  have hround : (0 : ℝ) < APSPResearch.fullFoldWitnessPrimeRounds := by
-    norm_num [APSPResearch.fullFoldWitnessPrimeRounds]
-  have hb : 0 ≤ APSPResearch.fullFoldWitnessBlockExponent := by
-    norm_num [APSPResearch.fullFoldWitnessBlockExponent]
-  apply savedFullFoldPhaseWork_le _ _ (by exact_mod_cast hn) (by positivity)
-  have h :=
-    (div_le_iff₀ hround).2
-      (mul_le_mul_of_nonneg_left (show (factors : ℝ) ≤ APSPResearch.fullFoldWitnessPrimeRounds
-        by exact_mod_cast hfactors) hb)
-  norm_num [APSPResearch.fullFoldWitnessBlockExponent] at h ⊢
-  exact h
 
-/-- The certified margin absorbs any fixed power of the logarithm,
-uniformly across the full-fold prime phases. -/
-theorem savedFullFoldPhaseWork_polylog (p : ℝ) :
-    ∀ᶠ n : ℝ in Filter.atTop, ∀ x : ℝ, 0 ≤ x →
-      x ≤ ((4460277595135337/10^17 : ℚ) : ℝ) →
-      Real.log n ^ p * ((savedFullFoldPhaseSavings x).map (fun s => n^(3-s))).sum ≤
-        11*n^(29913519478954/10^13 : ℝ) := by
-  have hlog := (isLittleO_log_rpow_rpow_atTop p
-    (show (0 : ℝ) < 1/10^12 by norm_num)).eventuallyLE
-  filter_upwards [hlog, Filter.eventually_ge_atTop (1 : ℝ)] with n hnlog hn x hx hxb
-  have hpos : 0 < n := by linarith
-  have hnlog' : Real.log n ^ p ≤ n^(1/10^12 : ℝ) :=
-    (le_abs_self _).trans (by simpa [Real.norm_eq_abs, abs_of_nonneg (Real.rpow_nonneg hpos.le _)] using hnlog)
-  calc
-    _ ≤ Real.log n ^ p * (11*n^(29913519478954/10^13-1/10^12 : ℝ)) :=
-      mul_le_mul_of_nonneg_left (savedFullFoldPhaseWork_le n x hn hx hxb)
-        (Real.rpow_nonneg (Real.log_nonneg hn) _)
-    _ ≤ n^(1/10^12 : ℝ) * (11*n^(29913519478954/10^13-1/10^12 : ℝ)) :=
-      mul_le_mul_of_nonneg_right hnlog' (by positivity)
-    _ = _ := by
-      rw [mul_left_comm, ← Real.rpow_add hpos]
-      congr 2
-      ring
 
-/-- Discharge the saved phase budget for measured costs with different
-constants and exponent allowances. In particular, the tensor-depth allowance
-can be charged to just the prepared tile terms that incur it. -/
-theorem savedFullFoldChargedWork_le (n x : ℝ) (hn : 1 ≤ n)
-    (hx : 0 ≤ x) (hxb : x ≤ ((4460277595135337/10^17 : ℚ) : ℝ))
-    (cost constant allowance : Fin (savedFullFoldPhaseSavings x).length → ℝ)
-    (hconst : ∀ term, 0 ≤ constant term)
-    (hallowance : ∀ term, allowance term ≤ 1/10^12)
-    (hcost : ∀ term, cost term ≤ constant term *
-      n^(3-(savedFullFoldPhaseSavings x).get term+allowance term)) :
-    (∑ term, cost term) ≤
-      (∑ term, constant term)*n^(29913519478954/10^13 : ℝ) := by
-  rw [Finset.sum_mul]
-  apply Finset.sum_le_sum
-  intro term _
-  refine (hcost term).trans (mul_le_mul_of_nonneg_left ?_ (hconst term))
-  apply Real.rpow_le_rpow_of_exponent_le hn
-  have hs := savedFullFoldPhaseSavings_lower x hx hxb _ (List.get_mem _ term)
-  linarith [hallowance term]
 
-/-- Sum the eleven certified terms across all admissible factor counts.
-The outer indexing permits phase-specific programs and constants. -/
-theorem savedFullFoldChargedSchedule_le (n : ℝ) (hn : 1 ≤ n) :
-    let rounds := APSPResearch.fullFoldWitnessPrimeRounds
-    let phase := fun j : Fin (rounds+1) =>
-      (4460277595135337/10^17 : ℝ)*(j.val : ℝ)/(rounds : ℝ)
-    ∀ (cost constant allowance : ∀ j : Fin (rounds+1),
-        Fin (savedFullFoldPhaseSavings (phase j)).length → ℝ),
-      (∀ j term, 0 ≤ constant j term) →
-      (∀ j term, allowance j term ≤ 1/10^12) →
-      (∀ j term, cost j term ≤ constant j term *
-        n^(3-(savedFullFoldPhaseSavings (phase j)).get term+allowance j term)) →
-      (∑ j, ∑ term, cost j term) ≤
-        (∑ j, ∑ term, constant j term)*n^(29913519478954/10^13 : ℝ) := by
-  intro rounds phase cost constant allowance hconst hallowance hcost
-  have hrounds : 0 < (rounds : ℝ) := by
-    norm_num [rounds, APSPResearch.fullFoldWitnessPrimeRounds]
-  rw [Finset.sum_mul]
-  apply Finset.sum_le_sum
-  intro j _
-  have hj : (j.val : ℝ) ≤ rounds := by
-    exact_mod_cast Nat.le_of_lt_succ j.isLt
-  have hphase0 : 0 ≤ phase j := by
-    dsimp [phase]
-    positivity
-  have hphaseCap : phase j ≤ ((4460277595135337/10^17 : ℚ) : ℝ) := by
-    dsimp [phase]
-    apply (div_le_iff₀ hrounds).2
-    exact (mul_le_mul_of_nonneg_left hj (by norm_num : 0 ≤ (4460277595135337/10^17 : ℝ))).trans
-      (by push_cast; exact le_rfl)
-  exact savedFullFoldChargedWork_le n (phase j) hn hphase0 hphaseCap
-    (cost j) (constant j) (allowance j) (hconst j) (hallowance j) (hcost j)
 
-/-- Charge every actual trial, including several candidate primes with the same
-factor count. The trial multiplicity remains visible in the sum of constants. -/
-theorem savedFullFoldChargedTrials_le {Trial : Type*} (attempts : Finset Trial)
-    (n : ℝ) (hn : 1 ≤ n) (factors : Trial → ℕ)
-    (hfactors : ∀ trial ∈ attempts, factors trial ≤ APSPResearch.fullFoldWitnessPrimeRounds) :
-    let phase := fun trial =>
-      (4460277595135337/10^17 : ℝ)*(factors trial : ℝ)/
-        (APSPResearch.fullFoldWitnessPrimeRounds : ℝ)
-    ∀ (cost constant allowance : ∀ trial,
-        Fin (savedFullFoldPhaseSavings (phase trial)).length → ℝ),
-      (∀ trial ∈ attempts, ∀ term, 0 ≤ constant trial term) →
-      (∀ trial ∈ attempts, ∀ term, allowance trial term ≤ 1/10^12) →
-      (∀ trial ∈ attempts, ∀ term, cost trial term ≤ constant trial term *
-        n^(3-(savedFullFoldPhaseSavings (phase trial)).get term+allowance trial term)) →
-      (∑ trial ∈ attempts, ∑ term, cost trial term) ≤
-      (∑ trial ∈ attempts, ∑ term, constant trial term)*n^(29913519478954/10^13 : ℝ) := by
-  intro phase cost constant allowance hconst hallowance hcost
-  have hrounds : 0 < (APSPResearch.fullFoldWitnessPrimeRounds : ℝ) := by
-    norm_num [APSPResearch.fullFoldWitnessPrimeRounds]
-  rw [Finset.sum_mul]
-  apply Finset.sum_le_sum
-  intro trial ht
-  have hc : (factors trial : ℝ) ≤ APSPResearch.fullFoldWitnessPrimeRounds := by
-    exact_mod_cast hfactors trial ht
-  have hphase0 : 0 ≤ phase trial := by
-    dsimp [phase]
-    positivity
-  have hphaseCap : phase trial ≤ ((4460277595135337/10^17 : ℚ) : ℝ) := by
-    dsimp [phase]
-    apply (div_le_iff₀ hrounds).2
-    exact (mul_le_mul_of_nonneg_left hc (by norm_num : 0 ≤ (4460277595135337/10^17 : ℝ))).trans
-      (by push_cast; exact le_rfl)
-  exact savedFullFoldChargedWork_le n (phase trial) hn hphase0 hphaseCap
-    (cost trial) (constant trial) (allowance trial) (hconst trial ht)
-    (hallowance trial ht) (hcost trial ht)
 
-/-- The candidate-pool power is paid once. Individual trial rates omit that
-charge, and the finite pool count reinstates it when summing attempted trials. -/
-theorem savedFullFoldTrialMultiplicity_withAllowance_le {Trial : Type*} (attempts : Finset Trial)
-    (n : ℝ) (hn : 1 ≤ n) (factors : Trial → ℕ)
-    (hfactors : ∀ trial ∈ attempts, factors trial ≤ APSPResearch.fullFoldWitnessPrimeRounds)
-    (C poolConstant : ℝ) (hC : 0 ≤ C)
-    (hcount : (attempts.card : ℝ) ≤ poolConstant *
-      n^(APSPResearch.fullFoldWitnessBlockExponent/APSPResearch.fullFoldWitnessPrimeRounds))
-    (allowance : ℝ) :
-    let η := APSPResearch.fullFoldWitnessBlockExponent/APSPResearch.fullFoldWitnessPrimeRounds
-    let phase := fun trial => η*(factors trial : ℝ)
-    ∀ (cost : ∀ trial, Fin (savedFullFoldPhaseSavings (phase trial)).length → ℝ),
-      (∀ trial ∈ attempts, ∀ term, cost trial term ≤ C *
-        n^(3-(savedFullFoldPhaseSavings (phase trial)).get term-η+allowance)) →
-      (∑ trial ∈ attempts, ∑ term, cost trial term) ≤
-        (11*C*poolConstant)*n^(29913519478954/10^13-1/10^12+allowance : ℝ) := by
-  intro η phase cost hcost
-  have hrounds : 0 < (APSPResearch.fullFoldWitnessPrimeRounds : ℝ) := by
-    norm_num [APSPResearch.fullFoldWitnessPrimeRounds]
-  have hb0 : 0 ≤ APSPResearch.fullFoldWitnessBlockExponent := by
-    norm_num [APSPResearch.fullFoldWitnessBlockExponent]
-  have hη : 0 ≤ η := div_nonneg hb0 hrounds.le
-  have hn0 : 0 < n := zero_lt_one.trans_le hn
-  have hcount' : (attempts.card : ℝ) ≤ poolConstant*n^η := hcount
-  let α : ℝ := 29913519478954/10^13-1/10^12+allowance
-  have htrial (trial : Trial) (ht : trial ∈ attempts) :
-      (∑ term, cost trial term) ≤ 11*C*n^(α-η) := by
-    have hphase0 : 0 ≤ phase trial := mul_nonneg hη (Nat.cast_nonneg _)
-    have hc : (factors trial : ℝ) ≤ APSPResearch.fullFoldWitnessPrimeRounds := by
-      exact_mod_cast hfactors trial ht
-    have hphaseCap : phase trial ≤ ((4460277595135337/10^17 : ℚ) : ℝ) := by
-      have hm := mul_le_mul_of_nonneg_left hc hη
-      have he : η*(APSPResearch.fullFoldWitnessPrimeRounds : ℝ) =
-          APSPResearch.fullFoldWitnessBlockExponent := div_mul_cancel₀ _ hrounds.ne'
-      rw [he] at hm
-      have hp : APSPResearch.fullFoldWitnessBlockExponent =
-          ((4460277595135337/10^17 : ℚ) : ℝ) := by
-        norm_num [APSPResearch.fullFoldWitnessBlockExponent]
-      exact hm.trans_eq hp
-    calc
-      _ ≤ ∑ _term : Fin (savedFullFoldPhaseSavings (phase trial)).length, C*n^(α-η) := by
-        apply Finset.sum_le_sum
-        intro term _
-        refine (hcost trial ht term).trans (mul_le_mul_of_nonneg_left ?_ hC)
-        apply Real.rpow_le_rpow_of_exponent_le hn
-        have hs := savedFullFoldPhaseSavings_lower (phase trial) hphase0 hphaseCap _
-          (List.get_mem _ term)
-        change _ ≤ α-η
-        dsimp only [α]
-        linarith
-      _ = _ := by
-        have hlen : (savedFullFoldPhaseSavings (phase trial)).length = 11 := rfl
-        simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, hlen, nsmul_eq_mul,
-          Nat.cast_ofNat, mul_assoc]
-  calc
-    _ ≤ ∑ _trial ∈ attempts, 11*C*n^(α-η) := Finset.sum_le_sum htrial
-    _ = (attempts.card : ℝ)*(11*C*n^(α-η)) := by simp
-    _ ≤ (poolConstant*n^η)*(11*C*n^(α-η)) :=
-      mul_le_mul_of_nonneg_right hcount' (by positivity)
-    _ = _ := by
-      change _ = (11*C*poolConstant)*n^α
-      calc
-        _ = (11*C*poolConstant)*(n^η*n^(α-η)) := by ring
-        _ = _ := by rw [← Real.rpow_add hn0, show η+(α-η) = α by ring]
 
-theorem savedFullFoldTrialMultiplicity_le {Trial : Type*} (attempts : Finset Trial)
-    (n : ℝ) (hn : 1 ≤ n) (factors : Trial → ℕ)
-    (hfactors : ∀ trial ∈ attempts, factors trial ≤ APSPResearch.fullFoldWitnessPrimeRounds)
-    (C poolConstant : ℝ) (hC : 0 ≤ C) (_hpool : 0 ≤ poolConstant)
-    (hcount : (attempts.card : ℝ) ≤ poolConstant *
-      n^(APSPResearch.fullFoldWitnessBlockExponent/APSPResearch.fullFoldWitnessPrimeRounds)) :
-    let η := APSPResearch.fullFoldWitnessBlockExponent/APSPResearch.fullFoldWitnessPrimeRounds
-    let phase := fun trial => η*(factors trial : ℝ)
-    ∀ (cost : ∀ trial, Fin (savedFullFoldPhaseSavings (phase trial)).length → ℝ),
-      (∀ trial ∈ attempts, ∀ term, cost trial term ≤ C *
-        n^(3-(savedFullFoldPhaseSavings (phase trial)).get term-η+1/10^12)) →
-      (∑ trial ∈ attempts, ∑ term, cost trial term) ≤
-        (11*C*poolConstant)*n^(29913519478954/10^13 : ℝ) := by
-  intro η phase cost hcost
-  simpa only [sub_add_cancel] using savedFullFoldTrialMultiplicity_withAllowance_le
-    attempts n hn factors hfactors C poolConstant hC hcount (1/10^12) cost hcost
 
-/-- Each stage can test at most the initial sieve pool, even when the same
-prime is tested during several stages. This is the count used by the saved
-prime-pool exponent charge. -/
-theorem savedFullFoldPrimeAttemptCount_le {Stage : Type*} [DecidableEq Stage]
-    (stages : Finset Stage) (attempts : Finset (Stage × ℕ))
-    (n cutoff gapBits : ℕ) (hn : 1 ≤ n) (hcutoff : 2 ≤ cutoff) (hgap : 1 ≤ gapBits)
-    (hAttempt : attempts ⊆ stages ×ˢ
-      (APSPResearch.foldedPrimePoolList
-        (APSPResearch.foldedPrimePoolStart cutoff gapBits (APSPResearch.fullFoldWitnessBlock n)
-          APSPResearch.fullFoldWitnessPrimeRounds)).toFinset) :
-    (attempts.card : ℝ) ≤
-      ((stages.card : ℝ)*(2*cutoff+72*gapBits)) *
-        (n : ℝ)^(APSPResearch.fullFoldWitnessBlockExponent/APSPResearch.fullFoldWitnessPrimeRounds) := by
-  let P := APSPResearch.foldedPrimePoolStart cutoff gapBits (APSPResearch.fullFoldWitnessBlock n)
-    APSPResearch.fullFoldWitnessPrimeRounds
-  let pool := APSPResearch.foldedPrimePoolList P
-  let η := APSPResearch.fullFoldWitnessBlockExponent/APSPResearch.fullFoldWitnessPrimeRounds
-  have hcount : attempts.card ≤ stages.card*pool.length := by
-    refine (Finset.card_le_card hAttempt).trans ?_
-    rw [Finset.card_product]
-    exact Nat.mul_le_mul_left _ (List.toFinset_card_le pool)
-  have hpool := (APSPResearch.fullFoldWitnessSchedule_rate hn hcutoff hgap [] (by simp)).2.2
-  have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn
-  have hη : 0 ≤ η := by
-    unfold η APSPResearch.fullFoldWitnessBlockExponent
-    positivity
-  have hpow := Real.one_le_rpow hnR hη
-  have hcap : (pool.length : ℝ) ≤ (2*cutoff+72*gapBits)*(n : ℝ)^η := by
-    change (pool.length : ℝ) ≤ 2*cutoff+72*gapBits*(n : ℝ)^η at hpool
-    refine hpool.trans ?_
-    rw [add_mul]
-    have hconst := mul_le_mul_of_nonneg_left hpow (show (0 : ℝ) ≤ 2*cutoff by positivity)
-    linarith
-  calc
-    _ ≤ (stages.card : ℝ)*pool.length := by exact_mod_cast hcount
-    _ ≤ (stages.card : ℝ)*((2*cutoff+72*gapBits)*(n : ℝ)^η) :=
-      mul_le_mul_of_nonneg_left hcap (by positivity)
-    _ = _ := (mul_assoc _ _ _).symm
 
-/-- Charge the saved candidate-prime budget directly against the sieve pool.
-Different stages may use the same prime, with every stage/prime pair
-accounted for. -/
-theorem savedFullFoldSieveTrialWork_le {Stage : Type*} [DecidableEq Stage]
-    (stages : Finset Stage) (attempts : Finset (Stage × ℕ))
-    (n cutoff gapBits : ℕ) (hn : 1 ≤ n) (hcutoff : 2 ≤ cutoff) (hgap : 1 ≤ gapBits)
-    (factors : Stage × ℕ → ℕ)
-    (hfactors : ∀ trial ∈ attempts, factors trial ≤ APSPResearch.fullFoldWitnessPrimeRounds)
-    (hAttempt : attempts ⊆ stages ×ˢ
-      (APSPResearch.foldedPrimePoolList
-        (APSPResearch.foldedPrimePoolStart cutoff gapBits (APSPResearch.fullFoldWitnessBlock n)
-          APSPResearch.fullFoldWitnessPrimeRounds)).toFinset)
-    (C : ℝ) (hC : 0 ≤ C) :
-    let η := APSPResearch.fullFoldWitnessBlockExponent/APSPResearch.fullFoldWitnessPrimeRounds
-    let phase := fun trial => η*(factors trial : ℝ)
-    ∀ (cost : ∀ trial, Fin (savedFullFoldPhaseSavings (phase trial)).length → ℝ),
-      (∀ trial ∈ attempts, ∀ term, cost trial term ≤ C *
-        (n : ℝ)^(3-(savedFullFoldPhaseSavings (phase trial)).get term-η+1/10^12)) →
-      (∑ trial ∈ attempts, ∑ term, cost trial term) ≤
-        (11*C*((stages.card : ℝ)*(2*cutoff+72*gapBits))) *
-          (n : ℝ)^(29913519478954/10^13 : ℝ) := by
-  exact savedFullFoldTrialMultiplicity_le attempts n (by exact_mod_cast hn) factors hfactors
-    C ((stages.card : ℝ)*(2*cutoff+72*gapBits)) hC (by positivity)
-    (savedFullFoldPrimeAttemptCount_le stages attempts n cutoff gapBits hn hcutoff hgap hAttempt)
 
-/-- The sieve charge and a polylogarithmic number of stages fit the endpoint
-when the phase routines use at most half of the certified overhead reserve. -/
-theorem savedFullFoldSieveTrialWork_polylog {Stage : Type*} [DecidableEq Stage]
-    (p K C : ℝ) (hK : 0 ≤ K) (hC : 0 ≤ C)
-    (cutoff gapBits : ℕ) (hcutoff : 2 ≤ cutoff) (hgap : 1 ≤ gapBits) :
-    ∀ᶠ n : ℕ in Filter.atTop,
-      ∀ (stages : Finset Stage) (attempts : Finset (Stage × ℕ))
-        (factors : Stage × ℕ → ℕ),
-        (stages.card : ℝ) ≤ K * Real.log n ^ p →
-        (∀ trial ∈ attempts, factors trial ≤ APSPResearch.fullFoldWitnessPrimeRounds) →
-        attempts ⊆ stages ×ˢ
-          (APSPResearch.foldedPrimePoolList
-            (APSPResearch.foldedPrimePoolStart cutoff gapBits (APSPResearch.fullFoldWitnessBlock n)
-              APSPResearch.fullFoldWitnessPrimeRounds)).toFinset →
-        let η := APSPResearch.fullFoldWitnessBlockExponent/APSPResearch.fullFoldWitnessPrimeRounds
-        let phase := fun trial => η*(factors trial : ℝ)
-        ∀ (cost : ∀ trial, Fin (savedFullFoldPhaseSavings (phase trial)).length → ℝ),
-          (∀ trial ∈ attempts, ∀ term, cost trial term ≤ C *
-            (n : ℝ)^(3-(savedFullFoldPhaseSavings (phase trial)).get term-η+1/(2*10^12))) →
-          (∑ trial ∈ attempts, ∑ term, cost trial term) ≤
-            (11*C*K*(2*cutoff+72*gapBits))*(n : ℝ)^(29913519478954/10^13 : ℝ) := by
-  let δ : ℝ := 1/(2*10^12)
-  have hδ : 0 < δ := by norm_num [δ]
-  have hlog := (isLittleO_log_rpow_rpow_atTop p hδ).eventuallyLE
-  have hlogNat := (tendsto_natCast_atTop_atTop (R := ℝ)).eventually hlog
-  filter_upwards [hlogNat, Filter.eventually_ge_atTop (1 : ℕ)] with n hnlog hn
-  intro stages attempts factors hstages hfactors hAttempt η phase cost hcost
-  have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn
-  have hpos : (0 : ℝ) < n := zero_lt_one.trans_le hnR
-  have hlog' : Real.log n ^ p ≤ (n : ℝ)^δ :=
-    (le_abs_self _).trans (by simpa [Real.norm_eq_abs, abs_of_nonneg (Real.rpow_nonneg hpos.le _)] using hnlog)
-  let M : ℝ := 2*cutoff+72*gapBits
-  let E : ℝ := 29913519478954/10^13-1/10^12+δ
-  have hM : 0 ≤ M := by unfold M; positivity
-  have hcount := savedFullFoldPrimeAttemptCount_le stages attempts n cutoff gapBits hn hcutoff hgap hAttempt
-  have hcard : (stages.card : ℝ) ≤ K*(n : ℝ)^δ :=
-    hstages.trans (mul_le_mul_of_nonneg_left hlog' hK)
-  calc
-    _ ≤ (11*C*((stages.card : ℝ)*M))*(n : ℝ)^E :=
-      savedFullFoldTrialMultiplicity_withAllowance_le attempts n hnR factors hfactors C
-        ((stages.card : ℝ)*M) hC hcount δ cost hcost
-    _ ≤ (11*C*(K*(n : ℝ)^δ*M))*(n : ℝ)^E := by
-      gcongr
-    _ = (11*C*K*M)*(n : ℝ)^(29913519478954/10^13 : ℝ) := by
-      rw [show (11*C*(K*(n : ℝ)^δ*M))*(n : ℝ)^E =
-        (11*C*K*M)*((n : ℝ)^δ*(n : ℝ)^E) by ring, ← Real.rpow_add hpos]
-      rw [show δ+E = (29913519478954/10^13 : ℝ) by norm_num [δ, E]]
 
 /-- The equality-stage budget is logarithmic in the matrix dimension when
 the input incidence count is bounded by a fixed polynomial. -/
@@ -3770,31 +2095,6 @@ theorem equalityStageBudget_log_le {n incidences degree : ℕ} (hn : 2 ≤ n)
   rw [div_mul_eq_mul_div, le_div_iff₀ hlog2]
   linarith only [hm, hlogn]
 
-/-- Charge the actual range of equality stages from its initial incidence bound. -/
-theorem savedFullFoldEqualityTrialWork_le (degree cutoff gapBits : ℕ) (C : ℝ) (hC : 0 ≤ C)
-    (hcutoff : 2 ≤ cutoff) (hgap : 1 ≤ gapBits) :
-    ∀ᶠ n : ℕ in Filter.atTop, ∀ incidences ≤ n^degree,
-      ∀ (attempts : Finset (ℕ × ℕ)) (factors : ℕ × ℕ → ℕ),
-        (∀ trial ∈ attempts, factors trial ≤ APSPResearch.fullFoldWitnessPrimeRounds) →
-        attempts ⊆ (Finset.range (Nat.log 2 incidences+1)) ×ˢ
-          (APSPResearch.foldedPrimePoolList
-            (APSPResearch.foldedPrimePoolStart cutoff gapBits (APSPResearch.fullFoldWitnessBlock n)
-              APSPResearch.fullFoldWitnessPrimeRounds)).toFinset →
-        let η := APSPResearch.fullFoldWitnessBlockExponent/APSPResearch.fullFoldWitnessPrimeRounds
-        let phase := fun trial => η*(factors trial : ℝ)
-        ∀ (cost : ∀ trial, Fin (savedFullFoldPhaseSavings (phase trial)).length → ℝ),
-          (∀ trial ∈ attempts, ∀ term, cost trial term ≤ C *
-            (n : ℝ)^(3-(savedFullFoldPhaseSavings (phase trial)).get term-η+1/(2*10^12))) →
-          (∑ trial ∈ attempts, ∑ term, cost trial term) ≤
-            (11*C*(((degree : ℝ)+1)/Real.log 2)*(2*cutoff+72*gapBits))*
-              (n : ℝ)^(29913519478954/10^13 : ℝ) := by
-  let K := ((degree : ℝ)+1)/Real.log 2
-  have hK : 0 ≤ K := div_nonneg (by positivity) (Real.log_nonneg (by norm_num))
-  filter_upwards [savedFullFoldSieveTrialWork_polylog (Stage := ℕ) 1 K C hK hC cutoff gapBits
-    hcutoff hgap, Filter.eventually_ge_atTop (2 : ℕ)] with n hbudget hn
-  intro incidences hincidences attempts factors hfactors hAttempt
-  refine hbudget _ attempts factors ?_ hfactors hAttempt
-  simpa only [Finset.card_range, Real.rpow_one] using equalityStageBudget_log_le hn hincidences
 
 end APSP.PriceCertificate
 
@@ -5153,7 +3453,6 @@ def SD : Nat := 79228162514264337593543950335
 
 theorem SD_eq : SD = scaleDen := by norm_num [SD, scaleDen]
 
-theorem SD_succ : ((SD + 1 : Nat) : Int) = ((2^96 : Nat) : Int) := by norm_num [SD]
 
 def fadd (x y : F) : F :=
   (kif Nat.beq x.den y.den then ⟨iadd x.num y.num, x.den⟩ else ⟨iadd (imulS x.num y.den) (imulS y.num x.den),
@@ -5549,7 +3848,7 @@ end APSP.PriceCertificate.CertificateReflection.K
 end
 end
 
-/-! ### merged from `MaskCatalog` -/
+/-! ### merged from `FoldedCount` -/
 
 section
 
@@ -5557,1144 +3856,4081 @@ section
 set_option lincert true
 set_option cse true
 
-namespace APSP.PriceCertificate
+namespace APSPResearch
+
+open scoped BigOperators Matrix
+
+/-- Each folded middle index contributes one exactly when its two selectors agree. -/
+theorem folded_middle_selector {D : Type*} [Fintype D] [DecidableEq D] (a b : D) :
+    (∑ s : D, (if s = a then (1 : ℕ) else 0) * (if s = b then 1 else 0)) =
+      (if a = b then 1 else 0) := by
+  calc
+    _ = ∑ s : D, if s = a then (if s = b then (1 : ℕ) else 0) else 0 := by
+      apply Finset.sum_congr rfl
+      intro s _
+      by_cases h : s = a <;> simp [h]
+    _ = _ := by simp
+
+private theorem folded_agreement (d : ℕ) (a b T left right : ℤ)
+    (digits : (left + right : ZMod d) = (-T : ℤ)) :
+    ((a : ZMod d) + (left : ZMod d) = -(b : ZMod d) - (right : ZMod d)) ↔
+      (d : ℤ) ∣ a+b-T := by
+  rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
+  push_cast at digits ⊢
+  constructor <;> intro h
+  · linear_combination h - digits
+  · linear_combination h + digits
+
+
+/-- Euclidean digits for the folded request fit any padded rectangle whose
+area covers the modulus. The row and column digits depend only on the target. -/
+theorem fullFold_digits (d : ℕ) [NeZero d] (T width height : ℤ)
+    (hw : 0 < width) (harea : (d : ℤ) ≤ height * width) :
+    let r := (-T) % (d : ℤ)
+    let row := r % width
+    let col := r / width
+    (0 ≤ row ∧ row < width) ∧ (0 ≤ col ∧ col < height) ∧
+      (row : ZMod d) + (width * col : ℤ) = (-T : ℤ) := by
+  have hd : 0 < (d : ℤ) := by exact_mod_cast (Nat.pos_of_ne_zero (NeZero.ne d))
+  dsimp
+  refine ⟨⟨Int.emod_nonneg _ hw.ne', Int.emod_lt_of_pos _ hw⟩,
+    ⟨Int.ediv_nonneg (Int.emod_nonneg _ hd.ne') hw.le,
+      (Int.ediv_lt_iff_lt_mul hw).2 ((Int.emod_lt_of_pos _ hd).trans_le harea)⟩, ?_⟩
+  rw [← Int.cast_add, mul_comm width, Int.emod_add_ediv_mul]
+  exact (ZMod.intCast_eq_intCast_iff' _ _ _).mpr (Int.emod_emod _ _)
+
+/-- Block-major specification matching `Light.Filter2.cntOf` in the
+verified APSP submission. The addresses are the flattened triangle matrices. -/
+def blockMajorModularCount (n blockSize modulus : ℕ)
+    (ab bc ac : List ℤ) (index : ℕ) : ℕ :=
+  let block := index / (n*n)
+  let pair := index % (n*n)
+  ((Finset.range n).filter fun k =>
+    block*blockSize ≤ k ∧ k < (block+1)*blockSize ∧ k < n ∧
+      (modulus : ℤ) ∣ ab.getD pair 0 + bc.getD (pair % n*n+k) 0 +
+        ac.getD (pair / n*n+k) 0).card
+
+/-- A middle vertex has a unique block, including in the truncated final
+block. The constructed incidence lies inside the oracle payload. -/
+theorem blockMajorWitnessIndex (n blockSize pair k : ℕ)
+    (hs : 0 < blockSize) (hp : pair < n*n) (hk : k < n) :
+    let index := pair + (k/blockSize)*(n*n)
+    index < (n + blockSize - 1) / blockSize * (n*n) ∧
+      index % (n*n) = pair ∧
+      index / (n*n) * blockSize ≤ k ∧
+      k < (index / (n*n)+1)*blockSize := by
+  dsimp only
+  have hn2 : 0 < n*n := by omega
+  have hlo := Nat.div_mul_le_self k blockSize
+  have hhi : k < (k/blockSize+1)*blockSize := (Nat.div_lt_iff_lt_mul hs).1 (Nat.lt_succ_self _)
+  have hblocks : k/blockSize+1 ≤ (n+blockSize-1)/blockSize := by
+    apply (Nat.le_div_iff_mul_le hs).2
+    rw [Nat.add_mul, Nat.one_mul]
+    omega
+  have hid : (pair + (k/blockSize)*(n*n))/(n*n) = k/blockSize := by
+    rw [Nat.add_mul_div_right _ _ hn2, Nat.div_eq_of_lt hp, zero_add]
+  refine ⟨?_, by rw [Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hp], ?_, ?_⟩
+  · calc
+      _ < n*n + (k/blockSize)*(n*n) := Nat.add_lt_add_right hp _
+      _ = (k/blockSize+1)*(n*n) := by ring
+      _ ≤ _ := Nat.mul_le_mul_right _ hblocks
+  · rwa [hid]
+  · rwa [hid]
+
+
+/-- A count fits within both the input vertex bound and the block size,
+including when the last block is shorter than the others. -/
+theorem blockMajorModularCount_bounds (n blockSize modulus : ℕ)
+    (ab bc ac : List ℤ) (index : ℕ) :
+    blockMajorModularCount n blockSize modulus ab bc ac index ≤ n ∧
+      blockMajorModularCount n blockSize modulus ab bc ac index ≤ blockSize := by
+  let block := index / (n*n)
+  let pair := index % (n*n)
+  let hits := (Finset.range n).filter fun k =>
+    block*blockSize ≤ k ∧ k < (block+1)*blockSize ∧ k < n ∧
+      (modulus : ℤ) ∣ ab.getD pair 0 + bc.getD (pair % n*n+k) 0 +
+        ac.getD (pair / n*n+k) 0
+  change hits.card ≤ n ∧ hits.card ≤ blockSize
+  constructor
+  · exact (Finset.card_filter_le _ _).trans_eq (Finset.card_range n)
+  · have h : hits ⊆ Finset.Ico (block*blockSize) ((block+1)*blockSize) := by
+      intro k hk
+      have hk' := (Finset.mem_filter.mp hk).2
+      exact Finset.mem_Ico.mpr ⟨hk'.1, hk'.2.1⟩
+    calc
+      hits.card ≤ (Finset.Ico (block*blockSize) ((block+1)*blockSize)).card :=
+        Finset.card_le_card h
+      _ = blockSize := by simp [Nat.card_Ico, Nat.add_mul]
+
+/-- One full-fold selected entry implements the block-major count, including
+the truncated last block and signed triangle weights. -/
+theorem fullFold_blockMajorCount (n blockSize modulus : ℕ) [NeZero modulus]
+    (ab bc ac : List ℤ) (index : ℕ) (left right : ℤ)
+    (digits : (left + right : ZMod modulus) = (ab.getD (index % (n*n)) 0 : ℤ)) :
+    let block := index / (n*n)
+    let pair := index % (n*n)
+    (∑ k ∈ (Finset.range n).filter (fun k => block*blockSize ≤ k ∧ k < (block+1)*blockSize),
+      ∑ x : ZMod modulus,
+        (if x = (bc.getD (pair % n*n+k) 0 : ℤ) + (left : ZMod modulus) then (1 : ℕ) else 0) *
+        (if x = -(ac.getD (pair / n*n+k) 0 : ZMod modulus) - (right : ZMod modulus) then 1 else 0)) =
+      blockMajorModularCount n blockSize modulus ab bc ac index := by
+  classical
+  dsimp only
+  let pair := index % (n*n)
+  let block := index / (n*n)
+  let inside (k : ℕ) := block*blockSize ≤ k ∧ k < (block+1)*blockSize
+  let a (k : ℕ) := bc.getD (pair % n*n+k) 0
+  let b (k : ℕ) := ac.getD (pair / n*n+k) 0
+  let t := -(ab.getD pair 0)
+  have hd : (left + right : ZMod modulus) = (-t : ℤ) := by simpa [t, pair] using digits
+  change (∑ k ∈ (Finset.range n).filter inside, ∑ x : ZMod modulus,
+      (if x = (a k : ℤ) + (left : ZMod modulus) then (1 : ℕ) else 0) *
+      (if x = -(b k : ZMod modulus) - (right : ZMod modulus) then 1 else 0)) = _
+  simp_rw [folded_middle_selector, folded_agreement modulus _ _ t left right hd]
+  rw [← Finset.card_filter]
+  congr 1
+  ext k
+  simp only [Finset.mem_filter, Finset.mem_range]
+  dsimp [inside, block, a, b, t, pair]
+  rw [show bc.getD (index % (n*n) % n*n+k) 0 + ac.getD (index % (n*n) / n*n+k) 0 -
+      -ab.getD (index % (n*n)) 0 =
+      ab.getD (index % (n*n)) 0 + bc.getD (index % (n*n) % n*n+k) 0 +
+        ac.getD (index % (n*n) / n*n+k) 0 by ring]
+  tauto
+
+/-- Derive the folded selector offsets from the signed entry of the AB
+matrix at the pair address of a block-major request. -/
+theorem blockMajor_requestDigits (n modulus : ℕ) [NeZero modulus]
+    (ab : List ℤ) (index : ℕ) (width height : ℤ)
+    (hw : 0 < width) (harea : (modulus : ℤ) ≤ height * width) :
+    let residue := ab.getD (index % (n*n)) 0 % (modulus : ℤ)
+    let row := residue % width
+    let col := residue / width
+    (0 ≤ row ∧ row < width) ∧ (0 ≤ col ∧ col < height) ∧
+      (row : ZMod modulus) + (width * col : ℤ) = (ab.getD (index % (n*n)) 0 : ℤ) := by
+  simpa using fullFold_digits modulus (-(ab.getD (index % (n*n)) 0)) width height hw harea
+
+/-- Read the prescribed selector entries in the caller's block-major order.
+The callback takes a block, a pair, and the two selector coordinates. -/
+def readBlockMajorFoldedCounts (n blockSize modulus : ℕ)
+    (ab : List ℤ) (width : ℤ) (read : ℕ → ℕ → ℤ → ℤ → ℤ) : List ℤ :=
+  (List.range ((n + blockSize - 1) / blockSize * (n*n))).map fun index =>
+    let pair := index % (n*n)
+    let residue := ab.getD pair 0 % (modulus : ℤ)
+    read (index / (n*n)) pair (residue % width) (residue / width)
+
+
+
+/-- The low and high selectors return signed numerators in the same
+Walsh normalization. Decode after adding the two numerators. -/
+def normalizeFoldedSelectors (depth : ℕ)
+    (low high : ℕ → ℕ → ℤ → ℤ → ℤ) (block pair : ℕ) (row col : ℤ) : ℤ :=
+  (low block pair row col + high block pair row col) / (4 : ℤ)^depth
+
+
+
+/-- Materialize a natural-count payload by reading only the requested
+entries of the signed selectors. The zero-modulus branch keeps the
+reference interface total. Scheduled prime products are positive. -/
+def foldedSelectorPayload (n blockSize modulus depth : ℕ) (ab bc ac : List ℤ)
+    (width : ℤ) (low high : ℕ → ℕ → ℤ → ℤ → ℤ) : Array ℕ :=
+  if modulus = 0 then
+    (Array.range ((n+blockSize-1)/blockSize*(n*n))).map
+      (blockMajorModularCount n blockSize modulus ab bc ac)
+  else
+    (readBlockMajorFoldedCounts n blockSize modulus ab width
+      (normalizeFoldedSelectors depth low high)).toArray.map Int.toNat
+
+
+
+
+/-- Walsh characters as products of coordinate signs. -/
+def binaryWalsh {R : Type*} [CommRing R] {n : ℕ} (x p : Fin n → Bool) : R :=
+  ∏ i, if x i && p i then -1 else 1
+
+theorem binaryWalsh_intCast {R : Type*} [CommRing R] {n : ℕ}
+    (x p : Fin n → Bool) :
+    ((binaryWalsh x p : ℤ) : R) = binaryWalsh x p := by
+  simp [binaryWalsh, Int.cast_prod, apply_ite]
+
+theorem binaryWalsh_orthogonality {R : Type*} [CommRing R] {n : ℕ}
+    (a b : Fin n → Bool) :
+    (∑ p : Fin n → Bool, binaryWalsh a p * (binaryWalsh b p : R)) =
+      if a = b then (2 : R)^n else 0 := by
+  classical
+  let localSign (x p : Bool) : R := if x && p then -1 else 1
+  have hlocal (x y : Bool) :
+      ∑ p : Bool, localSign x p * localSign y p = if x = y then 2 else 0 := by
+    cases x <;> cases y <;> simp [localSign]; ring
+  calc
+    _ = ∑ p : Fin n → Bool, ∏ i, localSign (a i) (p i) * localSign (b i) (p i) := by
+      simp only [binaryWalsh, localSign, Finset.prod_mul_distrib]
+    _ = ∏ i, ∑ p : Bool, localSign (a i) p * localSign (b i) p :=
+      (Fintype.prod_sum (fun (i : Fin n) (p : Bool) => localSign (a i) p * localSign (b i) p)).symm
+    _ = _ := by
+      simp only [hlocal]
+      by_cases h : a = b
+      · subst b
+        simp
+      · have hex : ∃ i, a i ≠ b i := by
+          by_contra! he
+          exact h (funext he)
+        obtain ⟨i, hi⟩ := hex
+        rw [if_neg h]
+        exact Finset.prod_eq_zero (Finset.mem_univ i) (if_neg hi)
+
+/-- Inverting the Walsh transform contributes a factor of (2^n), without
+needing to divide in the coefficient ring. -/
+theorem binaryWalsh_inversion {R : Type*} [CommRing R] {n : ℕ}
+    (f : (Fin n → Bool) → R) (a : Fin n → Bool) :
+    (∑ p : Fin n → Bool, binaryWalsh a p * ∑ b : Fin n → Bool, binaryWalsh b p * f b) =
+      (2 : R)^n * f a := by
+  classical
+  simp only [Finset.mul_sum, ← mul_assoc]
+  rw [Finset.sum_comm]
+  simp only [← Finset.sum_mul, binaryWalsh_orthogonality]
+  simp [ite_mul]
+
+/-- The normal forms, indexed by the private label or two ordinary bits.
+The raw coordinates are ordered as (x_1,x_2,p_1,p_2). -/
+def alignedNormalForm {R : Type*} [Ring R] (label : Option (Bool × Bool)) (x : Fin 4 → R) : R :=
+  match label with
+  | none => -x 0 - x 1 + x 2
+  | some (false, false) => x 0 + x 3
+  | some (false, true) => x 0
+  | some (true, false) => x 1 - x 3
+  | some (true, true) => x 1
+
+/-- The opposite forms, on raw coordinates (s_o,v_o,w_o). -/
+def alignedOppositeForm {R : Type*} [Ring R] (label : Option (Bool × Bool)) (y : Fin 3 → R) : R :=
+  match label with
+  | none => 2*y 0
+  | some (false, false) => y 0 + y 1
+  | some (false, true) => y 0 - y 1
+  | some (true, false) => y 0 + y 1 - y 2
+  | some (true, true) => y 0 - y 1 + y 2
+
+def alignedInnerKernel {R : Type*} [Ring R] (x : Fin 4 → R) (y : Fin 3 → R) : R :=
+  2*x 2*y 0 + x 3*y 2
+
+theorem alignedFiveTerm {R : Type*} [CommRing R] (x : Fin 4 → R) (y : Fin 3 → R) :
+    (∑ label : Option (Bool × Bool), alignedNormalForm label x * alignedOppositeForm label y) =
+      alignedInnerKernel x y := by
+  rw [Fintype.sum_option, Fintype.sum_prod_type]
+  simp [alignedNormalForm, alignedOppositeForm, alignedInnerKernel]
+  ring
+
+/-- Expanding all inner levels with the five aligned forms preserves the tensor kernel. -/
+theorem alignedFiveTerm_tensor {R I : Type*} [CommRing R] [Fintype I] [DecidableEq I]
+    (x : I → Fin 4 → R) (y : I → Fin 3 → R) :
+    (∑ labels : I → Option (Bool × Bool),
+      ∏ i, alignedNormalForm (labels i) (x i) * alignedOppositeForm (labels i) (y i)) =
+      ∏ i, alignedInnerKernel (x i) (y i) := by
+  rw [← Fintype.prod_sum (fun i label => alignedNormalForm label (x i) * alignedOppositeForm label (y i))]
+  simp only [alignedFiveTerm]
+
+/-- Equal run indices rule out extra opposite rare letters on both sides. -/
+theorem alignedRun_no_extraRare (normalL normalR outsideL outsideR : ℕ)
+    (h : (normalR : ℤ) + outsideL - normalL = (normalR : ℤ) - normalL - outsideR) :
+    outsideL = 0 ∧ outsideR = 0 := by
+  omega
+
+/-- Coefficient of a raw normal/opposite letter pair in the inner kernel. -/
+def alignedInnerCoefficient (a : Fin 4) (b : Fin 3) : ℤ :=
+  alignedInnerKernel (fun i => if i = a then 1 else 0) (fun j => if j = b then 1 else 0)
+
+theorem alignedInnerCoefficient_ne_zero (a : Fin 4) (b : Fin 3) :
+    alignedInnerCoefficient a b ≠ 0 ↔ (a = 2 ∧ b = 0) ∨ (a = 3 ∧ b = 2) := by
+  fin_cases a <;> fin_cases b <;> decide
+
+def alignedNormalPrivate {I : Type*} [Fintype I] (normal : I → Fin 4) : Finset I :=
+  Finset.univ.filter fun i => normal i = 2 ∨ normal i = 3
+
+def alignedNormalRare {I : Type*} [Fintype I] (normal : I → Fin 4) : Finset I :=
+  Finset.univ.filter fun i => normal i = 3
+
+def alignedOppositeRare {I : Type*} [Fintype I] (opposite : I → Fin 3) : Finset I :=
+  Finset.univ.filter fun i => opposite i = 2
+
+/-- On a surviving half-word, the inner positions are exactly the private
+normal positions, and their opposite rare letters match the normal rare sites. -/
+theorem alignedHalf_support {I : Type*} [Fintype I] [DecidableEq I] (inner : Finset I)
+    (normal : I → Fin 4) (opposite : I → Fin 3)
+    (hcard : (alignedNormalPrivate normal).card = inner.card)
+    (hnz : ∀ i ∈ inner, alignedInnerCoefficient (normal i) (opposite i) ≠ 0) :
+    alignedNormalPrivate normal = inner ∧
+      inner ∩ alignedOppositeRare opposite = alignedNormalRare normal := by
+  have hsub : inner ⊆ alignedNormalPrivate normal := by
+    intro i hi
+    rcases (alignedInnerCoefficient_ne_zero _ _).mp (hnz i hi) with h | h
+    · simp [alignedNormalPrivate, h.1]
+    · simp [alignedNormalPrivate, h.1]
+  have heq := (Finset.eq_of_subset_of_card_le hsub hcard.le).symm
+  refine ⟨heq, ?_⟩
+  ext i
+  simp only [Finset.mem_inter, alignedOppositeRare, alignedNormalRare, Finset.mem_filter,
+    Finset.mem_univ, true_and]
+  constructor
+  · rintro ⟨hi, hw⟩
+    rcases (alignedInnerCoefficient_ne_zero _ _).mp (hnz i hi) with h | h
+    · exact (by omega : False).elim
+    · exact h.1
+  · intro hr
+    have hi : i ∈ inner := by rw [← heq]; simp [alignedNormalPrivate, hr]
+    refine ⟨hi, ?_⟩
+    rcases (alignedInnerCoefficient_ne_zero _ _).mp (hnz i hi) with h | h
+    · exact (by omega : False).elim
+    · exact h.2
+
+/-- A term supported by both inner kernels and one common run has opposite
+rare supports exactly equal to the matching normal rare supports. -/
+theorem alignedWordPair_support {I : Type*} [Fintype I] [DecidableEq I]
+    (innerL innerR : Finset I) (normalL normalR : I → Fin 4) (oppositeL oppositeR : I → Fin 3)
+    (hsizeL : (alignedNormalPrivate normalL).card = innerL.card)
+    (hsizeR : (alignedNormalPrivate normalR).card = innerR.card)
+    (hnzL : ∀ i ∈ innerL, alignedInnerCoefficient (normalL i) (oppositeR i) ≠ 0)
+    (hnzR : ∀ i ∈ innerR, alignedInnerCoefficient (normalR i) (oppositeL i) ≠ 0)
+    (hrun : ((alignedOppositeRare oppositeL).card : ℤ) - (alignedNormalRare normalL).card =
+      ((alignedNormalRare normalR).card : ℤ) - (alignedOppositeRare oppositeR).card) :
+    alignedNormalPrivate normalL = innerL ∧ alignedNormalPrivate normalR = innerR ∧
+      alignedOppositeRare oppositeL = alignedNormalRare normalR ∧
+      alignedOppositeRare oppositeR = alignedNormalRare normalL := by
+  obtain ⟨hpL, hmatchL⟩ := alignedHalf_support innerL normalL oppositeR hsizeL hnzL
+  obtain ⟨hpR, hmatchR⟩ := alignedHalf_support innerR normalR oppositeL hsizeR hnzR
+  have hcL := Finset.card_sdiff_add_card_inter (alignedOppositeRare oppositeL) innerR
+  have hcR := Finset.card_sdiff_add_card_inter (alignedOppositeRare oppositeR) innerL
+  rw [Finset.inter_comm, hmatchR] at hcL
+  rw [Finset.inter_comm, hmatchL] at hcR
+  obtain ⟨hzL, hzR⟩ := alignedRun_no_extraRare (alignedNormalRare normalL).card
+    (alignedNormalRare normalR).card ((alignedOppositeRare oppositeL) \ innerR).card
+    ((alignedOppositeRare oppositeR) \ innerL).card (by omega)
+  refine ⟨hpL, hpR, ?_, ?_⟩
+  · rw [← hmatchR]
+    exact (Finset.eq_of_subset_of_card_le Finset.inter_subset_right (by rw [hmatchR]; omega)).symm
+  · rw [← hmatchL]
+    exact (Finset.eq_of_subset_of_card_le Finset.inter_subset_right (by rw [hmatchL]; omega)).symm
+
+/-- Reconstruct the two half-words from the free inner rare bits, the
+free outer frequency bits, and the fixed outer normal bits. -/
+def alignedHalfWords {M k : ℕ} (normalBits : Fin k → Bool)
+    (bits : (Fin M → Bool) × (Fin k → Bool)) :
+    (Fin M ⊕ Fin k → Fin 4) × (Fin M ⊕ Fin k → Fin 3) :=
+  (Sum.elim (fun i => if bits.1 i then 3 else 2) (fun j => if normalBits j then 1 else 0),
+   Sum.elim (fun i => if bits.1 i then 2 else 0) (fun j => if bits.2 j then 1 else 0))
+
+def alignedHalfWordSupported {M k : ℕ} (normalBits : Fin k → Bool)
+    (words : (Fin M ⊕ Fin k → Fin 4) × (Fin M ⊕ Fin k → Fin 3)) : Prop :=
+  (∀ i, alignedInnerCoefficient (words.1 (.inl i)) (words.2 (.inl i)) ≠ 0) ∧
+  (∀ j, words.1 (.inr j) = if normalBits j then 1 else 0) ∧
+  (∀ j, words.2 (.inr j) = 0 ∨ words.2 (.inr j) = 1)
+
+/-- The surviving raw half-words have exactly the two independent bit indices
+used by the contraction after the run constraint. -/
+def alignedHalfWordEquiv {M k : ℕ} (normalBits : Fin k → Bool) :
+    ((Fin M → Bool) × (Fin k → Bool)) ≃
+      {words // alignedHalfWordSupported (M := M) normalBits words} where
+  toFun bits := ⟨alignedHalfWords normalBits bits, by
+    refine ⟨?_ , fun _ => rfl, ?_⟩
+    · intro i
+      rw [alignedInnerCoefficient_ne_zero]
+      cases bits.1 i <;> simp [alignedHalfWords, *]
+    · intro j
+      cases bits.2 j <;> simp [alignedHalfWords, *]⟩
+  invFun words := (fun i => decide (words.val.1 (.inl i) = 3),
+    fun j => decide (words.val.2 (.inr j) = 1))
+  left_inv bits := by
+    apply Prod.ext <;> funext i
+    · cases hb : bits.1 i <;> simp [alignedHalfWords, hb]
+    · cases hb : bits.2 i <;> simp [alignedHalfWords, hb]
+  right_inv words := by
+    apply Subtype.ext
+    apply Prod.ext <;> funext i <;> cases i with
+    | inl i =>
+      rcases (alignedInnerCoefficient_ne_zero _ _).mp (words.property.1 i) with h | h <;>
+        simp [alignedHalfWords, h.1, h.2]
+    | inr j => first
+      | exact (words.property.2.1 j).symm
+      | rcases words.property.2.2 j with h | h <;> simp [alignedHalfWords, h]
+
+def alignedOuterCoefficient (label : Bool × Bool) (a : Fin 4) (b : Fin 3) : ℤ :=
+  alignedNormalForm (some label) (fun i => if i = a then 1 else 0) *
+    alignedOppositeForm (some label) (fun j => if j = b then 1 else 0)
+
+theorem alignedOuterCoefficient_normal (i j : Bool) (a : Fin 4) (b : Fin 3) :
+    a ≠ 2 → a ≠ 3 → alignedOuterCoefficient (i,j) a b ≠ 0 →
+      a = if i then 1 else 0 := by
+  cases i <;> cases j <;> fin_cases a <;> fin_cases b <;> decide
+
+private def alignedInnerSites (M k : ℕ) : Finset (Fin M ⊕ Fin k) :=
+  (Finset.univ : Finset (Fin M)).map ⟨Sum.inl, Sum.inl_injective⟩
+
+theorem alignedWordPair_supported {M k : ℕ} (normalBitsL normalBitsR signsL signsR : Fin k → Bool)
+    (normalL normalR : Fin M ⊕ Fin k → Fin 4) (oppositeL oppositeR : Fin M ⊕ Fin k → Fin 3)
+    (hsizeL : (alignedNormalPrivate normalL).card = M)
+    (hsizeR : (alignedNormalPrivate normalR).card = M)
+    (hinL : ∀ i, alignedInnerCoefficient (normalL (.inl i)) (oppositeR (.inl i)) ≠ 0)
+    (hinR : ∀ i, alignedInnerCoefficient (normalR (.inl i)) (oppositeL (.inl i)) ≠ 0)
+    (houtL : ∀ j, alignedOuterCoefficient (normalBitsL j, signsL j)
+      (normalL (.inr j)) (oppositeR (.inr j)) ≠ 0)
+    (houtR : ∀ j, alignedOuterCoefficient (normalBitsR j, signsR j)
+      (normalR (.inr j)) (oppositeL (.inr j)) ≠ 0)
+    (hrun : ((alignedOppositeRare oppositeL).card : ℤ) - (alignedNormalRare normalL).card =
+      ((alignedNormalRare normalR).card : ℤ) - (alignedOppositeRare oppositeR).card) :
+    alignedHalfWordSupported normalBitsL (normalL, oppositeR) ∧
+      alignedHalfWordSupported normalBitsR (normalR, oppositeL) := by
+  let inner := alignedInnerSites M k
+  have hcard : inner.card = M := by simp [inner, alignedInnerSites]
+  have liftInner (u : Fin M ⊕ Fin k → Fin 4) (v : Fin M ⊕ Fin k → Fin 3)
+      (h : ∀ i, alignedInnerCoefficient (u (.inl i)) (v (.inl i)) ≠ 0) :
+      ∀ i ∈ inner, alignedInnerCoefficient (u i) (v i) ≠ 0 := by
+    intro i hi
+    cases i with
+    | inl i => exact h i
+    | inr j => simp [inner, alignedInnerSites] at hi
+  obtain ⟨hPL, hPR, hWL, hWR⟩ := alignedWordPair_support inner inner
+    normalL normalR oppositeL oppositeR (hsizeL.trans hcard.symm) (hsizeR.trans hcard.symm)
+    (liftInner _ _ hinL) (liftInner _ _ hinR) hrun
+  have finish (bits signs : Fin k → Bool) (u : Fin M ⊕ Fin k → Fin 4)
+      (v : Fin M ⊕ Fin k → Fin 3) (hp : alignedNormalPrivate u = inner)
+      (hw : alignedOppositeRare v = alignedNormalRare u)
+      (hi : ∀ i, alignedInnerCoefficient (u (.inl i)) (v (.inl i)) ≠ 0)
+      (ho : ∀ j, alignedOuterCoefficient (bits j, signs j) (u (.inr j)) (v (.inr j)) ≠ 0) :
+      alignedHalfWordSupported bits (u,v) := by
+    have hnormal (j : Fin k) : ¬(u (.inr j) = 2 ∨ u (.inr j) = 3) := by
+      intro h
+      have hm : Sum.inr j ∈ alignedNormalPrivate u := by simp [alignedNormalPrivate, h]
+      simp [hp, inner, alignedInnerSites] at hm
+    refine ⟨hi, fun j => alignedOuterCoefficient_normal (bits j) (signs j) _ _
+      (fun h => hnormal j (Or.inl h)) (fun h => hnormal j (Or.inr h)) (ho j), ?_⟩
+    intro j
+    have hn : v (.inr j) ≠ 2 := by
+      intro h
+      have hm : Sum.inr j ∈ alignedOppositeRare v := by simp [alignedOppositeRare, h]
+      rw [hw] at hm
+      exact hnormal j (Or.inr (by simpa [alignedNormalRare] using hm))
+    change v (.inr j) = 0 ∨ v (.inr j) = 1
+    generalize v (.inr j) = z at hn ⊢
+    fin_cases z
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+    · exact (hn rfl).elim
+  exact ⟨finish _ _ _ _ hPL hWR hinL houtL, finish _ _ _ _ hPR hWL hinR houtR⟩
+
+theorem alignedHalfWords_outerWeight {M k : ℕ} (normalBits signs : Fin k → Bool)
+    (bits : (Fin M → Bool) × (Fin k → Bool)) :
+    let words := alignedHalfWords normalBits bits
+    (∏ i : Fin k, alignedOuterCoefficient (normalBits i, signs i)
+      (words.1 (.inr i)) (words.2 (.inr i))) = binaryWalsh signs bits.2 := by
+  apply Finset.prod_congr rfl
+  intro i _
+  dsimp only [alignedHalfWords, Sum.elim_inr]
+  cases normalBits i <;> cases signs i <;> cases bits.2 i <;> decide
+
+theorem alignedHalfWords_innerWeight {M k : ℕ} (normalBits : Fin k → Bool)
+    (bits : (Fin M → Bool) × (Fin k → Bool)) :
+    let words := alignedHalfWords normalBits bits
+    (∏ i : Fin M, alignedInnerCoefficient (words.1 (.inl i)) (words.2 (.inl i))) =
+      (2 : ℤ)^((Finset.univ.filter fun i => bits.1 i = false).card) := by
+  have h (i : Fin M) : alignedInnerCoefficient
+      ((alignedHalfWords normalBits bits).1 (.inl i))
+      ((alignedHalfWords normalBits bits).2 (.inl i)) = if bits.1 i = false then 2 else 1 := by
+    dsimp only [alignedHalfWords, Sum.elim_inl]
+    cases bits.1 i <;> decide
+  simp only [h, Finset.prod_ite, Finset.prod_const, one_pow, mul_one]
+
+/-- The array multiplier supplies one factor of two at each normal rare site. -/
+def alignedHalfWordWeight {M k : ℕ} (normalBits signs : Fin k → Bool)
+    (words : (Fin M ⊕ Fin k → Fin 4) × (Fin M ⊕ Fin k → Fin 3)) : ℤ :=
+  (2 : ℤ)^((Finset.univ.filter fun i : Fin M => words.1 (.inl i) = 3).card) *
+    (∏ i : Fin M, alignedInnerCoefficient (words.1 (.inl i)) (words.2 (.inl i))) *
+    (∏ j : Fin k, alignedOuterCoefficient (normalBits j, signs j)
+      (words.1 (.inr j)) (words.2 (.inr j)))
+
+theorem alignedHalfWordWeight_reindex {M k : ℕ} (normalBits signs : Fin k → Bool)
+    (bits : (Fin M → Bool) × (Fin k → Bool)) :
+    alignedHalfWordWeight normalBits signs (alignedHalfWords normalBits bits) =
+      (2 : ℤ)^M * binaryWalsh signs bits.2 := by
+  have hrare : (Finset.univ.filter fun i : Fin M =>
+      (alignedHalfWords normalBits bits).1 (.inl i) = 3) =
+      Finset.univ.filter fun i : Fin M => bits.1 i = true := by
+    ext i
+    cases hb : bits.1 i <;> simp [alignedHalfWords, hb]
+  have hcard := Finset.card_filter_add_card_filter_not (s := (Finset.univ : Finset (Fin M)))
+    (p := fun i => bits.1 i = true)
+  simp only [Bool.not_eq_true, Finset.card_univ, Fintype.card_fin] at hcard
+  unfold alignedHalfWordWeight
+  rw [hrare, alignedHalfWords_innerWeight, alignedHalfWords_outerWeight, ← pow_add, hcard]
+
+instance alignedHalfWordFintype {M k : ℕ} (normalBits : Fin k → Bool) :
+    Fintype {w // alignedHalfWordSupported (M := M) normalBits w} :=
+  Fintype.ofEquiv _ (alignedHalfWordEquiv normalBits)
+
+/-- The two-half contraction can be summed over the rare and frequency bits
+instead of the supported raw words. -/
+theorem alignedSupportedPair_sum {R : Type*} [AddCommMonoid R] {M k : ℕ}
+    (normalL normalR : Fin k → Bool)
+    (f : {w // alignedHalfWordSupported (M := M) normalL w} →
+      {w // alignedHalfWordSupported (M := M) normalR w} → R) :
+    (∑ l, ∑ r, f l r) =
+      ∑ a : (Fin M → Bool) × (Fin k → Bool),
+        ∑ b : (Fin M → Bool) × (Fin k → Bool),
+          f (alignedHalfWordEquiv normalL a) (alignedHalfWordEquiv normalR b) := by
+  classical
+  symm
+  apply Fintype.sum_equiv (alignedHalfWordEquiv normalL)
+  intro a
+  exact Fintype.sum_equiv (alignedHalfWordEquiv normalR) _ _ (fun _ => rfl)
+
+abbrev AlignedRawHalf (M k : ℕ) :=
+  (Fin M ⊕ Fin k → Fin 4) × (Fin M ⊕ Fin k → Fin 3)
+
+/-- The two raw halves are written in kernel order: the opposite word
+paired with the left normal word comes from the right operand. -/
+def alignedRawPairAllowed {M k : ℕ} (l r : AlignedRawHalf M k) : Prop :=
+  (alignedNormalPrivate l.1).card = M ∧ (alignedNormalPrivate r.1).card = M ∧
+    ((alignedOppositeRare r.2).card : ℤ) - (alignedNormalRare l.1).card =
+      ((alignedNormalRare r.1).card : ℤ) - (alignedOppositeRare l.2).card
+
+instance alignedRawPairAllowedDecidable {M k : ℕ} (l r : AlignedRawHalf M k) :
+    Decidable (alignedRawPairAllowed l r) := by
+  unfold alignedRawPairAllowed
+  infer_instance
+
+def alignedRawPairTerm {R : Type*} [CommRing R] {M k : ℕ} (normalL normalR signsL signsR : Fin k → Bool)
+    (payload : AlignedRawHalf M k → AlignedRawHalf M k → R) (l r : AlignedRawHalf M k) : R :=
+  if alignedRawPairAllowed l r then
+    (↑(alignedHalfWordWeight normalL signsL l * alignedHalfWordWeight normalR signsR r) : R) * payload l r
+  else 0
+
+theorem alignedRawPairTerm_supported {R : Type*} [CommRing R] {M k : ℕ} (normalL normalR signsL signsR : Fin k → Bool)
+    (payload : AlignedRawHalf M k → AlignedRawHalf M k → R) (l r : AlignedRawHalf M k)
+    (h : alignedRawPairTerm normalL normalR signsL signsR payload l r ≠ 0) :
+    alignedHalfWordSupported normalL l ∧ alignedHalfWordSupported normalR r := by
+  unfold alignedRawPairTerm at h
+  split at h
+  · rename_i ha
+    obtain ⟨hL, hR, hr⟩ := ha
+    have hweight : alignedHalfWordWeight normalL signsL l * alignedHalfWordWeight normalR signsR r ≠ 0 := by
+      intro hz
+      exact h (by rw [hz, Int.cast_zero, zero_mul])
+    simp only [alignedHalfWordWeight, mul_ne_zero_iff, Finset.prod_ne_zero_iff] at hweight
+    exact alignedWordPair_supported normalL normalR signsL signsR l.1 r.1 r.2 l.2 hL hR
+      (fun i => hweight.1.1.2 i (Finset.mem_univ _)) (fun i => hweight.2.1.2 i (Finset.mem_univ _))
+      (fun i => hweight.1.2 i (Finset.mem_univ _)) (fun i => hweight.2.2 i (Finset.mem_univ _)) hr
+  · exact (h rfl).elim
+
+theorem alignedRawPair_sum_supported {R : Type*} [CommRing R] {M k : ℕ} (normalL normalR signsL signsR : Fin k → Bool)
+    (payload : AlignedRawHalf M k → AlignedRawHalf M k → R) :
+    (∑ l, ∑ r, alignedRawPairTerm normalL normalR signsL signsR payload l r) =
+      ∑ l : {w // alignedHalfWordSupported (M := M) normalL w},
+        ∑ r : {w // alignedHalfWordSupported (M := M) normalR w},
+          alignedRawPairTerm normalL normalR signsL signsR payload l.val r.val := by
+  classical
+  let term := alignedRawPairTerm normalL normalR signsL signsR payload
+  let L := Finset.univ.filter (alignedHalfWordSupported (M := M) normalL)
+  let R := Finset.univ.filter (alignedHalfWordSupported (M := M) normalR)
+  calc
+    _ = ∑ l ∈ L, ∑ r, term l r := by
+      symm
+      apply Finset.sum_subset (Finset.subset_univ _)
+      intro l _ hl
+      apply Finset.sum_eq_zero
+      intro r _
+      by_contra h
+      exact hl (Finset.mem_filter.mpr ⟨Finset.mem_univ _, (alignedRawPairTerm_supported _ _ _ _ _ _ _ h).1⟩)
+    _ = ∑ l ∈ L, ∑ r ∈ R, term l r := by
+      apply Finset.sum_congr rfl
+      intro l _
+      symm
+      apply Finset.sum_subset (Finset.subset_univ _)
+      intro r _ hr
+      by_contra h
+      exact hr (Finset.mem_filter.mpr ⟨Finset.mem_univ _, (alignedRawPairTerm_supported _ _ _ _ _ _ _ h).2⟩)
+    _ = _ := by
+      rw [Finset.sum_subtype (p := alignedHalfWordSupported normalL) L (by simp [L])]
+      apply Finset.sum_congr rfl
+      intro l _
+      exact Finset.sum_subtype (p := alignedHalfWordSupported normalR) R (by simp [R]) _
+
+theorem alignedRawPair_sum_reindex {R : Type*} [CommRing R] {M k : ℕ} (normalL normalR signsL signsR : Fin k → Bool)
+    (payload : AlignedRawHalf M k → AlignedRawHalf M k → R) :
+    (∑ l, ∑ r, alignedRawPairTerm normalL normalR signsL signsR payload l r) =
+      ∑ a : (Fin M → Bool) × (Fin k → Bool), ∑ b : (Fin M → Bool) × (Fin k → Bool),
+        alignedRawPairTerm normalL normalR signsL signsR payload
+          (alignedHalfWords normalL a) (alignedHalfWords normalR b) := by
+  rw [alignedRawPair_sum_supported]
+  exact alignedSupportedPair_sum normalL normalR
+    (fun l r => alignedRawPairTerm normalL normalR signsL signsR payload l.val r.val)
+
+private theorem alignedHalfWords_counts {M k : ℕ} (normalBits : Fin k → Bool)
+    (bits : (Fin M → Bool) × (Fin k → Bool)) :
+    let words := alignedHalfWords normalBits bits
+    (alignedNormalPrivate words.1).card = M ∧
+      (alignedNormalRare words.1).card = (alignedOppositeRare words.2).card := by
+  let words := alignedHalfWords normalBits bits
+  have hpriv : alignedNormalPrivate words.1 = alignedInnerSites M k := by
+    ext j
+    cases j with
+    | inl i => cases hb : bits.1 i <;> simp [words, alignedHalfWords, alignedNormalPrivate, alignedInnerSites, hb]
+    | inr i => cases hb : normalBits i <;> simp [words, alignedHalfWords, alignedNormalPrivate, alignedInnerSites, hb]
+  have hrare : alignedNormalRare words.1 = alignedOppositeRare words.2 := by
+    ext j
+    cases j with
+    | inl i => cases hb : bits.1 i <;> simp [words, alignedHalfWords, alignedNormalRare, alignedOppositeRare, hb]
+    | inr i =>
+      cases hl : normalBits i <;> cases hr : bits.2 i <;>
+        simp [words, alignedHalfWords, alignedNormalRare, alignedOppositeRare, hl, hr]
+  exact ⟨(congrArg Finset.card hpriv).trans (by simp [alignedInnerSites]), congrArg Finset.card hrare⟩
+
+theorem alignedHalfWords_pairAllowed {M k : ℕ} (normalL normalR : Fin k → Bool)
+    (a b : (Fin M → Bool) × (Fin k → Bool)) :
+    alignedRawPairAllowed (alignedHalfWords normalL a) (alignedHalfWords normalR b) := by
+  obtain ⟨ha, hra⟩ := alignedHalfWords_counts normalL a
+  obtain ⟨hb, hrb⟩ := alignedHalfWords_counts normalR b
+  exact ⟨ha, hb, by rw [← hra, ← hrb]⟩
+
+theorem alignedRawPair_sum_weights {R : Type*} [CommRing R] {M k : ℕ} (normalL normalR signsL signsR : Fin k → Bool)
+    (payload : AlignedRawHalf M k → AlignedRawHalf M k → R) :
+    (∑ l, ∑ r, alignedRawPairTerm normalL normalR signsL signsR payload l r) =
+      ∑ a : (Fin M → Bool) × (Fin k → Bool), ∑ b : (Fin M → Bool) × (Fin k → Bool),
+        (2 : R)^(2*M) * binaryWalsh signsL a.2 * binaryWalsh signsR b.2 *
+          payload (alignedHalfWords normalL a) (alignedHalfWords normalR b) := by
+  rw [alignedRawPair_sum_reindex]
+  apply Finset.sum_congr rfl
+  intro a _
+  apply Finset.sum_congr rfl
+  intro b _
+  rw [alignedRawPairTerm, if_pos (alignedHalfWords_pairAllowed normalL normalR a b),
+    alignedHalfWordWeight_reindex, alignedHalfWordWeight_reindex,
+    show 2*M = M+M by omega, pow_add]
+  simp only [Int.cast_mul, Int.cast_pow, Int.cast_ofNat, binaryWalsh_intCast]
+  ring
+
+def alignedRareBits {M k : ℕ} (w : AlignedRawHalf M k) : Fin M → Bool :=
+  fun i => decide (w.1 (.inl i) = 3)
+
+def alignedFrequencyBits {M k : ℕ} (w : AlignedRawHalf M k) : Fin k → Bool :=
+  fun j => decide (w.2 (.inr j) = 1)
+
+@[simp] theorem alignedRareBits_halfWords {M k : ℕ} (normal : Fin k → Bool)
+    (bits : (Fin M → Bool) × (Fin k → Bool)) :
+    alignedRareBits (alignedHalfWords normal bits) = bits.1 := by
+  funext i
+  cases hb : bits.1 i <;> simp [alignedRareBits, alignedHalfWords, hb]
+
+@[simp] theorem alignedFrequencyBits_halfWords {M k : ℕ} (normal : Fin k → Bool)
+    (bits : (Fin M → Bool) × (Fin k → Bool)) :
+    alignedFrequencyBits (alignedHalfWords normal bits) = bits.2 := by
+  funext i
+  cases hb : bits.2 i <;> simp [alignedFrequencyBits, alignedHalfWords, hb]
+
+
+/-- Walsh inversion is unchanged by enumerating the frequencies through
+an invertible coordinate map. -/
+theorem binaryWalsh_inversion_reindex {R : Type*} [CommRing R] {n : ℕ}
+    (freq : (Fin n → Bool) ≃ (Fin n → Bool))
+    (f : (Fin n → Bool) → R) (a : Fin n → Bool) :
+    (∑ p : Fin n → Bool, binaryWalsh a (freq p) *
+      ∑ b : Fin n → Bool, binaryWalsh b (freq p) * f b) = (2 : R)^n * f a := by
+  rw [← binaryWalsh_inversion f a]
+  exact Fintype.sum_equiv freq _ _ (fun _ => rfl)
+
+/-- Once the run constraints have identified the surviving terms, the
+reindexed double Walsh contraction has the required component normalization. -/
+theorem alignedSurvivingContraction {R : Type*} [CommRing R] (M k : ℕ)
+    (middle : (Fin M → Bool) × (Fin M → Bool) ≃ (Fin M → Bool) × (Fin M → Bool))
+    (freqL freqR : (Fin k → Bool) ≃ (Fin k → Bool))
+    (left right : ((Fin M → Bool) × (Fin M → Bool)) → (Fin k → Bool) → R)
+    (aL aR : Fin k → Bool) :
+    (∑ j : (Fin M → Bool) × (Fin M → Bool),
+      (2 : R)^(2*M) *
+        (∑ p : Fin k → Bool, binaryWalsh aL (freqL p) *
+          ∑ b : Fin k → Bool, binaryWalsh b (freqL p) * left (middle j) b) *
+        (∑ p : Fin k → Bool, binaryWalsh aR (freqR p) *
+          ∑ b : Fin k → Bool, binaryWalsh b (freqR p) * right (middle j) b)) =
+      (4 : R)^(M+k) * ∑ h : (Fin M → Bool) × (Fin M → Bool), left h aL * right h aR := by
+  simp only [binaryWalsh_inversion_reindex]
+  rw [Finset.mul_sum]
+  apply Fintype.sum_equiv middle
+  intro j
+  have hpow : (4 : R)^(M+k) = 2^(2*M) * 2^k * 2^k := by
+    rw [show (4 : R) = 2^2 by norm_num, ← pow_mul, Nat.mul_add, pow_add,
+      show 2*k = k+k by omega, pow_add]
+    ring
+  rw [hpow]
+  ring
+
+/-- The raw contraction with the Walsh-transformed operand reads recovers
+the component product, given the character identity for the locator signs. -/
+theorem alignedRawWalshContraction {R : Type*} [CommRing R] {M k : ℕ} (normalL normalR signsL signsR : Fin k → Bool)
+    (middle : (Fin M → Bool) × (Fin M → Bool) ≃ (Fin M → Bool) × (Fin M → Bool))
+    (freqL freqR : (Fin k → Bool) ≃ (Fin k → Bool))
+    (left right : ((Fin M → Bool) × (Fin M → Bool)) → (Fin k → Bool) → R)
+    (aL aR : Fin k → Bool)
+    (hL : ∀ p, binaryWalsh signsL p = (binaryWalsh aR (freqR p) : R))
+    (hR : ∀ p, binaryWalsh signsR p = (binaryWalsh aL (freqL p) : R)) :
+    (∑ l, ∑ r, alignedRawPairTerm normalL normalR signsL signsR (fun l r =>
+      let h := middle (alignedRareBits l, alignedRareBits r)
+      (∑ b, binaryWalsh b (freqL (alignedFrequencyBits r)) * left h b) *
+      (∑ b, binaryWalsh b (freqR (alignedFrequencyBits l)) * right h b)) l r) =
+      4^(M+k) * ∑ h : (Fin M → Bool) × (Fin M → Bool), left h aL * right h aR := by
+  rw [alignedRawPair_sum_weights, ← alignedSurvivingContraction M k middle freqL freqR left right aL aR]
+  simp only [alignedRareBits_halfWords, alignedFrequencyBits_halfWords, hL, hR,
+    Fintype.sum_prod_type]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [Finset.sum_comm (s := (Finset.univ : Finset (Fin k → Bool)))
+    (t := (Finset.univ : Finset (Fin M → Bool)))]
+  apply Finset.sum_congr rfl
+  intro j _
+  let lf (p : Fin k → Bool) := ∑ b, binaryWalsh b (freqL p) * left (middle (i,j)) b
+  let rf (p : Fin k → Bool) := ∑ b, binaryWalsh b (freqR p) * right (middle (i,j)) b
+  let sl (p : Fin k → Bool) : R := binaryWalsh aL (freqL p)
+  let sr (p : Fin k → Bool) : R := binaryWalsh aR (freqR p)
+  change (∑ p, ∑ q, (2 : R)^(2*M) * sr p * sl q * (lf q * rf p)) =
+    (2 : R)^(2*M) * (∑ q, sl q * lf q) * ∑ p, sr p * rf p
+  rw [Finset.mul_sum Finset.univ (fun p => sr p * rf p) ((2 : R)^(2*M) * ∑ q, sl q * lf q)]
+  apply Finset.sum_congr rfl
+  intro p _
+  rw [Finset.mul_sum Finset.univ (fun q => sl q * lf q) ((2 : R)^(2*M)), Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro q _
+  ring
+
+def walshBitEquiv : Bool ≃ ZMod 2 where
+  toFun b := if b then 1 else 0
+  invFun z := decide (z = 1)
+  left_inv b := by cases b <;> decide
+  right_inv z := by
+    have h : z = 0 ∨ z = 1 := by
+      fin_cases z
+      · exact Or.inl rfl
+      · exact Or.inr rfl
+    rcases h with rfl | rfl <;> rfl
+
+def walshVectorEquiv (n : ℕ) : (Fin n → Bool) ≃ (Fin n → ZMod 2) :=
+  Equiv.piCongrRight fun _ => walshBitEquiv
+
+def binaryParitySign (z : ZMod 2) : ℤ :=
+  if z = 0 then 1 else -1
+
+theorem binaryParitySign_add (x y : ZMod 2) :
+    binaryParitySign (x+y) = binaryParitySign x * binaryParitySign y := by
+  fin_cases x <;> fin_cases y <;> decide
+
+theorem binaryWalsh_eq_paritySign {n : ℕ} (a p : Fin n → Bool) :
+    (binaryWalsh a p : ℤ) = binaryParitySign (walshVectorEquiv n a ⬝ᵥ walshVectorEquiv n p) := by
+  have hsign (s : Finset (Fin n)) (f : Fin n → ZMod 2) :
+      binaryParitySign (∑ i ∈ s, f i) = ∏ i ∈ s, binaryParitySign (f i) := by
+    induction s using Finset.induction_on with
+    | empty => simp [binaryParitySign]
+    | insert i s hi ih =>
+      rw [Finset.sum_insert hi, Finset.prod_insert hi, binaryParitySign_add, ih]
+  rw [dotProduct, hsign]
+  apply Finset.prod_congr rfl
+  intro i _
+  change (if a i && p i then -1 else 1) = binaryParitySign (walshBitEquiv (a i) * walshBitEquiv (p i))
+  cases a i <;> cases p i <;> decide
+
+/-- Transposing a locator matrix transfers the matrix from the frequency
+argument of a Walsh character to the sign argument. -/
+theorem binaryWalsh_transpose {n : ℕ} (A : Matrix (Fin n) (Fin n) (ZMod 2))
+    (a p : Fin n → Bool) :
+    (binaryWalsh ((walshVectorEquiv n).symm (Aᵀ *ᵥ walshVectorEquiv n a)) p : ℤ) =
+      binaryWalsh a ((walshVectorEquiv n).symm (A *ᵥ walshVectorEquiv n p)) := by
+  simp only [binaryWalsh_eq_paritySign, Equiv.apply_symm_apply]
+  congr 1
+  rw [dotProduct_comm, Matrix.dotProduct_transpose_mulVec]
+
+noncomputable def binaryWalshMatrixEquiv {n : ℕ} (A : Matrix (Fin n) (Fin n) (ZMod 2))
+    (h : IsUnit A) : (Fin n → Bool) ≃ (Fin n → Bool) :=
+  (walshVectorEquiv n).trans ((Equiv.ofBijective (fun x => A *ᵥ x)
+    ⟨Matrix.mulVec_injective_of_isUnit h, Finite.injective_iff_surjective.mp
+      (Matrix.mulVec_injective_of_isUnit h)⟩).trans (walshVectorEquiv n).symm)
+
+theorem binaryWalsh_matrixLocator {n : ℕ} (A : Matrix (Fin n) (Fin n) (ZMod 2))
+    (h : IsUnit A) (a p : Fin n → Bool) :
+    (binaryWalsh ((walshVectorEquiv n).symm (Aᵀ *ᵥ walshVectorEquiv n a)) p : ℤ) =
+      binaryWalsh a (binaryWalshMatrixEquiv A h p) :=
+  binaryWalsh_transpose A a p
+
+theorem alignedRawMatrixContraction {R : Type*} [CommRing R] {M k : ℕ} (normalL normalR aL aR : Fin k → Bool)
+    (ΓL ΓR : Matrix (Fin M) (Fin M) (ZMod 2)) (ΞL ΞR : Matrix (Fin k) (Fin k) (ZMod 2))
+    (hΓL : IsUnit ΓL) (hΓR : IsUnit ΓR) (hΞL : IsUnit ΞL) (hΞR : IsUnit ΞR)
+    (left right : ((Fin M → Bool) × (Fin M → Bool)) → (Fin k → Bool) → R) :
+    let middle := Equiv.prodCongr (binaryWalshMatrixEquiv ΓL hΓL) (binaryWalshMatrixEquiv ΓR hΓR)
+    let freqL := binaryWalshMatrixEquiv ΞR hΞR
+    let freqR := binaryWalshMatrixEquiv ΞL hΞL
+    let signsL := (walshVectorEquiv k).symm (ΞLᵀ *ᵥ walshVectorEquiv k aR)
+    let signsR := (walshVectorEquiv k).symm (ΞRᵀ *ᵥ walshVectorEquiv k aL)
+    (∑ l, ∑ r, alignedRawPairTerm normalL normalR signsL signsR (fun l r =>
+      let h := middle (alignedRareBits l, alignedRareBits r)
+      (∑ b, binaryWalsh b (freqL (alignedFrequencyBits r)) * left h b) *
+      (∑ b, binaryWalsh b (freqR (alignedFrequencyBits l)) * right h b)) l r) =
+      4^(M+k) * ∑ h : (Fin M → Bool) × (Fin M → Bool), left h aL * right h aR :=
+  alignedRawWalshContraction _ _ _ _ _ _ _ _ _ _ _
+    (fun p => by
+      simpa only [binaryWalsh_intCast] using
+        congrArg (fun z : ℤ => (z : R)) (binaryWalsh_matrixLocator ΞL hΞL aR p))
+    (fun p => by
+      simpa only [binaryWalsh_intCast] using
+        congrArg (fun z : ℤ => (z : R)) (binaryWalsh_matrixLocator ΞR hΞR aL p))
+
+/-- The signed prefix sum over the subsets of the remaining inner sites.
+This is the coefficient multiplying a fixed set of inner kernels. -/
+theorem alignedResidual_alternating {I : Type*} [DecidableEq I]
+    (remaining : Finset I) (cutoff : ℕ) (hne : remaining.Nonempty) (ht : 0 < cutoff) :
+    (∑ s ∈ remaining.powerset.filter (fun s => s.card < cutoff), (-1 : ℤ)^s.card) =
+      (-1 : ℤ)^(cutoff-1) * (remaining.card-1).choose (cutoff-1) := by
+  let small := remaining.powerset.filter (fun s => s.card < cutoff)
+  have hsum : (∑ s ∈ small, (-1 : ℤ)^s.card) =
+      ∑ j ∈ Finset.range cutoff, (-1 : ℤ)^j * remaining.card.choose j := by
+    have hmap : ∀ s ∈ small, s.card ∈ Finset.range cutoff := fun _ hs =>
+      Finset.mem_range.mpr (Finset.mem_filter.mp hs).2
+    rw [← Finset.sum_fiberwise_of_maps_to hmap (fun s => (-1 : ℤ)^s.card)]
+    apply Finset.sum_congr rfl
+    intro j hj
+    have hlt := Finset.mem_range.mp hj
+    have he : small.filter (fun s => s.card = j) = remaining.powersetCard j := by
+      ext s
+      simp only [small, Finset.mem_filter, Finset.mem_powerset, Finset.mem_powersetCard]
+      exact ⟨fun ⟨⟨hs, _⟩, he⟩ => ⟨hs, he⟩, fun ⟨hs, he⟩ => ⟨⟨hs, he ▸ hlt⟩, he⟩⟩
+    rw [he]
+    calc
+      _ = ∑ _s ∈ remaining.powersetCard j, (-1 : ℤ)^j := by
+        apply Finset.sum_congr rfl
+        intro s hs
+        rw [(Finset.mem_powersetCard.mp hs).2]
+      _ = _ := by simp [Finset.card_powersetCard, mul_comm]
+  obtain ⟨t, rfl⟩ := Nat.exists_eq_succ_of_ne_zero ht.ne'
+  obtain ⟨n, hn⟩ := Nat.exists_eq_succ_of_ne_zero (Finset.card_pos.mpr hne).ne'
+  rw [hsum, hn]
+  simp only [Nat.succ_sub_one]
+  exact Int.alternating_sum_range_choose_eq_choose
+
+/-- The coefficient of the term using the inner kernel on the selected
+sites and the private kernel elsewhere. -/
+theorem alignedResidual_coefficient {I : Type*} [DecidableEq I]
+    (sites selected : Finset I) (cutoff : ℕ) (hsub : selected ⊆ sites)
+    (hsel : selected.card < cutoff) (hcut : cutoff ≤ sites.card) :
+    (∑ u ∈ sites.powerset.filter (fun u => selected ⊆ u ∧ u.card < cutoff),
+      (-1 : ℤ)^(u.card-selected.card)) =
+      (-1 : ℤ)^(cutoff-selected.card-1) *
+        (sites.card-selected.card-1).choose (cutoff-selected.card-1) := by
+  let small := sites.powerset.filter (fun u => selected ⊆ u ∧ u.card < cutoff)
+  let extra := (sites \ selected).powerset.filter (fun s => s.card < cutoff-selected.card)
+  have hsum : (∑ u ∈ small, (-1 : ℤ)^(u.card-selected.card)) =
+      ∑ s ∈ extra, (-1 : ℤ)^s.card := by
+    apply Finset.sum_bij (fun u _ => u \ selected)
+    · intro u hu
+      obtain ⟨hu, hsu, hcard⟩ := Finset.mem_filter.mp hu
+      apply Finset.mem_filter.mpr
+      refine ⟨Finset.mem_powerset.mpr (Finset.sdiff_subset_sdiff (Finset.mem_powerset.mp hu) (by rfl)), ?_⟩
+      rw [Finset.card_sdiff_of_subset hsu]
+      omega
+    · intro u hu v hv he
+      have hus := (Finset.mem_filter.mp hu).2.1
+      have hvs := (Finset.mem_filter.mp hv).2.1
+      rw [← Finset.sdiff_union_of_subset hus, ← Finset.sdiff_union_of_subset hvs, he]
+    · intro s hs
+      obtain ⟨hs, hcard⟩ := Finset.mem_filter.mp hs
+      have hss := Finset.mem_powerset.mp hs
+      have hd := Finset.disjoint_of_subset_left hss disjoint_sdiff_self_left
+      refine ⟨s ∪ selected, Finset.mem_filter.mpr ⟨?_, ?_, ?_⟩,
+        Finset.union_sdiff_cancel_right hd⟩
+      · exact Finset.mem_powerset.mpr (Finset.union_subset (hss.trans Finset.sdiff_subset) hsub)
+      · exact Finset.subset_union_right
+      · rw [Finset.card_union_of_disjoint hd]
+        omega
+    · intro u hu
+      rw [Finset.card_sdiff_of_subset (Finset.mem_filter.mp hu).2.1]
+  have hn : (sites \ selected).Nonempty := by
+    apply Finset.card_pos.mp
+    rw [Finset.card_sdiff_of_subset hsub]
+    omega
+  rw [hsum, alignedResidual_alternating (sites \ selected) _ hn (by omega),
+    Finset.card_sdiff_of_subset hsub]
+
+
+open Polynomial in
+/-- Degree records the number of sites using the inner kernel. -/
+theorem alignedResidualPolynomial_coeff {I R : Type*} [DecidableEq I] [CommSemiring R]
+    (sites : Finset I) (inner privateKernel : I → R) (degree : ℕ) :
+    (∏ i ∈ sites, (X * C (inner i) + C (privateKernel i))).coeff degree =
+      ∑ s ∈ sites.powersetCard degree,
+        (∏ i ∈ s, inner i) * ∏ i ∈ sites \ s, privateKernel i := by
+  have he :
+      (∏ i ∈ sites, (X * C (inner i) + C (privateKernel i))) =
+        ∑ s ∈ sites.powerset,
+          C ((∏ i ∈ s, inner i) * ∏ i ∈ sites \ s, privateKernel i) * X^s.card := by
+    rw [Finset.prod_add]
+    apply Finset.sum_congr rfl
+    intro s _
+    rw [Finset.prod_mul_distrib, Finset.prod_const, ← map_prod, ← map_prod, map_mul]
+    ring
+  rw [he, Polynomial.finsetSum_coeff]
+  simp only [Polynomial.C_mul_X_pow_eq_monomial, Polynomial.coeff_monomial]
+  rw [← Finset.sum_filter, ← Finset.powersetCard_eq_filter]
+
+
+open Polynomial in
+/-- The two operand forms for a local channel, in the order of the operands. -/
+noncomputable def alignedChannelForms {R : Type*} [CommRing R] (swap rare : Bool)
+    (normal : Fin 4 → R) (opposite : Fin 3 → R) : R[X] × R[X] :=
+  let normalForm := if rare then C (normal 3)
+    else C (alignedNormalForm none normal) + X * C (normal 2)
+  let oppositeForm := if rare then C (opposite 2) else C (alignedOppositeForm none opposite)
+  if swap then (oppositeForm, normalForm) else (normalForm, oppositeForm)
+
+open Polynomial in
+theorem alignedChannelForms_local {R : Type*} [CommRing R] (swap : Bool)
+    (normal : Fin 4 → R) (opposite : Fin 3 → R) :
+    let common := alignedChannelForms swap false normal opposite
+    let rare := alignedChannelForms swap true normal opposite
+    X * (rare.1*rare.2) + common.1*common.2 =
+      X * C (alignedInnerKernel normal opposite) +
+        C (alignedNormalForm none normal * alignedOppositeForm none opposite) := by
+  cases swap <;> simp [alignedChannelForms, alignedInnerKernel, alignedOppositeForm] <;> ring
+
+open Polynomial in
+/-- Expand the residual polynomial into products of the left and right
+channel values. A rare channel at one site contributes one power of X. -/
+theorem alignedChannelPolynomial {I R : Type*} [DecidableEq I] [CommRing R]
+    (sites : Finset I) (swap : I → Bool) (normal : I → Fin 4 → R) (opposite : I → Fin 3 → R) :
+    let forms := fun (s : Finset I) (i : I) => alignedChannelForms (swap i)
+      (decide (i ∈ s)) (normal i) (opposite i)
+    (∏ i ∈ sites, (X * C (alignedInnerKernel (normal i) (opposite i)) +
+        C (alignedNormalForm none (normal i) * alignedOppositeForm none (opposite i)))) =
+      ∑ s ∈ sites.powerset, X^s.card *
+        ((∏ i ∈ sites, (forms s i).1) * ∏ i ∈ sites, (forms s i).2) := by
+  let f := fun i => alignedChannelForms (swap i) true (normal i) (opposite i)
+  let g := fun i => alignedChannelForms (swap i) false (normal i) (opposite i)
+  have hpoint (i : I) := alignedChannelForms_local (swap i) (normal i) (opposite i)
+  dsimp only at hpoint ⊢
+  simp_rw [← hpoint]
+  rw [Finset.prod_add]
+  apply Finset.sum_congr rfl
+  intro s hs
+  have hsu := Finset.mem_powerset.mp hs
+  have hpart (read : R[X] × R[X] → R[X]) :
+      (∏ i ∈ sites, read (alignedChannelForms (swap i) (decide (i ∈ s)) (normal i) (opposite i))) =
+      (∏ i ∈ s, read (f i)) * ∏ i ∈ sites \ s, read (g i) := by
+    have hp (i : I) : read (alignedChannelForms (swap i) (decide (i ∈ s)) (normal i) (opposite i)) =
+        if i ∈ s then read (f i) else read (g i) := by
+      by_cases hi : i ∈ s <;> simp [hi, f, g]
+    have hf : sites.filter (· ∈ s) = s := by
+      ext i
+      simp [hsu]
+    have hg : sites.filter (· ∉ s) = sites \ s := by ext i; simp [Finset.mem_sdiff]
+    simp only [hp, Finset.prod_ite, hf, hg]
+  rw [hpart Prod.fst, hpart Prod.snd]
+  simp only [Finset.prod_mul_distrib, Finset.prod_const]
+  ring
+
+open Polynomial in
+theorem alignedChannelPolynomial_truncated {I R : Type*} [DecidableEq I] [CommRing R]
+    (sites : Finset I) (swap : I → Bool) (normal : I → Fin 4 → R) (opposite : I → Fin 3 → R)
+    (degree cutoff : ℕ) (hd : degree < cutoff) :
+    let forms := fun (s : Finset I) (i : I) => alignedChannelForms (swap i)
+      (decide (i ∈ s)) (normal i) (opposite i)
+    let term := fun s : Finset I =>
+      X^s.card * ((∏ i ∈ sites, (forms s i).1) * ∏ i ∈ sites, (forms s i).2)
+    (∏ i ∈ sites, (X * C (alignedInnerKernel (normal i) (opposite i)) +
+        C (alignedNormalForm none (normal i) * alignedOppositeForm none (opposite i)))).coeff degree =
+      (∑ s ∈ sites.powerset.filter (fun s => s.card < cutoff), term s).coeff degree := by
+  dsimp only
+  rw [alignedChannelPolynomial]
+  simp only [Polynomial.finsetSum_coeff]
+  symm
+  apply Finset.sum_subset (Finset.filter_subset _ _)
+  intro s hs hnot
+  have hbig : cutoff ≤ s.card :=
+    Nat.le_of_not_gt (fun hlt => hnot (Finset.mem_filter.mpr ⟨hs, hlt⟩))
+  rw [Polynomial.coeff_X_pow_mul', if_neg (by omega)]
+
+open Polynomial in
+/-- Evaluate a normal operand form at one channel position. -/
+noncomputable def alignedChannelNormal {R : Type*} [CommRing R] (rare : Bool)
+    (x : Fin 4 → R) : R[X] :=
+  (alignedChannelForms false rare x (fun _ => 0)).1
+
+open Polynomial in
+/-- Evaluate an opposite operand form at one channel position. -/
+noncomputable def alignedChannelOpposite {R : Type*} [CommRing R] (rare : Bool)
+    (y : Fin 3 → R) : R[X] :=
+  (alignedChannelForms false rare (fun _ => 0) y).2
+
+open Polynomial in
+/-- The bilinear tensor at a fixed channel can be evaluated by two
+independent operand contractions, even when normal sides vary by site. -/
+theorem alignedChannel_operandProduct {I A B R : Type*}
+    [DecidableEq I] [Fintype A] [Fintype B] [CommRing R]
+    (sites channel : Finset I) (swap : I → Bool)
+    (left : A → R) (right : B → R)
+    (normalL : I → A → Fin 4 → R) (normalR : I → B → Fin 4 → R)
+    (oppositeL : I → A → Fin 3 → R) (oppositeR : I → B → Fin 3 → R) :
+    let localForms (i : I) (a : A) (b : B) :=
+      alignedChannelForms (swap i) (decide (i ∈ channel))
+        (if swap i then normalR i b else normalL i a)
+        (if swap i then oppositeL i a else oppositeR i b)
+    let L (i : I) (a : A) := if swap i then
+      alignedChannelOpposite (decide (i ∈ channel)) (oppositeL i a)
+      else alignedChannelNormal (decide (i ∈ channel)) (normalL i a)
+    let R' (i : I) (b : B) := if swap i then
+      alignedChannelNormal (decide (i ∈ channel)) (normalR i b)
+      else alignedChannelOpposite (decide (i ∈ channel)) (oppositeR i b)
+    (∑ a, ∑ b, C (left a * right b) * ∏ i ∈ sites, (localForms i a b).1 * (localForms i a b).2) =
+      (∑ a, C (left a) * ∏ i ∈ sites, L i a) *
+        ∑ b, C (right b) * ∏ i ∈ sites, R' i b := by
+  let localForms (i : I) (a : A) (b : B) :=
+    alignedChannelForms (swap i) (decide (i ∈ channel))
+      (if swap i then normalR i b else normalL i a)
+      (if swap i then oppositeL i a else oppositeR i b)
+  let L (i : I) (a : A) := if swap i then
+    alignedChannelOpposite (decide (i ∈ channel)) (oppositeL i a)
+    else alignedChannelNormal (decide (i ∈ channel)) (normalL i a)
+  let R' (i : I) (b : B) := if swap i then
+    alignedChannelNormal (decide (i ∈ channel)) (normalR i b)
+    else alignedChannelOpposite (decide (i ∈ channel)) (oppositeR i b)
+  have hf (i : I) (a : A) (b : B) :
+      (localForms i a b).1 * (localForms i a b).2 = L i a * R' i b := by
+    cases hs : swap i <;>
+      simp [localForms, L, R', hs, alignedChannelForms, alignedChannelNormal, alignedChannelOpposite]
+  change (∑ a, ∑ b, C (left a * right b) * ∏ i ∈ sites, (localForms i a b).1 * (localForms i a b).2) =
+    (∑ a, C (left a) * ∏ i ∈ sites, L i a) * ∑ b, C (right b) * ∏ i ∈ sites, R' i b
+  simp only [hf, Finset.prod_mul_distrib, map_mul]
+  rw [Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro a _
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro b _
+  ring
+
+open Polynomial in
+/-- The low-query coefficient is obtained by multiplying the separate
+operand reads and shifting by the size of the channel. -/
+theorem alignedChannel_bilinearCoeff {I A B R : Type*}
+    [DecidableEq I] [Fintype A] [Fintype B] [CommRing R]
+    (sites : Finset I) (swap : I → Bool) (left : A → R) (right : B → R)
+    (normalL : I → A → Fin 4 → R) (normalR : I → B → Fin 4 → R)
+    (oppositeL : I → A → Fin 3 → R) (oppositeR : I → B → Fin 3 → R)
+    (degree cutoff : ℕ) (hd : degree < cutoff) :
+    let normal := fun i a b => if swap i then normalR i b else normalL i a
+    let opposite := fun i a b => if swap i then oppositeL i a else oppositeR i b
+    let residual := fun a b => ∏ i ∈ sites,
+      (X * C (alignedInnerKernel (normal i a b) (opposite i a b)) +
+        C (alignedNormalForm none (normal i a b) * alignedOppositeForm none (opposite i a b)))
+    let L := fun (s : Finset I) i a => if swap i then
+      alignedChannelOpposite (decide (i ∈ s)) (oppositeL i a)
+      else alignedChannelNormal (decide (i ∈ s)) (normalL i a)
+    let R' := fun (s : Finset I) i b => if swap i then
+      alignedChannelNormal (decide (i ∈ s)) (normalR i b)
+      else alignedChannelOpposite (decide (i ∈ s)) (oppositeR i b)
+    (∑ a, ∑ b, C (left a * right b) * residual a b).coeff degree =
+      (∑ s ∈ sites.powerset.filter (fun (s : Finset I) => s.card < cutoff),
+        X^s.card * ((∑ a, C (left a) * ∏ i ∈ sites, L s i a) *
+          ∑ b, C (right b) * ∏ i ∈ sites, R' s i b)).coeff degree := by
+  let normal := fun i a b => if swap i then normalR i b else normalL i a
+  let opposite := fun i a b => if swap i then oppositeL i a else oppositeR i b
+  let residual := fun a b => ∏ i ∈ sites,
+    (X * C (alignedInnerKernel (normal i a b) (opposite i a b)) +
+      C (alignedNormalForm none (normal i a b) * alignedOppositeForm none (opposite i a b)))
+  let forms (s : Finset I) (i : I) (a : A) (b : B) :=
+    alignedChannelForms (swap i) (decide (i ∈ s)) (normal i a b) (opposite i a b)
+  let tensor (s : Finset I) (a : A) (b : B) :=
+    (∏ i ∈ sites, (forms s i a b).1) * ∏ i ∈ sites, (forms s i a b).2
+  let small := sites.powerset.filter (fun s => s.card < cutoff)
+  have hcoeff (a : A) (b : B) : (residual a b).coeff degree =
+      (∑ s ∈ small, X^s.card * tensor s a b).coeff degree :=
+    alignedChannelPolynomial_truncated sites swap (fun i => normal i a b) (fun i => opposite i a b)
+      degree cutoff hd
+  have hfactor (s : Finset I) := alignedChannel_operandProduct sites s swap left right
+    normalL normalR oppositeL oppositeR
+  change (∑ a, ∑ b, C (left a * right b) * residual a b).coeff degree = _
+  have hread (a : A) (b : B) : (left a * right b) * (residual a b).coeff degree =
+      ∑ s ∈ small, (left a * right b) * (X^s.card * tensor s a b).coeff degree := by
+    rw [hcoeff, Polynomial.finsetSum_coeff, Finset.mul_sum]
+  simp only [Polynomial.finsetSum_coeff, Polynomial.coeff_C_mul, hread]
+  simp_rw [Finset.sum_comm (s := (Finset.univ : Finset B)) (t := small)]
+  rw [Finset.sum_comm (s := (Finset.univ : Finset A)) (t := small)]
+  apply Finset.sum_congr rfl
+  intro s _
+  have htensor (a : A) (b : B) : tensor s a b =
+      ∏ i ∈ sites, (forms s i a b).1 * (forms s i a b).2 :=
+    (Finset.prod_mul_distrib).symm
+  dsimp only at hfactor
+  rw [← hfactor s]
+  change (∑ a, ∑ b, (left a * right b) * (X^s.card * tensor s a b).coeff degree) = _
+  simp only [Finset.mul_sum, Polynomial.finsetSum_coeff, htensor]
+  apply Finset.sum_congr rfl
+  intro a _
+  apply Finset.sum_congr rfl
+  intro b _
+  rw [mul_left_comm (X^s.card), Polynomial.coeff_C_mul]
+
+/-- The anchors are a suffix of the ordinary sites in the fixed level order. -/
+def IsLastOrdinarySites {I : Type*} [LinearOrder I] (ordinary anchors : Finset I) (t : ℕ) : Prop :=
+  anchors ⊆ ordinary ∧ anchors.card = t ∧
+    ∀ i ∈ ordinary, i ∉ anchors → ∀ j ∈ anchors, i < j
+
+theorem lastOrdinarySites_unique {I : Type*} [LinearOrder I] {ordinary a b : Finset I} {t : ℕ}
+    (ha : IsLastOrdinarySites ordinary a t) (hb : IsLastOrdinarySites ordinary b t) : a = b := by
+  apply Finset.eq_of_subset_of_card_le _ (ha.2.1.trans hb.2.1.symm).ge
+  intro i hi
+  by_contra hn
+  have hpos : 0 < (a \ b).card := Finset.card_pos.mpr ⟨i, Finset.mem_sdiff.mpr ⟨hi, hn⟩⟩
+  have hcards : (a \ b).card = (b \ a).card :=
+    Finset.card_sdiff_eq_card_sdiff_iff.mpr (ha.2.1.trans hb.2.1.symm)
+  rw [hcards] at hpos
+  obtain ⟨j, hj⟩ := Finset.card_pos.mp hpos
+  obtain ⟨hjb, hjna⟩ := Finset.mem_sdiff.mp hj
+  exact (ha.2.2 j (hb.1 hjb) hjna i hi).not_gt (hb.2.2 i (ha.1 hi) hn j hjb)
+
+/-- Construct the last sites by repeatedly removing the largest remaining site. -/
+def lastOrdinarySites {I : Type*} [LinearOrder I] : ℕ → Finset I → Finset I
+  | 0, _ => ∅
+  | t+1, ordinary =>
+    if h : ordinary.Nonempty then
+      let top := ordinary.max' h
+      insert top (lastOrdinarySites t (ordinary.erase top))
+    else ∅
+
+theorem lastOrdinarySites_spec {I : Type*} [LinearOrder I] (t : ℕ) (ordinary : Finset I)
+    (ht : t ≤ ordinary.card) : IsLastOrdinarySites ordinary (lastOrdinarySites t ordinary) t := by
+  induction t generalizing ordinary with
+  | zero => simp [lastOrdinarySites, IsLastOrdinarySites]
+  | succ t ih =>
+    have hn : ordinary.Nonempty := Finset.card_pos.mp ((Nat.succ_pos _).trans_le ht)
+    let top := ordinary.max' hn
+    have htop : top ∈ ordinary := Finset.max'_mem _ _
+    have hsmall : t ≤ (ordinary.erase top).card := by
+      have hc := Finset.card_erase_add_one htop
+      omega
+    obtain ⟨hs, hc, ho⟩ := ih (ordinary.erase top) hsmall
+    let rest := lastOrdinarySites t (ordinary.erase top)
+    have htopnot : top ∉ rest := fun h => (Finset.mem_erase.mp (hs h)).1 rfl
+    rw [lastOrdinarySites, dif_pos hn]
+    change IsLastOrdinarySites ordinary (insert top rest) (t+1)
+    refine ⟨Finset.insert_subset htop (hs.trans (Finset.erase_subset _ _)), ?_, ?_⟩
+    · rw [Finset.card_insert_of_notMem htopnot, hc]
+    · intro i hi hnot j hj
+      have hne : i ≠ top := fun he => hnot (Finset.mem_insert.mpr (Or.inl he))
+      rcases Finset.mem_insert.mp hj with rfl | hj
+      · exact lt_of_le_of_ne (Finset.le_max' _ _ hi) hne
+      · exact ho i (Finset.mem_erase.mpr ⟨hne, hi⟩)
+          (fun hm => hnot (Finset.mem_insert_of_mem hm)) j hj
+
+def ordinaryLeafSites {I : Type*} [Fintype I] (leaf : I → Option (Bool × Bool)) : Finset I :=
+  Finset.univ.filter fun i => (leaf i).isSome
+
+/-- A high box fixes its anchor sites and the ordinary label at each anchor. -/
+abbrev AlignedHighBoxKey (I : Type*) (t : ℕ) :=
+  Σ anchors : {s : Finset I // s.card = t}, ((anchors.val : Type _) : Type _) → Bool × Bool
+
+
+/-- Map a high leaf to the unique box given by its last ordinary labels. -/
+def alignedHighBoxKey {I : Type*} [Fintype I] [LinearOrder I] (t : ℕ)
+    (leaf : I → Option (Bool × Bool)) (h : t ≤ (ordinaryLeafSites leaf).card) :
+    AlignedHighBoxKey I t :=
+  let anchors := lastOrdinarySites t (ordinaryLeafSites leaf)
+  ⟨⟨anchors, (lastOrdinarySites_spec t _ h).2.1⟩,
+    fun j => (leaf j.val).getD (false,false)⟩
+
+theorem alignedHighBoxKey_spec {I : Type*} [Fintype I] [LinearOrder I] (t : ℕ)
+    (leaf : I → Option (Bool × Bool)) (h : t ≤ (ordinaryLeafSites leaf).card) :
+    let box := alignedHighBoxKey t leaf h
+    IsLastOrdinarySites (ordinaryLeafSites leaf) box.1.val t ∧
+      ∀ j : (box.1.val : Type _), leaf j.val = some (box.2 j) := by
+  let box := alignedHighBoxKey t leaf h
+  have hs : IsLastOrdinarySites (ordinaryLeafSites leaf) box.1.val t := lastOrdinarySites_spec t _ h
+  refine ⟨hs, ?_⟩
+  intro j
+  have hj := (Finset.mem_filter.mp (hs.1 j.property)).2
+  change leaf j.val = some ((leaf j.val).getD (false,false))
+  cases he : leaf j.val <;> simp_all
+
+open Classical in
+theorem alignedHighBox_partition_sum {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    (t : ℕ) (value : (I → Option (Bool × Bool)) → R) :
+    (∑ leaf : {leaf : I → Option (Bool × Bool) // t ≤ (ordinaryLeafSites leaf).card}, value leaf.val) =
+      ∑ box : AlignedHighBoxKey I t,
+        ∑ leaf ∈ (Finset.univ.filter fun leaf :
+          {leaf : I → Option (Bool × Bool) // t ≤ (ordinaryLeafSites leaf).card} =>
+            alignedHighBoxKey t leaf.val leaf.property = box), value leaf.val := by
+  classical
+  exact (Finset.sum_fiberwise Finset.univ (fun leaf :
+    {leaf : I → Option (Bool × Bool) // t ≤ (ordinaryLeafSites leaf).card} =>
+      alignedHighBoxKey t leaf.val leaf.property) (fun leaf => value leaf.val)).symm
+
+/-- The stars admit any labels before the first anchor. All other
+nonanchor positions are private. -/
+def AlignedBoxExpansion {I : Type*} [LinearOrder I] {t : ℕ}
+    (box : AlignedHighBoxKey I t) (leaf : I → Option (Bool × Bool)) : Prop :=
+  (∀ j : (box.1.val : Type _), leaf j.val = some (box.2 j)) ∧
+    ∀ i, i ∉ box.1.val → (∃ j ∈ box.1.val, j ≤ i) → leaf i = none
+
+theorem alignedHighBoxKey_eq_iff_expansion {I : Type*} [Fintype I] [LinearOrder I] {t : ℕ}
+    (leaf : I → Option (Bool × Bool)) (h : t ≤ (ordinaryLeafSites leaf).card)
+    (box : AlignedHighBoxKey I t) :
+    alignedHighBoxKey t leaf h = box ↔ AlignedBoxExpansion box leaf := by
+  let actual := alignedHighBoxKey t leaf h
+  have ⟨hactual, hlabels⟩ := alignedHighBoxKey_spec t leaf h
+  constructor
+  · intro he
+    subst box
+    refine ⟨hlabels, ?_⟩
+    intro i hi ⟨j, hj, hji⟩
+    cases hl : leaf i with
+    | none => rfl
+    | some b =>
+      have hm : i ∈ ordinaryLeafSites leaf := by simp [ordinaryLeafSites, hl]
+      exact ((hactual.2.2 i hm hi j hj).not_ge hji).elim
+  · intro he
+    have hbox : IsLastOrdinarySites (ordinaryLeafSites leaf) box.1.val t := by
+      refine ⟨?_, box.1.property, ?_⟩
+      · intro j hj
+        have hl := he.1 ⟨j,hj⟩
+        simp [ordinaryLeafSites, hl]
+      · intro i hi hn j hj
+        by_contra hi'
+        have hl := he.2 i hn ⟨j, hj, le_of_not_gt hi'⟩
+        simp [ordinaryLeafSites, hl] at hi
+    have hs : actual.1 = box.1 := Subtype.ext (lastOrdinarySites_unique hactual hbox)
+    change (alignedHighBoxKey t leaf h).1 = box.1 at hs
+    generalize alignedHighBoxKey t leaf h = key at hlabels hs ⊢
+    rcases key with ⟨a, labelsA⟩
+    rcases box with ⟨b, labelsB⟩
+    change a = b at hs
+    subst b
+    congr 1
+    funext j
+    exact Option.some.inj ((hlabels j).symm.trans (he.1 j))
+
+/-- The outer option represents a star; the inner option distinguishes
+private and ordinary labels. -/
+abbrev AlignedStarWord (I : Type*) := I → Option (Option (Bool × Bool))
+
+def AlignedStarExpansion {I : Type*} (word : AlignedStarWord I)
+    (leaf : I → Option (Bool × Bool)) : Prop :=
+  ∀ i label, word i = some label → leaf i = label
+
+def alignedBoxStarWord {I : Type*} [LinearOrder I] {t : ℕ}
+    (box : AlignedHighBoxKey I t) : AlignedStarWord I :=
+  fun i => if h : i ∈ box.1.val then some (some (box.2 ⟨i,h⟩))
+    else if (box.1.val.filter (· ≤ i)).Nonempty then some none else none
+
+theorem alignedBoxStarWord_expansion {I : Type*} [LinearOrder I] {t : ℕ}
+    (box : AlignedHighBoxKey I t) (leaf : I → Option (Bool × Bool)) :
+    AlignedStarExpansion (alignedBoxStarWord box) leaf ↔ AlignedBoxExpansion box leaf := by
+  constructor
+  · intro h
+    refine ⟨fun j => h j.val _ (by simp [alignedBoxStarWord, j.property]), ?_⟩
+    intro i hi hj
+    exact h i none (by simp [alignedBoxStarWord, hi, Finset.filter_nonempty_iff.mpr hj])
+  · intro h i label hi
+    by_cases hm : i ∈ box.1.val
+    · have he : some (box.2 ⟨i,hm⟩) = label := by simpa [alignedBoxStarWord, hm] using hi
+      exact (h.1 ⟨i,hm⟩).trans he
+    · by_cases hb : (box.1.val.filter (· ≤ i)).Nonempty
+      · have he : none = label := by simpa [alignedBoxStarWord, hm, hb] using hi
+        exact (h.2 i hm (Finset.filter_nonempty_iff.mp hb)).trans he
+      · simp [alignedBoxStarWord, hm, hb] at hi
+
+open Classical in
+noncomputable def alignedStarValue {I R : Type*} [Fintype I] [DecidableEq I] [AddCommMonoid R]
+    (word : AlignedStarWord I) (value : (I → Option (Bool × Bool)) → R) : R :=
+  ∑ leaf ∈ Finset.univ.filter (AlignedStarExpansion word), value leaf
+
+/-- Replacing a star partitions its value among the private label and the
+four ordinary labels. This applies in particular to the last star. -/
+theorem alignedStarValue_recurrence {I R : Type*} [Fintype I] [DecidableEq I] [AddCommMonoid R]
+    (word : AlignedStarWord I) (value : (I → Option (Bool × Bool)) → R)
+    (i : I) (hi : word i = none) :
+    alignedStarValue word value =
+      alignedStarValue (Function.update word i (some none)) value +
+        ∑ label : Bool × Bool, alignedStarValue (Function.update word i (some (some label))) value := by
+  classical
+  have hf (label : Option (Bool × Bool)) :
+      ((Finset.univ.filter (AlignedStarExpansion word)).filter (fun leaf => leaf i = label)) =
+      Finset.univ.filter (AlignedStarExpansion (Function.update word i (some label))) := by
+    ext leaf
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+    constructor
+    · rintro ⟨hw, hlabel⟩ j l hj
+      by_cases he : j = i
+      · subst j
+        simp at hj
+        simpa [← hj] using hlabel
+      · exact hw j l (by simpa [Function.update_of_ne he] using hj)
+    · intro hw
+      refine ⟨?_, hw i label (by simp)⟩
+      intro j l hj
+      by_cases he : j = i
+      · subst j
+        simp [hi] at hj
+      · exact hw j l (by simpa [Function.update_of_ne he] using hj)
+  unfold alignedStarValue
+  rw [← Finset.sum_fiberwise (Finset.univ.filter (AlignedStarExpansion word)) (fun leaf => leaf i) value]
+  simp_rw [hf]
+  rw [Fintype.sum_option]
+
+theorem alignedBoxExpansion_hasEnoughOrdinary {I : Type*} [Fintype I] [LinearOrder I] {t : ℕ}
+    (box : AlignedHighBoxKey I t) (leaf : I → Option (Bool × Bool))
+    (h : AlignedBoxExpansion box leaf) : t ≤ (ordinaryLeafSites leaf).card := by
+  rw [← box.1.property]
+  apply Finset.card_le_card
+  intro i hi
+  have hl := h.1 ⟨i,hi⟩
+  simp [ordinaryLeafSites, hl]
+
+open Classical in
+theorem alignedHighBox_sum_values {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    (t : ℕ) (value : (I → Option (Bool × Bool)) → R) :
+    (∑ leaf : {leaf : I → Option (Bool × Bool) // t ≤ (ordinaryLeafSites leaf).card}, value leaf.val) =
+      ∑ box : AlignedHighBoxKey I t, alignedStarValue (alignedBoxStarWord box) value := by
+  rw [alignedHighBox_partition_sum]
+  apply Finset.sum_congr rfl
+  intro box _
+  unfold alignedStarValue
+  apply Finset.sum_bij (fun leaf _ => leaf.val)
+  · intro leaf hleaf
+    have he := (Finset.mem_filter.mp hleaf).2
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,
+      (alignedBoxStarWord_expansion box _).mpr
+        ((alignedHighBoxKey_eq_iff_expansion _ leaf.property box).mp he)⟩
+  · intro a _ b _ he
+    exact Subtype.ext he
+  · intro leaf hleaf
+    have hbox := (alignedBoxStarWord_expansion box leaf).mp (Finset.mem_filter.mp hleaf).2
+    have hhigh := alignedBoxExpansion_hasEnoughOrdinary box leaf hbox
+    exact ⟨⟨leaf,hhigh⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _,
+      (alignedHighBoxKey_eq_iff_expansion leaf hhigh box).mpr hbox⟩, rfl⟩
+  · intro leaf _
+    rfl
+
+open Classical in
+/-- The threshold partitions the full contraction into the low leaf sum
+and the high sum of box values. -/
+theorem alignedLowHigh_split {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    (t : ℕ) (value : (I → Option (Bool × Bool)) → R) :
+    (∑ leaf, value leaf) =
+      (∑ leaf ∈ Finset.univ.filter (fun leaf => (ordinaryLeafSites leaf).card < t), value leaf) +
+        ∑ box : AlignedHighBoxKey I t, alignedStarValue (alignedBoxStarWord box) value := by
+  rw [← alignedHighBox_sum_values]
+  rw [← Finset.sum_subtype (p := fun leaf => t ≤ (ordinaryLeafSites leaf).card)
+    (Finset.univ.filter (fun leaf => t ≤ (ordinaryLeafSites leaf).card)) (by simp) value]
+  exact (Finset.sum_filter_add_sum_filter_not Finset.univ
+    (fun leaf => (ordinaryLeafSites leaf).card < t) value).symm.trans (by simp [not_lt])
+
+/-- A base replaces every star by the private label. -/
+def alignedStarBase {I : Type*} (word : AlignedStarWord I) (i : I) : Option (Bool × Bool) :=
+  (word i).getD none
+
+def alignedStarSites {I : Type*} [Fintype I] (word : AlignedStarWord I) : Finset I :=
+  Finset.univ.filter fun i => word i = none
+
+def AlignedStarsBeforePrivate {I : Type*} [LinearOrder I] (word : AlignedStarWord I) : Prop :=
+  ∀ i j, word i = none → word j = some none → i < j
+
+def alignedBasePrivateSites {I : Type*} [Fintype I] (base : I → Option (Bool × Bool)) :
+    Finset I :=
+  Finset.univ.filter fun i => base i = none
+
+private theorem mem_alignedBasePrivateSites {I : Type*} [Fintype I]
+    (base : I → Option (Bool × Bool)) (i : I) :
+    i ∈ alignedBasePrivateSites base ↔ base i = none := by
+  simp only [alignedBasePrivateSites, Finset.mem_filter, Finset.mem_univ, true_and]
+
+private theorem mem_alignedStarSites {I : Type*} [Fintype I] (word : AlignedStarWord I) (i : I) :
+    i ∈ alignedStarSites word ↔ word i = none := by
+  simp only [alignedStarSites, Finset.mem_filter, Finset.mem_univ, true_and]
+
+/-- The stars form an initial segment of the private positions in the base. -/
+theorem alignedStarSites_prefix {I : Type*} [Fintype I] [LinearOrder I]
+    (word : AlignedStarWord I) (h : AlignedStarsBeforePrivate word) :
+    IsLastOrdinarySites (I := Iᵒᵈ) (alignedBasePrivateSites (I := I) (alignedStarBase word))
+      (alignedStarSites word) (alignedStarSites word).card := by
+  refine ⟨?_, rfl, ?_⟩
+  · intro i hi
+    have hstar := (mem_alignedStarSites word i).mp hi
+    exact (mem_alignedBasePrivateSites (alignedStarBase word) i).mpr
+      (by unfold alignedStarBase; rw [hstar]; rfl)
+  · intro i hi hnot j hj
+    have hbase := (mem_alignedBasePrivateSites (alignedStarBase word) i).mp hi
+    have hstar := (mem_alignedStarSites word j).mp hj
+    have hn : word i ≠ none := fun he => hnot ((mem_alignedStarSites word i).mpr he)
+    have hp : word i = some none := by
+      cases hw : word i with
+      | none => exact (hn hw).elim
+      | some label => simpa [alignedStarBase, hw] using congrArg some hbase
+    exact h j i hstar hp
+
+theorem alignedStarBase_count_injective {I : Type*} [Fintype I] [LinearOrder I]
+    {a b : AlignedStarWord I} (ha : AlignedStarsBeforePrivate a) (hb : AlignedStarsBeforePrivate b)
+    (hbase : alignedStarBase a = alignedStarBase b)
+    (hcount : (alignedStarSites a).card = (alignedStarSites b).card) : a = b := by
+  have hprefix := alignedStarSites_prefix b hb
+  rw [← hbase, ← hcount] at hprefix
+  have hsites : alignedStarSites a = alignedStarSites b :=
+    lastOrdinarySites_unique (I := Iᵒᵈ) (alignedStarSites_prefix a ha) hprefix
+  funext i
+  have hmem : a i = none ↔ b i = none := by
+    rw [← mem_alignedStarSites a i, ← mem_alignedStarSites b i, hsites]
+  have hl := congrFun hbase i
+  cases ha' : a i <;> cases hb' : b i <;> simp_all [alignedStarBase]
+
+
+theorem alignedBoxStarWord_ordered {I : Type*} [LinearOrder I] {t : ℕ}
+    (box : AlignedHighBoxKey I t) :
+    AlignedStarsBeforePrivate (alignedBoxStarWord box) := by
+  intro i j hi hj
+  have h_before : ∀ a ∈ box.1.val, i < a := by
+    intro a ha
+    by_contra h
+    have he : (box.1.val.filter (· ≤ i)).Nonempty :=
+      Finset.filter_nonempty_iff.mpr ⟨a, ha, le_of_not_gt h⟩
+    by_cases hm : i ∈ box.1.val <;> simp [alignedBoxStarWord, hm, he] at hi
+  have h_after : ∃ a ∈ box.1.val, a ≤ j := by
+    by_contra h
+    have hn : ¬(box.1.val.filter (· ≤ j)).Nonempty := fun h' => h (Finset.filter_nonempty_iff.mp h')
+    by_cases hm : j ∈ box.1.val <;> simp [alignedBoxStarWord, hm, hn] at hj
+  obtain ⟨a, ha, haj⟩ := h_after
+  exact (h_before a ha).trans_le haj
+
+/-- Updating a star removes exactly one element from the star set. -/
+theorem alignedStarSites_update {I : Type*} [Fintype I] [DecidableEq I]
+    (word : AlignedStarWord I) (i : I) (label : Option (Bool × Bool)) :
+    alignedStarSites (Function.update word i (some label)) = (alignedStarSites word).erase i := by
+  ext j
+  by_cases h : j = i
+  · subst j
+    simp [mem_alignedStarSites]
+  · simp [mem_alignedStarSites, h, Function.update_of_ne]
+
+theorem alignedLastStar_child_ordered {I : Type*} [Fintype I] [LinearOrder I]
+    (word : AlignedStarWord I) (hw : AlignedStarsBeforePrivate word)
+    (hs : (alignedStarSites word).Nonempty) (label : Option (Bool × Bool)) :
+    let i := (alignedStarSites word).max' hs
+    AlignedStarsBeforePrivate (Function.update word i (some label)) := by
+  let i := (alignedStarSites word).max' hs
+  change AlignedStarsBeforePrivate (Function.update word i (some label))
+  intro a b ha hb
+  have hne : a ≠ i := by
+    intro h
+    subst a
+    simp at ha
+  have ha' : word a = none := by simpa [Function.update_of_ne hne] using ha
+  by_cases he : b = i
+  · subst b
+    exact lt_of_le_of_ne (Finset.le_max' _ _ ((mem_alignedStarSites word a).mpr ha')) hne
+  · exact hw a b ha' (by simpa [Function.update_of_ne he] using hb)
+
+theorem alignedLastStar_child_decreases {I : Type*} [Fintype I] [LinearOrder I]
+    (word : AlignedStarWord I) (hs : (alignedStarSites word).Nonempty) (label : Option (Bool × Bool)) :
+    let i := (alignedStarSites word).max' hs
+    (alignedStarSites (Function.update word i (some label))).card + 1 = (alignedStarSites word).card := by
+  dsimp only
+  rw [alignedStarSites_update, Finset.card_erase_add_one (Finset.max'_mem _ _)]
+
+/-- Updating any star cannot increase the number of private-or-star
+positions in any group of sites. -/
+theorem alignedStarChild_privateCap {I : Type*} [Fintype I] [DecidableEq I]
+    (word : AlignedStarWord I) (sites : Finset I) (i : I) (hi : word i = none)
+    (label : Option (Bool × Bool)) :
+    (sites.filter (fun j => alignedStarBase (Function.update word i (some label)) j = none)).card ≤
+      (sites.filter (fun j => alignedStarBase word j = none)).card := by
+  apply Finset.card_le_card
+  intro j hj
+  obtain ⟨hm, hp⟩ := Finset.mem_filter.mp hj
+  refine Finset.mem_filter.mpr ⟨hm, ?_⟩
+  by_cases he : j = i
+  · subst j
+    simp [alignedStarBase, hi]
+  · simpa [alignedStarBase, Function.update_of_ne he] using hp
+
+theorem alignedStarValue_base {I R : Type*} [Fintype I] [DecidableEq I] [AddCommMonoid R]
+    (word : AlignedStarWord I) (value : (I → Option (Bool × Bool)) → R)
+    (h : (alignedStarSites word).card = 0) :
+    alignedStarValue word value = value (alignedStarBase word) := by
+  classical
+  have hn (i : I) : word i ≠ none := by
+    intro he
+    have hm := (mem_alignedStarSites word i).mpr he
+    rw [Finset.card_eq_zero.mp h] at hm
+    exact Finset.notMem_empty _ hm
+  have he : Finset.univ.filter (AlignedStarExpansion word) = {alignedStarBase word} := by
+    ext leaf
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+    constructor
+    · intro hl
+      funext i
+      cases hi : word i with
+      | none => exact (hn i hi).elim
+      | some label => simpa [alignedStarBase, hi] using hl i label hi
+    · rintro rfl i label hi
+      simp [alignedStarBase, hi]
+  unfold alignedStarValue
+  rw [he, Finset.sum_singleton]
+
+theorem alignedVector_get_ofFn {A : Type*} {n : ℕ} (f : Fin n → A) (i : Fin n) :
+    (Vector.ofFn f).get i = f i := by
+  simp [Vector.get]
+  rfl
+
+/-- Evaluate indexed star states with a materialized vector per layer.
+The address function identifies every child reached by the recurrence. -/
+def alignedStarTable {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    {S : ℕ} (state : Fin S → AlignedStarWord I) (addr : AlignedStarWord I → Fin S)
+    (baseValue : (I → Option (Bool × Bool)) → R) : ℕ → Vector R S
+  | 0 => Vector.ofFn fun j => if (alignedStarSites (state j)).card = 0
+      then baseValue (alignedStarBase (state j)) else 0
+  | n+1 =>
+    let prev := alignedStarTable state addr baseValue n
+    Vector.ofFn fun j =>
+      let word := state j
+      if hs : (alignedStarSites word).Nonempty then
+        if (alignedStarSites word).card = n+1 then
+          let i := (alignedStarSites word).max' hs
+          ∑ label : Option (Bool × Bool), prev.get (addr (Function.update word i (some label)))
+        else prev.get j
+      else prev.get j
+
+
+/-- Reconstruct a state by starring the first requested number of private
+sites of its base. Excess counts are capped by the number of private sites. -/
+def alignedStarRestore {I : Type*} [Fintype I] [LinearOrder I]
+    (base : I → Option (Bool × Bool)) (count : ℕ) : AlignedStarWord I :=
+  let privateSites := alignedBasePrivateSites base
+  let stars : Finset I := lastOrdinarySites (I := Iᵒᵈ) (min count privateSites.card) privateSites
+  fun i => if i ∈ stars then none else some (base i)
+
+theorem alignedStarRestore_spec {I : Type*} [Fintype I] [LinearOrder I]
+    (base : I → Option (Bool × Bool)) (count : ℕ) :
+    let word := alignedStarRestore base count
+    AlignedStarsBeforePrivate word ∧ alignedStarBase word = base ∧
+      (alignedStarSites word).card = min count (alignedBasePrivateSites base).card := by
+  let privateSites := alignedBasePrivateSites base
+  let stars : Finset I := lastOrdinarySites (I := Iᵒᵈ) (min count privateSites.card) privateSites
+  let word := alignedStarRestore base count
+  have ⟨hsub, hcard, horder⟩ := lastOrdinarySites_spec (I := Iᵒᵈ)
+    (min count privateSites.card) privateSites (min_le_right _ _)
+  have hm (i : I) : word i = none ↔ i ∈ stars := by
+    change (if i ∈ stars then none else some (base i)) = none ↔ _
+    by_cases h : i ∈ stars <;> simp [h]
+  have hst : alignedStarSites word = stars :=
+    Finset.ext fun i => (mem_alignedStarSites word i).trans (hm i)
+  refine ⟨?_, ?_, hst ▸ hcard⟩
+  · intro i j hi hj
+    change word j = some none at hj
+    have hjn : j ∉ stars := by
+      intro hs
+      rw [(hm j).mpr hs] at hj
+      contradiction
+    have hbase : base j = none := by
+      change (if j ∈ stars then none else some (base j)) = some none at hj
+      simpa [hjn] using hj
+    exact horder j ((mem_alignedBasePrivateSites base j).mpr hbase) hjn i ((hm i).mp hi)
+  · funext i
+    change (if i ∈ stars then none else some (base i)).getD none = base i
+    by_cases hi : i ∈ stars
+    · rw [if_pos hi]
+      exact ((mem_alignedBasePrivateSites base i).mp (hsub hi)).symm
+    · simp [hi]
+
+theorem alignedStarRestore_roundTrip {I : Type*} [Fintype I] [LinearOrder I]
+    (word : AlignedStarWord I) (h : AlignedStarsBeforePrivate word) :
+    alignedStarRestore (alignedStarBase word) (alignedStarSites word).card = word := by
+  have hw := alignedStarSites_prefix word h
+  have ⟨ho, hb, hc⟩ := alignedStarRestore_spec (alignedStarBase word) (alignedStarSites word).card
+  have hle : (alignedStarSites word).card ≤ (alignedBasePrivateSites (alignedStarBase word)).card :=
+    Finset.card_le_card hw.1
+  exact alignedStarBase_count_injective ho h hb (hc.trans (min_eq_left hle))
+
+
+/-- Decode a slot in the rectangular array of base indices and star counts. -/
+def alignedStarSlotState {I : Type*} [Fintype I] [LinearOrder I] {S : ℕ}
+    (bases : Fin S → I → Option (Bool × Bool))
+    (j : Fin (S * (Fintype.card I + 1))) : AlignedStarWord I :=
+  let slot := finProdFinEquiv.symm j
+  alignedStarRestore (bases slot.1) slot.2.val
+
+/-- Address a word by its base index and the number of starred sites. -/
+def alignedStarSlotAddr {I : Type*} [Fintype I] {S : ℕ}
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (word : AlignedStarWord I) : Fin (S * (Fintype.card I + 1)) :=
+  finProdFinEquiv (lookup (alignedStarBase word),
+    ⟨(alignedStarSites word).card, Nat.lt_succ_of_le (Finset.card_le_univ _)⟩)
+
+
+
+/-- A base is admitted when each prescribed set of sites meets its private-site cap. -/
+def AlignedBaseWithinCaps {I G : Type*} [DecidableEq I]
+    (sites : G → Finset I) (cap : G → ℕ) (base : I → Option (Bool × Bool)) : Prop :=
+  ∀ group, ((sites group).filter (fun i => base i = none)).card ≤ cap group
+
+
+
+/-- The private mask determines admissibility, and the ordinary sites carry
+one of four labels each. -/
+def alignedCappedBaseKeyEquiv {I G : Type*} [Fintype I] [DecidableEq I]
+    (sites : G → Finset I) (cap : G → ℕ) :
+    {base // AlignedBaseWithinCaps sites cap base} ≃
+      Σ mask : {mask : Finset I // ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group},
+        {i : I // i ∉ mask.val} → Bool × Bool where
+  toFun base :=
+    ⟨⟨alignedBasePrivateSites base.val, by
+        intro group
+        simpa only [mem_alignedBasePrivateSites] using base.property group⟩,
+      fun i => (base.val i.val).getD (false, false)⟩
+  invFun key :=
+    ⟨fun i => if hi : i ∈ key.1.val then none else some (key.2 ⟨i, hi⟩), by
+      intro group
+      convert key.1.property group using 2
+      ext i
+      by_cases hi : i ∈ key.1.val <;> simp [hi]⟩
+  left_inv base := by
+    apply Subtype.ext
+    funext i
+    cases hi : base.val i <;> simp [mem_alignedBasePrivateSites, hi]
+  right_inv key := by
+    have hm : alignedBasePrivateSites
+        (fun i => if hi : i ∈ key.1.val then none else some (key.2 ⟨i, hi⟩)) = key.1.val := by
+      ext i
+      rw [mem_alignedBasePrivateSites]
+      by_cases hi : i ∈ key.1.val <;> simp [hi]
+    apply Sigma.ext (Subtype.ext hm)
+    have hval (a b : Finset I) (hab : a = b)
+        (i : {i : I // i ∉ a}) (j : {i : I // i ∉ b}) (h : HEq i j) :
+        i.val = j.val := by
+      subst b
+      exact congrArg Subtype.val (eq_of_heq h)
+    apply Function.hfunext
+    · exact congrArg (fun mask : Finset I => {i : I // i ∉ mask}) hm
+    · intro i j hij
+      have he := hval _ _ hm i j hij
+      have hn : i.val ∉ key.1.val := fun h => j.property (he ▸ h)
+      simpa only [dif_neg hn, Option.getD_some, heq_eq_eq] using
+        congrArg key.2 (Subtype.ext he : (⟨i.val, hn⟩ : {i : I // i ∉ key.1.val}) = j)
+
+
+/-- Put the labels of each admissible private mask in one consecutive block.
+The mask order and the order of labels within each block are supplied by
+their respective rankings. -/
+def alignedCappedBaseBlockRank {I G : Type*} [Fintype I] [DecidableEq I] {M : ℕ}
+    (sites : G → Finset I) (cap : G → ℕ)
+    (masks : {mask : Finset I // ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group}
+      ≃ Fin M)
+    (labels : ∀ j : Fin M,
+      ({i : I // i ∉ (masks.symm j).val} → Bool × Bool) ≃
+        Fin (4 ^ (Fintype.card I - (masks.symm j).val.card))) :
+    {base // AlignedBaseWithinCaps sites cap base} ≃
+      Fin (∑ j : Fin M, 4 ^ (Fintype.card I - (masks.symm j).val.card)) :=
+  (alignedCappedBaseKeyEquiv sites cap).trans <|
+    (Equiv.sigmaCongrLeft' masks).trans <|
+      (Equiv.sigmaCongrRight labels).trans finSigmaFinEquiv
+
+/-- Positional ranking of words on an ordered list of sites. -/
+def alignedWordRank {A : Type*} {q : ℕ} (digit : A ≃ Fin q) :
+    (n : ℕ) → (Fin n → A) ≃ Fin (q ^ n)
+  | 0 => (Equiv.ofUnique (Fin 0 → A) (Fin 1)).trans (finCongr (by simp))
+  | n + 1 =>
+    (Fin.consEquiv (fun _ : Fin (n + 1) => A)).symm.trans <|
+      (Equiv.prodComm _ _).trans <|
+        ((alignedWordRank digit n).prodCongr digit).trans <|
+          finProdFinEquiv.trans (finCongr (Nat.pow_succ q n).symm)
+
+/-- Base-four ranking of ordinary labels on an ordered list of sites. -/
+def alignedLabelRank (n : ℕ) : (Fin n → Bool × Bool) ≃ Fin (4 ^ n) :=
+  alignedWordRank ((finTwoEquiv.symm.prodCongr finTwoEquiv.symm).trans finProdFinEquiv) n
+
+/-- Rank capped bases from a ranked mask family and an ordering of the
+ordinary sites of each mask. Label ranks use base four. -/
+def alignedCappedBaseRank {I G : Type*} [Fintype I] [DecidableEq I] {M : ℕ}
+    (sites : G → Finset I) (cap : G → ℕ)
+    (masks : {mask : Finset I // ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group}
+      ≃ Fin M)
+    (ordinary : ∀ j : Fin M, {i : I // i ∉ (masks.symm j).val} ≃
+      Fin (Fintype.card I - (masks.symm j).val.card)) :
+    {base // AlignedBaseWithinCaps sites cap base} ≃
+      Fin (∑ j : Fin M, 4 ^ (Fintype.card I - (masks.symm j).val.card)) :=
+  alignedCappedBaseBlockRank sites cap masks fun j =>
+    (Equiv.arrowCongr (ordinary j) (Equiv.refl _)).trans (alignedLabelRank _)
+
+/-- Number the ordinary sites of a private mask in their ambient order. -/
+def alignedOrdinarySiteRank {I : Type*} [Fintype I] [LinearOrder I] (mask : Finset I) :
+    {i : I // i ∉ mask} ≃ Fin (Fintype.card I - mask.card) :=
+  (Equiv.subtypeEquivRight (fun i => (Finset.mem_compl : i ∈ maskᶜ ↔ i ∉ mask).symm)).trans
+    ((maskᶜ).orderIsoOfFin (Finset.card_compl mask)).symm.toEquiv
+
+/-- Rank the labels in the ambient order of the sites, leaving only the mask
+ranking as input. -/
+def alignedOrderedCappedBaseRank {I G : Type*} [Fintype I] [LinearOrder I] {M : ℕ}
+    (sites : G → Finset I) (cap : G → ℕ)
+    (masks : {mask : Finset I // ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group}
+      ≃ Fin M) :
+    {base // AlignedBaseWithinCaps sites cap base} ≃
+      Fin (∑ j : Fin M, 4 ^ (Fintype.card I - (masks.symm j).val.card)) :=
+  alignedCappedBaseRank sites cap masks fun j => alignedOrdinarySiteRank (masks.symm j).val
+
+/-- Mask codes are the binary membership words in ambient site order. -/
+def alignedMaskCode {I : Type*} [Fintype I] [LinearOrder I] :
+    Finset I ≃ Fin (2 ^ Fintype.card I) :=
+  let membership : Finset I ≃ (I → Bool) :=
+    { toFun := fun mask i => decide (i ∈ mask)
+      invFun := fun bits => Finset.univ.filter (fun i => bits i = true)
+      left_inv := by intro mask; ext i; simp
+      right_inv := by intro bits; funext i; cases h : bits i <;> simp [h] }
+  let ordered : I ≃ Fin (Fintype.card I) :=
+    (Equiv.subtypeUnivEquiv (p := fun i : I => i ∈ (Finset.univ : Finset I))
+      (fun _ => Finset.mem_univ _)).symm.trans
+      ((Finset.univ.orderIsoOfFin Finset.card_univ).symm.toEquiv)
+  membership.trans <|
+    (Equiv.arrowCongr ordered (Equiv.refl Bool)).trans
+      (alignedWordRank finTwoEquiv.symm _)
+
+/-- The valid binary mask codes, in the order used to assign base blocks. -/
+def alignedCappedMaskCodes {I G : Type*} [Fintype I] [LinearOrder I]
+    (sites : G → Finset I) (cap : G → ℕ)
+    [DecidablePred (fun mask : Finset I =>
+      ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group)] :
+    Finset (Fin (2 ^ Fintype.card I)) :=
+  Finset.univ.filter fun code =>
+    ∀ group, ((sites group).filter (· ∈ alignedMaskCode.symm code)).card ≤ cap group
+
+def alignedCappedMaskRank {I G : Type*} [Fintype I] [LinearOrder I]
+    (sites : G → Finset I) (cap : G → ℕ)
+    [DecidablePred (fun mask : Finset I =>
+      ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group)] :
+    {mask : Finset I // ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group} ≃
+      Fin (alignedCappedMaskCodes sites cap).card :=
+  (alignedMaskCode.subtypeEquiv (by
+    intro mask
+    simp [alignedCappedMaskCodes])).trans
+    (((alignedCappedMaskCodes sites cap).orderIsoOfFin rfl).symm.toEquiv)
+
+/-- The number of bases owned by a code. Rejected codes own an empty block. -/
+def alignedMaskBlockSize {I G : Type*} [Fintype I] [LinearOrder I]
+    (sites : G → Finset I) (cap : G → ℕ)
+    [DecidablePred (fun mask : Finset I =>
+      ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group)]
+    (code : Fin (2 ^ Fintype.card I)) : ℕ :=
+  let mask := alignedMaskCode.symm code
+  if ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group then
+    4 ^ (Fintype.card I - mask.card)
+  else 0
+
+/-- Scan the block sizes once and store the offsets for indexed access. -/
+def alignedBlockOffsets {m : ℕ} (size : Fin m → ℕ) : Vector ℕ (m + 1) :=
+  ⟨((List.ofFn size).scanl (· + ·) 0).toArray, by simp⟩
+
+@[simp] theorem alignedBlockOffsets_zero {m : ℕ} (size : Fin m → ℕ) :
+    (alignedBlockOffsets size).get 0 = 0 := by
+  change ((List.ofFn size).scanl (· + ·) 0)[0]'(by simp) = 0
+  exact List.getElem_scanl_zero
+
+theorem alignedBlockOffsets_succ {m : ℕ} (size : Fin m → ℕ) (i : Fin m) :
+    (alignedBlockOffsets size).get i.succ =
+      (alignedBlockOffsets size).get i.castSucc + size i := by
+  change ((List.ofFn size).scanl (· + ·) 0)[i.val + 1]'(by simp) =
+    ((List.ofFn size).scanl (· + ·) 0)[i.val]'(by simp) + size i
+  simpa using
+    (List.getElem_succ_scanl (f := (· + ·)) (b := 0) (l := List.ofFn size)
+      (i := i.val) (by simp))
+
+theorem alignedBlockOffsets_eq_sum {m : ℕ} (size : Fin m → ℕ) (i : Fin (m + 1)) :
+    (alignedBlockOffsets size).get i =
+      ∑ j : Fin i.val, size (Fin.castLE (Nat.le_of_lt_succ i.isLt) j) := by
+  induction i using Fin.induction with
+  | zero =>
+    rw [alignedBlockOffsets_zero]
+    change 0 = ∑ j : Fin 0, size (Fin.castLE (Nat.zero_le m) j)
+    simp
+  | succ i ih =>
+    rw [alignedBlockOffsets_succ, ih]
+    change _ = ∑ j : Fin (i.val + 1), size (Fin.castLE _ j)
+    rw [Fin.sum_univ_castSucc]
+    rfl
+
+theorem alignedBlockOffsets_address {m : ℕ} {size : Fin m → ℕ}
+    (slot : Σ i : Fin m, Fin (size i)) :
+    (finSigmaFinEquiv slot).val =
+      (alignedBlockOffsets size).get slot.1.castSucc + slot.2.val := by
+  rw [finSigmaFinEquiv_apply, alignedBlockOffsets_eq_sum]
+  rfl
+
+/-- Scanning every binary mask uses at most as many entries as the base
+blocks themselves, since the empty private mask contributes all ordinary words. -/
+theorem alignedMaskScan_le_blocks {I G : Type*} [Fintype I] [LinearOrder I]
+    (sites : G → Finset I) (cap : G → ℕ)
+    [DecidablePred (fun mask : Finset I =>
+      ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group)] :
+    2 ^ Fintype.card I ≤ ∑ code, alignedMaskBlockSize sites cap code := by
+  let emptyCode := alignedMaskCode (∅ : Finset I)
+  have hsize : alignedMaskBlockSize sites cap emptyCode = 4 ^ Fintype.card I := by
+    simp [alignedMaskBlockSize, emptyCode]
+  calc
+    _ ≤ 4 ^ Fintype.card I := Nat.pow_le_pow_left (by decide) _
+    _ = alignedMaskBlockSize sites cap emptyCode := hsize.symm
+    _ ≤ _ := Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ emptyCode)
+
+/-- Represent a capped base as a binary mask code and a position within its
+block. An invalid mask has an empty block, so decoding always gives a valid base. -/
+def alignedCappedBaseOffsetKey {I G : Type*} [Fintype I] [LinearOrder I]
+    (sites : G → Finset I) (cap : G → ℕ)
+    [DecidablePred (fun mask : Finset I =>
+      ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group)] :
+    {base // AlignedBaseWithinCaps sites cap base} ≃
+      Σ code : Fin (2 ^ Fintype.card I), Fin (alignedMaskBlockSize sites cap code) :=
+  let valid := fun code : Fin (2 ^ Fintype.card I) =>
+    ∀ group, ((sites group).filter (· ∈ alignedMaskCode.symm code)).card ≤ cap group
+  let maskEquiv :
+      {mask : Finset I // ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group} ≃
+        Subtype valid :=
+    alignedMaskCode.subtypeEquiv (by intro mask; simp)
+  (alignedCappedBaseKeyEquiv sites cap).trans <|
+    (Equiv.sigmaCongrLeft' maskEquiv).trans <|
+      (Equiv.sigmaCongrRight fun code : Subtype valid =>
+        ((Equiv.arrowCongr (alignedOrdinarySiteRank (alignedMaskCode.symm code.val))
+          (Equiv.refl _)).trans (alignedLabelRank _)).trans
+          (finCongr (m := alignedMaskBlockSize sites cap code.val) (by
+            exact (if_pos code.property).symm))).trans <|
+        Equiv.sigmaSubtypeEquivOfSubset (fun code => Fin (alignedMaskBlockSize sites cap code))
+          valid (by
+          intro code pos
+          by_contra h
+          have hsize : alignedMaskBlockSize sites cap code = 0 := by
+            exact if_neg h
+          exact (Fin.cast hsize pos).elim0)
+
+/-- Forward dense addressing using a cached offset array. -/
+def alignedBlockAddress {m : ℕ} (offsets : Vector ℕ (m + 1)) {size : Fin m → ℕ}
+    (slot : Σ i : Fin m, Fin (size i))
+    (h : offsets = alignedBlockOffsets size) : Fin (∑ i, size i) :=
+  ⟨offsets.get slot.1.castSucc + slot.2.val, by
+    rw [h, ← alignedBlockOffsets_address slot]
+    exact (finSigmaFinEquiv slot).isLt⟩
+
+theorem alignedBlockAddress_roundTrip {m : ℕ} {size : Fin m → ℕ}
+    (offsets : Vector ℕ (m + 1)) (h : offsets = alignedBlockOffsets size)
+    (slot : Σ i : Fin m, Fin (size i)) :
+    finSigmaFinEquiv.symm (alignedBlockAddress offsets slot h) = slot := by
+  have he : alignedBlockAddress offsets slot h = finSigmaFinEquiv slot :=
+    Fin.ext (h.symm ▸ (alignedBlockOffsets_address slot).symm)
+  rw [he, Equiv.symm_apply_apply]
+
+private theorem alignedBlockProbe_step {width subwidth reads : ℕ}
+    (hwide : 1 < width) (hhalf : subwidth ≤ (width + 1) / 2)
+    (hreads : ∀ bits : ℕ, subwidth ≤ 2 ^ bits → reads ≤ bits) :
+    ∀ bits : ℕ, width ≤ 2 ^ bits → reads + 1 ≤ bits := by
+  intro bits hb
+  cases bits with
+  | zero => simp at hb; omega
+  | succ bits =>
+    rw [Nat.pow_succ] at hb
+    have hs : subwidth ≤ 2 ^ bits := by omega
+    exact Nat.succ_le_succ (hreads bits hs)
+
+/-- Binary search for the half-open offset interval containing an address,
+with the number of midpoint reads. On equality the search goes right. -/
+def alignedFindBlockCounted {m : ℕ} (offsets : Vector ℕ (m + 1)) (address : ℕ)
+    (lo hi : Fin (m + 1)) (hlo : offsets.get lo ≤ address)
+    (hhi : address < offsets.get hi) (horder : lo.val < hi.val) :
+    {result : Fin m × ℕ // (offsets.get result.1.castSucc ≤ address ∧
+      address < offsets.get result.1.succ) ∧
+      ∀ bits : ℕ, hi.val - lo.val ≤ 2 ^ bits → result.2 ≤ bits} :=
+  if hadj : lo.val + 1 = hi.val then
+    let code : Fin m := ⟨lo.val, by omega⟩
+    have he : code.succ = hi := Fin.ext hadj
+    ⟨(code, 0), ⟨hlo, he ▸ hhi⟩, fun _ _ => Nat.zero_le _⟩
+  else
+    let mid : Fin (m + 1) := ⟨(lo.val + hi.val) / 2, by omega⟩
+    if hm : offsets.get mid ≤ address then
+      let found := alignedFindBlockCounted offsets address mid hi hm hhi (by dsimp [mid]; omega)
+      ⟨(found.val.1, found.val.2 + 1), found.property.1,
+        alignedBlockProbe_step (by omega) (by dsimp [mid]; omega) found.property.2⟩
+    else
+      let found := alignedFindBlockCounted offsets address lo mid hlo
+        (Nat.lt_of_not_ge hm) (by dsimp [mid]; omega)
+      ⟨(found.val.1, found.val.2 + 1), found.property.1,
+        alignedBlockProbe_step (by omega) (by dsimp [mid]; omega) found.property.2⟩
+termination_by hi.val - lo.val
+decreasing_by all_goals omega
+
+
+def alignedFindBlock {m : ℕ} (offsets : Vector ℕ (m + 1)) (address : ℕ)
+    (lo hi : Fin (m + 1)) (hlo : offsets.get lo ≤ address)
+    (hhi : address < offsets.get hi) (horder : lo.val < hi.val) :
+    {code : Fin m // offsets.get code.castSucc ≤ address ∧ address < offsets.get code.succ} :=
+  let found := alignedFindBlockCounted offsets address lo hi hlo hhi horder
+  ⟨found.val.1, found.property.1⟩
+
+theorem alignedBlockOffsets_last {m : ℕ} (size : Fin m → ℕ) :
+    (alignedBlockOffsets size).get (Fin.last m) = ∑ i, size i := by
+  rw [alignedBlockOffsets_eq_sum]
+  rfl
+
+def alignedBlockDecode {m : ℕ} {size : Fin m → ℕ} (offsets : Vector ℕ (m + 1))
+    (h : offsets = alignedBlockOffsets size) (address : Fin (∑ i, size i)) :
+    Σ i : Fin m, Fin (size i) :=
+  have hlo : offsets.get 0 ≤ address.val := by rw [h, alignedBlockOffsets_zero]; omega
+  have hhi : address.val < offsets.get (Fin.last m) := by
+    rw [h, alignedBlockOffsets_last]
+    exact address.isLt
+  have hm : 0 < m := by
+    by_contra hn
+    have he : (0 : Fin (m + 1)) = Fin.last m := Fin.ext (by simp; omega)
+    rw [he] at hlo
+    omega
+  let code := alignedFindBlock offsets address.val 0 (Fin.last m) hlo hhi hm
+  ⟨code.val, ⟨address.val - offsets.get code.val.castSucc, by
+    have he : offsets.get code.val.succ = offsets.get code.val.castSucc + size code.val := by
+      exact congrArg (fun v : Vector ℕ (m + 1) => v.get code.val.succ) h |>.trans
+        ((alignedBlockOffsets_succ size code.val).trans
+          (congrArg (fun v : Vector ℕ (m + 1) => v.get code.val.castSucc + size code.val) h).symm)
+    have hl := code.property.1
+    have hh := code.property.2
+    omega⟩⟩
+
+theorem alignedBlockDecode_eq {m : ℕ} {size : Fin m → ℕ} (offsets : Vector ℕ (m + 1))
+    (h : offsets = alignedBlockOffsets size) (address : Fin (∑ i, size i)) :
+    alignedBlockDecode offsets h address = finSigmaFinEquiv.symm address := by
+  apply finSigmaFinEquiv.injective
+  rw [Equiv.apply_symm_apply]
+  apply Fin.ext
+  rw [alignedBlockOffsets_address, ← h]
+  unfold alignedBlockDecode
+  dsimp only
+  exact Nat.add_sub_of_le (alignedFindBlock _ _ _ _ _ _ _).property.1
+
+/-- Rank capped bases through the cached mask offsets and decode through the
+same dense block partition. -/
+def alignedCappedBaseOffsetRank {I G : Type*} [Fintype I] [LinearOrder I]
+    (sites : G → Finset I) (cap : G → ℕ)
+    [DecidablePred (fun mask : Finset I =>
+      ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group)]
+    (offsets : Vector ℕ (2 ^ Fintype.card I + 1))
+    (h : offsets = alignedBlockOffsets (alignedMaskBlockSize sites cap)) :
+    {base // AlignedBaseWithinCaps sites cap base} ≃ Fin (∑ code, alignedMaskBlockSize sites cap code) :=
+  let slots := alignedCappedBaseOffsetKey sites cap
+  let dense : (Σ code, Fin (alignedMaskBlockSize sites cap code)) ≃
+      Fin (∑ code, alignedMaskBlockSize sites cap code) :=
+    { toFun := fun slot => alignedBlockAddress offsets slot h
+      invFun := alignedBlockDecode offsets h
+      left_inv := by
+        intro slot
+        rw [alignedBlockDecode_eq]
+        exact alignedBlockAddress_roundTrip offsets h slot
+      right_inv := by
+        intro address
+        rw [alignedBlockDecode_eq]
+        apply finSigmaFinEquiv.symm.injective
+        exact alignedBlockAddress_roundTrip offsets h (finSigmaFinEquiv.symm address) }
+  slots.trans dense
+
+
+
+theorem alignedBlockOffsets_le_total {m : ℕ} (size : Fin m → ℕ) (i : Fin (m + 1)) :
+    (alignedBlockOffsets size).get i ≤ ∑ code, size code := by
+  have hm : Monotone (alignedBlockOffsets size).get := Fin.monotone_iff_le_succ.mpr (by
+    intro code
+    rw [alignedBlockOffsets_succ]
+    exact Nat.le_add_right _ _)
+  rw [← alignedBlockOffsets_last]
+  exact hm (Fin.le_last i)
+
+
+
+/-- A layer contains one slot per base. When a count exceeds the private
+site count, the state is unchanged and its value is read from the previous layer. -/
+def alignedStarBaseLayerStep {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    {S : ℕ} (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (n : ℕ) (prev : Vector R S) : Vector R S :=
+    Vector.ofFn fun j =>
+      if hn : n + 1 ≤ (alignedBasePrivateSites (bases j)).card then
+        let word := alignedStarRestore (bases j) (n+1)
+        have hs : (alignedStarSites word).Nonempty := Finset.card_pos.mp (by
+          rw [(alignedStarRestore_spec (bases j) (n+1)).2.2, min_eq_left hn]
+          omega)
+        let i := (alignedStarSites word).max' hs
+        ∑ label : Option (Bool × Bool),
+          prev.get (lookup (alignedStarBase (Function.update word i (some label))))
+      else prev.get j
+
+def alignedStarBaseLayer {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    {S : ℕ} (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (baseValue : (I → Option (Bool × Bool)) → R) : ℕ → Vector R S
+  | 0 => Vector.ofFn fun j => baseValue (bases j)
+  | n+1 => alignedStarBaseLayerStep bases lookup n (alignedStarBaseLayer bases lookup baseValue n)
+
+theorem alignedStarBaseLayer_correct {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    {S : ℕ} (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (baseValue : (I → Option (Bool × Bool)) → R)
+    (hlookup : ∀ j n (hs : (alignedStarSites (alignedStarRestore (bases j) (n+1))).Nonempty)
+      (label : Option (Bool × Bool)),
+      let word := alignedStarRestore (bases j) (n+1)
+      let child := Function.update word ((alignedStarSites word).max' hs) (some label)
+      bases (lookup (alignedStarBase child)) = alignedStarBase child)
+    (n : ℕ) (j : Fin S) :
+    (alignedStarBaseLayer bases lookup baseValue n).get j =
+      alignedStarValue (alignedStarRestore (bases j) n) baseValue := by
+  induction n generalizing j with
+  | zero =>
+    rw [alignedStarBaseLayer, alignedVector_get_ofFn,
+      alignedStarValue_base _ _ (by simp [(alignedStarRestore_spec (bases j) 0).2.2]),
+      (alignedStarRestore_spec (bases j) 0).2.1]
+  | succ n ih =>
+    rw [alignedStarBaseLayer, alignedStarBaseLayerStep, alignedVector_get_ofFn]
+    dsimp only
+    split
+    · rename_i hn
+      let word := alignedStarRestore (bases j) (n+1)
+      have hw := alignedStarRestore_spec (bases j) (n+1)
+      have hr : (alignedStarSites word).card = n+1 := hw.2.2.trans (min_eq_left hn)
+      have hs : (alignedStarSites word).Nonempty := Finset.card_pos.mp (by omega)
+      let i := (alignedStarSites word).max' hs
+      have hi := (mem_alignedStarSites word i).mp (Finset.max'_mem _ _)
+      rw [alignedStarValue_recurrence _ _ i hi, ← Fintype.sum_option
+        (fun label => alignedStarValue (Function.update word i (some label)) baseValue)]
+      apply Finset.sum_congr rfl
+      intro label _
+      let child := Function.update word i (some label)
+      have hc : (alignedStarSites child).card = n := by
+        have hd := alignedLastStar_child_decreases word hs label
+        dsimp only at hd
+        change (alignedStarSites child).card + 1 = _ at hd
+        omega
+      have he : alignedStarRestore (bases (lookup (alignedStarBase child))) n = child := by
+        have hb : bases (lookup (alignedStarBase child)) = alignedStarBase child :=
+          hlookup j n hs label
+        exact (congrArg (fun base => alignedStarRestore base n) hb).trans <|
+          (congrArg (alignedStarRestore (alignedStarBase child)) hc.symm).trans <|
+            alignedStarRestore_roundTrip child (alignedLastStar_child_ordered word hw.1 hs label)
+      exact (ih _).trans (congrArg (fun w => alignedStarValue w baseValue) he)
+    · rename_i hn
+      rw [ih]
+      congr 1
+      apply alignedStarBase_count_injective
+        (alignedStarRestore_spec (bases j) n).1 (alignedStarRestore_spec (bases j) (n+1)).1
+      · rw [(alignedStarRestore_spec (bases j) n).2.1, (alignedStarRestore_spec (bases j) (n+1)).2.1]
+      · rw [(alignedStarRestore_spec (bases j) n).2.2, (alignedStarRestore_spec (bases j) (n+1)).2.2]
+        omega
+
+theorem alignedStarBaseLayer_correct_of_caps
+    {I G R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R] {S : ℕ}
+    (sites : G → Finset I) (cap : G → ℕ)
+    (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (hbases : ∀ k, AlignedBaseWithinCaps sites cap (bases k))
+    (hlookup : ∀ base, AlignedBaseWithinCaps sites cap base → bases (lookup base) = base)
+    (baseValue : (I → Option (Bool × Bool)) → R) (n : ℕ) (j : Fin S) :
+    (alignedStarBaseLayer bases lookup baseValue n).get j =
+      alignedStarValue (alignedStarRestore (bases j) n) baseValue := by
+  apply alignedStarBaseLayer_correct
+  intro k level hs label
+  let word := alignedStarRestore (bases k) (level+1)
+  let i := (alignedStarSites word).max' hs
+  have hi : word i = none := (mem_alignedStarSites word i).mp (Finset.max'_mem _ _)
+  have hbase : alignedStarBase word = bases k := (alignedStarRestore_spec _ _).2.1
+  apply hlookup
+  intro group
+  exact (alignedStarChild_privateCap word (sites group) i hi label).trans
+    (by rw [hbase]; exact hbases _ group)
+
+/-- Materialize each layer once and keep it available by its star count. -/
+def alignedStarBaseLayers {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    {S : ℕ} (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (baseValue : (I → Option (Bool × Bool)) → R) :
+    (n : ℕ) → Vector (Vector R S) (n + 1)
+  | 0 => Vector.singleton (alignedStarBaseLayer bases lookup baseValue 0)
+  | n+1 =>
+    let layers := alignedStarBaseLayers bases lookup baseValue n
+    let prev := layers.get (Fin.last n)
+    layers.push (alignedStarBaseLayerStep bases lookup n prev)
+
+theorem alignedStarBaseLayers_get {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    {S : ℕ} (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (baseValue : (I → Option (Bool × Bool)) → R)
+    (n : ℕ) (k : Fin (n + 1)) :
+    (alignedStarBaseLayers bases lookup baseValue n).get k =
+      alignedStarBaseLayer bases lookup baseValue k.val := by
+  induction n with
+  | zero =>
+    have hk : k = 0 := Fin.ext (by simp)
+    subst k
+    rfl
+  | succ n ih =>
+    refine Fin.lastCases ?_ (fun j => ?_) k
+    · rw [alignedStarBaseLayers]
+      change ((alignedStarBaseLayers bases lookup baseValue n).push _)[n + 1] = _
+      rw [Vector.getElem_push_eq, ih]
+      rfl
+    · rw [alignedStarBaseLayers]
+      change ((alignedStarBaseLayers bases lookup baseValue n).push _)[j.val] = _
+      rw [Vector.getElem_push_lt j.isLt]
+      exact ih j
+
+/-- Query a saved layer by the actual number of stars, then by the base index. -/
+theorem alignedStarBaseLayers_query {I G R : Type*} [Fintype I] [LinearOrder I]
+    [AddCommMonoid R] {S : ℕ}
+    (sites : G → Finset I) (cap : G → ℕ)
+    (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (hbases : ∀ k, AlignedBaseWithinCaps sites cap (bases k))
+    (hlookup : ∀ base, AlignedBaseWithinCaps sites cap base → bases (lookup base) = base)
+    (baseValue : (I → Option (Bool × Bool)) → R)
+    (word : AlignedStarWord I) (hordered : AlignedStarsBeforePrivate word)
+    (hcaps : AlignedBaseWithinCaps sites cap (alignedStarBase word)) :
+    let layer : Fin (Fintype.card I + 1) :=
+      ⟨(alignedStarSites word).card, Nat.lt_succ_of_le (Finset.card_le_univ _)⟩
+    ((alignedStarBaseLayers bases lookup baseValue (Fintype.card I)).get layer).get
+      (lookup (alignedStarBase word)) = alignedStarValue word baseValue := by
+  dsimp only
+  rw [alignedStarBaseLayers_get,
+    alignedStarBaseLayer_correct_of_caps sites cap bases lookup hbases hlookup,
+    hlookup _ hcaps, alignedStarRestore_roundTrip word hordered]
+
+
+
+/-- The base of a high box has ordinary labels exactly on the anchors.
+Every other site is initially private or starred. -/
+theorem alignedBoxStarBase_ordinarySites {I : Type*} [Fintype I] [LinearOrder I] {t : ℕ}
+    (box : AlignedHighBoxKey I t) :
+    ordinaryLeafSites (alignedStarBase (alignedBoxStarWord box)) = box.1.val := by
+  ext i
+  simp only [ordinaryLeafSites, Finset.mem_filter, Finset.mem_univ, true_and]
+  by_cases hi : i ∈ box.1.val
+  · simp [alignedStarBase, alignedBoxStarWord, hi]
+  · by_cases hbefore : (box.1.val.filter (· ≤ i)).Nonempty <;>
+      simp [alignedStarBase, alignedBoxStarWord, hi, hbefore]
+
+theorem alignedBoxStarBase_privateCard {I : Type*} [Fintype I] [LinearOrder I] {t : ℕ}
+    (box : AlignedHighBoxKey I t) :
+    (alignedBasePrivateSites (alignedStarBase (alignedBoxStarWord box))).card = Fintype.card I - t := by
+  have he : alignedBasePrivateSites (alignedStarBase (alignedBoxStarWord box)) = box.1.valᶜ := by
+    ext i
+    rw [mem_alignedBasePrivateSites, Finset.mem_compl, ← alignedBoxStarBase_ordinarySites box]
+    cases h : alignedStarBase (alignedBoxStarWord box) i <;> simp [ordinaryLeafSites, h]
+  rw [he, Finset.card_compl, box.1.property]
+
+/-- All high boxes can query the saved table for the global private-site
+cap induced by the threshold. -/
+theorem alignedHighBox_sum_savedLayers {I R : Type*} [Fintype I] [LinearOrder I]
+    [AddCommMonoid R] (t : ℕ) (value : (I → Option (Bool × Bool)) → R)
+    {S : ℕ} (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (hbases : ∀ k, (alignedBasePrivateSites (bases k)).card ≤ Fintype.card I - t)
+    (hlookup : ∀ base, (alignedBasePrivateSites base).card ≤ Fintype.card I - t →
+      bases (lookup base) = base) :
+    let layers := alignedStarBaseLayers bases lookup value (Fintype.card I)
+    (∑ leaf : {leaf : I → Option (Bool × Bool) // t ≤ (ordinaryLeafSites leaf).card}, value leaf.val) =
+      ∑ box : AlignedHighBoxKey I t,
+        let word := alignedBoxStarWord box
+        let layer : Fin (Fintype.card I + 1) :=
+          ⟨(alignedStarSites word).card, Nat.lt_succ_of_le (Finset.card_le_univ _)⟩
+        (layers.get layer).get (lookup (alignedStarBase word)) := by
+  dsimp only
+  rw [alignedHighBox_sum_values]
+  apply Finset.sum_congr rfl
+  intro box _
+  exact (alignedStarBaseLayers_query
+    (fun _ : Unit => (Finset.univ : Finset I)) (fun _ => Fintype.card I - t)
+    bases lookup (fun k _ => hbases k) (fun base h => hlookup base (h ()))
+    value (alignedBoxStarWord box) (alignedBoxStarWord_ordered box)
+    (fun _ => (alignedBoxStarBase_privateCard box).le)).symm
+
+/-- Evaluate the high part with the global private cap, using the same
+cached base ranking during table construction and all box queries. -/
+def alignedHighSavedSum {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    (t : ℕ) (value : (I → Option (Bool × Bool)) → R) : R :=
+  let sites := fun _ : Unit => (Finset.univ : Finset I)
+  let cap := fun _ : Unit => Fintype.card I - t
+  let offsets := alignedBlockOffsets (alignedMaskBlockSize sites cap)
+  let ranking := alignedCappedBaseOffsetRank sites cap offsets rfl
+  let bases := fun j => (ranking.symm j).val
+  let fallback : {base // AlignedBaseWithinCaps sites cap base} :=
+    ⟨fun _ => some (false, false), by intro group; simp [sites]⟩
+  let lookup := fun base =>
+    if h : (alignedBasePrivateSites base).card ≤ Fintype.card I - t then
+      ranking ⟨base, fun _ => h⟩ else ranking fallback
+  let layers := alignedStarBaseLayers bases lookup value (Fintype.card I)
+  ∑ box : AlignedHighBoxKey I t,
+    let word := alignedBoxStarWord box
+    let layer : Fin (Fintype.card I + 1) :=
+      ⟨(alignedStarSites word).card, Nat.lt_succ_of_le (Finset.card_le_univ _)⟩
+    (layers.get layer).get (lookup (alignedStarBase word))
+
+theorem alignedHighSavedSum_correct {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    (t : ℕ) (value : (I → Option (Bool × Bool)) → R) :
+    alignedHighSavedSum t value =
+      ∑ leaf : {leaf : I → Option (Bool × Bool) // t ≤ (ordinaryLeafSites leaf).card}, value leaf.val := by
+  unfold alignedHighSavedSum
+  dsimp only
+  symm
+  apply alignedHighBox_sum_savedLayers
+  · intro k
+    exact ((alignedCappedBaseOffsetRank _ _ _ rfl).symm k).property ()
+  · intro base hb
+    rw [dif_pos hb, Equiv.symm_apply_apply]
+
+theorem alignedLowHighSaved_split {I R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    (t : ℕ) (value : (I → Option (Bool × Bool)) → R) :
+    (∑ leaf, value leaf) =
+      (∑ leaf ∈ Finset.univ.filter (fun leaf => (ordinaryLeafSites leaf).card < t), value leaf) +
+        alignedHighSavedSum t value := by
+  rw [alignedHighSavedSum_correct, alignedHighBox_sum_values]
+  exact alignedLowHigh_split t value
+
+/-- Exact number of base slots under a single global private-site cap. -/
+theorem alignedGlobalMaskBlocks_eq_choose {I : Type*} [Fintype I] [LinearOrder I]
+    (p : ℕ) :
+    (∑ code, alignedMaskBlockSize (fun _ : Unit => (Finset.univ : Finset I)) (fun _ => p) code) =
+      ∑ j ∈ Finset.range (p + 1), (Fintype.card I).choose j * 4 ^ (Fintype.card I - j) := by
+  let small := (Finset.univ : Finset (Finset I)).filter (fun mask => mask.card ≤ p)
+  have hreindex :
+      (∑ code, alignedMaskBlockSize (fun _ : Unit => (Finset.univ : Finset I)) (fun _ => p) code) =
+        ∑ mask ∈ small, 4 ^ (Fintype.card I - mask.card) := by
+    rw [show (∑ code, alignedMaskBlockSize (fun _ : Unit => (Finset.univ : Finset I)) (fun _ => p) code) =
+        ∑ mask : Finset I, alignedMaskBlockSize (fun _ : Unit => (Finset.univ : Finset I))
+          (fun _ => p) (alignedMaskCode mask) from
+      (Fintype.sum_equiv alignedMaskCode _ _ (fun _ => rfl)).symm]
+    dsimp only [small]
+    rw [Finset.sum_filter]
+    apply Finset.sum_congr rfl
+    intro mask _
+    simp [alignedMaskBlockSize]
+  rw [hreindex]
+  have hmap : ∀ mask ∈ small, mask.card ∈ Finset.range (p + 1) := fun _ h =>
+    Finset.mem_range.mpr (Nat.lt_succ_of_le (Finset.mem_filter.mp h).2)
+  rw [← Finset.sum_fiberwise_of_maps_to hmap]
+  apply Finset.sum_congr rfl
+  intro j hj
+  have hjp := Nat.le_of_lt_succ (Finset.mem_range.mp hj)
+  have he : small.filter (fun mask => mask.card = j) =
+      (Finset.univ : Finset I).powersetCard j := by
+    ext mask
+    simp only [small, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_powersetCard,
+      Finset.subset_univ]
+    exact ⟨And.right, fun h => ⟨h.symm ▸ hjp, h⟩⟩
+  rw [he]
+  calc
+    _ = ∑ _ ∈ (Finset.univ : Finset I).powersetCard j, 4 ^ (Fintype.card I - j) := by
+      apply Finset.sum_congr rfl
+      intro mask hm
+      rw [(Finset.mem_powersetCard.mp hm).2]
+    _ = _ := by simp [Finset.card_powersetCard]
+
+/-- In the increasing part of the weighted binomial row, the last
+admissible mask size bounds every summand in the global cap count. -/
+theorem alignedWeightedChoose_mono {N j p : ℕ} (hjp : j ≤ p) (hp : 5 * p ≤ N + 1) :
+    N.choose j * 4 ^ (N - j) ≤ N.choose p * 4 ^ (N - p) := by
+  have hstep (k : ℕ) (hk : 5 * (k + 1) ≤ N + 1) :
+      N.choose k * 4 ^ (N - k) ≤ N.choose (k+1) * 4 ^ (N - (k+1)) := by
+    have hn : k + 1 ≤ N := by omega
+    have hexp : N - k = (N - (k + 1)) + 1 := by omega
+    rw [hexp, Nat.pow_succ]
+    rw [show N.choose k * (4 ^ (N - (k+1)) * 4) =
+      (N.choose k * 4) * 4 ^ (N - (k+1)) by ac_rfl]
+    apply Nat.mul_le_mul_right
+    apply Nat.le_of_mul_le_mul_right (c := k + 1)
+    · calc
+        (N.choose k * 4) * (k+1) = N.choose k * (4 * (k+1)) := by ac_rfl
+        _ ≤ N.choose k * (N-k) := Nat.mul_le_mul_left _ (by omega)
+        _ = N.choose (k+1) * (k+1) := (Nat.choose_succ_right_eq N k).symm
+    · omega
+  induction p with
+  | zero =>
+    have hj : j = 0 := by omega
+    subst j
+    exact le_rfl
+  | succ p ih =>
+    by_cases hj : j ≤ p
+    · exact (ih hj (by omega)).trans (hstep p hp)
+    · have he : j = p + 1 := by omega
+      subst j
+      exact le_rfl
+
+theorem alignedGlobalMaskBlocks_le_cutoff {I : Type*} [Fintype I] [LinearOrder I]
+    (p : ℕ) (hp : 5 * p ≤ Fintype.card I + 1) :
+    (∑ code, alignedMaskBlockSize (fun _ : Unit => (Finset.univ : Finset I)) (fun _ => p) code) ≤
+      (p + 1) * ((Fintype.card I).choose p * 4 ^ (Fintype.card I - p)) := by
+  rw [alignedGlobalMaskBlocks_eq_choose]
+  calc
+    _ ≤ ∑ _ ∈ Finset.range (p + 1), (Fintype.card I).choose p * 4 ^ (Fintype.card I - p) := by
+      apply Finset.sum_le_sum
+      intro j hj
+      exact alignedWeightedChoose_mono (Nat.le_of_lt_succ (Finset.mem_range.mp hj)) hp
+    _ = _ := by simp
+
+theorem alignedGlobalMaskBlocks_ge_cutoff {I : Type*} [Fintype I] [LinearOrder I]
+    (p : ℕ) :
+    (Fintype.card I).choose p * 4 ^ (Fintype.card I - p) ≤
+      ∑ code, alignedMaskBlockSize (fun _ : Unit => (Finset.univ : Finset I)) (fun _ => p) code := by
+  rw [alignedGlobalMaskBlocks_eq_choose]
+  exact Finset.single_le_sum (f := fun j => (Fintype.card I).choose j * 4 ^ (Fintype.card I - j))
+    (fun _ _ => Nat.zero_le _)
+    (Finset.mem_range.mpr (Nat.lt_succ_self p))
+
+
+
+
+
+
+
+/-- Descendants retain every ordinary label already fixed by their ancestor. -/
+def AlignedDescends {I : Type*} (base terminal : I → Option (Bool × Bool)) : Prop :=
+  ∀ i label, base i = some label → terminal i = some label
+
+/-- Within one terminal descendant, the resolved sites determine all labels
+of a compatible intermediate descendant. -/
+def alignedIntermediateDescendantEquiv {I : Type*} [Fintype I] [DecidableEq I]
+    (terminal : I → Option (Bool × Bool)) (a : ℕ) :
+    {base // (ordinaryLeafSites base).card = a ∧ AlignedDescends base terminal} ≃
+      ↥((ordinaryLeafSites terminal).powersetCard a) where
+  toFun base := ⟨ordinaryLeafSites base.val, Finset.mem_powersetCard.mpr ⟨by
+    intro i hi
+    cases h : base.val i with
+    | none => simp [ordinaryLeafSites, h] at hi
+    | some label => simp [ordinaryLeafSites, base.property.2 i label h],
+    base.property.1⟩⟩
+  invFun mask :=
+    let base := fun i => if i ∈ mask.val then terminal i else none
+    have h := Finset.mem_powersetCard.mp mask.property
+    have hsites : ordinaryLeafSites base = mask.val := by
+      ext i
+      by_cases hi : i ∈ mask.val
+      · have ht := h.1 hi
+        simpa [ordinaryLeafSites, base, hi] using ht
+      · simp [ordinaryLeafSites, base, hi]
+    ⟨base, hsites ▸ h.2, by
+      intro i label hi
+      by_cases hm : i ∈ mask.val
+      · simpa [base, hm] using hi
+      · simp [base, hm] at hi⟩
+  left_inv base := by
+    apply Subtype.ext
+    funext i
+    cases h : base.val i with
+    | none => simp [ordinaryLeafSites, h]
+    | some label => simp [ordinaryLeafSites, h, base.property.2 i label h]
+  right_inv mask := by
+    apply Subtype.ext
+    ext i
+    have h := Finset.mem_powersetCard.mp mask.property
+    by_cases hi : i ∈ mask.val
+    · have ht := h.1 hi
+      simpa [ordinaryLeafSites, hi] using ht
+    · simp [ordinaryLeafSites, hi]
+
+theorem alignedIntermediateDescendant_card {I : Type*} [Fintype I] [DecidableEq I]
+    (terminal : I → Option (Bool × Bool)) (a : ℕ) :
+    Nat.card {base // (ordinaryLeafSites base).card = a ∧ AlignedDescends base terminal} =
+      (ordinaryLeafSites terminal).card.choose a := by
+  rw [Nat.card_congr (alignedIntermediateDescendantEquiv terminal a),
+    Nat.card_eq_fintype_card, Fintype.card_coe, Finset.card_powersetCard]
+
+
+/-- Star only the private positions in the processed set. -/
+def alignedZetaWord {I : Type*} [DecidableEq I] (processed : Finset I)
+    (base : I → Option (Bool × Bool)) : AlignedStarWord I :=
+  fun i => if i ∈ processed ∧ base i = none then none else some (base i)
+
+/-- The coordinate update retains the private contribution and adds its four
+ordinary children. Ordinary entries are copied. -/
+def alignedZetaStep {I R : Type*} [DecidableEq I] [AddCommMonoid R]
+    (i : I) (values : (I → Option (Bool × Bool)) → R) (base : I → Option (Bool × Bool)) : R :=
+  if base i = none then
+    values base + ∑ label : Bool × Bool, values (Function.update base i (some label))
+  else values base
+
+private theorem alignedZetaWord_insert_update {I : Type*} [DecidableEq I]
+    (processed : Finset I) (i : I) (hi : i ∉ processed)
+    (base : I → Option (Bool × Bool))
+    (label : Option (Bool × Bool)) :
+    Function.update (alignedZetaWord (insert i processed) base) i (some label) =
+      alignedZetaWord processed (Function.update base i label) := by
+  funext j
+  by_cases hj : j = i
+  · subst j
+    simp [alignedZetaWord, hi]
+  · simp [alignedZetaWord, Finset.mem_insert, hj]
+
+theorem alignedZetaStep_spec {I R : Type*} [Fintype I] [DecidableEq I] [AddCommMonoid R]
+    (processed : Finset I) (i : I) (hi : i ∉ processed)
+    (value : (I → Option (Bool × Bool)) → R) (base : I → Option (Bool × Bool)) :
+    alignedZetaStep i (fun b => alignedStarValue (alignedZetaWord processed b) value) base =
+      alignedStarValue (alignedZetaWord (insert i processed) base) value := by
+  by_cases hb : base i = none
+  · have hs : alignedZetaWord (insert i processed) base i = none := by
+      simp [alignedZetaWord, hb]
+    rw [alignedStarValue_recurrence _ _ i hs]
+    simp only [alignedZetaStep, if_pos hb]
+    have he : Function.update base i none = base := by
+      rw [← hb, Function.update_eq_self]
+    rw [alignedZetaWord_insert_update processed i hi base none, he]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro label _
+    rw [alignedZetaWord_insert_update processed i hi base]
+  · rw [alignedZetaStep, if_neg hb]
+    congr 1
+    funext j
+    by_cases hj : j = i
+    · subst j
+      simp [alignedZetaWord, hb]
+    · simp [alignedZetaWord, Finset.mem_insert, hj]
+
+/-- Perform one materialized table pass for each coordinate in the schedule. -/
+def alignedZetaTable {I R : Type*} [DecidableEq I] [AddCommMonoid R] {S : ℕ}
+    (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (value : (I → Option (Bool × Bool)) → R) : List I → Vector R S
+  | [] => Vector.ofFn fun j => value (bases j)
+  | i :: rest =>
+    let previous := alignedZetaTable bases lookup value rest
+    Vector.ofFn fun j => alignedZetaStep i (fun b => previous.get (lookup b)) (bases j)
+
+theorem alignedZetaTable_correct {I R : Type*} [Fintype I] [DecidableEq I] [AddCommMonoid R]
+    {S : ℕ} (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (hbase : ∀ j, bases (lookup (bases j)) = bases j)
+    (hchild : ∀ j i (label : Bool × Bool),
+      let child := Function.update (bases j) i (some label)
+      bases (lookup child) = child)
+    (value : (I → Option (Bool × Bool)) → R) (schedule : List I) (hs : schedule.Nodup)
+    (j : Fin S) :
+    (alignedZetaTable bases lookup value schedule).get j =
+      alignedStarValue (alignedZetaWord schedule.toFinset (bases j)) value := by
+  induction schedule generalizing j with
+  | nil =>
+    rw [alignedZetaTable, alignedVector_get_ofFn]
+    have hz : (alignedStarSites (alignedZetaWord ([] : List I).toFinset (bases j))).card = 0 := by
+      simp [alignedStarSites, alignedZetaWord]
+    rw [alignedStarValue_base _ _ hz]
+    rfl
+  | cons i rest ih =>
+    have hn := List.nodup_cons.mp hs
+    rw [alignedZetaTable, alignedVector_get_ofFn, List.toFinset_cons,
+      ← alignedZetaStep_spec rest.toFinset i (by simpa using hn.1)]
+    have he := ih hn.2
+    unfold alignedZetaStep
+    simp only [he, hbase, hchild]
+
+theorem alignedZetaWord_univ_expansion {I : Type*} [Fintype I] [DecidableEq I]
+    (base terminal : I → Option (Bool × Bool)) :
+    AlignedStarExpansion (alignedZetaWord Finset.univ base) terminal ↔
+      AlignedDescends base terminal := by
+  constructor
+  · intro h i label hi
+    exact h i (some label) (by simp [alignedZetaWord, hi])
+  · intro h i label hi
+    cases hb : base i with
+    | none => simp [alignedZetaWord, hb] at hi
+    | some v =>
+      have he : some v = label := by simpa [alignedZetaWord, hb] using hi
+      exact (h i v hb).trans he
+
+open Classical in
+/-- After all coordinates have been processed, each table entry sums the
+input values on the descendants of its base. -/
+theorem alignedZetaTable_descendant_sum
+    {I R : Type*} [Fintype I] [DecidableEq I] [AddCommMonoid R] {S : ℕ}
+    (bases : Fin S → I → Option (Bool × Bool))
+    (lookup : (I → Option (Bool × Bool)) → Fin S)
+    (hbase : ∀ j, bases (lookup (bases j)) = bases j)
+    (hchild : ∀ j i (label : Bool × Bool),
+      let child := Function.update (bases j) i (some label)
+      bases (lookup child) = child)
+    (value : (I → Option (Bool × Bool)) → R)
+    (schedule : List I) (hs : schedule.Nodup) (hall : schedule.toFinset = Finset.univ)
+    (j : Fin S) :
+    (alignedZetaTable bases lookup value schedule).get j =
+      ∑ u ∈ Finset.univ.filter (AlignedDescends (bases j)), value u := by
+  rw [alignedZetaTable_correct bases lookup hbase hchild value schedule hs, hall]
+  unfold alignedStarValue
+  congr 1
+  ext u
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and, alignedZetaWord_univ_expansion]
+
+/-- Ordinary updates can only remove private positions from any region. -/
+theorem alignedBaseWithinCaps_update {I G : Type*} [DecidableEq I]
+    (sites : G → Finset I) (cap : G → ℕ) (base : I → Option (Bool × Bool))
+    (h : AlignedBaseWithinCaps sites cap base) (i : I) (label : Bool × Bool) :
+    AlignedBaseWithinCaps sites cap (Function.update base i (some label)) := by
+  intro group
+  refine (Finset.card_le_card ?_).trans (h group)
+  intro k hk
+  obtain ⟨hsite, hprivate⟩ := Finset.mem_filter.mp hk
+  have hne : k ≠ i := by
+    intro he
+    subst k
+    simp at hprivate
+  exact Finset.mem_filter.mpr ⟨hsite, by simpa [Function.update_of_ne hne] using hprivate⟩
+
+/-- Run all coordinate passes on the ranked capped base table. -/
+def alignedCappedZetaTable {I G R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    (sites : G → Finset I) (cap : G → ℕ)
+    [DecidablePred (fun mask : Finset I =>
+      ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group)]
+    [DecidablePred (AlignedBaseWithinCaps sites cap)]
+    (value : (I → Option (Bool × Bool)) → R) :
+    Vector R (∑ code, alignedMaskBlockSize sites cap code) :=
+  let offsets := alignedBlockOffsets (alignedMaskBlockSize sites cap)
+  let ranking := alignedCappedBaseOffsetRank sites cap offsets rfl
+  let fallback : {base // AlignedBaseWithinCaps sites cap base} :=
+    ⟨fun _ => some (false, false), by intro group; simp⟩
+  let lookup := fun base =>
+    if h : AlignedBaseWithinCaps sites cap base then ranking ⟨base, h⟩ else ranking fallback
+  alignedZetaTable (fun k => (ranking.symm k).val) lookup value Finset.univ.sort
+
+open Classical in
+theorem alignedCappedZetaTable_correct
+    {I G R : Type*} [Fintype I] [LinearOrder I] [AddCommMonoid R]
+    (sites : G → Finset I) (cap : G → ℕ)
+    [DecidablePred (fun mask : Finset I =>
+      ∀ group, ((sites group).filter (· ∈ mask)).card ≤ cap group)]
+    [DecidablePred (AlignedBaseWithinCaps sites cap)]
+    (value : (I → Option (Bool × Bool)) → R)
+    (j : Fin (∑ code, alignedMaskBlockSize sites cap code)) :
+    let ranking := alignedCappedBaseOffsetRank sites cap (alignedBlockOffsets _) rfl
+    let base := (ranking.symm j).val
+    (alignedCappedZetaTable sites cap value).get j =
+      ∑ u ∈ Finset.univ.filter (AlignedDescends base), value u := by
+  unfold alignedCappedZetaTable
+  dsimp only
+  apply alignedZetaTable_descendant_sum
+  · intro k
+    rw [dif_pos ((alignedCappedBaseOffsetRank sites cap _ rfl).symm k).property,
+      Equiv.symm_apply_apply]
+  · intro k i label
+    have hc := alignedBaseWithinCaps_update sites cap _
+      ((alignedCappedBaseOffsetRank sites cap _ rfl).symm k).property i label
+    dsimp only
+    rw [dif_pos hc, Equiv.symm_apply_apply]
+  · exact Finset.sort_nodup _ (· ≤ ·)
+  · simp
+
+/-- Seed only terminal orders at or above the cutoff and apply the exact
+integer redistribution weight before the coordinate passes. -/
+def alignedRedistributionSeed {I : Type*} [Fintype I]
+    (a t : ℕ) (value : (I → Option (Bool × Bool)) → ℤ) (word : I → Option (Bool × Bool)) : ℤ :=
+  let d := (ordinaryLeafSites word).card
+  if t ≤ d then (((Fintype.card I).factorial / d.choose a : ℕ) : ℤ) * value word else 0
+
+
+
+/-- The target-order bases on a query's private coordinates meet the
+global cap given by the number of unresolved positions. -/
+theorem alignedTargetOrder_withinGlobalCap {I : Type*} [Fintype I] [DecidableEq I]
+    (base : I → Option (Bool × Bool)) (a : ℕ) (h : (ordinaryLeafSites base).card = a) :
+    AlignedBaseWithinCaps (fun _ : Unit => (Finset.univ : Finset I))
+      (fun _ => Fintype.card I - a) base := by
+  have he : alignedBasePrivateSites base = (ordinaryLeafSites base)ᶜ := by
+    ext i
+    rw [mem_alignedBasePrivateSites, Finset.mem_compl]
+    cases hi : base i <;> simp [ordinaryLeafSites, hi]
+  have hc : (alignedBasePrivateSites base).card = Fintype.card I - a := by
+    rw [he, Finset.card_compl, h]
+  exact fun _ => hc.le
+
+/-- Enumerate exactly the words of order `a` by their resolved sites and
+their four-way labels, using the same key type as the high boxes. -/
+def alignedTargetOrderEquiv {I : Type*} [Fintype I] [DecidableEq I] (a : ℕ) :
+    {word : I → Option (Bool × Bool) // (ordinaryLeafSites word).card = a} ≃ AlignedHighBoxKey I a where
+  toFun word := ⟨⟨ordinaryLeafSites word.val, word.property⟩,
+    fun i => (word.val i.val).getD (false, false)⟩
+  invFun key :=
+    ⟨fun i => if hi : i ∈ key.1.val then some (key.2 ⟨i, hi⟩) else none, by
+      have he : ordinaryLeafSites
+          (fun i => if hi : i ∈ key.1.val then some (key.2 ⟨i, hi⟩) else none) = key.1.val := by
+        ext i
+        by_cases hi : i ∈ key.1.val <;> simp [ordinaryLeafSites, hi]
+      exact (congrArg Finset.card he).trans key.1.property⟩
+  left_inv word := by
+    apply Subtype.ext
+    funext i
+    cases h : word.val i <;> simp [ordinaryLeafSites, h]
+  right_inv key := by
+    have hm : ordinaryLeafSites
+        (fun i => if hi : i ∈ key.1.val then some (key.2 ⟨i, hi⟩) else none) = key.1.val := by
+      ext i
+      by_cases hi : i ∈ key.1.val <;> simp [ordinaryLeafSites, hi]
+    apply Sigma.ext (Subtype.ext hm)
+    have hval (a b : Finset I) (hab : a = b)
+        (i : {i : I // i ∈ a}) (j : {i : I // i ∈ b}) (h : HEq i j) :
+        i.val = j.val := by
+      subst b
+      exact congrArg Subtype.val (eq_of_heq h)
+    apply Function.hfunext
+    · exact congrArg (fun mask : Finset I => {i : I // i ∈ mask}) hm
+    · intro i j hij
+      have he := hval _ _ hm i j hij
+      have hj : i.val ∈ key.1.val := he.symm ▸ j.property
+      simpa only [dif_pos hj, Option.getD_some, heq_eq_eq] using
+        congrArg key.2 (Subtype.ext he : (⟨i.val, hj⟩ : (key.1.val : Type _)) = j)
+
+open Classical in
+theorem alignedTargetOrder_sum {I R : Type*} [Fintype I] [DecidableEq I] [AddCommMonoid R]
+    (a : ℕ) (value : {word : I → Option (Bool × Bool) // (ordinaryLeafSites word).card = a} → R) :
+    (∑ word, value word) = ∑ key, value ((alignedTargetOrderEquiv a).symm key) :=
+  Fintype.sum_equiv (alignedTargetOrderEquiv a) _ _ (fun word => by simp)
+
+
+/-- A full descendant is determined by its values on the private sites of
+the query. The other coordinates retain the query's ordinary labels. -/
+def alignedDescendantEquiv {I : Type*} [Fintype I] [DecidableEq I]
+    (query : I → Option (Bool × Bool)) :
+    {word // AlignedDescends query word} ≃
+      (alignedBasePrivateSites query → Option (Bool × Bool)) where
+  toFun word i := word.val i.val
+  invFun localWord :=
+    ⟨fun i => if h : i ∈ alignedBasePrivateSites query then localWord ⟨i, h⟩ else query i, by
+      intro i label hi
+      have hn : i ∉ alignedBasePrivateSites query := by
+        rw [mem_alignedBasePrivateSites, hi]
+        simp
+      simp [hn, hi]⟩
+  left_inv word := by
+    apply Subtype.ext
+    funext i
+    by_cases h : i ∈ alignedBasePrivateSites query
+    · simp [h]
+    · have hn := fun hn => h ((mem_alignedBasePrivateSites query i).mpr hn)
+      cases hi : query i with
+      | none => exact (hn hi).elim
+      | some label => simpa only [dif_neg h, hi] using (word.property i label hi).symm
+  right_inv localWord := by
+    funext i
+    simp [i.property]
+
+theorem alignedDescendantEquiv_rel {I : Type*} [Fintype I] [DecidableEq I]
+    (query : I → Option (Bool × Bool)) (b u : {word // AlignedDescends query word}) :
+    AlignedDescends b.val u.val ↔
+      AlignedDescends (alignedDescendantEquiv query b) (alignedDescendantEquiv query u) := by
+  constructor
+  · intro h i label hi
+    exact h i.val label hi
+  · intro h i label hi
+    by_cases hm : i ∈ alignedBasePrivateSites query
+    · exact h ⟨i, hm⟩ label hi
+    · have hn := fun hn => hm ((mem_alignedBasePrivateSites query i).mpr hn)
+      cases hq : query i with
+      | none => exact (hn hq).elim
+      | some v => exact (u.property i v hq).trans ((b.property i v hq).symm.trans hi)
+
+/-- The order measured on the private-coordinate word equals the number of
+new ordinary sites in the full descendant. -/
+theorem alignedDescendantEquiv_order {I : Type*} [Fintype I] [DecidableEq I]
+    (query : I → Option (Bool × Bool)) (word : {w // AlignedDescends query w}) :
+    (ordinaryLeafSites (alignedDescendantEquiv query word)).card =
+      (ordinaryLeafSites word.val).card - (ordinaryLeafSites query).card := by
+  let embed : alignedBasePrivateSites query ↪ I := ⟨Subtype.val, Subtype.val_injective⟩
+  have he : (ordinaryLeafSites (alignedDescendantEquiv query word)).map embed =
+      ordinaryLeafSites word.val \ ordinaryLeafSites query := by
+    ext i
+    rw [Finset.mem_map, Finset.mem_sdiff]
+    have hprivate : i ∈ alignedBasePrivateSites query ↔ i ∉ ordinaryLeafSites query := by
+      rw [mem_alignedBasePrivateSites]
+      cases h : query i <;> simp [ordinaryLeafSites, h]
+    constructor
+    · rintro ⟨j, hj, rfl⟩
+      exact ⟨Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hj).2⟩,
+        hprivate.mp j.property⟩
+    · rintro ⟨hw, hq⟩
+      exact ⟨⟨i, hprivate.mpr hq⟩,
+        Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hw).2⟩, rfl⟩
+  have hsub : ordinaryLeafSites query ⊆ ordinaryLeafSites word.val := by
+    intro i hi
+    cases h : query i with
+    | none => simp [ordinaryLeafSites, h] at hi
+    | some label => simp [ordinaryLeafSites, word.property i label h]
+  rw [← Finset.card_map (f := embed), he, Finset.card_sdiff_of_subset hsub]
+
+/-- Queries with the same private-site count and baseline order share this
+seed on full words. Its threshold is measured in newly resolved sites. -/
+def alignedSharedRedistributionSeed {I : Type*} [Fintype I]
+    (privateCount baseline a t : ℕ) (value : (I → Option (Bool × Bool)) → ℤ)
+    (word : I → Option (Bool × Bool)) : ℤ :=
+  let d := (ordinaryLeafSites word).card - baseline
+  if t ≤ d then ((privateCount.factorial / d.choose a : ℕ) : ℤ) * value word else 0
+
+
+
+
+
+
+theorem alignedPrivateOrdinary_card_add {I : Type*} [Fintype I] [DecidableEq I]
+    (word : I → Option (Bool × Bool)) :
+    (alignedBasePrivateSites word).card + (ordinaryLeafSites word).card = Fintype.card I := by
+  have he : alignedBasePrivateSites word = (ordinaryLeafSites word)ᶜ := by
+    ext i
+    rw [mem_alignedBasePrivateSites, Finset.mem_compl]
+    cases hi : word i <;> simp [ordinaryLeafSites, hi]
+  rw [he, Finset.card_compl, Nat.sub_add_cancel (Finset.card_le_univ _)]
+
+
+open Classical in
+/-- Sum every copied value into the compressed key for its owner group. -/
+noncomputable def alignedCompressedOwnerValue {B G R : Type*} {K : G → Type*} [Fintype B]
+    [AddCommMonoid R] (copied : G → B → Prop) (key : ∀ g, B → K g) (value : B → R)
+    (group : G) (k : K group) : R :=
+  ∑ b ∈ Finset.univ.filter (fun b => copied group b ∧ key group b = k), value b
+
+open Classical in
+/-- A single selector bit per compressed key suffices whenever it agrees
+with canonical ownership on the copied entries. Each incident base has
+one owner, and that owner has a copy. -/
+theorem alignedCompressedOwner_sum
+    {B G R : Type*} {K : G → Type*} [Fintype B] [Fintype G] [∀ g, Fintype (K g)] [AddCommMonoid R]
+    (copied : G → B → Prop) (key : ∀ g, B → K g)
+    (incident : B → Prop) (owner : B → G) (select : ∀ g, K g → Prop) (value : B → R)
+    (hcopy : ∀ b, incident b → copied (owner b) b)
+    (hselect : ∀ group b, copied group b →
+      (select group (key group b) ↔ incident b ∧ owner b = group)) :
+    (∑ group, ∑ k, if select group k then
+      alignedCompressedOwnerValue copied key value group k else 0) =
+      ∑ b, if incident b then value b else 0 := by
+  have hgroup (group : G) :
+      (∑ k, if select group k then alignedCompressedOwnerValue copied key value group k else 0) =
+        ∑ b, if incident b ∧ owner b = group then value b else 0 := by
+    let entries := Finset.univ.filter (copied group)
+    have hf (k : K group) : entries.filter (fun b => key group b = k) =
+        Finset.univ.filter (fun b => copied group b ∧ key group b = k) := by
+      ext b
+      simp [entries]
+    calc
+      _ = ∑ k, ∑ b ∈ entries.filter (fun b => key group b = k),
+          if select group (key group b) then value b else 0 := by
+        apply Finset.sum_congr rfl
+        intro k _
+        unfold alignedCompressedOwnerValue
+        rw [← hf]
+        by_cases hs : select group k
+        · rw [if_pos hs]
+          apply Finset.sum_congr rfl
+          intro b hb
+          rw [(Finset.mem_filter.mp hb).2, if_pos hs]
+        · rw [if_neg hs]
+          symm
+          apply Finset.sum_eq_zero
+          intro b hb
+          rw [(Finset.mem_filter.mp hb).2, if_neg hs]
+      _ = ∑ b ∈ entries, if select group (key group b) then value b else 0 :=
+        Finset.sum_fiberwise entries (key group) _
+      _ = _ := by
+        rw [Finset.sum_filter]
+        apply Finset.sum_congr rfl
+        intro b _
+        by_cases hb : copied group b
+        · simp [hb, hselect group b hb]
+        · have hn : ¬ (incident b ∧ owner b = group) :=
+            fun h => hb (h.2 ▸ hcopy b h.1)
+          simp [hb, hn]
+  simp_rw [hgroup]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro b _
+  by_cases hb : incident b <;> simp [hb, eq_comm]
+
+/-- The compressed key retains the base's private mask and its labels on
+sites that are ordinary in the owner. -/
+def alignedOwnerCompressionKey {I : Type*} [Fintype I]
+    (owner base : I → Option (Bool × Bool)) :
+    Finset I × (I → Option (Bool × Bool)) :=
+  (alignedBasePrivateSites base, fun i => if owner i = none then none else base i)
+
+/-- A selector must reject a group key if it hides a base-ordinary label
+on a query-ordinary site. This test depends only on the private mask. -/
+def AlignedOwnerHiddenSafe {I : Type*} (query owner base : I → Option (Bool × Bool)) : Prop :=
+  ∀ i, owner i = none → base i ≠ none → query i = none
+
+
+
+
+
+/-- Choose the least sampled eligible mask, then the least eligible owner
+label within that mask. -/
+def alignedCanonicalOwner {M L : Type*} [LinearOrder M] [LinearOrder L]
+    (masks : Finset M) (labels : M → Finset L) : Option (M × L) :=
+  if hm : masks.Nonempty then
+    let m := masks.min' hm
+    if hl : (labels m).Nonempty then some (m, (labels m).min' hl) else none
+  else none
+
+
+
+
+
+/-- Candidate owner masks resolve `l` base-private sites and hide `d`
+base-ordinary sites. With zero ordinary-to-private query edits, the
+owner's private mask must be contained in the query's private mask. -/
+def AlignedOwnerMaskEligible {I : Type*} [DecidableEq I]
+    (queryPrivate basePrivate ownerPrivate : Finset I) (l d : ℕ) : Prop :=
+  ownerPrivate ⊆ queryPrivate ∧
+    (basePrivate \ ownerPrivate).card = l ∧ (ownerPrivate \ basePrivate).card = d
+
+/-- Relabeling is measured only on ordinary sites retained by both words,
+split according to whether the query had resolved the site. -/
+def alignedOwnerRelabelSites {I : Type*} [Fintype I] [DecidableEq I]
+    (query owner base : I → Option (Bool × Bool)) (queryPrivate : Bool) : Finset I :=
+  Finset.univ.filter fun i =>
+    owner i ≠ none ∧ base i ≠ none ∧ base i ≠ owner i ∧
+      decide (query i = none) = queryPrivate
+
+
+
+/-- A nonempty compressed fiber has one free four-way label at each
+owner-private, base-ordinary site. -/
+def alignedOwnerCompressionFiberEquiv {I : Type*} [Fintype I] [DecidableEq I]
+    (owner base : I → Option (Bool × Bool)) :
+    {word // alignedOwnerCompressionKey owner word = alignedOwnerCompressionKey owner base} ≃
+      ((alignedBasePrivateSites owner \ alignedBasePrivateSites base : Finset I) → Bool × Bool) := by
+  let hidden := alignedBasePrivateSites owner \ alignedBasePrivateSites base
+  have hhidden (i : I) : i ∈ hidden ↔ owner i = none ∧ base i ≠ none := by
+    simp only [hidden, Finset.mem_sdiff, mem_alignedBasePrivateSites]
+  let fill := fun (labels : hidden → Bool × Bool) i =>
+    if hi : i ∈ hidden then some (labels ⟨i, hi⟩) else base i
+  have hfill (labels : hidden → Bool × Bool) :
+      alignedOwnerCompressionKey owner (fill labels) = alignedOwnerCompressionKey owner base := by
+    apply Prod.ext
+    · ext i
+      change i ∈ alignedBasePrivateSites (fill labels) ↔ i ∈ alignedBasePrivateSites base
+      rw [mem_alignedBasePrivateSites, mem_alignedBasePrivateSites]
+      by_cases hi : i ∈ hidden
+      · simp [fill, hi, ((hhidden i).mp hi).2]
+      · simp [fill, hi]
+    · funext i
+      change (if owner i = none then none else fill labels i) =
+        (if owner i = none then none else base i)
+      by_cases hi : i ∈ hidden
+      · simp [((hhidden i).mp hi).1]
+      · simp [fill, hi]
+  refine
+    { toFun := fun word i => (word.val i.val).getD (false, false)
+      invFun := fun labels => ⟨fill labels, hfill labels⟩
+      left_inv := ?_
+      right_inv := ?_ }
+  · intro word
+    apply Subtype.ext
+    funext i
+    have hm : alignedBasePrivateSites word.val = alignedBasePrivateSites base :=
+      congrArg Prod.fst word.property
+    have hnone : word.val i = none ↔ base i = none := by
+      rw [← mem_alignedBasePrivateSites, hm, mem_alignedBasePrivateSites]
+    change (if hi : i ∈ hidden then some ((word.val i).getD (false, false)) else base i) = word.val i
+    by_cases hi : i ∈ hidden
+    · have hn : word.val i ≠ none := fun hn => ((hhidden i).mp hi).2 (hnone.mp hn)
+      cases hw : word.val i with
+      | none => exact (hn hw).elim
+      | some v => simp [hi]
+    · rw [dif_neg hi]
+      by_cases ho : owner i = none
+      · have hb : base i = none := by
+          by_contra hn
+          exact hi ((hhidden i).mpr ⟨ho, hn⟩)
+        exact hb.trans (hnone.mpr hb).symm
+      · have hv := congrFun (congrArg Prod.snd word.property) i
+        simpa [alignedOwnerCompressionKey, ho] using hv.symm
+  · intro labels
+    funext i
+    change (fill labels i.val).getD _ = labels i
+    simp [fill]
+
+
+
+/-- Copies are assigned by a base-mask admission test and the three local
+edit counts. Relabeling counts are measured on jointly ordinary sites. -/
+def AlignedOwnerCopyProfile {I : Type*} [Fintype I] [DecidableEq I]
+    (admit : Finset I → Prop) (owner base : I → Option (Bool × Bool))
+    (l d changes : ℕ) : Prop :=
+  admit (alignedBasePrivateSites base) ∧
+    (alignedBasePrivateSites base \ alignedBasePrivateSites owner).card = l ∧
+    (alignedBasePrivateSites owner \ alignedBasePrivateSites base).card = d ∧
+    (alignedOwnerRelabelSites (fun _ => none) owner base true).card = changes
+
+
+
+
+
+/-- An eligible owner mask independently chooses the base-private sites to
+resolve and the newly resolved sites to hide. -/
+def alignedOwnerMaskEligibleEquiv {I : Type*} [DecidableEq I]
+    (queryPrivate basePrivate : Finset I) (hsub : basePrivate ⊆ queryPrivate) (l d : ℕ) :
+    {owner // AlignedOwnerMaskEligible queryPrivate basePrivate owner l d} ≃
+      (↥(basePrivate.powersetCard l) × ↥((queryPrivate \ basePrivate).powersetCard d)) := by
+  let ownerMask := fun (resolved hidden : Finset I) => (basePrivate \ resolved) ∪ hidden
+  have hresolved (resolved hidden : Finset I) (hr : resolved ⊆ basePrivate)
+      (hh : hidden ⊆ queryPrivate \ basePrivate) :
+      basePrivate \ ownerMask resolved hidden = resolved := by
+    ext i
+    specialize @hr i
+    specialize @hh i
+    simp only [ownerMask, Finset.mem_sdiff, Finset.mem_union] at *
+    tauto
+  have hhidden (resolved hidden : Finset I) (hh : hidden ⊆ queryPrivate \ basePrivate) :
+      ownerMask resolved hidden \ basePrivate = hidden := by
+    ext i
+    specialize @hh i
+    simp only [ownerMask, Finset.mem_sdiff, Finset.mem_union] at *
+    tauto
+  refine
+    { toFun := fun owner =>
+        (⟨basePrivate \ owner.val,
+          Finset.mem_powersetCard.mpr ⟨Finset.sdiff_subset, owner.property.2.1⟩⟩,
+          ⟨owner.val \ basePrivate, Finset.mem_powersetCard.mpr ⟨by
+            intro i hi
+            obtain ⟨ho, hb⟩ := Finset.mem_sdiff.mp hi
+            exact Finset.mem_sdiff.mpr ⟨owner.property.1 ho, hb⟩,
+            owner.property.2.2⟩⟩)
+      invFun := fun pair =>
+        let hr := Finset.mem_powersetCard.mp pair.1.property
+        let hh := Finset.mem_powersetCard.mp pair.2.property
+        ⟨ownerMask pair.1.val pair.2.val,
+          (Finset.union_subset (Finset.sdiff_subset.trans hsub) (hh.1.trans Finset.sdiff_subset)),
+          (congrArg Finset.card (hresolved _ _ hr.1 hh.1)).trans hr.2,
+          (congrArg Finset.card (hhidden _ _ hh.1)).trans hh.2⟩
+      left_inv := ?_
+      right_inv := ?_ }
+  · intro owner
+    apply Subtype.ext
+    ext i
+    simp only [ownerMask, Finset.mem_sdiff, Finset.mem_union]
+    tauto
+  · intro pair
+    have hr := Finset.mem_powersetCard.mp pair.1.property
+    have hh := Finset.mem_powersetCard.mp pair.2.property
+    exact Prod.ext (Subtype.ext (hresolved _ _ hr.1 hh.1)) (Subtype.ext (hhidden _ _ hh.1))
+
+
+theorem alignedDescends_private_subset {I : Type*} [Fintype I]
+    {query base : I → Option (Bool × Bool)} (h : AlignedDescends query base) :
+    alignedBasePrivateSites base ⊆ alignedBasePrivateSites query := by
+  intro i hi
+  have hb := (mem_alignedBasePrivateSites base i).mp hi
+  apply (mem_alignedBasePrivateSites query i).mpr
+  cases hq : query i with
+  | none => rfl
+  | some label => rw [h i label hq] at hb; contradiction
+
+
+/-- Support of the labels changed relative to a reference word. -/
+def alignedLabelChanges {I A : Type*} [Fintype I] [DecidableEq A]
+    (reference word : I → A) : Finset I :=
+  Finset.univ.filter fun i => word i ≠ reference i
+
+/-- Extend the labels on a chosen edit set by the reference labels
+elsewhere. This map is injective on the chosen labels. -/
+def alignedExtendChangedLabels {I A : Type*} [DecidableEq I]
+    (reference : I → A) (changed : Finset I) : (changed → A) ↪ (I → A) where
+  toFun labels i := if h : i ∈ changed then labels ⟨i,h⟩ else reference i
+  inj' := by
+    intro a b h
+    funext i
+    simpa [i.property] using congrFun h i.val
+
+@[simp] theorem alignedExtendChangedLabels_apply {I A : Type*} [DecidableEq I]
+    (reference : I → A) (changed : Finset I) (labels : changed → A) (i : I) :
+    alignedExtendChangedLabels reference changed labels i =
+      if h : i ∈ changed then labels ⟨i,h⟩ else reference i := rfl
+
+/-- Enumerate the relabelings for one fixed edit set. The product uses only
+edited sites and omits the original label at each one. -/
+def alignedFixedLabelEdits {I A : Type*} [Fintype A] [DecidableEq A] [DecidableEq I]
+    (reference : I → A) (changed : Finset I) : Finset (I → A) :=
+  (Fintype.piFinset (fun i : changed => Finset.univ.filter (· ≠ reference i.val))).map
+    (alignedExtendChangedLabels reference changed)
+
+theorem alignedFixedLabelEdits_spec {I A : Type*} [Fintype I] [Fintype A]
+    [DecidableEq A] [DecidableEq I] (reference word : I → A) (changed : Finset I) :
+    word ∈ alignedFixedLabelEdits reference changed ↔ alignedLabelChanges reference word = changed := by
+  unfold alignedFixedLabelEdits
+  rw [Finset.mem_map]
+  constructor
+  · rintro ⟨labels,hl,rfl⟩
+    ext i
+    rw [alignedLabelChanges, Finset.mem_filter]
+    have hl' := Fintype.mem_piFinset.mp hl
+    by_cases hi : i ∈ changed
+    · have hn := (Finset.mem_filter.mp (hl' ⟨i,hi⟩)).2
+      simp [hi, hn]
+    · simp [hi]
+  · intro hm
+    have he (i : I) : word i ≠ reference i ↔ i ∈ changed := by
+      rw [← hm]
+      simp [alignedLabelChanges]
+    refine ⟨fun i => word i.val, Fintype.mem_piFinset.mpr (fun i =>
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, (he i.val).mpr i.property⟩), ?_⟩
+    funext i
+    by_cases hi : i ∈ changed
+    · simp [hi]
+    · have hw : word i = reference i := not_ne_iff.mp (mt (he i).mp hi)
+      simp [hi, hw]
+
+/-- Generate exactly the words with the prescribed number of relabelings. -/
+def alignedLabelEditWords {I A : Type*} [Fintype I] [Fintype A] [DecidableEq I] [DecidableEq A]
+    (reference : I → A) (count : ℕ) : Finset (I → A) :=
+  (Finset.univ.powersetCard count).disjiUnion (alignedFixedLabelEdits reference) (by
+    intro a _ b _ hne
+    apply Finset.disjoint_left.mpr
+    intro word ha hb
+    exact hne (((alignedFixedLabelEdits_spec reference word a).mp ha).symm.trans
+      ((alignedFixedLabelEdits_spec reference word b).mp hb)))
+
+theorem alignedLabelEditWords_spec {I A : Type*} [Fintype I] [Fintype A] [DecidableEq I]
+    [DecidableEq A] (reference word : I → A) (count : ℕ) :
+    word ∈ alignedLabelEditWords reference count ↔
+      (alignedLabelChanges reference word).card = count := by
+  unfold alignedLabelEditWords
+  refine Finset.mem_disjiUnion.trans ?_
+  simp [Finset.mem_powersetCard, alignedFixedLabelEdits_spec]
+
+
+
+
+/-- The labeling regions for an incident owner mask partition its ordinary
+sites. They contain the newly resolved base-private sites, the retained
+query-private ordinary sites, and the query-ordinary sites. -/
+theorem alignedOwnerLabelRegions {I : Type*} [Fintype I] [DecidableEq I]
+    (queryPrivate basePrivate ownerPrivate : Finset I) (l d : ℕ)
+    (hbase : basePrivate ⊆ queryPrivate)
+    (howner : AlignedOwnerMaskEligible queryPrivate basePrivate ownerPrivate l d) :
+    let free := basePrivate \ ownerPrivate
+    let newly := (queryPrivate \ basePrivate) \ ownerPrivate
+    let ordinary := queryPrivateᶜ
+    free.card = l ∧ newly.card = queryPrivate.card - basePrivate.card - d ∧
+      ordinary.card = Fintype.card I - queryPrivate.card ∧
+      Disjoint free newly ∧ Disjoint (free ∪ newly) ordinary ∧
+      (free ∪ newly) ∪ ordinary = ownerPrivateᶜ := by
+  dsimp only
+  have hor := howner.1
+  refine ⟨howner.2.1, ?_, Finset.card_compl _, ?_, ?_, ?_⟩
+  · have he : (queryPrivate \ basePrivate) \ ownerPrivate =
+        (queryPrivate \ basePrivate) \ (ownerPrivate \ basePrivate) := by
+      ext i
+      simp only [Finset.mem_sdiff]
+      tauto
+    have hs : ownerPrivate \ basePrivate ⊆ queryPrivate \ basePrivate := by
+      intro i hi
+      obtain ⟨ho, hb⟩ := Finset.mem_sdiff.mp hi
+      exact Finset.mem_sdiff.mpr ⟨hor ho, hb⟩
+    rw [he, Finset.card_sdiff_of_subset hs, Finset.card_sdiff_of_subset hbase, howner.2.2]
+  · rw [Finset.disjoint_left]
+    intro i hi hj
+    simp only [Finset.mem_sdiff] at hi hj
+    exact hj.1.2 hi.1
+  · rw [Finset.disjoint_left]
+    intro i hi hj
+    simp only [Finset.mem_union, Finset.mem_sdiff, Finset.mem_compl] at hi hj
+    exact hj (hi.elim (fun h => hbase h.1) (fun h => h.1.1))
+  · ext i
+    have hh := @hor i
+    have hb := @hbase i
+    simp only [Finset.mem_union, Finset.mem_sdiff, Finset.mem_compl]
+    tauto
+
+/-- Glue the three disjoint labeling regions onto the ordinary sites of
+the owner mask. -/
+def alignedOwnerLabelSplitEquiv {I A : Type*} [Fintype I] [DecidableEq I]
+    (queryPrivate basePrivate ownerPrivate : Finset I) (l d : ℕ)
+    (hbase : basePrivate ⊆ queryPrivate)
+    (howner : AlignedOwnerMaskEligible queryPrivate basePrivate ownerPrivate l d) :
+    ((basePrivate \ ownerPrivate : Finset I) → A) ×
+      (((queryPrivate \ basePrivate) \ ownerPrivate : Finset I) → A) ×
+      ((queryPrivateᶜ : Finset I) → A) ≃ ((ownerPrivateᶜ : Finset I) → A) := by
+  have h := alignedOwnerLabelRegions queryPrivate basePrivate ownerPrivate l d hbase howner
+  exact (Equiv.prodAssoc _ _ _).symm.trans <|
+    ((Equiv.piFinsetUnion (fun _ => A) h.2.2.2.1).prodCongr (Equiv.refl _)).trans <|
+      (Equiv.piFinsetUnion (fun _ => A) h.2.2.2.2.1).trans <|
+        Equiv.arrowCongr (Equiv.subtypeEquivRight (fun i => by rw [h.2.2.2.2.2])) (Equiv.refl A)
+
+/-- Relabeling tests on full words count exactly the label mismatches on
+the corresponding region of jointly ordinary sites. -/
+theorem alignedOwnerRelabelSites_card_eq_changes {I : Type*} [Fintype I] [DecidableEq I]
+    (query owner base : I → Option (Bool × Bool)) (side : Bool) (region : Finset I)
+    (hr : ∀ i, i ∈ region ↔ owner i ≠ none ∧ base i ≠ none ∧
+      decide (query i = none) = side) :
+    (alignedOwnerRelabelSites query owner base side).card =
+      (alignedLabelChanges (fun i : region => (base i.val).getD (false,false))
+        (fun i => (owner i.val).getD (false,false))).card := by
+  let embed : region ↪ I := ⟨Subtype.val, Subtype.val_injective⟩
+  let changes := alignedLabelChanges
+    (fun i : region => (base i.val).getD (false,false))
+    (fun i => (owner i.val).getD (false,false))
+  have he : changes.map embed = alignedOwnerRelabelSites query owner base side := by
+    ext i
+    rw [Finset.mem_map]
+    simp only [alignedOwnerRelabelSites, Finset.mem_filter, Finset.mem_univ, true_and]
+    constructor
+    · rintro ⟨k, hk, rfl⟩
+      obtain ⟨ho, hb, hs⟩ := (hr k.val).mp k.property
+      have hd := (Finset.mem_filter.mp hk).2
+      exact ⟨ho, hb, fun h => hd (congrArg (fun x : Option (Bool × Bool) =>
+        x.getD (false,false)) h.symm), hs⟩
+    · rintro ⟨ho, hb, hd, hs⟩
+      refine ⟨⟨i, (hr i).mpr ⟨ho,hb,hs⟩⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩, rfl⟩
+      change (owner i).getD (false,false) ≠ (base i).getD (false,false)
+      cases h₁ : owner i with
+      | none => exact (ho h₁).elim
+      | some x =>
+        cases h₂ : base i with
+        | none => exact (hb h₂).elim
+        | some y =>
+          intro h
+          have hh : x = y := by simpa [h₁, h₂] using h
+          exact hd (h₂.trans (congrArg some hh.symm) |>.trans h₁.symm)
+  rw [← he, Finset.card_map]
+
+theorem alignedOwnerRelabelSites_concrete_regions {I : Type*} [Fintype I] [DecidableEq I]
+    (query owner base : I → Option (Bool × Bool))
+    (hq : AlignedDescends query base)
+    (ho : alignedBasePrivateSites owner ⊆ alignedBasePrivateSites query) :
+    let newly := (alignedBasePrivateSites query \ alignedBasePrivateSites base) \
+      alignedBasePrivateSites owner
+    let ordinary := (alignedBasePrivateSites query)ᶜ
+    (alignedOwnerRelabelSites query owner base true).card =
+      (alignedLabelChanges (fun i : newly => (base i.val).getD (false,false))
+        (fun i => (owner i.val).getD (false,false))).card ∧
+    (alignedOwnerRelabelSites query owner base false).card =
+      (alignedLabelChanges (fun i : ordinary => (base i.val).getD (false,false))
+        (fun i => (owner i.val).getD (false,false))).card := by
+  dsimp only
+  constructor <;> apply alignedOwnerRelabelSites_card_eq_changes
+  · intro i
+    simp only [Finset.mem_sdiff, mem_alignedBasePrivateSites, decide_eq_true_eq]
+    tauto
+  · intro i
+    have hob := @ho i
+    have hqb : i ∈ alignedBasePrivateSites base → i ∈ alignedBasePrivateSites query :=
+      fun hi => alignedDescends_private_subset hq hi
+    simp only [mem_alignedBasePrivateSites] at hob hqb
+    simp only [Finset.mem_compl, mem_alignedBasePrivateSites, decide_eq_false_iff_not]
+    tauto
+
+/-- At a fixed private mask, owner words are exactly the ordinary
+labelings of its complement. -/
+def alignedOwnerFixedMaskEquiv {I : Type*} [Fintype I] [DecidableEq I] (mask : Finset I) :
+    {owner // alignedBasePrivateSites owner = mask} ≃
+      ((maskᶜ : Finset I) → Bool × Bool) where
+  toFun owner i := (owner.val i.val).getD (false,false)
+  invFun labels :=
+    ⟨fun i => if hi : i ∈ (maskᶜ : Finset I) then some (labels ⟨i,hi⟩) else none, by
+      ext i
+      rw [mem_alignedBasePrivateSites]
+      by_cases hi : i ∈ mask <;> simp [hi]⟩
+  left_inv owner := by
+    apply Subtype.ext
+    funext i
+    have hm : i ∈ mask ↔ owner.val i = none := by
+      exact (Finset.ext_iff.mp owner.property i).symm.trans (mem_alignedBasePrivateSites owner.val i)
+    cases hi : owner.val i <;> simp [hi, hm]
+  right_inv labels := by
+    funext i
+    simp [i.property]
+
+theorem alignedOwnerLabelSplitEquiv_eval {I A : Type*} [Fintype I] [DecidableEq I]
+    (Q B O : Finset I) (l d : ℕ) (hB : B ⊆ Q)
+    (hO : AlignedOwnerMaskEligible Q B O l d)
+    (f : (B \ O : Finset I) → A) (p : ((Q \ B) \ O : Finset I) → A)
+    (q : (Qᶜ : Finset I) → A) :
+    let labels := alignedOwnerLabelSplitEquiv (A := A) Q B O l d hB hO (f,p,q)
+    (∀ (i : ((Q \ B) \ O : Finset I)) (hi : i.val ∈ (Oᶜ : Finset I)), labels ⟨i.val, hi⟩ = p i) ∧
+      (∀ (i : (Qᶜ : Finset I)) (hi : i.val ∈ (Oᶜ : Finset I)), labels ⟨i.val, hi⟩ = q i) := by
+  unfold alignedOwnerLabelSplitEquiv
+  simp only [Equiv.trans_apply, Equiv.arrowCongr_apply, Function.comp_apply]
+  constructor
+  · intro i hi
+    change Equiv.piFinsetUnion (fun _ => A) _
+      (Equiv.piFinsetUnion (fun _ => A) _ (f,p), q) ⟨i.val, _⟩ = p i
+    exact (Equiv.piFinsetUnion_left (fun _ => A) _
+      (Finset.mem_union_right (B \ O) i.property) _).trans
+        (Equiv.piFinsetUnion_right (fun _ => A) _ i.property _)
+  · intro i hi
+    change Equiv.piFinsetUnion (fun _ => A) _
+      (Equiv.piFinsetUnion (fun _ => A) _ (f,p), q) ⟨i.val, _⟩ = q i
+    exact Equiv.piFinsetUnion_right (fun _ => A) _ i.property _
+
+
+/-- Enumerate labelings of a prescribed owner mask by listing the free
+labels and the two independent prescribed-edit lists. -/
+def alignedOwnerEditedLabelings {I : Type*} [Fintype I] [DecidableEq I]
+    (query base : I → Option (Bool × Bool)) (O : Finset I) (l d j₀ j₁ : ℕ)
+    (hq : AlignedDescends query base)
+    (ho : AlignedOwnerMaskEligible (alignedBasePrivateSites query) (alignedBasePrivateSites base) O l d) :
+    Finset (I → Option (Bool × Bool)) :=
+  let Q := alignedBasePrivateSites query
+  let B := alignedBasePrivateSites base
+  let F := B \ O
+  let P := (Q \ B) \ O
+  let U := Qᶜ
+  let A := Bool × Bool
+  let refP := fun i : P => (base i.val).getD (false,false)
+  let refU := fun i : U => (base i.val).getD (false,false)
+  let join := (alignedOwnerLabelSplitEquiv (A := A) Q B O l d
+    (alignedDescends_private_subset hq) ho).trans (alignedOwnerFixedMaskEquiv O).symm
+  ((Finset.univ : Finset (F → A)) ×ˢ (alignedLabelEditWords refP j₀ ×ˢ
+    alignedLabelEditWords refU j₁)).map (join.toEmbedding.trans (Function.Embedding.subtype _))
+
+theorem alignedOwnerEditedLabelings_spec {I : Type*} [Fintype I] [DecidableEq I]
+    (query base : I → Option (Bool × Bool)) (O : Finset I) (l d j₀ j₁ : ℕ)
+    (hq : AlignedDescends query base)
+    (ho : AlignedOwnerMaskEligible (alignedBasePrivateSites query) (alignedBasePrivateSites base) O l d)
+    (word : I → Option (Bool × Bool)) :
+    word ∈ alignedOwnerEditedLabelings query base O l d j₀ j₁ hq ho ↔
+      alignedBasePrivateSites word = O ∧
+      (alignedOwnerRelabelSites query word base true).card = j₀ ∧
+      (alignedOwnerRelabelSites query word base false).card = j₁ := by
+  let Q := alignedBasePrivateSites query
+  let B := alignedBasePrivateSites base
+  let F := B \ O
+  let P := (Q \ B) \ O
+  let U := Qᶜ
+  let A := Bool × Bool
+  let refP := fun i : P => (base i.val).getD (false,false)
+  let refU := fun i : U => (base i.val).getD (false,false)
+  let join := (alignedOwnerLabelSplitEquiv (A := A) Q B O l d
+    (alignedDescends_private_subset hq) ho).trans (alignedOwnerFixedMaskEquiv O).symm
+  let eligible := fun (ow : I → Option A) =>
+    (alignedOwnerRelabelSites query ow base true).card = j₀ ∧
+      (alignedOwnerRelabelSites query ow base false).card = j₁
+  have hsplit (x : (F → A) × (P → A) × (U → A)) :
+      (alignedLabelChanges refP x.2.1).card = j₀ ∧ (alignedLabelChanges refU x.2.2).card = j₁ ↔
+        eligible (join x).val := by
+    let ow := join x
+    have hO : alignedBasePrivateSites ow.val = O := ow.property
+    have hr := alignedOwnerRelabelSites_concrete_regions query ow.val base hq
+      (fun i hi => ho.1 ((Finset.ext_iff.mp hO _).mp hi))
+    dsimp only at hr
+    rw [hO] at hr
+    have he := alignedOwnerLabelSplitEquiv_eval (A := A) Q B O l d
+      (alignedDescends_private_subset hq) ho x.1 x.2.1 x.2.2
+    have hp : (fun i : P => (ow.val i.val).getD (false,false)) = x.2.1 := by
+      funext i
+      have hi : i.val ∈ Oᶜ := Finset.mem_compl.mpr (Finset.mem_sdiff.mp i.property).2
+      simpa [ow, join, alignedOwnerFixedMaskEquiv, Finset.mem_compl.mp hi] using he.1 i hi
+    have hu : (fun i : U => (ow.val i.val).getD (false,false)) = x.2.2 := by
+      funext i
+      have hi : i.val ∈ Oᶜ :=
+        Finset.mem_compl.mpr (fun h => Finset.mem_compl.mp i.property (ho.1 h))
+      simpa [ow, join, alignedOwnerFixedMaskEquiv, Finset.mem_compl.mp hi] using he.2 i hi
+    change _ ↔ eligible ow.val
+    unfold eligible
+    rw [hr.1, hr.2, hp, hu]
+  unfold alignedOwnerEditedLabelings
+  rw [Finset.mem_map]
+  constructor
+  · rintro ⟨x,hx,rfl⟩
+    have he := (Finset.mem_product.mp (Finset.mem_product.mp hx).2)
+    exact ⟨(join x).property, (hsplit x).mp
+      ⟨(alignedLabelEditWords_spec _ _ _).mp he.1, (alignedLabelEditWords_spec _ _ _).mp he.2⟩⟩
+  · rintro ⟨hm,he⟩
+    let w : {word // alignedBasePrivateSites word = O} := ⟨word,hm⟩
+    obtain ⟨x,hx⟩ := join.surjective w
+    have he' := (hsplit x).mpr (show eligible (join x).val by rw [hx]; exact he)
+    exact ⟨x, Finset.mem_product.mpr ⟨Finset.mem_univ _, Finset.mem_product.mpr
+      ⟨(alignedLabelEditWords_spec _ _ _).mpr he'.1, (alignedLabelEditWords_spec _ _ _).mpr he'.2⟩⟩,
+      congrArg Subtype.val hx⟩
+
+/-- The integer numerator of a conditional potential term when the
+Bernoulli rate is `takeRate / denominator` and skipped factors are one. -/
+def alignedSamplingIntegerTerm {C : Type*} (remaining : Finset C)
+    (denominator takeRate cap bound priorWeight : ℕ) (take : C → ℕ) : ℕ :=
+  2 ^ (cap - bound) * priorWeight *
+    ∏ c ∈ remaining, (denominator - takeRate + takeRate * take c)
+
+
+
+/-- A conditional potential with one multiplicative factor for each
+unassigned choice and a current weight for each bad event. -/
+def alignedSamplingPotential {C E : Type*} (remaining : Finset C) (events : Finset E)
+    (p : ℚ) (skip take : E → C → ℚ) (weight : E → ℚ) : ℚ :=
+  ∑ e ∈ events, weight e * ∏ c ∈ remaining, ((1-p) * skip e c + p * take e c)
+
+
+
+/-- Assign each candidate to the branch with smaller conditional
+potential. Choosing the skip branch resolves ties deterministically. -/
+def alignedSampleChoices {C E : Type*} [DecidableEq C]
+    (events : Finset E) (p : ℚ) (skip take : E → C → ℚ) :
+    List C → (E → ℚ) → Finset C
+  | [], _ => ∅
+  | c :: rest, weight =>
+    let wSkip := fun e => weight e * skip e c
+    let wTake := fun e => weight e * take e c
+    if alignedSamplingPotential rest.toFinset events p skip take wSkip ≤
+        alignedSamplingPotential rest.toFinset events p skip take wTake then
+      alignedSampleChoices events p skip take rest wSkip
+    else insert c (alignedSampleChoices events p skip take rest wTake)
+
+
+/-- Count event terms and candidate factors visited when evaluating both
+potentials at each decision. Weight evaluation and rational arithmetic
+are charged separately. -/
+def alignedSampleChoicesCounted {C E : Type*} [DecidableEq C]
+    (events : Finset E) (p : ℚ) (skip take : E → C → ℚ) :
+    List C → (E → ℚ) → Finset C × ℕ
+  | [], _ => (∅, 0)
+  | c :: rest, weight =>
+    let wSkip := fun e => weight e * skip e c
+    let wTake := fun e => weight e * take e c
+    let work := 2 * events.card * (rest.toFinset.card + 1)
+    if alignedSamplingPotential rest.toFinset events p skip take wSkip ≤
+        alignedSamplingPotential rest.toFinset events p skip take wTake then
+      let result := alignedSampleChoicesCounted events p skip take rest wSkip
+      (result.1, work + result.2)
+    else
+      let result := alignedSampleChoicesCounted events p skip take rest wTake
+      (insert c result.1, work + result.2)
+
+
+
+
+/-- Cache each event's contribution including the factors for all
+remaining choices. A decision removes the current factor by division,
+then applies the two possible event updates. -/
+def alignedSampleChoicesCachedWork {C : Type*} [DecidableEq C] {n : ℕ}
+    (p : ℚ) (skip take : Fin n → C → ℚ) : List C → Vector ℚ n → Finset C × ℕ
+  | [], _ => (∅, 0)
+  | c :: rest, current =>
+    let tail := Vector.ofFn fun e => current.get e / ((1-p) * skip e c + p * take e c)
+    let wSkip := Vector.ofFn fun e => tail.get e * skip e c
+    let wTake := Vector.ofFn fun e => tail.get e * take e c
+    let stepWork := 5 * n + 1
+    if wSkip.toList.sum ≤ wTake.toList.sum then
+      let result := alignedSampleChoicesCachedWork p skip take rest wSkip
+      (result.1, stepWork + result.2)
+    else
+      let result := alignedSampleChoicesCachedWork p skip take rest wTake
+      (insert c result.1, stepWork + result.2)
+
+
+def alignedSampleChoicesCached {C : Type*} [DecidableEq C] {n : ℕ}
+    (p : ℚ) (skip take : Fin n → C → ℚ) (schedule : List C) (current : Vector ℚ n) : Finset C :=
+  (alignedSampleChoicesCachedWork p skip take schedule current).1
+
+
+
+/-- Construct the initial event terms once, then update the cached terms
+throughout the sampler. -/
+def alignedSampleChoicesIndexedWork {C : Type*} [DecidableEq C] {n : ℕ}
+    (p : ℚ) (skip take : Fin n → C → ℚ) (schedule : List C) (weight : Fin n → ℚ) :
+    Finset C × ℕ :=
+  let candidates := schedule.toFinset
+  let initial := Vector.ofFn fun e =>
+    weight e * ∏ c ∈ candidates, ((1-p) * skip e c + p * take e c)
+  alignedSampleChoicesCachedWork p skip take schedule initial
+
+
+def alignedSampleChoicesIndexed {C : Type*} [DecidableEq C] {n : ℕ}
+    (p : ℚ) (skip take : Fin n → C → ℚ) (schedule : List C) (weight : Fin n → ℚ) : Finset C :=
+  (alignedSampleChoicesIndexedWork p skip take schedule weight).1
+
+
+/-- The integer cache removes the current Bernoulli factor exactly, then
+compares the two candidate sums at their common scale. -/
+def alignedSampleChoicesIntegerWork {C : Type*} [DecidableEq C] {n : ℕ}
+    (denominator takeRate : ℕ) (take : Fin n → C → ℕ) :
+    List C → Vector ℕ n → List C × ℕ
+  | [], _ => ([], 0)
+  | c :: rest, current =>
+    let skip := Vector.ofFn fun e =>
+      current.get e / (denominator - takeRate + takeRate * take e c)
+    let chosen := Vector.ofFn fun e => skip.get e * take e c
+    let work := 7 * n + 1
+    if skip.toList.sum ≤ chosen.toList.sum then
+      let result := alignedSampleChoicesIntegerWork denominator takeRate take rest skip
+      (result.1, work + result.2)
+    else
+      let result := alignedSampleChoicesIntegerWork denominator takeRate take rest chosen
+      (c :: result.1, work + result.2)
+
+theorem alignedSampleChoicesIntegerWork_sublist {C : Type*} [DecidableEq C] {n : ℕ}
+    (denominator takeRate : ℕ) (take : Fin n → C → ℕ)
+    (schedule : List C) (current : Vector ℕ n) :
+    (alignedSampleChoicesIntegerWork denominator takeRate take schedule current).1.Sublist
+      schedule := by
+  induction schedule generalizing current with
+  | nil => exact List.Sublist.slnil
+  | cons c rest ih =>
+    simp only [alignedSampleChoicesIntegerWork]
+    split
+    · exact (ih _).cons c
+    · exact (ih _).cons_cons c
+
+def alignedSampleChoicesIntegerLoop {C : Type*} [DecidableEq C] {n : ℕ}
+    (denominator takeRate : ℕ) (take : Fin n → C → ℕ)
+    (schedule : List C) (current : Vector ℕ n) : Finset C :=
+  (alignedSampleChoicesIntegerWork denominator takeRate take schedule current).1.toFinset
+
+
+
+
+
+
+/-- Initialize the cache in one pass per event over a duplicate-free schedule. -/
+def alignedSamplingIntegerInitial {C : Type*} {n : ℕ}
+    (denominator takeRate cap : ℕ) (take : Fin n → C → ℕ) (schedule : List C)
+    (bound weight : Fin n → ℕ) : Vector ℕ n :=
+  let skipRate := denominator - takeRate
+  Vector.ofFn fun e =>
+    schedule.foldl (fun product c => product * (skipRate + takeRate * take e c))
+      (2 ^ (cap - bound e) * weight e)
+
+
+/-- Initialize and run the integer sampler on a duplicate-free schedule. -/
+def alignedSampleChoicesInteger {C : Type*} [DecidableEq C] {n : ℕ}
+    (denominator takeRate cap : ℕ) (take : Fin n → C → ℕ) (schedule : List C)
+    (unique : schedule.Nodup) (bound weight : Fin n → ℕ) : Finset C :=
+  let initial := alignedSamplingIntegerInitial denominator takeRate cap take schedule bound weight
+  let result := alignedSampleChoicesIntegerWork denominator takeRate take schedule initial
+  ⟨result.1, (alignedSampleChoicesIntegerWork_sublist denominator takeRate take schedule initial).nodup unique⟩
+
+
+
+
+
+
+
+/-- A coverage event has weight one until hit. A list-cap event starts at
+`2^(-bound)` and doubles for each selected member. -/
+def alignedCoverCapWeight {E : Type*} (cover : E → Bool) (bound : E → ℕ) (e : E) : ℚ :=
+  if cover e then 1 else 1 / (2 : ℚ) ^ bound e
+
+def alignedCoverCapTake {C E : Type*} [DecidableEq C]
+    (cover : E → Bool) (members : E → Finset C) (e : E) (c : C) : ℚ :=
+  if c ∈ members e then (if cover e then 0 else 2) else 1
+
+
+
+
+
+
+
+
+
+
+/-- Generate masks with prescribed deletion and insertion counts by
+enumerating only subsets of the two required sizes. -/
+def alignedOwnerEditMasks {I : Type*} [Fintype I] [DecidableEq I]
+    (original : Finset I) (remove add : ℕ) : Finset (Finset I) :=
+  let e := alignedOwnerMaskEligibleEquiv Finset.univ original (Finset.subset_univ _) remove add
+  ((original.powersetCard remove).attach ×ˢ ((Finset.univ \ original).powersetCard add).attach).map
+    (e.symm.toEmbedding.trans (Function.Embedding.subtype _))
+
+theorem alignedOwnerEditMasks_spec {I : Type*} [Fintype I] [DecidableEq I]
+    (original : Finset I) (remove add : ℕ) (mask : Finset I) :
+    mask ∈ alignedOwnerEditMasks original remove add ↔
+      (original \ mask).card = remove ∧ (mask \ original).card = add := by
+  let e := alignedOwnerMaskEligibleEquiv Finset.univ original (Finset.subset_univ _) remove add
+  rw [alignedOwnerEditMasks, Finset.mem_map]
+  constructor
+  · rintro ⟨edits,_,rfl⟩
+    exact (e.symm edits).property.2
+  · intro hm
+    let target : {m // AlignedOwnerMaskEligible Finset.univ original m remove add} :=
+      ⟨mask, Finset.subset_univ mask, hm⟩
+    refine ⟨e target, Finset.mem_product.mpr ⟨by simp, by simp⟩, ?_⟩
+    exact congrArg Subtype.val (e.symm_apply_apply target)
+
+
+
+
+
+
+
+
+
+theorem alignedOwnerTotalRelabelSites_comm {I : Type*} [Fintype I] [DecidableEq I]
+    (owner base : I → Option (Bool × Bool)) :
+    alignedOwnerRelabelSites (fun _ => none) owner base true =
+      alignedOwnerRelabelSites (fun _ => none) base owner true := by
+  ext i
+  simp only [alignedOwnerRelabelSites, Finset.mem_filter, Finset.mem_univ, true_and,
+    decide_true, and_true]
+  tauto
+
+
+private theorem alignedAllPrivateSites {I : Type*} [Fintype I] :
+    alignedBasePrivateSites (fun _ : I => none) = Finset.univ := by
+  ext i
+  simp [alignedBasePrivateSites]
+
+/-- Enumerate the copied bases of one sampled owner. Reject disallowed
+regional masks before enumerating their labels. -/
+def alignedOwnerCopies {I : Type*} [Fintype I] [DecidableEq I]
+    (admit : Finset I → Prop) [DecidablePred admit]
+    (owner : I → Option (Bool × Bool)) (l d j : ℕ) : Finset (I → Option (Bool × Bool)) :=
+  let masks := (alignedOwnerEditMasks (alignedBasePrivateSites owner) d l).filter admit
+  let labels (mask : masks) :=
+    alignedOwnerEditedLabelings (fun _ => none) owner mask.val d l j 0
+      (by intro i label h; simp at h)
+      ⟨by rw [alignedAllPrivateSites]; exact Finset.subset_univ _,
+        (alignedOwnerEditMasks_spec _ _ _ _).mp (Finset.mem_filter.mp mask.property).1⟩
+  Finset.univ.disjiUnion labels (by
+    intro m _ n _ hne
+    apply Finset.disjoint_left.mpr
+    intro w hm hn
+    have hw₁ := (alignedOwnerEditedLabelings_spec _ _ _ _ _ _ _ _ _ _).mp hm
+    have hw₂ := (alignedOwnerEditedLabelings_spec _ _ _ _ _ _ _ _ _ _).mp hn
+    exact hne (Subtype.ext (hw₁.1.symm.trans hw₂.1)))
+
+theorem alignedOwnerCopies_spec {I : Type*} [Fintype I] [DecidableEq I]
+    (admit : Finset I → Prop) [DecidablePred admit]
+    (owner word : I → Option (Bool × Bool)) (l d j : ℕ) :
+    word ∈ alignedOwnerCopies admit owner l d j ↔ AlignedOwnerCopyProfile admit owner word l d j := by
+  unfold alignedOwnerCopies
+  refine Finset.mem_disjiUnion.trans ?_
+  constructor
+  · rintro ⟨mask,_,hw⟩
+    obtain ⟨hm,hj,_⟩ := (alignedOwnerEditedLabelings_spec _ _ _ _ _ _ _ _ _ _).mp hw
+    obtain ⟨he,ha⟩ := Finset.mem_filter.mp mask.property
+    obtain ⟨hd,hl⟩ := (alignedOwnerEditMasks_spec _ _ _ _).mp he
+    refine ⟨hm ▸ ha, hm ▸ hl, hm ▸ hd, ?_⟩
+    rw [alignedOwnerTotalRelabelSites_comm]
+    exact hj
+  · rintro ⟨ha,hl,hd,hj⟩
+    let mask := alignedBasePrivateSites word
+    have hm : mask ∈ (alignedOwnerEditMasks (alignedBasePrivateSites owner) d l).filter admit :=
+      Finset.mem_filter.mpr ⟨(alignedOwnerEditMasks_spec _ _ _ _).mpr ⟨hd,hl⟩,ha⟩
+    refine ⟨⟨mask,hm⟩,Finset.mem_univ _,(alignedOwnerEditedLabelings_spec _ _ _ _ _ _ _ _ _ _).mpr
+      ⟨rfl, ?_, ?_⟩⟩
+    · rw [alignedOwnerTotalRelabelSites_comm]
+      exact hj
+    · have he : alignedOwnerRelabelSites (fun _ => none) word owner false = ∅ := by
+        ext i
+        simp [alignedOwnerRelabelSites]
+      simp [he]
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `EqualityStages` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+inductive Certificate where
+  | yes
+  | no
+  | undecided
+  deriving DecidableEq
+
+def classifyTrial (pool cutoff minimum count : ℕ) : Certificate :=
+  if minimum = 0 then .no
+  else if cutoff * count < pool * minimum then .yes
+  else .undecided
+
+theorem classifyTrial_yes {pool cutoff minimum z f : ℕ}
+    (bound : pool*minimum ≤ pool*z + cutoff*f)
+    (h : classifyTrial pool cutoff minimum (z+f) = .yes) : 0 < z := by
+  unfold classifyTrial at h
+  split at h
+  · contradiction
+  · split at h
+    next accept => exact trueCertificate_sound bound accept
+    next => contradiction
+
+theorem classifyTrial_no {pool cutoff minimum z f : ℕ}
+    (bound : z ≤ minimum)
+    (h : classifyTrial pool cutoff minimum (z+f) = .no) : z = 0 := by
+  unfold classifyTrial at h
+  split at h
+  next reject => exact falseCertificate_sound bound reject
+  next => split at h <;> contradiction
+
+theorem classifyTrial_charge {pool cutoff minimum z f : ℕ}
+    (hcut : cutoff ≤ pool) (bound : z ≤ minimum)
+    (h : classifyTrial pool cutoff minimum (z+f) = .undecided) :
+    pool-cutoff ≤ cutoff*f := by
+  unfold classifyTrial at h
+  split at h
+  · contradiction
+  next nonzero =>
+    split at h
+    · contradiction
+    next undecided =>
+      exact undecided_charge hcut bound (Nat.pos_of_ne_zero nonzero) (Nat.le_of_not_gt undecided)
+
+structure EqualityState (I P : Type*) where
+  active : Finset I
+  marked : Finset P
+
+namespace EqualityState
+
+variable {I P : Type*} [DecidableEq P]
+
+def next (pair : I → P) (classify : I → Certificate) (s : EqualityState I P) :
+    EqualityState I P :=
+  let marked := s.marked ∪ (s.active.filter fun i => classify i = .yes).image pair
+  ⟨s.active.filter fun i => classify i = .undecided ∧ pair i ∉ marked, marked⟩
+
+def Invariant (initial : Finset I) (pair : I → P) (z : I → ℕ)
+    (s : EqualityState I P) : Prop :=
+  s.active ⊆ initial ∧
+  (∀ p ∈ s.marked, ∃ i ∈ initial, pair i = p ∧ 0 < z i) ∧
+  (∀ i ∈ initial, 0 < z i → pair i ∈ s.marked ∨ i ∈ s.active)
+
+omit [DecidableEq P] in
+theorem initial_invariant (initial : Finset I) (pair : I → P) (z : I → ℕ) :
+    Invariant initial pair z ⟨initial, ∅⟩ := by
+  simp [Invariant]
+  exact fun _ hi _ => hi
+
+theorem next_invariant {initial : Finset I} {pair : I → P} {z : I → ℕ}
+    {s : EqualityState I P} {classify : I → Certificate}
+    (h : Invariant initial pair z s)
+    (yes : ∀ i ∈ s.active, classify i = .yes → 0 < z i)
+    (no : ∀ i ∈ s.active, classify i = .no → z i = 0) :
+    Invariant initial pair z (next pair classify s) := by
+  obtain ⟨sub, sound, complete⟩ := h
+  refine ⟨fun i hi => sub (Finset.mem_filter.mp hi).1, ?_, ?_⟩
+  · intro p hp
+    rcases Finset.mem_union.mp hp with old | newMarked
+    · exact sound p old
+    · obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp newMarked
+      have mem := Finset.mem_filter.mp hi
+      exact ⟨i, sub mem.1, rfl, yes i mem.1 mem.2⟩
+  · intro i hi hz
+    rcases complete i hi hz with old | active
+    · exact Or.inl (Finset.mem_union_left _ old)
+    · by_cases marked : pair i ∈ (next pair classify s).marked
+      · exact Or.inl marked
+      · right
+        apply Finset.mem_filter.mpr
+        refine ⟨active, ?_, marked⟩
+        cases state : classify i
+        · exact (marked (Finset.mem_union_right _ (Finset.mem_image.mpr
+            ⟨i, Finset.mem_filter.mpr ⟨active, state⟩, rfl⟩))).elim
+        · exact ((Nat.ne_of_gt hz) (no i active state)).elim
+        · rfl
+
+omit [DecidableEq P] in
+theorem answer_exact {initial : Finset I} {pair : I → P} {z : I → ℕ}
+    {s : EqualityState I P} (h : Invariant initial pair z s) (empty : s.active = ∅) (p : P) :
+    p ∈ s.marked ↔ ∃ i ∈ initial, pair i = p ∧ 0 < z i := by
+  refine ⟨h.2.1 p, ?_⟩
+  rintro ⟨i, hi, rfl, hz⟩
+  simpa [empty] using h.2.2 i hi hz
+
+def run (pair : I → P) (trial : ℕ → EqualityState I P → I → Certificate)
+    (initial : Finset I) : ℕ → EqualityState I P
+  | 0 => ⟨initial, ∅⟩
+  | j+1 => let s := run pair trial initial j; next pair (trial j s) s
+
+
+
+
+end EqualityState
+end APSPResearch
+
+end
+
+/-! ### merged from `FinalTrial` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
 
 open scoped BigOperators
 
-def coveredQueries {S : Type*} [DecidableEq S]
-    (queries : Finset (Finset S)) (mask : Finset S) : Finset (Finset S) :=
-  queries.filter fun query => mask ⊆ query
+/-- The final certificate uses the smallest modular count over the unused primes. -/
+def trialMinimum {W : Type*} (pool : Finset ℕ) (hne : pool.Nonempty)
+    (witnesses : Finset W) (gap : W → ℤ) (m : ℕ) : ℕ :=
+  let score := fun p => totalWitnessCount witnesses gap (m*p)
+  score (choosePrime pool score hne)
 
-/-- Double-count containments between uncovered queries and candidate masks. -/
-theorem mask_incidence_count {S : Type*} [DecidableEq S]
-    (sites : Finset S) (queries : Finset (Finset S)) (q d : ℕ)
-    (valid : ∀ query ∈ queries, query ⊆ sites ∧ query.card = q) :
-    (∑ mask ∈ sites.powersetCard d, (coveredQueries queries mask).card) =
-      queries.card * q.choose d := by
-  calc
-    _ = ∑ mask ∈ sites.powersetCard d, ∑ query ∈ queries,
-          if mask ⊆ query then (1 : ℕ) else 0 := by
-      simp only [coveredQueries, Finset.card_eq_sum_ones, Finset.sum_filter]
-    _ = ∑ query ∈ queries, ∑ mask ∈ sites.powersetCard d,
-          if mask ⊆ query then (1 : ℕ) else 0 := Finset.sum_comm
-    _ = ∑ _query ∈ queries, q.choose d := by
-      apply Finset.sum_congr rfl
-      intro query hq
-      have masks : (sites.powersetCard d).filter (fun mask => mask ⊆ query) =
-          query.powersetCard d := by
-        ext mask
-        simp only [Finset.mem_filter, Finset.mem_powersetCard]
-        exact ⟨fun h => ⟨h.2,h.1.2⟩,
-          fun h => ⟨⟨h.1.trans (valid query hq).1, h.2⟩,h.1⟩⟩
-      rw [← Finset.sum_filter, masks, ← Finset.card_eq_sum_ones,
-        Finset.card_powersetCard, (valid query hq).2]
-    _ = _ := by simp
+/-- Scan one whole oracle payload per unused prime, keeping a vector
+of pointwise minima. The initial vector can use the block-size cap. -/
+def scanTrialMinima {cells : ℕ} (trials : List ℕ)
+    (read : ℕ → Vector ℕ cells) (initial : Vector ℕ cells) : Vector ℕ cells :=
+  trials.foldl (fun minima p =>
+    let counts := read p
+    Vector.ofFn fun i => min (minima.get i) (counts.get i)) initial
 
-/-- A greedy mask covers at least the fraction
-`choose(q,d) / choose(sites.card,d)` of the current uncovered queries. -/
-theorem greedy_mask_fraction {S : Type*} [DecidableEq S]
-    (sites : Finset S) (queries : Finset (Finset S)) (q d : ℕ)
-    (hd : d ≤ sites.card)
-    (valid : ∀ query ∈ queries, query ⊆ sites ∧ query.card = q) :
-    ∃ mask ∈ sites.powersetCard d,
-      queries.card * q.choose d ≤ (sites.card.choose d) * (coveredQueries queries mask).card := by
-  have nonempty : (sites.powersetCard d).Nonempty := by
-    apply Finset.card_pos.mp
-    rw [Finset.card_powersetCard]
-    exact Nat.choose_pos hd
-  obtain ⟨mask, hmem, maximal⟩ := Finset.exists_max_image
-    (sites.powersetCard d) (fun m => (coveredQueries queries m).card) nonempty
-  refine ⟨mask,hmem,?_⟩
-  rw [← mask_incidence_count sites queries q d valid, ← Finset.card_powersetCard]
-  calc
-    _ ≤ ∑ _m ∈ sites.powersetCard d, (coveredQueries queries mask).card :=
-      Finset.sum_le_sum maximal
-    _ = _ := by simp
+private theorem scanTrialMinima_get {cells : ℕ} (trials : List ℕ)
+    (read : ℕ → Vector ℕ cells) (initial : Vector ℕ cells) (i : Fin cells) :
+    (scanTrialMinima trials read initial).get i =
+      trials.foldl (fun m p => min m ((read p).get i)) (initial.get i) := by
+  induction trials generalizing initial with
+  | nil => rfl
+  | cons p rest ih =>
+    unfold scanTrialMinima
+    simp only [List.foldl_cons]
+    rw [← scanTrialMinima, ih]
+    have h : (Vector.ofFn fun j => min (initial.get j) ((read p).get j)).get i =
+        min (initial.get i) ((read p).get i) := by
+      change (Vector.ofFn fun j => min (initial.get j) ((read p).get j))[i.val] = _
+      simp
+    rw [h]
 
-/-- Selecting such a mask contracts the uncovered count in the
-denominator-cleared recurrence used to size the catalog. -/
-theorem greedy_mask_remaining {S : Type*} [DecidableEq S]
-    (sites : Finset S) (queries : Finset (Finset S)) (q d : ℕ)
-    (hd : d ≤ sites.card)
-    (valid : ∀ query ∈ queries, query ⊆ sites ∧ query.card = q) :
-    ∃ mask ∈ sites.powersetCard d,
-      sites.card.choose d * (queries \ coveredQueries queries mask).card ≤
-        (sites.card.choose d - q.choose d) * queries.card := by
-  obtain ⟨mask,hmem,h⟩ := greedy_mask_fraction sites queries q d hd valid
-  refine ⟨mask,hmem,?_⟩
-  have partition := Finset.card_sdiff_add_card_eq_card
-    (Finset.filter_subset (fun query => mask ⊆ query) queries)
-  have balance := congrArg (fun n : ℕ => sites.card.choose d*n) partition
-  rw [Nat.mul_add] at balance
-  rw [Nat.sub_mul]
-  have h' : q.choose d * queries.card ≤ sites.card.choose d * (coveredQueries queries mask).card := by
-    simpa only [mul_comm (q.choose d) queries.card] using h
-  change sites.card.choose d * (queries \ coveredQueries queries mask).card +
-    sites.card.choose d * (coveredQueries queries mask).card = _ at balance
-  omega
-
-def remainingQueries {S : Type*} [DecidableEq S]
-    (queries : Finset (Finset S)) (masks : List (Finset S)) : Finset (Finset S) :=
-  match masks with
-  | [] => queries
-  | mask :: rest => remainingQueries (queries \ coveredQueries queries mask) rest
-
-private def enumerateMaskSublists {S : Type*} : List S → ℕ → List (List S)
-  | _, 0 => [[]]
-  | [], _ + 1 => []
-  | site :: rest, d + 1 =>
-    enumerateMaskSublists rest (d + 1) ++ (enumerateMaskSublists rest d).map (List.cons site)
-
-private theorem enumerateMaskSublists_eq {S : Type*} (sites : List S) (d : ℕ) :
-    enumerateMaskSublists sites d = sites.sublistsLen d := by
-  induction sites generalizing d with
-  | nil => cases d <;> simp [enumerateMaskSublists]
-  | cons site rest ih => cases d <;> simp [enumerateMaskSublists, ih]
-
-/-- Count recursion visits and list steps in fixed-size subset enumeration. -/
-def enumerateMaskSublistsCounted {S : Type*} : List S → ℕ → List (List S) × ℕ
-  | _, 0 => ([[]], 1)
-  | [], _ + 1 => ([], 1)
-  | site :: rest, d + 1 =>
-    let (skip, skipWork) := enumerateMaskSublistsCounted rest (d + 1)
-    let (take, takeWork) := enumerateMaskSublistsCounted rest d
-    (skip ++ take.map (List.cons site), skipWork + takeWork + skip.length + take.length + 1)
-
-theorem enumerateMaskSublistsCounted_spec {S : Type*} (sites : List S) (d : ℕ) :
-    let result := enumerateMaskSublistsCounted sites d
-    result.1 = sites.sublistsLen d ∧
-    result.2 ≤ 3 * (sites.length + 1) * 2 ^ sites.length := by
-  induction sites generalizing d with
-  | nil => cases d <;> simp [enumerateMaskSublistsCounted]
-  | cons site rest ih =>
-    cases d with
-    | zero =>
-      refine ⟨by simp [enumerateMaskSublistsCounted], ?_⟩
-      change 1 ≤ 3 * ((site :: rest).length + 1) * 2 ^ (site :: rest).length
-      have hp : 0 < 2 ^ (site :: rest).length := by positivity
-      exact Nat.one_le_iff_ne_zero.mpr (Nat.mul_ne_zero (by simp) hp.ne')
-    | succ d =>
-      obtain ⟨hskip, hskipWork⟩ := ih (d + 1)
-      obtain ⟨htake, htakeWork⟩ := ih d
-      have hskipLen : (enumerateMaskSublistsCounted rest (d + 1)).1.length ≤
-          2 ^ rest.length := by
-        rw [hskip, List.length_sublistsLen]
-        exact Nat.choose_le_two_pow _ _
-      have htakeLen : (enumerateMaskSublistsCounted rest d).1.length ≤ 2 ^ rest.length := by
-        rw [htake, List.length_sublistsLen]
-        exact Nat.choose_le_two_pow _ _
-      dsimp only
-      rw [enumerateMaskSublistsCounted]
-      constructor
-      · change (enumerateMaskSublistsCounted rest (d + 1)).1 ++
-          (enumerateMaskSublistsCounted rest d).1.map (List.cons site) = _
-        rw [hskip, htake, List.sublistsLen_succ_cons]
-      · change (enumerateMaskSublistsCounted rest (d + 1)).2 +
-          (enumerateMaskSublistsCounted rest d).2 +
-          (enumerateMaskSublistsCounted rest (d + 1)).1.length +
-          (enumerateMaskSublistsCounted rest d).1.length + 1 ≤ _
-        simp only [List.length_cons, pow_succ]
-        have hp : 1 ≤ 2 ^ rest.length := Nat.one_le_pow _ _ (by decide)
-        calc
-          _ ≤ 3 * (rest.length + 1) * 2 ^ rest.length +
-              3 * (rest.length + 1) * 2 ^ rest.length +
-              2 ^ rest.length + 2 ^ rest.length + 2 ^ rest.length := by omega
-          _ ≤ _ := by
-            calc
-              _ = (6 * (rest.length + 1) + 3) * 2 ^ rest.length := by ring
-              _ ≤ (6 * (rest.length + 1) + 6) * 2 ^ rest.length :=
-                Nat.mul_le_mul_right _ (by omega)
-              _ = _ := by ring
-
-/-- Enumerate fixed-size subsets in the order induced by the supplied site list. -/
-def maskCandidates {S : Type*} [DecidableEq S] (sites : List S) (d : ℕ) :
-    List (Finset S) :=
-  (enumerateMaskSublists sites d).map List.toFinset
-
-@[simp]
-theorem mem_maskCandidates {S : Type*} [DecidableEq S] (sites : List S)
-    (hn : sites.Nodup) (d : ℕ) (mask : Finset S) :
-    mask ∈ maskCandidates sites d ↔ mask ∈ sites.toFinset.powersetCard d := by
-  unfold maskCandidates
-  rw [enumerateMaskSublists_eq]
-  constructor
-  · intro hm
-    obtain ⟨picked, hp, rfl⟩ := List.mem_map.mp hm
-    obtain ⟨hsub, hlen⟩ := List.mem_sublistsLen.mp hp
-    exact Finset.mem_powersetCard.mpr
-      ⟨fun x hx => List.mem_toFinset.mpr (hsub.subset (List.mem_toFinset.mp hx)),
-        (List.toFinset_card_of_nodup (hn.sublist hsub)).trans hlen⟩
-  · intro hm
-    obtain ⟨hsub, hcard⟩ := Finset.mem_powersetCard.mp hm
-    let picked := sites.filter (fun x => x ∈ mask)
-    have heq : picked.toFinset = mask := by
-      ext x
-      simp only [picked, List.mem_toFinset, List.mem_filter, decide_eq_true_eq]
-      exact ⟨And.right, fun hx => ⟨List.mem_toFinset.mp (hsub hx), hx⟩⟩
-    have hlist : List.Sublist picked sites := List.filter_sublist
-    have hlen := List.toFinset_card_of_nodup (hn.sublist hlist)
-    rw [heq, hcard] at hlen
-    exact List.mem_map.mpr ⟨picked, List.mem_sublistsLen.mpr ⟨hlist, hlen.symm⟩, heq⟩
-
-private def dropCovered {S : Type*} [DecidableEq S]
-    (queries : Finset (Finset S)) (mask : Finset S) : Finset (Finset S) :=
-  queries.filter (fun query => ¬ mask ⊆ query)
-
-@[simp] private theorem dropCovered_eq {S : Type*} [DecidableEq S]
-    (queries : Finset (Finset S)) (mask : Finset S) :
-    dropCovered queries mask = queries \ coveredQueries queries mask := by
-  ext q
-  simp only [dropCovered, coveredQueries, Finset.mem_sdiff, Finset.mem_filter]
-  tauto
-
-/-- Run a fixed number of greedy rounds, breaking ties by the candidate order. -/
-def runGreedyMasks {S : Type*} [DecidableEq S] (candidates : List (Finset S)) :
-    ℕ → Finset (Finset S) → List (Finset S)
-  | 0, _ => []
-  | rounds + 1, queries =>
-    match candidates.argmax (fun mask => (coveredQueries queries mask).card) with
-    | none => []
-    | some mask => mask :: runGreedyMasks candidates rounds (dropCovered queries mask)
-
-/-- The executable argmax achieves at least the coverage of the averaging witness. -/
-theorem runGreedyMasks_bound {S : Type*} [DecidableEq S]
-    (sites : Finset S) (q d : ℕ) (hd : d ≤ sites.card) (rounds : ℕ)
-    (queries : Finset (Finset S))
-    (valid : ∀ query ∈ queries, query ⊆ sites ∧ query.card = q)
-    (candidates : List (Finset S))
-    (hcandidates : ∀ m, m ∈ candidates ↔ m ∈ sites.powersetCard d) :
-    let masks := runGreedyMasks candidates rounds queries
-    masks.length = rounds ∧
-      (∀ mask ∈ masks, mask ∈ sites.powersetCard d) ∧
-      (sites.card.choose d) ^ rounds * (remainingQueries queries masks).card ≤
-        (sites.card.choose d - q.choose d) ^ rounds * queries.card := by
-  induction rounds generalizing queries with
-  | zero => exact ⟨rfl, by simp [runGreedyMasks], by simp [runGreedyMasks, remainingQueries]⟩
-  | succ rounds ih =>
-    obtain ⟨witness, hw, hwstep⟩ := greedy_mask_remaining sites queries q d hd valid
-    let score := fun mask => (coveredQueries queries mask).card
-    cases he : candidates.argmax score with
-    | none =>
-      have hempty := List.argmax_eq_none.mp he
-      have hm := (hcandidates witness).mpr hw
-      rw [hempty] at hm
-      exact (List.not_mem_nil hm).elim
-    | some mask =>
-      have hm : mask ∈ candidates.argmax score := by simp [he]
-      have hmask := (hcandidates mask).mp (List.argmax_mem hm)
-      have hscore := List.le_of_mem_argmax ((hcandidates witness).mpr hw) hm
-      have hremaining (m : Finset S) :
-          (queries \ coveredQueries queries m).card + (coveredQueries queries m).card =
-            queries.card :=
-        Finset.card_sdiff_add_card_eq_card (Finset.filter_subset _ _)
-      have hle : (queries \ coveredQueries queries mask).card ≤
-          (queries \ coveredQueries queries witness).card := by
-        dsimp [score] at hscore
-        have hwitness := hremaining witness
-        have hselected := hremaining mask
-        omega
-      have hstep := (Nat.mul_le_mul_left (sites.card.choose d) hle).trans hwstep
-      obtain ⟨hlength, hrest, hbound⟩ := ih (queries \ coveredQueries queries mask)
-        (fun query hquery => valid query (Finset.mem_sdiff.mp hquery).1)
-      let rest := runGreedyMasks candidates rounds (queries \ coveredQueries queries mask)
-      dsimp only
-      rw [runGreedyMasks, show candidates.argmax (fun m => (coveredQueries queries m).card) =
-        some mask from he]
-      simp only [dropCovered_eq]
-      change (mask :: rest).length = rounds + 1 ∧ _ ∧ _
-      refine ⟨by simp [rest, hlength], ?_, ?_⟩
-      · intro m hmem
-        rcases List.mem_cons.mp hmem with h | h
-        · exact h ▸ hmask
-        · exact hrest m h
-      · simp only [remainingQueries, pow_succ]
-        calc
-          _ = sites.card.choose d * ((sites.card.choose d) ^ rounds *
-                (remainingQueries (queries \ coveredQueries queries mask) rest).card) := by ac_rfl
-          _ ≤ sites.card.choose d * ((sites.card.choose d - q.choose d) ^ rounds *
-                (queries \ coveredQueries queries mask).card) := Nat.mul_le_mul_left _ hbound
-          _ = (sites.card.choose d - q.choose d) ^ rounds *
-                (sites.card.choose d * (queries \ coveredQueries queries mask).card) := by ac_rfl
-          _ ≤ (sites.card.choose d - q.choose d) ^ rounds *
-                ((sites.card.choose d - q.choose d) * queries.card) := Nat.mul_le_mul_left _ hstep
-          _ = _ := by ac_rfl
-
-private def countedArgmax {A : Type*} (score : A → ℕ) (items : List A) :
-    Option A × ℕ :=
-  items.foldl (fun (best, calls) item =>
-    (List.argAux (fun a b => score b < score a) best item,
-      calls + if best.isSome then 2 else 0)) (none, 0)
-
-private theorem countedArgmax_spec {A : Type*} (score : A → ℕ) (items : List A) :
-    (countedArgmax score items).1 = items.argmax score ∧
-    (countedArgmax score items).2 ≤ 2 * items.length := by
-  let step (state : Option A × ℕ) (item : A) : Option A × ℕ :=
-    (List.argAux (fun a b => score b < score a) state.1 item,
-      state.2 + if state.1.isSome then 2 else 0)
-  have spec (state : Option A × ℕ) :
-      (items.foldl step state).1 = items.foldl
-        (List.argAux (fun a b => score b < score a)) state.1 ∧
-      (items.foldl step state).2 ≤ state.2 + 2 * items.length := by
-    induction items generalizing state with
+theorem scanTrialMinima_correct {W : Type*} {cells : ℕ} (trials : List ℕ)
+    (hne : trials.toFinset.Nonempty) (read : ℕ → Vector ℕ cells)
+    (initial : Vector ℕ cells) (i : Fin cells)
+    (witnesses : Finset W) (gap : W → ℤ) (m : ℕ)
+    (correct : ∀ p ∈ trials, (read p).get i = totalWitnessCount witnesses gap (m*p))
+    (cap : trialMinimum trials.toFinset hne witnesses gap m ≤ initial.get i) :
+    (scanTrialMinima trials read initial).get i =
+      trialMinimum trials.toFinset hne witnesses gap m := by
+  rw [scanTrialMinima_get]
+  let score := fun p => totalWitnessCount witnesses gap (m*p)
+  let best := choosePrime trials.toFinset score hne
+  have hb := choosePrime_spec trials.toFinset score hne
+  have inList : best ∈ trials := List.mem_toFinset.mp hb.1
+  have foldSpec (l : List ℕ) (a : ℕ) :
+      let result := l.foldl (fun v p => min v ((read p).get i)) a
+      result ≤ a ∧ (∀ p ∈ l, result ≤ (read p).get i) ∧
+        (score best ≤ a → (∀ p ∈ l, score best ≤ (read p).get i) → score best ≤ result) := by
+    induction l generalizing a with
     | nil => simp
-    | cons item rest ih =>
-      obtain ⟨heq, hbound⟩ := ih (step state item)
-      refine ⟨heq, ?_⟩
-      simp only [List.foldl_cons, List.length_cons]
-      have hstep : (step state item).2 ≤ state.2 + 2 := by
-        dsimp [step]
-        split <;> omega
-      omega
-  simpa only [countedArgmax, List.argmax, Nat.zero_add] using spec (none, 0)
+    | cons p rest ih =>
+      dsimp only
+      rw [List.foldl_cons]
+      obtain ⟨h₁,h₂,h₃⟩ := ih (min a ((read p).get i))
+      refine ⟨h₁.trans (min_le_left _ _), ?_, ?_⟩
+      · intro q hq
+        rcases List.mem_cons.mp hq with rfl | hq
+        · exact h₁.trans (min_le_right _ _)
+        · exact h₂ _ hq
+      · intro ha hall
+        exact h₃ (le_min ha (hall _ List.mem_cons_self))
+          (fun q hq => hall q (List.mem_cons_of_mem _ hq))
+  obtain ⟨_, upper, lower⟩ := foldSpec trials (initial.get i)
+  change _ = score best
+  apply le_antisymm
+  · exact (upper best inList).trans_eq (correct best inList)
+  · apply lower cap
+    intro p hp
+    rw [correct p hp]
+    exact hb.2 p (List.mem_toFinset.mpr hp)
 
-/-- Run the greedy catalog with an explicit count of candidate–query containment tests.
-Each score scans the current pool once. Removing the selected mask scans it once more. -/
-def runGreedyMasksCounted {S : Type*} [DecidableEq S] (candidates : List (Finset S)) :
-    ℕ → Finset (Finset S) → List (Finset S) × ℕ
-  | 0, _ => ([], 0)
-  | rounds + 1, queries =>
-    let (best, calls) := countedArgmax (fun mask => (coveredQueries queries mask).card) candidates
-    match best with
-    | none => ([], calls * queries.card)
-    | some mask =>
-      let (masks, tests) := runGreedyMasksCounted candidates rounds (dropCovered queries mask)
-      (mask :: masks, tests + (calls + 1) * queries.card)
+/-- The prime cutoff and actual modular counts discharge both count
+hypotheses needed by the equality state transition. -/
+theorem trialMinimum_bounds {W : Type*} (pool : Finset ℕ) (hne : pool.Nonempty)
+    (witnesses : Finset W) (gap : W → ℤ) (m P U cutoff : ℕ)
+    (hP : 0 < P) (next : U < P^(cutoff+1))
+    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
+    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
+    let mu := trialMinimum pool hne witnesses gap m
+    exactWitnessCount witnesses gap ≤ mu ∧
+      pool.card * mu ≤ pool.card * exactWitnessCount witnesses gap +
+        cutoff * (falseWitnesses witnesses gap m).card := by
+  let score := fun p => totalWitnessCount witnesses gap (m*p)
+  let p := choosePrime pool score hne
+  change exactWitnessCount witnesses gap ≤ score p ∧
+    pool.card * score p ≤ pool.card * exactWitnessCount witnesses gap +
+      cutoff * (falseWitnesses witnesses gap m).card
+  have eq : score p = exactWitnessCount witnesses gap +
+      (falseWitnesses witnesses gap (m*p)).card :=
+    totalWitnessCount_split witnesses gap _
+  have contraction := greedyPrime_contract pool hne witnesses gap m P U cutoff
+    hP next prime large bound
+  change pool.card * (falseWitnesses witnesses gap (m*p)).card ≤ _ at contraction
+  rw [eq, Nat.mul_add]
+  exact ⟨Nat.le_add_right _ _, Nat.add_le_add_left contraction _⟩
 
-theorem runGreedyMasksCounted_spec {S : Type*} [DecidableEq S]
-    (candidates : List (Finset S)) (rounds : ℕ) (queries : Finset (Finset S)) :
-    let result := runGreedyMasksCounted candidates rounds queries
-    result.1 = runGreedyMasks candidates rounds queries ∧
-    result.2 ≤ rounds * ((2 * candidates.length + 1) * queries.card) := by
-  induction rounds generalizing queries with
-  | zero => simp [runGreedyMasksCounted, runGreedyMasks]
-  | succ rounds ih =>
-    let score := fun mask => (coveredQueries queries mask).card
-    obtain ⟨heq, hcost⟩ := countedArgmax_spec score candidates
-    cases hresult : countedArgmax score candidates with
-    | mk best calls =>
-      have heq' : best = candidates.argmax score := by simpa only [hresult] using heq
-      have hcalls : calls ≤ 2 * candidates.length := by simpa only [hresult] using hcost
-      change ((runGreedyMasksCounted candidates (rounds+1) queries).1 = _ ∧ _)
-      rw [runGreedyMasksCounted, runGreedyMasks,
-        show countedArgmax (fun m => (coveredQueries queries m).card) candidates = _ from hresult,
-        ← show best = candidates.argmax (fun m => (coveredQueries queries m).card) from heq']
-      cases best with
-      | none =>
-        refine ⟨rfl, ?_⟩
-        exact (Nat.mul_le_mul_right _ (by omega : calls ≤ 2 * candidates.length + 1)).trans
-          (by
-            simp only [Nat.add_mul, Nat.one_mul]
-            exact Nat.le_add_left _ _)
-      | some mask =>
-        obtain ⟨hout, hwork⟩ := ih (dropCovered queries mask)
-        have hcard : (dropCovered queries mask).card ≤ queries.card :=
-          Finset.card_le_card (Finset.filter_subset _ _)
-        have hrec := hwork.trans (Nat.mul_le_mul_left rounds (Nat.mul_le_mul_left _ hcard))
-        have hround := Nat.mul_le_mul_right queries.card (Nat.add_le_add_right hcalls 1)
-        refine ⟨?_, ?_⟩
-        · change mask :: (runGreedyMasksCounted candidates rounds (dropCovered queries mask)).1 =
-            mask :: _
-          rw [hout]
-        · change (runGreedyMasksCounted candidates rounds (dropCovered queries mask)).2 +
-            (calls + 1) * queries.card ≤ _
-          simpa only [Nat.add_mul, Nat.one_mul] using Nat.add_le_add hrec hround
+/-- A computable classifier stated entirely in terms of modular counts. -/
+def certifyIncidence {W : Type*} (pool : Finset ℕ) (hne : pool.Nonempty)
+    (witnesses : Finset W) (gap : W → ℤ) (m cutoff : ℕ) : Certificate :=
+  classifyTrial pool.card cutoff (trialMinimum pool hne witnesses gap m)
+    (totalWitnessCount witnesses gap m)
 
-private theorem maskCandidates_toFinset {S : Type*} [DecidableEq S]
-    (sites : List S) (hn : sites.Nodup) (q : ℕ) :
-    (maskCandidates sites q).toFinset = sites.toFinset.powersetCard q := by
-  ext query
-  rw [List.mem_toFinset, mem_maskCandidates sites hn]
 
-/-- Run the fixed-round construction for all queries on an ordered list of sites. -/
-def runLocalMaskCatalog {S : Type*} [DecidableEq S] (sites : List S)
-    (q d rounds : ℕ) : List (Finset S) :=
-  runGreedyMasks (maskCandidates sites d) rounds (maskCandidates sites q).toFinset
+/-- Use the streamed minima and the stored winning payload to classify
+one cell. The caller can reuse the same two vectors for all active cells. -/
+theorem scannedTrialClassification {W : Type*} {cells : ℕ} (trials : List ℕ)
+    (hne : trials.toFinset.Nonempty) (read : ℕ → Vector ℕ cells)
+    (initial previous : Vector ℕ cells) (i : Fin cells)
+    (witnesses : Finset W) (gap : W → ℤ) (m P U cutoff : ℕ)
+    (correct : ∀ p ∈ trials, (read p).get i = totalWitnessCount witnesses gap (m*p))
+    (cap : trialMinimum trials.toFinset hne witnesses gap m ≤ initial.get i)
+    (old : previous.get i = totalWitnessCount witnesses gap m)
+    (hP : 0 < P) (next : U < P^(cutoff+1)) (hcut : cutoff ≤ trials.toFinset.card)
+    (prime : ∀ p ∈ trials.toFinset, p.Prime) (large : ∀ p ∈ trials.toFinset, P ≤ p)
+    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
+    let certificate := classifyTrial trials.toFinset.card cutoff
+      ((scanTrialMinima trials read initial).get i) (previous.get i)
+    (certificate = .yes → 0 < exactWitnessCount witnesses gap) ∧
+      (certificate = .no → exactWitnessCount witnesses gap = 0) ∧
+      (certificate = .undecided →
+        trials.toFinset.card-cutoff ≤ cutoff*(falseWitnesses witnesses gap m).card) := by
+  dsimp only
+  rw [scanTrialMinima_correct trials hne read initial i witnesses gap m correct cap,
+    old, totalWitnessCount_split]
+  obtain ⟨hlower, hupper⟩ := trialMinimum_bounds trials.toFinset hne witnesses gap m P U cutoff
+    hP next prime large bound
+  exact ⟨classifyTrial_yes hupper, classifyTrial_no hlower, classifyTrial_charge hcut hlower⟩
 
-theorem runLocalMaskCatalog_covers {S : Type*} [DecidableEq S] (sites : List S)
-    (hn : sites.Nodup) (q d rounds : ℕ) (hd : d ≤ sites.length)
-    (budget : (sites.length.choose d - q.choose d) ^ rounds * sites.length.choose q <
-      (sites.length.choose d) ^ rounds) :
-    let masks := runLocalMaskCatalog sites q d rounds
-    masks.length = rounds ∧
-      (∀ mask ∈ masks, mask ∈ sites.toFinset.powersetCard d) ∧
-      (∀ query ∈ sites.toFinset.powersetCard q, ∃ mask ∈ masks, mask ⊆ query) := by
-  let queries := sites.toFinset.powersetCard q
-  have hcard := List.toFinset_card_of_nodup hn
-  have hd' : d ≤ sites.toFinset.card := hcard.symm ▸ hd
-  obtain ⟨hlen, hmasks, hbound⟩ := runGreedyMasks_bound sites.toFinset q d hd' rounds
-    queries (fun _ hm => Finset.mem_powersetCard.mp hm) (maskCandidates sites d)
-    (fun m => mem_maskCandidates sites hn d m)
-  rw [hcard, show queries.card = sites.length.choose q by
-    simp [queries, Finset.card_powersetCard, hcard]] at hbound
-  simp only [runLocalMaskCatalog, maskCandidates_toFinset sites hn]
-  refine ⟨hlen, hmasks, ?_⟩
-  intro query hq
-  by_contra hmiss
-  have keep : ∀ (pool : Finset (Finset S)) (masks : List (Finset S)),
-      query ∈ pool → (¬ ∃ mask ∈ masks, mask ⊆ query) →
-      query ∈ remainingQueries pool masks := by
-    intro pool masks
-    induction masks generalizing pool with
-    | nil => intro h _; exact h
-    | cons mask rest ih =>
-      intro hpool hnone
-      apply ih
-      · refine Finset.mem_sdiff.mpr ⟨hpool, ?_⟩
-        intro hc
-        exact hnone ⟨mask, List.mem_cons_self, (Finset.mem_filter.mp hc).2⟩
-      · intro ⟨m, hm, hsub⟩
-        exact hnone ⟨m, List.mem_cons_of_mem _ hm, hsub⟩
-  have hpos := Finset.card_pos.mpr ⟨query, keep queries _ hq hmiss⟩
-  have hmul := Nat.mul_le_mul_left ((sites.length.choose d) ^ rounds) (show 1 ≤ _ from hpos)
-  rw [Nat.mul_one] at hmul
-  exact (not_lt_of_ge (hmul.trans hbound)) budget
+/-- Run the certification scan against the winning modulus and its saved
+payload. The remaining prime list is duplicate-free when drawn from the sieve. -/
+def certifyGreedyPayload (cells cap cutoff : ℕ) (read : ℕ → Array ℕ)
+    (state : GreedyPayloadState) : Vector Certificate cells :=
+  let minima := scanTrialMinima state.remaining
+    (fun p => Vector.ofFn fun i => (read (state.modulus*p))[i.val]?.getD 0)
+    (Vector.replicate cells cap)
+  Vector.ofFn fun i => classifyTrial state.remaining.length cutoff
+    (minima.get i) (state.payload[i.val]?.getD 0)
 
-/-- Iterating the greedy step gives the full geometric bound on uncovered queries. -/
-theorem greedy_mask_catalog {S : Type*} [DecidableEq S]
-    (sites : Finset S) (q d : ℕ) (hd : d ≤ sites.card) (rounds : ℕ)
-    (queries : Finset (Finset S))
-    (valid : ∀ query ∈ queries, query ⊆ sites ∧ query.card = q) :
-    ∃ masks : List (Finset S), masks.length = rounds ∧
-      (∀ mask ∈ masks, mask ∈ sites.powersetCard d) ∧
-      (sites.card.choose d) ^ rounds * (remainingQueries queries masks).card ≤
-        (sites.card.choose d - q.choose d) ^ rounds * queries.card := by
-  classical
-  obtain ⟨hlen, hmem, hbound⟩ :=
-    runGreedyMasks_bound sites q d hd rounds queries valid (sites.powersetCard d).toList
-      (fun _ => Finset.mem_toList)
-  exact ⟨_, hlen, hmem, hbound⟩
+theorem certifyGreedyPayload_sound {W : Type*} (cells cap cutoff : ℕ)
+    (read : ℕ → Array ℕ) (state : GreedyPayloadState) (i : Fin cells)
+    (witnesses : Finset W) (gap : W → ℤ) (P U : ℕ)
+    (hne : state.remaining.toFinset.Nonempty) (distinct : state.remaining.Nodup)
+    (stored : state.payload = read state.modulus)
+    (correct : ∀ m, (read m)[i.val]?.getD 0 = totalWitnessCount witnesses gap m)
+    (hcap : witnesses.card ≤ cap)
+    (hP : 0 < P) (next : U < P^(cutoff+1)) (hcut : cutoff ≤ state.remaining.length)
+    (prime : ∀ p ∈ state.remaining, p.Prime) (large : ∀ p ∈ state.remaining, P ≤ p)
+    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
+    let c := (certifyGreedyPayload cells cap cutoff read state).get i
+    (c = .yes → 0 < exactWitnessCount witnesses gap) ∧
+      (c = .no → exactWitnessCount witnesses gap = 0) ∧
+      (c = .undecided →
+        state.remaining.length-cutoff ≤ cutoff*(falseWitnesses witnesses gap state.modulus).card) := by
+  let asVector := fun a : Array ℕ => Vector.ofFn fun j : Fin cells => a[j.val]?.getD 0
+  have get (a : Array ℕ) : (asVector a).get i = a[i.val]?.getD 0 := by
+    change (Vector.ofFn fun j : Fin cells => a[j.val]?.getD 0)[i.val] = _
+    simp
+  have hlength : state.remaining.toFinset.card = state.remaining.length :=
+    List.toFinset_card_of_nodup distinct
+  have hlimit (m : ℕ) : totalWitnessCount witnesses gap m ≤ witnesses.card := by
+    unfold totalWitnessCount
+    rw [← Finset.card_filter]
+    exact Finset.card_filter_le _ _
+  have hi : (Vector.replicate cells cap).get i = cap := by
+    change (Vector.replicate cells cap)[i.val] = _
+    simp
+  have h := scannedTrialClassification state.remaining hne
+    (fun p => asVector (read (state.modulus*p))) (Vector.replicate cells cap)
+    (asVector state.payload) i witnesses gap state.modulus P U cutoff
+    (fun p _ => (get _).trans (correct _))
+    (by rw [hi]; exact (hlimit _).trans hcap)
+    (by rw [get, stored, correct]) hP next (by rwa [hlength])
+    (fun p hp => prime p (List.mem_toFinset.mp hp))
+    (fun p hp => large p (List.mem_toFinset.mp hp)) bound
+  have hget :
+      (certifyGreedyPayload cells cap cutoff read state).get i =
+        classifyTrial state.remaining.length cutoff
+          ((scanTrialMinima state.remaining (fun p => asVector (read (state.modulus*p)))
+            (Vector.replicate cells cap)).get i) (state.payload[i.val]?.getD 0) := by
+    change (certifyGreedyPayload cells cap cutoff read state)[i.val] = _
+    simp [certifyGreedyPayload, asVector]
+  simpa only [hget, hlength, get] using h
 
-/-- A strict bound below one uncovered query certifies a complete catalog. -/
-theorem greedy_mask_catalog_complete {S : Type*} [DecidableEq S]
-    (sites : Finset S) (q d : ℕ) (hd : d ≤ sites.card) (rounds : ℕ)
-    (queries : Finset (Finset S))
-    (valid : ∀ query ∈ queries, query ⊆ sites ∧ query.card = q)
-    (budget : (sites.card.choose d - q.choose d) ^ rounds * queries.card <
-      (sites.card.choose d) ^ rounds) :
-    ∃ masks : List (Finset S), masks.length = rounds ∧
-      (∀ mask ∈ masks, mask ∈ sites.powersetCard d) ∧
-      (∀ query ∈ queries, ∃ mask ∈ masks, mask ⊆ query) := by
-  obtain ⟨masks, hlength, hmasks, hbound⟩ :=
-    greedy_mask_catalog sites q d hd rounds queries valid
-  have empty : remainingQueries queries masks = ∅ := by
-    apply Finset.card_eq_zero.mp
-    by_contra hne
-    have hpos : 1 ≤ (remainingQueries queries masks).card := by omega
-    have hmul := Nat.mul_le_mul_left ((sites.card.choose d) ^ rounds) hpos
-    rw [Nat.mul_one] at hmul
-    exact (not_lt_of_ge (hmul.trans hbound)) budget
-  refine ⟨masks, hlength, hmasks, ?_⟩
-  intro query hquery
-  by_contra hmiss
-  have stillPresent : ∀ (pool : Finset (Finset S)) (chosen : List (Finset S)),
-      query ∈ pool → (¬ ∃ mask ∈ chosen, mask ⊆ query) →
-      query ∈ remainingQueries pool chosen := by
-    intro pool chosen
-    induction chosen generalizing pool with
-    | nil => intro h _; exact h
-    | cons mask rest ih =>
-      intro hpool hnone
-      apply ih
-      · refine Finset.mem_sdiff.mpr ⟨hpool, ?_⟩
-        intro hcovered
-        exact hnone ⟨mask, List.mem_cons_self, (Finset.mem_filter.mp hcovered).2⟩
-      · intro ⟨m, hm, hsubset⟩
-        exact hnone ⟨m, List.mem_cons_of_mem _ hm, hsubset⟩
-  simpa [empty] using stillPresent queries masks hquery hmiss
+/-- One stage consumes the greedy rounds' saved state directly. -/
+def runGreedyCertification (cells cap cutoff rounds : ℕ) (active : List ℕ)
+    (read : ℕ → Array ℕ) (start : GreedyPayloadState) : Option (Vector Certificate cells) :=
+  (runGreedyPayloadRounds active read rounds start).map (certifyGreedyPayload cells cap cutoff read)
 
-private theorem mask_budget_of_log (M L Q r : ℕ)
-    (hLM : L ≤ M) (hLnat : 0 < L)
-    (hceil : (M : ℝ) / L * Real.log (Q + 1) ≤ (r : ℝ)) :
-    (M - L) ^ r * Q < M ^ r := by
-  have hM : 0 < (M : ℝ) := by exact_mod_cast hLnat.trans_le hLM
-  have hL : 0 < (L : ℝ) := by exact_mod_cast hLnat
-  have hr : Real.log (Q + 1) ≤ (r : ℝ) * (L / M) := by
-    have h := mul_le_mul_of_nonneg_right hceil (div_pos hL hM).le
-    calc
-      Real.log (Q + 1) = (M : ℝ) / L * Real.log (Q + 1) * (L / M) := by
-        field_simp
-      _ ≤ _ := h
-  have hfrac : 0 ≤ (1 - (L : ℝ) / M) := by
-    apply sub_nonneg.mpr
-    exact (div_le_one hM).mpr (by exact_mod_cast hLM)
-  have hpow : (1 - (L : ℝ) / M) ^ r ≤ Real.exp (-(Real.log (Q + 1))) := by
-    calc
-      _ ≤ (Real.exp (-(L : ℝ) / M)) ^ r := by
-        apply pow_le_pow_left₀ hfrac
-        have h := Real.add_one_le_exp (-(L : ℝ) / M)
-        rw [neg_div] at h ⊢
-        linarith
-      _ ≤ _ := by
-        rw [← Real.exp_nat_mul]
-        apply Real.exp_le_exp.mpr
-        rw [neg_div, mul_neg]
-        exact neg_le_neg hr
-  have hratio : ((M - L : ℕ) : ℝ) / M = 1 - (L : ℝ) / M := by
-    rw [Nat.cast_sub hLM, sub_div, div_self hM.ne']
-  have hstrict : (((M - L : ℕ) : ℝ) / M) ^ r * (Q : ℝ) < 1 := by
-    rw [hratio]
-    apply lt_of_le_of_lt (mul_le_mul_of_nonneg_right hpow (Nat.cast_nonneg Q))
-    rw [Real.exp_neg, Real.exp_log (by positivity : 0 < (Q : ℝ) + 1),
-      inv_mul_eq_div]
-    exact (div_lt_one (by positivity)).mpr (by linarith)
-  rw [div_pow, div_mul_eq_mul_div, div_lt_one (pow_pos hM _)] at hstrict
-  exact_mod_cast hstrict
 
-/-- The covering ratio times a logarithm of the number of queries suffices. -/
-theorem greedy_mask_catalog_log {S : Type*} [DecidableEq S]
-    (sites : Finset S) (q d : ℕ) (hd : d ≤ q) (hq : q ≤ sites.card)
-    (queries : Finset (Finset S))
-    (valid : ∀ query ∈ queries, query ⊆ sites ∧ query.card = q) :
-    ∃ masks : List (Finset S),
-      masks.length = ⌈(sites.card.choose d : ℝ) / q.choose d *
-        Real.log (queries.card + 1)⌉₊ ∧
-      (∀ mask ∈ masks, mask ∈ sites.powersetCard d) ∧
-      (∀ query ∈ queries, ∃ mask ∈ masks, mask ⊆ query) := by
-  let M := sites.card.choose d
-  let L := q.choose d
-  let Q := queries.card
-  let r := ⌈(M : ℝ) / L * Real.log (Q + 1)⌉₊
-  refine greedy_mask_catalog_complete sites q d (hd.trans hq) r queries valid ?_
-  exact mask_budget_of_log M L Q r (Nat.choose_le_choose d hq) (Nat.choose_pos hd)
-    (Nat.le_ceil _)
 
-/-- A local catalog can handle every query of the prescribed cardinality. -/
-theorem full_mask_catalog_log {S : Type*} [DecidableEq S]
-    (sites : Finset S) (q d : ℕ) (hd : d ≤ q) (hq : q ≤ sites.card) :
-    ∃ masks : List (Finset S),
-      masks.length = ⌈(sites.card.choose d : ℝ) / q.choose d *
-        Real.log ((sites.card.choose q : ℕ) + 1)⌉₊ ∧
-      (∀ mask ∈ masks, mask ∈ sites.powersetCard d) ∧
-      (∀ query ⊆ sites, query.card = q → ∃ mask ∈ masks, mask ⊆ query) := by
-  obtain ⟨masks, hlength, hmasks, hcover⟩ :=
-    greedy_mask_catalog_log sites q d hd hq (sites.powersetCard q)
-      (fun query h => Finset.mem_powersetCard.mp h)
-  refine ⟨masks, ?_, hmasks, ?_⟩
-  · simpa only [Finset.card_powersetCard] using hlength
-  · intro query hsub hc
-    exact hcover query (Finset.mem_powersetCard.mpr ⟨hsub, hc⟩)
 
-/-- Adding the next shell multiplies the prefix ratio by the residual ratio. -/
-theorem mask_ratio_step (n h a b : ℕ) (hab : a ≤ b) (hbh : b ≤ h) :
-    ((n.choose a : ℝ) / h.choose a) *
-      (((n - a).choose (b - a) : ℝ) / (h - a).choose (b - a)) =
-      (n.choose b : ℝ) / h.choose b := by
-  have ha : (h.choose a : ℝ) ≠ 0 := by
-    exact_mod_cast (Nat.choose_pos (hab.trans hbh)).ne'
-  have hb : (h.choose b : ℝ) ≠ 0 := by
-    exact_mod_cast (Nat.choose_pos hbh).ne'
-  have hr : ((h - a).choose (b - a) : ℝ) ≠ 0 := by
-    exact_mod_cast (Nat.choose_pos (Nat.sub_le_sub_right hbh a)).ne'
-  have hn' : (n.choose b : ℝ) * b.choose a =
-      (n.choose a : ℝ) * (n - a).choose (b - a) := by
-    exact_mod_cast Nat.choose_mul (n := n) hab
-  have hh' : (h.choose b : ℝ) * b.choose a =
-      (h.choose a : ℝ) * (h - a).choose (b - a) := by
-    exact_mod_cast Nat.choose_mul (n := h) hab
-  rw [div_mul_div_comm, ← hn', ← hh']
-  have hc : (b.choose a : ℝ) ≠ 0 := by exact_mod_cast (Nat.choose_pos hab).ne'
-  field_simp
+/-- Initialize the executable stage at modulus one using the verified
+sieve interval and the computable per-gap trial cutoff. -/
+def scheduledGreedyCertification {cells : ℕ} (threshold U gapBits cap rounds : ℕ)
+    (active : Finset (Fin cells)) (read : ℕ → Array ℕ) : Option (Vector Certificate cells) :=
+  let P := foldedPrimePoolStart threshold gapBits cap (rounds+1)
+  runGreedyCertification cells cap (Nat.log P U) rounds ((active.sort (· ≤ ·)).map Fin.val) read
+    ⟨1, foldedPrimePoolList P, read 1⟩
 
-private theorem log_query_count_bound (n q : ℕ) :
-    Real.log ((n.choose q : ℝ) + 1) ≤ (n : ℝ) + 1 := by
-  let Q : ℝ := n.choose q
-  have hQ : Q + 1 ≤ (2 : ℝ) ^ (n+1) := by
-    have hu : Q ≤ (2 : ℝ) ^ n := by dsimp [Q]; exact_mod_cast Nat.choose_le_two_pow n q
-    have hv : 1 ≤ (2 : ℝ) ^ n := one_le_pow₀ (by norm_num)
-    rw [pow_succ]
-    linarith
-  have hlog : Real.log (Q + 1) ≤ (n : ℝ) + 1 := by
-    calc
-      _ ≤ Real.log ((2 : ℝ) ^ (n+1)) := Real.log_le_log (by dsimp [Q]; positivity) hQ
-      _ ≤ _ := by
-        rw [Real.log_pow, Nat.cast_add, Nat.cast_one]
-        have ht : Real.log 2 ≤ 1 := by
-          have := Real.log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 2)
-          linarith
-        exact mul_le_of_le_one_right (by positivity) ht
-  exact hlog
 
-/-- A uniform polynomial factor bounds the one-level greedy overhead. -/
-theorem full_mask_catalog_linear {S : Type*} [DecidableEq S]
-    (sites : Finset S) (q d : ℕ) (hd : d ≤ q) (hq : q ≤ sites.card) :
-    ∃ masks : List (Finset S),
-      (masks.length : ℝ) ≤ (sites.card + 2) *
-        ((sites.card.choose d : ℝ) / q.choose d) ∧
-      (∀ mask ∈ masks, mask ∈ sites.powersetCard d) ∧
-      (∀ query ⊆ sites, query.card = q → ∃ mask ∈ masks, mask ⊆ query) := by
-  obtain ⟨masks, hlength, hmasks, hcover⟩ := full_mask_catalog_log sites q d hd hq
-  refine ⟨masks, ?_, hmasks, hcover⟩
-  let n := sites.card
-  let R := (n.choose d : ℝ) / q.choose d
-  let Q : ℝ := n.choose q
-  have hR : 1 ≤ R := (le_div_iff₀ (by exact_mod_cast Nat.choose_pos hd)).mpr (by
-    rw [one_mul]
-    exact_mod_cast Nat.choose_le_choose d hq)
-  have hlog : Real.log (Q + 1) ≤ (n : ℝ) + 1 := log_query_count_bound n q
-  have hx : 0 ≤ R * Real.log (Q + 1) := mul_nonneg (by linarith)
-    (Real.log_nonneg (by dsimp [Q]; linarith [Nat.cast_nonneg (α := ℝ) (n.choose q)]))
-  change masks.length = ⌈R * Real.log (Q + 1)⌉₊ at hlength
-  rw [hlength]
-  calc
-    _ ≤ R * Real.log (Q + 1) + 1 := (Nat.ceil_lt_add_one hx).le
-    _ ≤ R * ((n : ℝ) + 1) + R := add_le_add
-      (mul_le_mul_of_nonneg_left hlog (by linarith)) hR
-    _ = _ := by ring
+/-- Execute one shared certification scan at each stage before updating
+the active incidences and marked pairs. -/
+def runScheduledEquality {cells : ℕ} {Pair : Type*} [DecidableEq Pair]
+    (threshold U gapBits cap rounds : ℕ) (pair : Fin cells → Pair)
+    (read : ℕ → Array ℕ) (initial : Finset (Fin cells)) :
+    ℕ → EqualityState (Fin cells) Pair
+  | 0 => ⟨initial, ∅⟩
+  | stages+1 =>
+    let state := runScheduledEquality threshold U gapBits cap rounds pair read initial stages
+    match scheduledGreedyCertification threshold U gapBits cap rounds state.active read with
+    | none => state
+    | some output => state.next pair output.get
 
-/-- An integer budget for the greedy catalog on a local block. -/
-def localMaskRounds (n q d : ℕ) : ℕ :=
-  n.choose d * (n + 1) / q.choose d + 1
 
-theorem localMaskRounds_bounds (n q d : ℕ) (hd : d ≤ q) (hq : q ≤ n) :
-    let r := localMaskRounds n q d
-    (n.choose d - q.choose d) ^ r * n.choose q < (n.choose d) ^ r ∧
-    (r : ℝ) ≤ (n + 2) * ((n.choose d : ℝ) / q.choose d) := by
-  let M := n.choose d
-  let L := q.choose d
-  let X := M * (n + 1)
-  let r := X / L + 1
-  change (M - L) ^ r * n.choose q < M ^ r ∧
-    (r : ℝ) ≤ (n + 2) * ((M : ℝ) / L)
-  have hLM : L ≤ M := Nat.choose_le_choose d hq
-  have hLn : 0 < L := Nat.choose_pos hd
-  have hL : 0 < (L : ℝ) := by exact_mod_cast hLn
-  have hMn : 0 ≤ (M : ℝ) := Nat.cast_nonneg _
-  have hlow : X ≤ r * L := by
-    have he := Nat.div_add_mod X L
-    have hm := Nat.mod_lt X hLn
-    dsimp [r]
-    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm (X / L) L]
-    omega
-  have hupp : (X / L) * L ≤ X := Nat.div_mul_le_self _ _
-  have hlowR : (M : ℝ) * (n + 1) ≤ (r : ℝ) * L := by
-    exact_mod_cast hlow
-  have huppR : ((X / L : ℕ) : ℝ) * L ≤ (M : ℝ) * (n + 1) := by
-    exact_mod_cast hupp
-  have hLMR : (L : ℝ) ≤ M := by exact_mod_cast hLM
-  constructor
-  · apply mask_budget_of_log M L _ r hLM hLn
-    calc
-      _ ≤ ((M : ℝ) / L) * (n + 1) :=
-        mul_le_mul_of_nonneg_left (log_query_count_bound n q) (div_nonneg hMn hL.le)
-      _ ≤ _ := by
-        rw [div_mul_eq_mul_div]
-        exact (div_le_iff₀ hL).mpr hlowR
-  · rw [← mul_div_assoc]
-    apply (le_div_iff₀ hL).mpr
-    dsimp only [r]
-    rw [Nat.cast_add, Nat.cast_one, add_mul, one_mul]
-    nlinarith
+end APSPResearch
 
-/-- The local covering algorithm with its automatically chosen integer budget. -/
-def buildLocalMaskCatalog {S : Type*} [DecidableEq S] (sites : List S)
-    (q d : ℕ) : List (Finset S) :=
-  runLocalMaskCatalog sites q d (localMaskRounds sites.length q d)
+end
 
-theorem buildLocalMaskCatalog_spec {S : Type*} [DecidableEq S] (sites : List S)
-    (hn : sites.Nodup) (q d : ℕ) (hd : d ≤ q) (hq : q ≤ sites.length) :
-    let masks := buildLocalMaskCatalog sites q d
-    (masks.length : ℝ) ≤ (sites.length + 2) *
-      ((sites.length.choose d : ℝ) / q.choose d) ∧
-      (∀ mask ∈ masks, mask ∈ sites.toFinset.powersetCard d) ∧
-      (∀ query ∈ sites.toFinset.powersetCard q, ∃ mask ∈ masks, mask ⊆ query) := by
-  obtain ⟨hbudget, hsize⟩ := localMaskRounds_bounds sites.length q d hd hq
-  obtain ⟨hlen, hmem, hcover⟩ := runLocalMaskCatalog_covers sites hn q d
-    (localMaskRounds sites.length q d) (hd.trans hq) hbudget
-  dsimp only [buildLocalMaskCatalog]
-  exact ⟨by rw [hlen]; exact hsize, hmem, hcover⟩
+/-! ### merged from `FrontierH2_MixSys` -/
 
-theorem localMaskRounds_le (n q d : ℕ) :
-    localMaskRounds n q d ≤ (n + 2) * 2 ^ n := by
-  have hm := Nat.choose_le_two_pow n d
-  have hd := Nat.div_le_self (n.choose d * (n + 1)) (q.choose d)
-  have ht := Nat.mul_le_mul_right (n + 1) hm
-  have hone : 1 ≤ 2 ^ n := Nat.one_le_pow _ _ (by decide)
-  unfold localMaskRounds
-  calc
-    _ ≤ 2 ^ n * (n + 1) + 1 := Nat.add_le_add_right (hd.trans ht) 1
-    _ ≤ 2 ^ n * (n + 1) + 2 ^ n := Nat.add_le_add_left hone _
-    _ = _ := by ring
+section
 
-/-- The greedy scans on a block of length `n` use at most
-`3 * (n + 2) * (2 ^ n) ^ 3` containment tests. -/
-theorem buildLocalMaskCatalog_test_bound {S : Type*} [DecidableEq S]
-    (sites : List S) (hn : sites.Nodup) (q d : ℕ) :
-    let n := sites.length
-    let result := runGreedyMasksCounted (maskCandidates sites d)
-      (localMaskRounds n q d) (maskCandidates sites q).toFinset
-    result.1 = buildLocalMaskCatalog sites q d ∧
-    result.2 ≤ 3 * (n + 2) * (2 ^ n) ^ 3 := by
-  let n := sites.length
-  let queries := (maskCandidates sites q).toFinset
-  let candidates := maskCandidates sites d
-  have hq : queries.card ≤ 2 ^ n := by
-    unfold queries
-    rw [maskCandidates_toFinset sites hn, Finset.card_powersetCard]
-    exact (Nat.choose_le_two_pow _ _).trans
-      (Nat.pow_le_pow_right (by decide) (List.toFinset_card_le sites))
-  have hm : candidates.length ≤ 2 ^ n := by
-    simp only [candidates, maskCandidates, enumerateMaskSublists_eq, List.length_map, List.length_sublistsLen]
-    exact Nat.choose_le_two_pow _ _
-  have hcoef : 2 * candidates.length + 1 ≤ 3 * 2 ^ n := by
-    have hpos : 1 ≤ 2 ^ n := Nat.one_le_pow _ _ (by decide)
-    omega
-  obtain ⟨hout, htests⟩ := runGreedyMasksCounted_spec candidates (localMaskRounds n q d) queries
-  refine ⟨hout, htests.trans ?_⟩
-  calc
-    _ ≤ ((n + 2) * 2 ^ n) * ((3 * 2 ^ n) * 2 ^ n) :=
-      Nat.mul_le_mul (localMaskRounds_le n q d) (Nat.mul_le_mul hcoef hq)
-    _ = _ := by ring
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
 
-/-- Bounds on children multiply into a bound on all histories at depth `depth`. -/
-theorem nested_mask_path_bound
-    (n h : ℕ) (sizes paths : ℕ → ℕ) (depth : ℕ)
-    (hzero : sizes 0 = 0) (hroot : paths 0 ≤ 1)
-    (hmono : Monotone sizes) (hsize : sizes depth ≤ h)
-    (hstep : ∀ i < depth, (paths (i + 1) : ℝ) ≤ (paths i : ℝ) *
-      (((n : ℝ) + 2) *
-        (((n - sizes i).choose (sizes (i+1) - sizes i) : ℝ) /
-          (h - sizes i).choose (sizes (i+1) - sizes i)))) :
-    (paths depth : ℝ) ≤ ((n : ℝ) + 2) ^ depth *
-      ((n.choose (sizes depth) : ℝ) / h.choose (sizes depth)) := by
-  induction depth with
-  | zero =>
-    simpa [hzero] using (show (paths 0 : ℝ) ≤ 1 by exact_mod_cast hroot)
-  | succ depth ih =>
-    have hprev := ih ((hmono (Nat.le_succ depth)).trans hsize)
-      (fun i hi => hstep i (hi.trans (Nat.lt_succ_self depth)))
-    let ratio : ℝ := ((n - sizes depth).choose (sizes (depth+1) - sizes depth) : ℝ) /
-      (h - sizes depth).choose (sizes (depth+1) - sizes depth)
-    have hr : 0 ≤ ((n : ℝ) + 2) * ratio := by dsimp [ratio]; positivity
-    have ht := mask_ratio_step n h (sizes depth) (sizes (depth + 1))
-      (hmono (Nat.le_succ depth)) hsize
-    change ((n.choose (sizes depth) : ℝ) / h.choose (sizes depth)) * ratio = _ at ht
-    calc
-      _ ≤ (paths depth : ℝ) * (((n : ℝ) + 2) * ratio) :=
-        hstep depth (Nat.lt_succ_self depth)
-      _ ≤ (((n : ℝ) + 2) ^ depth * ((n.choose (sizes depth) : ℝ) /
-            h.choose (sizes depth))) * (((n : ℝ) + 2) * ratio) :=
-        mul_le_mul_of_nonneg_right hprev hr
-      _ = _ := by
-        rw [pow_succ, ← ht]
-        ring
+/-!
+# Mixture sub-skeleton, layer 0: abstract owner systems
 
-/-- Extend a parent using the ordered list of remaining sites. -/
-def buildMaskChildren {S : Type*} [DecidableEq S] (sites : List S) (parent : Finset S)
-    (h b : ℕ) : List (Finset S) :=
-  (buildLocalMaskCatalog (sites.filter (fun x => x ∉ parent))
-    (h - parent.card) (b - parent.card)).map (fun shell => parent ∪ shell)
+An *owner system* for queries `Q` and bases `B` is the data that Plan2's anchor certificate
+(`H2AnchorCert`) consumes: owner groups with compressed keys, the copy relation, the owner of
+an incidence, the selector predicate and the routed groups of a query. `MixSys.Correct inc`
+is exactly the three owner facts `hCopy`, `hSelect` and `hRoute` of `H2AOwnerAt` for the
+incidence relation `inc`. With them `alignedCompressedOwner_sum` recovers the signed sum.
 
-theorem buildMaskChildren_spec {S : Type*} [DecidableEq S]
-    (sites : List S) (hn : sites.Nodup) (parent : Finset S) (h b : ℕ)
-    (hp : parent ⊆ sites.toFinset)
-    (hab : parent.card ≤ b) (hbh : b ≤ h) (hhn : h ≤ sites.toFinset.card) :
-    let children := buildMaskChildren sites parent h b
-    (children.length : ℝ) ≤ (sites.toFinset.card + 2) *
-      (((sites.toFinset.card - parent.card).choose (b - parent.card) : ℝ) /
-        (h - parent.card).choose (b - parent.card)) ∧
-    (∀ child ∈ children, parent ⊆ child ∧ child ⊆ sites.toFinset ∧ child.card = b) ∧
-    (∀ query ⊆ sites.toFinset, query.card = h → parent ⊆ query →
-      ∃ child ∈ children, child ⊆ query) := by
-  let rest := sites.filter (fun x => x ∉ parent)
-  have hr : rest.Nodup := hn.filter _
-  have heq : rest.toFinset = sites.toFinset \ parent := by
-    ext x
-    simp [rest]
-  have hc : rest.length = sites.toFinset.card - parent.card := by
-    rw [← List.toFinset_card_of_nodup hr, heq, Finset.card_sdiff_of_subset hp]
-  obtain ⟨hlength, hshells, hcover⟩ := buildLocalMaskCatalog_spec rest hr
-    (h - parent.card) (b - parent.card) (Nat.sub_le_sub_right hbh _) (by
-      rw [hc]
-      exact Nat.sub_le_sub_right hhn _)
-  dsimp only [buildMaskChildren]
-  refine ⟨?_, ?_, ?_⟩
-  · rw [List.length_map]
-    rw [hc] at hlength
-    refine hlength.trans (mul_le_mul_of_nonneg_right ?_ (by positivity))
-    gcongr
-    exact Nat.sub_le ..
-  · intro child hchild
-    obtain ⟨shell, hs, rfl⟩ := List.mem_map.mp hchild
-    obtain ⟨hsub, hc⟩ := Finset.mem_powersetCard.mp (by simpa only [heq] using hshells shell hs)
-    refine ⟨Finset.subset_union_left, Finset.union_subset hp (hsub.trans Finset.sdiff_subset), ?_⟩
-    rw [Finset.card_union_of_disjoint
-      (Finset.disjoint_of_subset_right hsub Finset.sdiff_disjoint.symm), hc]
-    omega
-  · intro query hquery hc hparent
-    obtain ⟨shell, hs, hsub⟩ := hcover (query \ parent) (by
-      rw [heq, Finset.mem_powersetCard, Finset.card_sdiff_of_subset hparent, hc]
-      exact ⟨fun x hx => Finset.mem_sdiff.mpr
-        ⟨hquery (Finset.mem_sdiff.mp hx).1, (Finset.mem_sdiff.mp hx).2⟩, rfl⟩)
-    exact ⟨parent ∪ shell, List.mem_map_of_mem hs,
-      Finset.union_subset hparent (hsub.trans Finset.sdiff_subset)⟩
+The mixture construction is assembled from local systems by three combinators. All three
+preserve correctness, and their counts are explicit. Everything here is proved.
 
-theorem mask_child_catalog {S : Type*} [DecidableEq S]
-    (sites parent : Finset S) (h b : ℕ) (hp : parent ⊆ sites)
-    (hab : parent.card ≤ b) (hbh : b ≤ h) (hhn : h ≤ sites.card) :
-    ∃ children : List (Finset S),
-      (children.length : ℝ) ≤ (sites.card + 2) *
-        (((sites.card - parent.card).choose (b - parent.card) : ℝ) /
-          (h - parent.card).choose (b - parent.card)) ∧
-      (∀ child ∈ children, parent ⊆ child ∧ child ⊆ sites ∧ child.card = b) ∧
-      (∀ query ⊆ sites, query.card = h → parent ⊆ query →
-        ∃ child ∈ children, child ⊆ query) := by
-  have hs : sites.toList.toFinset = sites := by ext x; simp
-  refine ⟨buildMaskChildren sites.toList parent h b, ?_⟩
-  have hspec := buildMaskChildren_spec sites.toList sites.nodup_toList parent h b
-    (hs.symm ▸ hp) hab hbh (hs.symm ▸ hhn)
-  simpa only [hs] using hspec
+* `MixSys.pi`: the Cartesian product over the units of a site partition. Groups, keys and
+  routes multiply.
+* `MixSys.sigma`: the disjoint union over incidence classes (numerical profiles). The class
+  of an incidence must be decided by the selector, which is why the local selectors test the
+  class (the key-determines property).
+* `MixSys.comap`: transport along maps of queries and bases (site equivalences and the
+  capped-base subtype).
+-/
 
-private theorem flatMap_length_bound {A B : Type*} (items : List A) (f : A → List B)
-    (bound : ℝ) (hf : ∀ x ∈ items, ((f x).length : ℝ) ≤ bound) :
-    ((items.flatMap f).length : ℝ) ≤ items.length * bound := by
-  induction items with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.cast_add,
-      Nat.cast_one, add_mul, one_mul]
-    have hx := hf x List.mem_cons_self
-    have ht := ih (fun y hy => hf y (List.mem_cons_of_mem _ hy))
-    linarith
+namespace APSPResearch.Mix
 
-/-- Enumerate all mask histories in the requested layer, retaining their ancestors. -/
-def buildNestedMaskCatalog {S : Type*} [DecidableEq S]
-    (sites : List S) (h : ℕ) (sizes : ℕ → ℕ) :
-    ℕ → List (Finset S × List (Finset S))
-  | 0 => [(∅, [])]
-  | depth + 1 => (buildNestedMaskCatalog sites h sizes depth).flatMap fun parent =>
-    (buildMaskChildren sites parent.1 h (sizes (depth + 1))).map
-      (fun child => (child, parent.1 :: parent.2))
+open scoped BigOperators
 
-/-- Build a covering list of full histories. A history stores its current mask followed
-by its ancestors, so separate branches remain separate in the count. -/
-theorem buildNestedMaskCatalog_spec {S : Type*} [DecidableEq S]
-    (orderedSites : List S) (hn : orderedSites.Nodup) (h : ℕ)
-    (hh : h ≤ orderedSites.toFinset.card)
-    (sizes : ℕ → ℕ) (hzero : sizes 0 = 0) (hmono : Monotone sizes)
-    (depth : ℕ) (hsize : sizes depth ≤ h) :
-    let sites := orderedSites.toFinset;
-    let paths := buildNestedMaskCatalog orderedSites h sizes depth;
-    (paths.length : ℝ) ≤ (sites.card + 2 : ℝ) ^ depth *
-      ((sites.card.choose (sizes depth) : ℝ) / h.choose (sizes depth)) ∧
-    (∀ path ∈ paths, path.1 ⊆ sites ∧ path.1.card = sizes depth ∧
-      path.2.length = depth ∧
-      (path.1 :: path.2).IsChain (fun child parent => parent ⊆ child)) ∧
-    (∀ query ⊆ sites, query.card = h → ∃ path ∈ paths, path.1 ⊆ query) := by
-  let sites := orderedSites.toFinset
-  induction depth with
-  | zero =>
-    refine ⟨by simp [hzero, buildNestedMaskCatalog], ?_, ?_⟩
-    · simp [hzero, buildNestedMaskCatalog]
-    · intro query _ _
-      exact ⟨(∅, []), by simp [buildNestedMaskCatalog], Finset.empty_subset _⟩
-  | succ depth ih =>
-    have had := hmono (Nat.le_succ depth)
-    let paths := buildNestedMaskCatalog orderedSites h sizes depth;
-    obtain ⟨hlength, hpaths, hcover⟩ := ih (had.trans hsize)
-    let children (p : Finset S × List (Finset S)) :=
-      buildMaskChildren orderedSites p.1 h (sizes (depth + 1))
-    have hspec (p) (hp : p ∈ paths) :=
-      buildMaskChildren_spec orderedSites hn p.1 h (sizes (depth + 1))
-        (hpaths p hp).1 ((hpaths p hp).2.1 ▸ had) hsize hh
-    let extend (p : Finset S × List (Finset S)) :=
-      (children p).map (fun child => (child, p.1 :: p.2))
-    have hnext : buildNestedMaskCatalog orderedSites h sizes (depth + 1) =
-        paths.flatMap extend := rfl
-    dsimp only
-    rw [hnext]
-    refine ⟨?_, ?_, ?_⟩
-    · let ratio : ℝ := ((sites.card - sizes depth).choose
-          (sizes (depth + 1) - sizes depth) : ℝ) /
-        (h - sizes depth).choose (sizes (depth + 1) - sizes depth)
-      have hcount := flatMap_length_bound paths extend
-        ((sites.card + 2 : ℝ) * ratio) (fun p hp => by
-          have ht := (hspec p hp).1
-          rw [(hpaths p hp).2.1] at ht
-          simpa only [extend, children, List.length_map] using ht)
-      have ht := mask_ratio_step sites.card h (sizes depth) (sizes (depth + 1)) had hsize
-      change ((sites.card.choose (sizes depth) : ℝ) / h.choose (sizes depth)) * ratio =
-        _ at ht
-      refine hcount.trans ((mul_le_mul_of_nonneg_right hlength
-        (by dsimp [ratio]; positivity)).trans_eq ?_)
-      rw [pow_succ, ← ht]
-      ring
-    · intro path hp
-      obtain ⟨parent, hparent, hp⟩ := List.mem_flatMap.mp hp
-      obtain ⟨child, hc, rfl⟩ := List.mem_map.mp hp
-      obtain ⟨hsub, hsites, hcard⟩ := (hspec parent hparent).2.1 child hc
-      obtain ⟨_, _, hlength, hchain⟩ := hpaths parent hparent
-      exact ⟨hsites, hcard, by simp [hlength], List.isChain_cons_cons.mpr ⟨hsub, hchain⟩⟩
-    · intro query hquery hcard
-      obtain ⟨parent, hp, hsub⟩ := hcover query hquery hcard
-      obtain ⟨child, hc, hchild⟩ := (hspec parent hp).2.2 query hquery hcard hsub
-      refine ⟨(child, parent.1 :: parent.2), List.mem_flatMap.mpr ⟨parent, hp, ?_⟩,
-        hchild⟩
-      exact List.mem_map_of_mem hc
+universe u v
 
-private def localMaskStepCap (n : ℕ) : ℕ := 9 * (n + 2) * (2 ^ n) ^ 3
+/-- An owner system for queries `Q` and bases `B`. -/
+structure MixSys (Q : Type u) (B : Type v) where
+  G : Type
+  fG : Fintype G
+  dG : DecidableEq G
+  K : G → Type
+  fK : ∀ g, Fintype (K g)
+  copied : G → B → Prop
+  key : ∀ g, B → K g
+  owner : Q → B → G
+  select : Q → ∀ g, K g → Prop
+  route : Q → Finset G
 
-private def countedMaskChildren {S : Type*} [DecidableEq S] (sites : List S)
-    (parent : Finset S) (h b : ℕ) : List (Finset S) × ℕ :=
-  let rest := sites.filter (fun x => x ∉ parent)
-  let q := h - parent.card
-  let d := b - parent.card
-  let (maskLists, maskSteps) := enumerateMaskSublistsCounted rest d
-  let (queryLists, querySteps) := enumerateMaskSublistsCounted rest q
-  let (shells, tests) := runGreedyMasksCounted (maskLists.map List.toFinset)
-    (localMaskRounds rest.length q d) (queryLists.map List.toFinset).toFinset
-  (shells.map (fun shell => parent ∪ shell), maskSteps + querySteps + tests)
+attribute [instance] MixSys.fG MixSys.dG MixSys.fK
 
-private theorem countedMaskChildren_spec {S : Type*} [DecidableEq S] (sites : List S)
-    (hn : sites.Nodup) (parent : Finset S) (h b : ℕ) :
-    let result := countedMaskChildren sites parent h b
-    result.1 = buildMaskChildren sites parent h b ∧
-    result.2 ≤ localMaskStepCap sites.length := by
-  let rest := sites.filter (fun x => x ∉ parent)
-  let q := h - parent.card
-  let d := b - parent.card
-  have hrest : rest.length ≤ sites.length := List.length_filter_le ..
-  obtain ⟨hm, hmc⟩ := enumerateMaskSublistsCounted_spec rest d
-  obtain ⟨hq, hqc⟩ := enumerateMaskSublistsCounted_spec rest q
-  obtain ⟨hout, hwork⟩ := buildLocalMaskCatalog_test_bound rest (hn.filter _) q d
-  let result := runGreedyMasksCounted (maskCandidates rest d)
-    (localMaskRounds rest.length q d) (maskCandidates rest q).toFinset
-  have hactual : countedMaskChildren sites parent h b =
-      (result.1.map (fun shell => parent ∪ shell),
-        (enumerateMaskSublistsCounted rest d).2 +
-        (enumerateMaskSublistsCounted rest q).2 + result.2) := by
-    unfold countedMaskChildren
-    dsimp only
-    change (_, _) = _
-    simp only [result, maskCandidates, enumerateMaskSublists_eq, ← hm, ← hq]
-    rfl
-  rw [hactual]
-  refine ⟨congrArg (List.map (fun shell => parent ∪ shell)) hout, ?_⟩
-  have hexp : 2 ^ rest.length ≤ 2 ^ sites.length :=
-    Nat.pow_le_pow_right (by decide) hrest
-  have hcubic : 2 ^ rest.length ≤ (2 ^ sites.length) ^ 3 :=
-    hexp.trans (by
-      have hh : 1 ≤ 2 ^ sites.length := Nat.one_le_pow _ _ (by decide)
-      simpa only [pow_one] using Nat.pow_le_pow_right hh (by decide : 1 ≤ 3))
-  have hsteps : 3 * (rest.length + 1) * 2 ^ rest.length ≤
-      3 * (sites.length + 2) * (2 ^ sites.length) ^ 3 :=
-    Nat.mul_le_mul (Nat.mul_le_mul_left _ (by omega)) hcubic
-  have hscan : 3 * (rest.length + 2) * (2 ^ rest.length) ^ 3 ≤
-      3 * (sites.length + 2) * (2 ^ sites.length) ^ 3 :=
-    Nat.mul_le_mul (Nat.mul_le_mul_left _ (by omega)) (Nat.pow_le_pow_left hexp _)
-  refine (Nat.add_le_add (Nat.add_le_add (hmc.trans hsteps) (hqc.trans hsteps))
-    (hwork.trans hscan)).trans_eq ?_
-  unfold localMaskStepCap
-  ring
+namespace MixSys
 
-private theorem sum_map_bound {A : Type*} (items : List A) (f : A → ℕ)
-    (cap : ℕ) (hf : ∀ x ∈ items, f x ≤ cap) :
-    (items.map f).sum ≤ items.length * cap := by
-  induction items with
-  | nil => simp
-  | cons x xs ih =>
-    simpa only [List.map_cons, List.sum_cons, List.length_cons, Nat.add_mul,
-      Nat.one_mul, add_comm] using Nat.add_le_add (hf x List.mem_cons_self)
-        (ih (fun y hy => hf y (List.mem_cons_of_mem _ hy)))
+variable {Q : Type u} {B : Type v}
 
-/-- Instrument the same nested construction, counting subset enumeration and containment tests at all parents. -/
-def buildNestedMaskCatalogCounted {S : Type*} [DecidableEq S]
-    (sites : List S) (h : ℕ) (sizes : ℕ → ℕ) :
-    ℕ → List (Finset S × List (Finset S)) × ℕ
-  | 0 => ([(∅, [])], 0)
-  | depth + 1 =>
-    let (parents, priorTests) := buildNestedMaskCatalogCounted sites h sizes depth
-    let expanded := parents.map fun parent =>
-      let (children, tests) := countedMaskChildren sites parent.1 h (sizes (depth + 1))
-      (children.map (fun child => (child, parent.1 :: parent.2)), tests)
-    (expanded.flatMap Prod.fst, priorTests + (expanded.map Prod.snd).sum)
+/-- The owner facts of `H2AOwnerAt` (`hCopy`, `hSelect`, `hRoute`) for the incidence `inc`. -/
+def Correct (S : MixSys Q B) (inc : Q → B → Prop) : Prop :=
+  (∀ q b, inc q b → S.copied (S.owner q b) b) ∧
+  (∀ q g b, S.copied g b → (S.select q g (S.key g b) ↔ inc q b ∧ S.owner q b = g)) ∧
+  (∀ q g k, S.select q g k → g ∈ S.route q)
 
-private theorem nested_mask_layer_coarse {S : Type*} [DecidableEq S]
-    (sites : List S) (hn : sites.Nodup) (h : ℕ) (hh : h ≤ sites.toFinset.card)
-    (sizes : ℕ → ℕ) (hzero : sizes 0 = 0) (hmono : Monotone sizes)
-    (depth : ℕ) (hsize : sizes depth ≤ h) :
-    (buildNestedMaskCatalog sites h sizes depth).length ≤
-      (sites.length + 2) ^ depth * 2 ^ sites.length := by
-  have hp := (buildNestedMaskCatalog_spec sites hn h hh sizes hzero hmono depth hsize).1
-  rw [List.toFinset_card_of_nodup hn] at hp
-  have hden : (1 : ℝ) ≤ h.choose (sizes depth) := by
-    exact_mod_cast Nat.choose_pos hsize
-  have hnum : (sites.length.choose (sizes depth) : ℝ) ≤ (2 : ℝ) ^ sites.length := by
-    exact_mod_cast Nat.choose_le_two_pow sites.length (sizes depth)
-  have hratio : (sites.length.choose (sizes depth) : ℝ) / h.choose (sizes depth) ≤
-      (2 : ℝ) ^ sites.length :=
-    (div_le_self (Nat.cast_nonneg _) hden).trans hnum
-  have hbound := hp.trans (mul_le_mul_of_nonneg_left hratio (by positivity))
-  exact_mod_cast hbound
+/-- Number of compressed keys of group `g` (the inner dimension of its tiles). -/
+def keys (S : MixSys Q B) (g : S.G) : ℕ := Fintype.card (S.K g)
 
-/-- Across all nested levels, subset enumeration and containment tests cost a polynomial in the block length
-times `2 ^ (4 * block length)` at every fixed depth. -/
-theorem buildNestedMaskCatalogCounted_spec {S : Type*} [DecidableEq S]
-    (sites : List S) (hn : sites.Nodup) (h : ℕ) (hh : h ≤ sites.toFinset.card)
-    (sizes : ℕ → ℕ) (hzero : sizes 0 = 0) (hmono : Monotone sizes)
-    (depth : ℕ) (hsize : sizes depth ≤ h) :
-    let result := buildNestedMaskCatalogCounted sites h sizes depth
-    result.1 = buildNestedMaskCatalog sites h sizes depth ∧
-    result.2 ≤ depth * ((sites.length + 2) ^ depth * 2 ^ sites.length) *
-      (9 * (sites.length + 2) * (2 ^ sites.length) ^ 3) := by
-  induction depth with
-  | zero => simp [buildNestedMaskCatalogCounted, buildNestedMaskCatalog]
-  | succ depth ih =>
-    have hprev := (hmono (Nat.le_succ depth)).trans hsize
-    obtain ⟨heq, hwork⟩ := ih hprev
-    let parents := buildNestedMaskCatalog sites h sizes depth
-    let children (parent : Finset S × List (Finset S)) :=
-      countedMaskChildren sites parent.1 h (sizes (depth + 1))
-    have hl := nested_mask_layer_coarse sites hn h hh sizes hzero hmono depth hprev
-    have hsum := sum_map_bound parents (fun parent => (children parent).2)
-      (localMaskStepCap sites.length)
-      (fun parent _ => (countedMaskChildren_spec sites hn parent.1 h (sizes (depth + 1))).2)
-    dsimp only
-    rw [buildNestedMaskCatalogCounted]
-    simp only [List.map_map, List.flatMap_map, Function.comp_def]
-    change _ = _ ∧ (buildNestedMaskCatalogCounted sites h sizes depth).2 + _ ≤ _
-    rw [heq]
-    refine ⟨?_, ?_⟩
-    · simp only [buildNestedMaskCatalog, (countedMaskChildren_spec _ hn _ _ _).1]
-    · let cap := localMaskStepCap sites.length
-      let B := (sites.length + 2) ^ depth * 2 ^ sites.length
-      let B' := (sites.length + 2) ^ (depth + 1) * 2 ^ sites.length
-      have hBB : B ≤ B' := by
-        apply Nat.mul_le_mul_right
-        exact Nat.pow_le_pow_right (by omega) (Nat.le_succ _)
-      change (buildNestedMaskCatalogCounted sites h sizes depth).2 +
-        (parents.map (fun parent => (children parent).2)).sum ≤ (depth + 1) * B' * cap
-      change (buildNestedMaskCatalogCounted sites h sizes depth).2 ≤ depth * B * cap at hwork
-      have htotal : (buildNestedMaskCatalogCounted sites h sizes depth).2 +
-          (parents.map (fun parent => (children parent).2)).sum ≤
-          depth * B * cap + B * cap :=
-        Nat.add_le_add hwork (hsum.trans (Nat.mul_le_mul_right cap hl))
-      calc
-        _ ≤ (depth + 1) * B * cap := by
-          rw [Nat.add_mul, Nat.one_mul, Nat.add_mul]
-          exact htotal
-        _ ≤ _ := Nat.mul_le_mul_right cap (Nat.mul_le_mul_left _ hBB)
+/-! ## Product over units -/
 
-/-- Retrieve the first compatible history from the stored layer. -/
-def findMaskHistory {S : Type*} [DecidableEq S] (query : Finset S)
-    (paths : List (Finset S × List (Finset S))) : Option (Finset S × List (Finset S)) :=
-  paths.find? (fun path => decide (path.1 ⊆ query))
+/-- The Cartesian product of owner systems over a finite index type of units. -/
+def pi {ι : Type} [Fintype ι] [DecidableEq ι] {Qi : ι → Type u} {Bi : ι → Type v}
+    (S : ∀ i, MixSys (Qi i) (Bi i)) : MixSys (∀ i, Qi i) (∀ i, Bi i) where
+  G := ∀ i, (S i).G
+  fG := inferInstance
+  dG := inferInstance
+  K g := ∀ i, (S i).K (g i)
+  fK _ := inferInstance
+  copied g b := ∀ i, (S i).copied (g i) (b i)
+  key g b i := (S i).key (g i) (b i)
+  owner q b i := (S i).owner (q i) (b i)
+  select q g k := ∀ i, (S i).select (q i) (g i) (k i)
+  route q := Fintype.piFinset fun i => (S i).route (q i)
 
-theorem findMaskHistory_spec {S : Type*} [DecidableEq S] (sites : List S)
-    (hn : sites.Nodup) (h : ℕ) (hh : h ≤ sites.toFinset.card)
-    (sizes : ℕ → ℕ) (hzero : sizes 0 = 0) (hmono : Monotone sizes)
-    (depth : ℕ) (hsize : sizes depth ≤ h)
-    (query : Finset S) (hq : query ⊆ sites.toFinset) (hcard : query.card = h) :
-    let paths := buildNestedMaskCatalog sites h sizes depth
-    ∃ path, findMaskHistory query paths = some path ∧ path ∈ paths ∧ path.1 ⊆ query := by
-  let paths := buildNestedMaskCatalog sites h sizes depth
-  obtain ⟨_, _, hcover⟩ := buildNestedMaskCatalog_spec sites hn h hh sizes hzero hmono depth hsize
-  obtain ⟨witness, hw, hsub⟩ := hcover query hq hcard
-  cases he : findMaskHistory query paths with
-  | none =>
-    have hn := List.find?_eq_none.mp he witness hw
-    simp [hsub] at hn
-  | some path =>
-    exact ⟨path, he, List.mem_of_find?_eq_some he,
-      of_decide_eq_true (List.find?_some (p := fun (p : Finset S × List (Finset S)) => decide (p.1 ⊆ query)) he)⟩
+theorem pi_correct {ι : Type} [Fintype ι] [DecidableEq ι] {Qi : ι → Type u} {Bi : ι → Type v}
+    (S : ∀ i, MixSys (Qi i) (Bi i)) (inc : ∀ i, Qi i → Bi i → Prop)
+    (h : ∀ i, (S i).Correct (inc i)) :
+    (pi S).Correct (fun q b => ∀ i, inc i (q i) (b i)) := by
+  refine ⟨fun q b hb i => (h i).1 _ _ (hb i), fun q g b hc => ?_, fun q g k hs => ?_⟩
+  · change (∀ i, (S i).select (q i) (g i) ((S i).key (g i) (b i))) ↔
+      (∀ i, inc i (q i) (b i)) ∧ (fun i => (S i).owner (q i) (b i)) = g
+    constructor
+    · intro hs
+      have hh := fun i => ((h i).2.1 (q i) (g i) (b i) (hc i)).1 (hs i)
+      exact ⟨fun i => (hh i).1, funext fun i => (hh i).2⟩
+    · rintro ⟨hi, rfl⟩ i
+      exact ((h i).2.1 (q i) _ (b i) (hc i)).2 ⟨hi i, rfl⟩
+  · exact Fintype.mem_piFinset.mpr fun i => (h i).2.2 (q i) (g i) (k i) (hs i)
 
-/-- The logarithm of the executable catalog size satisfies the entropy cost used
-for a local block, with explicit finite-size overhead. -/
-theorem nested_mask_catalog_entropy {S : Type*} [DecidableEq S]
-    (sites : List S) (hn : sites.Nodup) (h : ℕ) (hh : h ≤ sites.toFinset.card)
-    (sizes : ℕ → ℕ) (hzero : sizes 0 = 0) (hmono : Monotone sizes)
-    (depth : ℕ) (hsize : sizes depth ≤ h) :
-    Real.log ((buildNestedMaskCatalog sites h sizes depth).length : ℝ) ≤
-      selectionEntropy sites.toFinset.card (sizes depth) - selectionEntropy h (sizes depth) +
-        Real.log ((h : ℝ) + 1) + depth * Real.log ((sites.toFinset.card : ℝ) + 2) := by
-  let n := sites.toFinset.card
-  let paths := buildNestedMaskCatalog sites h sizes depth
-  obtain ⟨hlen, _, hcover⟩ := buildNestedMaskCatalog_spec sites hn h hh sizes hzero hmono depth hsize
-  have hnonempty : (sites.toFinset.powersetCard h).Nonempty := by
-    apply Finset.card_pos.mp
-    rw [Finset.card_powersetCard]
-    exact Nat.choose_pos hh
-  obtain ⟨query, hq⟩ := hnonempty
-  obtain ⟨path, hp, _⟩ := hcover query (Finset.mem_powersetCard.mp hq).1
-    (Finset.mem_powersetCard.mp hq).2
-  have hpos : 0 < (paths.length : ℝ) := by exact_mod_cast List.length_pos_of_mem hp
-  have hmain := Real.log_le_log hpos hlen
-  have hratio : 0 < (n.choose (sizes depth) : ℝ) / h.choose (sizes depth) := by
-    apply div_pos
-    · exact_mod_cast Nat.choose_pos (hsize.trans hh)
-    · exact_mod_cast Nat.choose_pos hsize
-  change Real.log (paths.length : ℝ) ≤ Real.log (((n : ℝ) + 2) ^ depth *
-    ((n.choose (sizes depth) : ℝ) / h.choose (sizes depth))) at hmain
-  rw [Real.log_mul (by positivity) hratio.ne', Real.log_pow] at hmain
-  have hentropy := (log_choose_ratio_entropy n h (sizes depth) hsize hh).2
-  change Real.log (paths.length : ℝ) ≤ selectionEntropy n (sizes depth) -
-    selectionEntropy h (sizes depth) + Real.log ((h : ℝ) + 1) +
-    depth * Real.log ((n : ℝ) + 2)
-  linarith
 
-/-- A block's index refers to a list position, preserving duplicate endpoints and histories. -/
-abbrev BlockMaskIndex {I S : Type*} [DecidableEq S] (sites : I → List S)
-    (h : I → ℕ) (sizes : I → ℕ → ℕ) (depth : ℕ) :=
-  ∀ i, Fin (buildNestedMaskCatalog (sites i) (h i) (sizes i) depth).length
 
-theorem block_mask_index_covers {I S : Type*} [DecidableEq S] (sites : I → List S)
-    (h : I → ℕ) (sizes : I → ℕ → ℕ) (depth : ℕ)
-    (hn : ∀ i, (sites i).Nodup) (hh : ∀ i, h i ≤ (sites i).toFinset.card)
-    (hzero : ∀ i, sizes i 0 = 0) (hmono : ∀ i, Monotone (sizes i))
-    (hsize : ∀ i, sizes i depth ≤ h i)
-    (query : I → Finset S) (hq : ∀ i, query i ⊆ (sites i).toFinset)
-    (hcard : ∀ i, (query i).card = h i) :
-    ∃ index : BlockMaskIndex sites h sizes depth, ∀ i,
-      let paths := buildNestedMaskCatalog (sites i) (h i) (sizes i) depth
-      paths.findIdx? (fun path => decide (path.1 ⊆ query i)) = some (index i).val ∧
-        (paths.get (index i)).1 ⊆ query i := by
-  have pointwise (i : I) :
-      let paths := buildNestedMaskCatalog (sites i) (h i) (sizes i) depth
-      ∃ j : Fin paths.length,
-        paths.findIdx? (fun path => decide (path.1 ⊆ query i)) = some j.val ∧
-          (paths.get j).1 ⊆ query i := by
-    let paths := buildNestedMaskCatalog (sites i) (h i) (sizes i) depth
-    obtain ⟨_, _, cover⟩ := buildNestedMaskCatalog_spec (sites i) (hn i) (h i)
-      (hh i) (sizes i) (hzero i) (hmono i) depth (hsize i)
-    obtain ⟨path, hp, hsub⟩ := cover (query i) (hq i) (hcard i)
-    let pred (p : Finset S × List (Finset S)) := decide (p.1 ⊆ query i)
-    have hj := List.findIdx?_eq_some_of_exists (xs := paths) (p := pred)
-      ⟨path, hp, decide_eq_true hsub⟩
-    obtain ⟨hbound, htest, _⟩ := List.findIdx?_eq_some_iff_getElem.mp hj
-    exact ⟨⟨paths.findIdx pred, hbound⟩, hj, of_decide_eq_true htest⟩
-  choose index hindex using pointwise
-  exact ⟨index, hindex⟩
+/-! ## Disjoint union over classes -/
 
-/-- Product indexing adds the entropy costs and finite-size overheads across blocks. -/
-theorem block_mask_index_entropy {I S : Type*} [Fintype I] [DecidableEq I] [DecidableEq S]
-    (sites : I → List S) (h : I → ℕ) (sizes : I → ℕ → ℕ) (depth : ℕ)
-    (hn : ∀ i, (sites i).Nodup) (hh : ∀ i, h i ≤ (sites i).toFinset.card)
-    (hzero : ∀ i, sizes i 0 = 0) (hmono : ∀ i, Monotone (sizes i))
-    (hsize : ∀ i, sizes i depth ≤ h i) :
-    Real.log (Fintype.card (BlockMaskIndex sites h sizes depth)) ≤
-      ∑ i, (selectionEntropy (sites i).toFinset.card (sizes i depth) -
-        selectionEntropy (h i) (sizes i depth) + Real.log ((h i : ℝ) + 1) +
-        depth * Real.log (((sites i).toFinset.card : ℝ) + 2)) := by
-  classical
-  let C := fun i : I => (buildNestedMaskCatalog (sites i) (h i) (sizes i) depth).length
-  have hC (i : I) : 0 < C i := by
-    have he : ((sites i).toFinset.powersetCard (h i)).Nonempty := by
-      apply Finset.card_pos.mp
-      rw [Finset.card_powersetCard]
-      exact Nat.choose_pos (hh i)
-    obtain ⟨query, hq⟩ := he
-    obtain ⟨_, _, cover⟩ := buildNestedMaskCatalog_spec (sites i) (hn i) (h i) (hh i)
-      (sizes i) (hzero i) (hmono i) depth (hsize i)
-    obtain ⟨_, hm, _⟩ := cover query (Finset.mem_powersetCard.mp hq).1
-      (Finset.mem_powersetCard.mp hq).2
-    exact List.length_pos_of_mem hm
-  have hprod : Fintype.card (BlockMaskIndex sites h sizes depth) = ∏ i, C i := by
-    simp only [BlockMaskIndex, Fintype.card_pi, Fintype.card_fin, C]
-  rw [hprod, Nat.cast_prod, Real.log_prod (fun i _ => by exact_mod_cast (hC i).ne')]
-  exact Finset.sum_le_sum (fun i _ =>
-    nested_mask_catalog_entropy (sites i) (hn i) (h i) (hh i)
-      (sizes i) (hzero i) (hmono i) depth (hsize i))
+/-- The disjoint union of owner systems over incidence classes `C`. The owner of an
+incidence lives in the system of its class `cls q b`. -/
+def sigma {C : Type} [Fintype C] [DecidableEq C] (S : C → MixSys Q B) (cls : Q → B → C) :
+    MixSys Q B where
+  G := Σ c, (S c).G
+  fG := inferInstance
+  dG := inferInstance
+  K g := (S g.1).K g.2
+  fK _ := inferInstance
+  copied g b := (S g.1).copied g.2 b
+  key g b := (S g.1).key g.2 b
+  owner q b := ⟨cls q b, (S (cls q b)).owner q b⟩
+  select q g k := (S g.1).select q g.2 k
+  route q := Finset.univ.sigma fun c => (S c).route q
 
-end APSP.PriceCertificate
+theorem sigma_correct {C : Type} [Fintype C] [DecidableEq C] (S : C → MixSys Q B)
+    (cls : Q → B → C) (inc : Q → B → Prop)
+    (h : ∀ c, (S c).Correct (fun q b => inc q b ∧ cls q b = c)) :
+    (sigma S cls).Correct inc := by
+  refine ⟨fun q b hb => (h (cls q b)).1 q b ⟨hb, rfl⟩, ?_, fun q g k hs => ?_⟩
+  · rintro q ⟨c, g⟩ b hc
+    change (S c).select q g ((S c).key g b) ↔
+      inc q b ∧ (⟨cls q b, (S (cls q b)).owner q b⟩ : Σ c, (S c).G) = ⟨c, g⟩
+    rw [(h c).2.1 q g b hc]
+    constructor
+    · rintro ⟨⟨hi, rfl⟩, rfl⟩
+      exact ⟨hi, rfl⟩
+    · rintro ⟨hi, he⟩
+      cases he
+      exact ⟨⟨hi, rfl⟩, rfl⟩
+  · exact Finset.mem_sigma.mpr ⟨Finset.mem_univ _, (h g.1).2.2 q g.2 k hs⟩
+
+
+/-! ## Transport -/
+
+/-- Pull an owner system back along maps of queries and bases. -/
+def comap {Q' : Type u} {B' : Type v} (S : MixSys Q B) (fq : Q' → Q) (fb : B' → B) :
+    MixSys Q' B' where
+  G := S.G
+  fG := S.fG
+  dG := S.dG
+  K := S.K
+  fK := S.fK
+  copied g b := S.copied g (fb b)
+  key g b := S.key g (fb b)
+  owner q b := S.owner (fq q) (fb b)
+  select q := S.select (fq q)
+  route q := S.route (fq q)
+
+theorem comap_correct {Q' : Type u} {B' : Type v} (S : MixSys Q B) (fq : Q' → Q)
+    (fb : B' → B) (inc : Q → B → Prop) (inc' : Q' → B' → Prop)
+    (hinc : ∀ q b, inc' q b ↔ inc (fq q) (fb b)) (h : S.Correct inc) :
+    (S.comap fq fb).Correct inc' := by
+  refine ⟨fun q b hb => h.1 _ _ ((hinc q b).1 hb), fun q g b hc => ?_,
+    fun q g k hs => h.2.2 _ g k hs⟩
+  change S.select (fq q) g (S.key g (fb b)) ↔ inc' q b ∧ S.owner (fq q) (fb b) = g
+  rw [h.2.1 _ g _ hc, hinc]
+
+/-- Correctness is monotone in the incidence relation only through equivalence. -/
+theorem Correct.congr {S : MixSys Q B} {inc inc' : Q → B → Prop}
+    (h : S.Correct inc) (he : ∀ q b, inc q b ↔ inc' q b) : S.Correct inc' := by
+  have : inc = inc' := funext fun q => funext fun b => propext (he q b)
+  exact this ▸ h
+
+end MixSys
+end APSPResearch.Mix
+
 
 end
 
@@ -6764,48 +8000,13 @@ theorem balancedPartSize_mono {F M N : ℕ} (h : M ≤ N) (i : Fin F) :
   have hi := (balancedPartIndex_lt (N := M) i).mpr hbad
   exact (not_lt_of_ge (le_refl _)) ((balancedPartIndex_lt (N := N) i).mp (hi.trans_le h))
 
-theorem balancedPartSize_error (F N : ℕ) (i : Fin F) :
-    |(balancedPartSize F N i : ℝ)-(N : ℝ)/F| ≤ 1 := by
-  have hF : 0 < F := Nat.zero_lt_of_lt i.isLt
-  have hF' : (0 : ℝ) < F := by exact_mod_cast hF
-  have hr : ((N % F : ℕ) : ℝ) < F := by exact_mod_cast Nat.mod_lt N hF
-  have he : (N : ℝ)/F = (↑(N/F : ℕ) : ℝ) + (↑(N % F : ℕ) : ℝ)/F := by
-    have h : ((N/F : ℕ) : ℝ)*F+(↑(N % F : ℕ) : ℝ) = N := by exact_mod_cast Nat.div_add_mod' N F
-    apply (div_eq_iff hF'.ne').mpr
-    rw [add_mul, div_mul_cancel₀ _ hF'.ne', h]
-  have hl : (0 : ℝ) ≤ (↑(N % F : ℕ) : ℝ)/F := by positivity
-  have hu : (↑(N % F : ℕ) : ℝ)/F ≤ 1 := (div_le_one hF').mpr hr.le
-  rw [he, abs_le]
-  obtain ⟨lo,hi⟩ := balancedPartSize_bounds F N i
-  have lo' : ((N/F : ℕ) : ℝ) ≤ balancedPartSize F N i := by exact_mod_cast lo
-  have hi' : (balancedPartSize F N i : ℝ) ≤ ((N/F : ℕ) : ℝ)+1 := by exact_mod_cast hi
-  constructor <;> linarith
 
-/-- Joining the corresponding part across source regions adds at most one
-site of rounding error per region. -/
-theorem combinedPartSize_error {I : Type*} [Fintype I] (F : ℕ) (length : I → ℕ) (i : Fin F) :
-    |(∑ region, (balancedPartSize F (length region) i : ℝ)) -
-      (∑ region, (length region : ℝ))/F| ≤ Fintype.card I := by
-  rw [Finset.sum_div, ← Finset.sum_sub_distrib]
-  refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
-  calc
-    _ ≤ ∑ _region : I, (1 : ℝ) := Finset.sum_le_sum fun region _ => balancedPartSize_error F (length region) i
-    _ = _ := by simp
 
 /-- Assemble a locator from its independently chosen subsets in the parts. -/
 def assemblePrivateSites (F N : ℕ) [NeZero F]
     (privateSites : ∀ i : Fin F, Finset (Fin (balancedPartSize F N i))) : Finset (Fin N) :=
   (Finset.univ.sigma privateSites).map (balancedPartsEquiv F N).symm.toEmbedding
 
-theorem assemblePrivateSites_injective (F N : ℕ) [NeZero F] :
-    Function.Injective (assemblePrivateSites F N) := by
-  intro left right he
-  funext i
-  ext j
-  have mem (sets : ∀ i : Fin F, Finset (Fin (balancedPartSize F N i))) :
-      (balancedPartsEquiv F N).symm ⟨i,j⟩ ∈ assemblePrivateSites F N sets ↔ j ∈ sets i := by
-    simp [assemblePrivateSites]
-  rw [← mem left, he, mem right]
 
 /-- Each independent selection of good sets gives a different locator. -/
 noncomputable def goodLocatorBand (F N : ℕ) [NeZero F]
@@ -6813,63 +8014,9 @@ noncomputable def goodLocatorBand (F N : ℕ) [NeZero F]
   Finset.univ.image (fun sets : ∀ i, (good i : Type) =>
     assemblePrivateSites F N (fun i => (sets i).val))
 
-theorem goodLocatorBand_card (F N : ℕ) [NeZero F]
-    (good : ∀ i : Fin F, Finset (Finset (Fin (balancedPartSize F N i)))) :
-    (goodLocatorBand F N good).card = ∏ i, (good i).card := by
-  have hinj : Function.Injective (fun sets : ∀ i, (good i : Type) =>
-      assemblePrivateSites F N (fun i => (sets i).val)) := by
-    intro left right he
-    have hval := assemblePrivateSites_injective F N he
-    exact funext fun i => Subtype.ext (congrFun hval i)
-  unfold goodLocatorBand
-  rw [Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_pi]
-  simp
 
-theorem assemblePrivateSites_part_card (F N : ℕ) [NeZero F]
-    (privateSites : ∀ i : Fin F, Finset (Fin (balancedPartSize F N i))) (i : Fin F) :
-    ((assemblePrivateSites F N privateSites).filter fun x => (balancedPartsEquiv F N x).1 = i).card =
-      (privateSites i).card := by
-  classical
-  let e := balancedPartsEquiv F N
-  let inject : Fin (balancedPartSize F N i) ↪ Fin N :=
-    ⟨fun j => e.symm ⟨i,j⟩, fun _ _ h => by
-      have he := e.symm.injective h
-      simpa using he⟩
-  have hset : (assemblePrivateSites F N privateSites).filter (fun x => (e x).1 = i) =
-      (privateSites i).map inject := by
-    ext x
-    simp only [Finset.mem_filter, assemblePrivateSites, Finset.mem_map, Finset.mem_sigma,
-      Finset.mem_univ, true_and, Equiv.coe_toEmbedding]
-    constructor
-    · rintro ⟨⟨⟨part,j⟩,hj,rfl⟩,hp⟩
-      change (e (e.symm ⟨part,j⟩)).1 = i at hp
-      simp only [Equiv.apply_symm_apply] at hp
-      subst part
-      exact ⟨j,hj,rfl⟩
-    · rintro ⟨j,hj,rfl⟩
-      exact ⟨⟨⟨i,j⟩,hj,rfl⟩,by change (e (e.symm ⟨i,j⟩)).1 = i; simp⟩
-  change ((assemblePrivateSites F N privateSites).filter fun x => (e x).1 = i).card = _
-  rw [hset, Finset.card_map]
 
-/-- The total number of private sites in a joined part is the sum of the
-private counts in the participating regions. -/
-theorem combinedPrivateSites_part_card {I : Type*} [Fintype I]
-    (F : ℕ) [NeZero F] (length : I → ℕ)
-    (privateSites : ∀ r (i : Fin F), Finset (Fin (balancedPartSize F (length r) i))) (i : Fin F) :
-    let locator := Finset.univ.sigma (fun r => assemblePrivateSites F (length r) (privateSites r))
-    (locator.filter fun x => (balancedPartsEquiv F (length x.1) x.2).1 = i).card =
-      ∑ r, (privateSites r i).card := by
-  classical
-  simp only [Finset.filter_sigma, Finset.card_sigma, assemblePrivateSites_part_card]
 
-theorem fullPart_card (F N : ℕ) [NeZero F] (i : Fin F) :
-    ((Finset.univ : Finset (Fin N)).filter fun x => (balancedPartsEquiv F N x).1 = i).card =
-      balancedPartSize F N i := by
-  have hfull : assemblePrivateSites F N (fun _ => Finset.univ) = Finset.univ := by
-    ext x
-    simp [assemblePrivateSites]
-  simpa only [hfull, Finset.card_univ, Fintype.card_fin] using
-    assemblePrivateSites_part_card F N (fun _ => Finset.univ) i
 
 /-- Count each shell or private-site channel in a joined geometric part,
 with a leading unit coordinate for the exact assignment quotas. -/
@@ -6878,60 +8025,9 @@ def geometricAssignmentCounts {I : Type*} [Fintype I] (F : ℕ) [NeZero F] (leng
   Fin.cases 1 (fun j => ∑ r, (((sites j r).filter fun x =>
     (balancedPartsEquiv F (length r) x).1 = i).card : ℚ))
 
-theorem geometricAssignmentCounts_unit {I : Type*} [Fintype I] (F : ℕ) [NeZero F] (length : I → ℕ)
-    {dim : ℕ} (sites : Fin dim → ∀ r, Finset (Fin (length r))) (i : Fin F) :
-    geometricAssignmentCounts F length sites i 0 = 1 := rfl
 
-/-- Summing a channel over the geometric parts counts every site exactly once. -/
-theorem geometricAssignmentCounts_sum {I : Type*} [Fintype I] (F : ℕ) [NeZero F]
-    (length : I → ℕ) {dim : ℕ} (sites : Fin dim → ∀ r, Finset (Fin (length r))) (j : Fin dim) :
-    (∑ i, geometricAssignmentCounts F length sites i j.succ) = ∑ r, ((sites j r).card : ℚ) := by
-  change (∑ i, ∑ r, (((sites j r).filter fun x =>
-    (balancedPartsEquiv F (length r) x).1 = i).card : ℚ)) = _
-  rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro r _
-  exact_mod_cast (Finset.card_eq_sum_card_fiberwise
-    (f := fun x => (balancedPartsEquiv F (length r) x).1)
-    (s := sites j r) (t := Finset.univ) (fun _ _ => Finset.mem_univ _)).symm
 
-/-- The explicit count bound used by the finite assignment search. -/
-theorem geometricAssignmentCounts_bound {I : Type*} [Fintype I] (F : ℕ) [NeZero F] (length : I → ℕ)
-    {dim : ℕ} (sites : Fin dim → ∀ r, Finset (Fin (length r))) (i : Fin F) (j : Fin (dim+1)) :
-    |geometricAssignmentCounts F length sites i j| ≤
-      max 1 ((∑ r, (length r : ℚ))/F + Fintype.card I) := by
-  refine Fin.cases ?_ (fun k => ?_) j
-  · rw [geometricAssignmentCounts_unit, abs_one]
-    exact le_max_left _ _
-  · let count (r : I) := ((sites k r).filter fun x => (balancedPartsEquiv F (length r) x).1 = i).card
-    have hlocal (r : I) : count r ≤ balancedPartSize F (length r) i := by
-      rw [← fullPart_card F (length r) i]
-      apply Finset.card_le_card
-      intro x hx
-      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hx).2⟩
-    have hsum : (∑ r, (count r : ℚ)) ≤ ∑ r, (balancedPartSize F (length r) i : ℚ) :=
-      Finset.sum_le_sum fun r _ => by exact_mod_cast hlocal r
-    have hround : (∑ r, (balancedPartSize F (length r) i : ℚ)) ≤
-        (∑ r, (length r : ℚ))/F + Fintype.card I := by
-      apply (Rat.cast_le (K := ℝ)).mp
-      push_cast
-      linarith only [(abs_le.mp (combinedPartSize_error F length i)).2]
-    change |(∑ r, (count r : ℚ))| ≤ _
-    rw [abs_of_nonneg (by positivity)]
-    exact hsum.trans (hround.trans (le_max_right _ _))
 
-/-- The balanced part counts, including the unit coordinate, can be passed
-directly to the verified deterministic quota search. -/
-theorem geometricAssignmentCounts_search {I : Type*} [Fintype I] (F H : ℕ) [NeZero F]
-    (length : I → ℕ) {dim : ℕ} (sites : Fin dim → ∀ r, Finset (Fin (length r)))
-    (weight : Fin H → ℚ) (quota : Fin H → ℕ)
-    (hn : ∀ a, 0 ≤ weight a) (hm : ∑ a, weight a = 1)
-    (hq : ∀ a, (quota a : ℚ) = (F : ℚ)*weight a) :
-    ∃ assignment, chooseAssignment (geometricAssignmentCounts F length sites) weight quota
-      (max 1 ((∑ r, (length r : ℚ))/F + Fintype.card I)) = some assignment := by
-  exact chooseAssignment_exists _ weight quota _ hn hm hq 0
-    (geometricAssignmentCounts_unit F length sites) (zero_le_one.trans (le_max_left _ _))
-    (geometricAssignmentCounts_bound F length sites)
 
 /-- Normalize geometric counts by the ambient length per part, while
 retaining the unit coordinate used by the quota constraints. -/
@@ -6940,165 +8036,9 @@ def normalizedGeometricCounts {I : Type*} [Fintype I] (F N : ℕ) [NeZero F]
     (f : Fin F) : Fin (dim+1) → ℚ :=
   Fin.cases 1 (fun d => (F : ℚ)/N * geometricAssignmentCounts F length sites f d.succ)
 
-theorem normalizedGeometricCounts_bound {I : Type*} [Fintype I] (F N : ℕ) [NeZero F]
-    (length : I → ℕ) (hlen : ∑ r, length r = N) (hFN : F ≤ N)
-    {dim : ℕ} (sites : Fin dim → ∀ r, Finset (Fin (length r)))
-    (f : Fin F) (d : Fin (dim+1)) :
-    |normalizedGeometricCounts F N length sites f d| ≤ (1 + Fintype.card I : ℚ) := by
-  have hF : (0 : ℚ) < F := by exact_mod_cast Nat.pos_of_ne_zero (NeZero.ne F)
-  have hN : (0 : ℚ) < N := by exact_mod_cast (Nat.pos_of_ne_zero (NeZero.ne F)).trans_le hFN
-  have hratio : (F : ℚ)/N ≤ 1 := (div_le_iff₀ hN).mpr (by rw [one_mul]; exact_mod_cast hFN)
-  refine Fin.cases ?_ (fun d => ?_) d
-  · simp [normalizedGeometricCounts]
-  · change |(F : ℚ)/N * geometricAssignmentCounts F length sites f d.succ| ≤ _
-    have h := geometricAssignmentCounts_bound F length sites f d.succ
-    have hlenQ : (∑ r, (length r : ℚ)) = N := by exact_mod_cast hlen
-    rw [hlenQ, max_eq_right (by
-      have hh : (1 : ℚ) ≤ (N : ℚ)/F := (le_div_iff₀ hF).mpr (by rw [one_mul]; exact_mod_cast hFN)
-      linarith [show (0 : ℚ) ≤ Fintype.card I by positivity])] at h
-    rw [abs_mul, abs_of_nonneg (by positivity : (0 : ℚ) ≤ F/N)]
-    refine (mul_le_mul_of_nonneg_left h (by positivity)).trans ?_
-    rw [mul_add, show (F : ℚ)/N*((N : ℚ)/F) = 1 by field_simp]
-    exact add_le_add le_rfl (mul_le_of_le_one_left (show (0 : ℚ) ≤ Fintype.card I by positivity) hratio)
 
-theorem normalizedGeometricCounts_mean {I : Type*} [Fintype I] (F N : ℕ) [NeZero F]
-    (length : I → ℕ) (hN : 0 < N)
-    {dim : ℕ} (sites : Fin dim → ∀ r, Finset (Fin (length r))) (d : Fin dim) :
-    meanPartCounts (normalizedGeometricCounts F N length sites) d.succ =
-      (∑ r, ((sites d r).card : ℝ))/N := by
-  have hF : (F : ℝ) ≠ 0 := by exact_mod_cast NeZero.ne F
-  have hs : (∑ f, (geometricAssignmentCounts F length sites f d.succ : ℝ)) =
-      ∑ r, ((sites d r).card : ℝ) := by exact_mod_cast geometricAssignmentCounts_sum F length sites d
-  simp only [meanPartCounts, normalizedGeometricCounts, Fin.cases_succ, Rat.cast_mul, Rat.cast_div,
-    Rat.cast_natCast, ← Finset.mul_sum, hs]
-  field_simp
 
-/-- For the actual balanced geometric parts, accepted price data supplies
-a fixed part count and a successful integral assignment with the stated
-error allowance. The shell feasibility conditions are on physical totals. -/
-theorem geometricPriceAssignment {I : Type*} [Fintype I]
-    (g : PriceTreeReplay.Geometry) (tree : PriceTreeReplay.ReplayTree)
-    (accepted : PriceTreeReplay.checkDecoded g tree = true) (hbudgets : g.budgets.length = 3)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (nonnegative : ∀ i : Fin g.sizes.length, 0 ≤ g.sizes.get i)
-    (hv : 0 ≤ g.v) (hv' : g.v ≤ 1) (ε : ℝ) (hε : 0 < ε) :
-    let H := Fintype.card (PriceTreeReplay.MenuAction g tree)
-    let decode := (Fintype.equivFin (PriceTreeReplay.MenuAction g tree)).symm
-    ∃ F : ℕ, ∃ hF : 0 < F, ∀ (N : ℕ), F ≤ N →
-      ∀ (length : I → ℕ), (∑ r, length r) = N →
-      ∀ (sites : Fin g.sizes.length → ∀ r, Finset (Fin (length r))),
-      (fun d => (∑ r, ((sites d r).card : ℝ))/N) ∈
-        cappedProfiles (fun i : Fin g.sizes.length => (g.sizes.get i : ℝ)) (g.v : ℝ) →
-      letI : NeZero F := ⟨hF.ne'⟩
-      let counts := normalizedGeometricCounts F N length sites
-      ∃ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        (∑ a, quota a = F) ∧
-        chooseAssignment counts (fun a => (quota a : ℚ)/F) quota (1+Fintype.card I) = some assign ∧
-        ∀ i, (∑ a, (quota a : ℝ)/F * PriceTreeReplay.actionBudgetExcess g
-          (List.ofFn (fun d => actionPartCounts counts quota assign a d.succ)) (decode a).action i) ≤ ε := by
-  dsimp only
-  let project (p : Fin (g.sizes.length+1) → ℝ) (d : Fin g.sizes.length) := p d.succ
-  have hproject : Continuous project := continuous_pi fun d => continuous_apply d.succ
-  obtain ⟨F, hF, policy⟩ := PriceTreeReplay.checkDecoded_bounded_assignment g tree accepted
-    hbudgets hc hxi hs nonnegative hv hv' (0 : Fin (g.sizes.length+1)) (1+Fintype.card I)
-    (by positivity) project hproject ε hε
-  refine ⟨F, hF, ?_⟩
-  intro N hFN length hlen sites hprofile
-  let _ : NeZero F := ⟨hF.ne'⟩
-  apply policy _ (fun _ => rfl) (normalizedGeometricCounts_bound F N length hlen hFN sites)
-  have he : project (meanPartCounts (normalizedGeometricCounts F N length sites)) =
-      fun d => (∑ r, ((sites d r).card : ℝ))/N :=
-    funext (normalizedGeometricCounts_mean F N length (hF.trans_le hFN) sites)
-  rw [he]
-  exact hprofile
 
-set_option maxHeartbeats 1000000 in
-/-- Rounded physical counts can use the accepted price policy once
-their dimension is large enough to absorb the finite shell errors. -/
-theorem roundedGeometricPriceAssignment {I : Type*} [Fintype I]
-    (g : PriceTreeReplay.Geometry) (tree : PriceTreeReplay.ReplayTree)
-    (accepted : PriceTreeReplay.checkDecoded g tree = true) (hbudgets : g.budgets.length = 3)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (nonnegative : ∀ i : Fin g.sizes.length, 0 ≤ g.sizes.get i)
-    (hv : 0 ≤ g.v) (hv' : g.v ≤ 1) (ε : ℝ) (hε : 0 < ε) :
-    let H := Fintype.card (PriceTreeReplay.MenuAction g tree)
-    let decode := (Fintype.equivFin (PriceTreeReplay.MenuAction g tree)).symm
-    ∃ F N₀ : ℕ, ∃ hF : 0 < F, ∀ (N : ℕ), F ≤ N → N₀ ≤ N →
-      ∀ (length : I → ℕ), (∑ r, length r) = N →
-      ∀ (sites : Fin g.sizes.length → ∀ r, Finset (Fin (length r))),
-      (∀ d, (∑ r, ((sites d r).card : ℝ))/N ≤ (g.sizes.get d : ℝ)+1/N) →
-      |(g.v : ℝ) - ∑ d, (∑ r, ((sites d r).card : ℝ))/N| ≤ 1/N →
-      letI : NeZero F := ⟨hF.ne'⟩
-      let counts := normalizedGeometricCounts F N length sites
-      ∃ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        (∑ a, quota a = F) ∧
-        chooseAssignment counts (fun a => (quota a : ℚ)/F) quota (1+Fintype.card I) = some assign ∧
-        ∀ i, (∑ a, (quota a : ℝ)/F * PriceTreeReplay.actionBudgetExcess g
-          (List.ofFn (fun d => actionPartCounts counts quota assign a d.succ)) (decode a).action i) ≤ ε := by
-  dsimp only
-  let project (p : Fin (g.sizes.length+1) → ℝ) (d : Fin g.sizes.length) := p d.succ
-  let B : ℚ := 1+Fintype.card I
-  let box : Set (Fin (g.sizes.length+1) → ℝ) := Set.Icc (fun _ => -(B : ℝ)) (fun _ => (B : ℝ))
-  have hb : (1 : ℝ) ≤ (B : ℝ) := by
-    rw [← Rat.cast_one]
-    exact Rat.cast_le.mpr (le_add_of_nonneg_right (Nat.cast_nonneg _))
-  obtain ⟨F, hF, ρ, hρ, policy⟩ := PriceTreeReplay.checkDecoded_nearby_assignment g tree accepted
-    hbudgets hc hxi hs nonnegative hv hv' (0 : Fin (g.sizes.length+1)) B
-    (by positivity) box isCompact_Icc project (continuous_pi fun d => continuous_apply d.succ) ε hε
-  obtain ⟨N₀, hN₀⟩ := exists_nat_gt ((1+2*(g.sizes.length : ℝ))/ρ)
-  refine ⟨F, N₀, hF, ?_⟩
-  intro N hFN hN₀N length hlen sites hcap hmass
-  let _ : NeZero F := ⟨hF.ne'⟩
-  let counts := normalizedGeometricCounts F N length sites
-  let profile (d : Fin g.sizes.length) := (∑ r, ((sites d r).card : ℝ))/N
-  let sizes (d : Fin g.sizes.length) := (g.sizes.get d : ℝ)
-  have hsizeSum : ∑ d, sizes d = 1 := by
-    unfold sizes
-    rw [← Rat.cast_sum, ← List.sum_ofFn, List.ofFn_get, hs, Rat.cast_one]
-  have hsize (d) : 0 ≤ sizes d := by exact Rat.cast_nonneg.mpr (nonnegative d)
-  have hsizeOne (d) : sizes d ≤ 1 := hsizeSum ▸
-    Finset.single_le_sum (fun u _ => hsize u) (Finset.mem_univ d)
-  have hn0 (d) : 0 ≤ profile d :=
-    div_nonneg (Finset.sum_nonneg (fun r _ => Nat.cast_nonneg _)) (Nat.cast_nonneg _)
-  have hmassCap : (g.v : ℝ) ≤ ∑ d, sizes d := by
-    rw [hsizeSum, ← Rat.cast_one]
-    exact Rat.cast_le.mpr hv'
-  obtain ⟨z, hz, hrepair⟩ := cappedProfiles_repair sizes profile (g.v : ℝ) hsize
-    hn0 (Rat.cast_nonneg.mpr hv) hmassCap
-  have hp (d) : max 0 (profile d-sizes d) ≤ 1/N :=
-    max_le (by positivity) (by have h := hcap d; change profile d ≤ sizes d+1/N at h; linarith)
-  have hsum : (∑ d, max 0 (profile d-sizes d)) ≤ (g.sizes.length : ℝ)*(1/N) := by
-    simpa using Finset.sum_le_sum (s := (Finset.univ : Finset (Fin g.sizes.length))) (fun d _ => hp d)
-  have hN : (0 : ℝ) < N := by exact_mod_cast hF.trans_le hFN
-  have herr : (1+2*(g.sizes.length : ℝ))/N < ρ := by
-    have hNReal : (N₀ : ℝ) ≤ N := by exact_mod_cast hN₀N
-    apply (div_lt_iff₀ hN).mpr
-    linarith only [(div_lt_iff₀ hρ).mp (hN₀.trans_le hNReal)]
-  have hdist : (∑ d, |z d-profile d|) < ρ := by
-    change |(g.v : ℝ) - ∑ d, profile d| ≤ 1/N at hmass
-    calc
-      _ ≤ |(g.v : ℝ) - ∑ d, profile d| + 2 * ∑ d, max 0 (profile d-sizes d) := hrepair
-      _ ≤ 1/N + 2*((g.sizes.length : ℝ)*(1/N)) :=
-        add_le_add hmass (mul_le_mul_of_nonneg_left hsum (by norm_num))
-      _ = (1+2*(g.sizes.length : ℝ))/N := by ring
-      _ < ρ := herr
-  let ideal : Fin (g.sizes.length+1) → ℝ := Fin.cases (meanPartCounts counts 0) z
-  have hbcounts := normalizedGeometricCounts_bound F N length hlen hFN sites
-  have hbmean := meanPartCounts_mem_box hF counts B hbcounts
-  have hideal : ideal ∈ box := by
-    constructor <;> intro d <;> refine Fin.cases ?_ (fun j => ?_) d
-    · exact hbmean.1 0
-    · exact (neg_nonpos.mpr (zero_le_one.trans hb)).trans (hz.1.1 j)
-    · exact hbmean.2 0
-    · exact ((hz.1.2 j).trans (hsizeOne j)).trans hb
-  have hnear (d) : |meanPartCounts counts d-ideal d| < ρ := by
-    refine Fin.cases ?_ (fun j => ?_) d
-    · simpa [ideal] using hρ
-    · change |meanPartCounts counts j.succ-z j| < ρ
-      rw [normalizedGeometricCounts_mean F N length (hF.trans_le hFN) sites, abs_sub_comm]
-      exact (Finset.single_le_sum (fun d _ => abs_nonneg (z d-profile d)) (Finset.mem_univ j)).trans_lt hdist
-  exact policy counts (fun _ => rfl) hbcounts hbmean ideal hideal hnear hz
-    (fun quota assign hok a => actionPartCounts_mem_box hF counts quota B hbcounts assign hok a)
 
 /-- The physical shell channels are the fibers of the shell index
 on resolved sites, so summing over them counts the resolved sites once. -/
@@ -7107,965 +8047,32 @@ def geometricShellChannels {I : Type*} (length : I → ℕ) {dim : ℕ}
     Fin dim → ∀ r, Finset (Fin (length r)) :=
   fun d r => (resolved r).filter (fun x => shell r x = d)
 
-theorem geometricShellChannels_sum {I : Type*} [Fintype I]
-    (length : I → ℕ) {dim : ℕ}
-    (resolved : ∀ r, Finset (Fin (length r))) (shell : ∀ r, Fin (length r) → Fin dim) :
-    (∑ d, ∑ r, (geometricShellChannels length resolved shell d r).card) = ∑ r, (resolved r).card := by
-  rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro r _
-  exact (Finset.card_eq_sum_card_fiberwise
-    (f := shell r) (s := resolved r) (t := Finset.univ) (fun _ _ => Finset.mem_univ _)).symm
 
-set_option maxHeartbeats 1000000 in
-/-- The geometric policy applies directly to floor-rounded prefix shells
-and an exact floor-rounded resolution count. -/
-theorem floorRoundedGeometricPriceAssignment {I : Type*} [Fintype I]
-    (g : PriceTreeReplay.Geometry) (tree : PriceTreeReplay.ReplayTree)
-    (accepted : PriceTreeReplay.checkDecoded g tree = true) (hbudgets : g.budgets.length = 3)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (nonnegative : ∀ i : Fin g.sizes.length, 0 ≤ g.sizes.get i)
-    (hv : 0 ≤ g.v) (hv' : g.v ≤ 1) (ε : ℝ) (hε : 0 < ε)
-    (left right : Fin g.sizes.length → ℝ) (hwidth : ∀ d, right d-left d = (g.sizes.get d : ℝ)) :
-    let H := Fintype.card (PriceTreeReplay.MenuAction g tree)
-    let decode := (Fintype.equivFin (PriceTreeReplay.MenuAction g tree)).symm
-    ∃ F N₀ : ℕ, ∃ hF : 0 < F, ∀ (N : ℕ), F ≤ N → N₀ ≤ N →
-      ∀ (length : I → ℕ), (∑ r, length r) = N →
-      ∀ (resolved : ∀ r, Finset (Fin (length r)))
-        (shell : ∀ r, Fin (length r) → Fin g.sizes.length),
-      (∀ d, ((∑ r, (geometricShellChannels length resolved shell d r).card : ℕ) : ℤ) ≤
-        ⌊(N : ℝ)*right d⌋ - ⌊(N : ℝ)*left d⌋) →
-      ((∑ r, (resolved r).card : ℕ) : ℤ) = ⌊(N : ℝ)*(g.v : ℝ)⌋ →
-      letI : NeZero F := ⟨hF.ne'⟩
-      let counts := normalizedGeometricCounts F N length (geometricShellChannels length resolved shell)
-      ∃ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        (∑ a, quota a = F) ∧
-        chooseAssignment counts (fun a => (quota a : ℚ)/F) quota (1+Fintype.card I) = some assign ∧
-        ∀ i, (∑ a, (quota a : ℝ)/F * PriceTreeReplay.actionBudgetExcess g
-          (List.ofFn (fun d => actionPartCounts counts quota assign a d.succ)) (decode a).action i) ≤ ε := by
-  obtain ⟨F, N₀, hF, policy⟩ := roundedGeometricPriceAssignment (I := I) g tree
-    accepted hbudgets hc hxi hs nonnegative hv hv' ε hε
-  refine ⟨F, N₀, hF, ?_⟩
-  intro N hFN hN₀N length hlen resolved shell hcap hmass
-  have hN : (0 : ℝ) < N := by exact_mod_cast hF.trans_le hFN
-  apply policy N hFN hN₀N length hlen (geometricShellChannels length resolved shell)
-  · intro d
-    have h : (∑ r, ((geometricShellChannels length resolved shell d r).card : ℝ)) ≤
-      (⌊(N : ℝ)*right d⌋ : ℝ)-(⌊(N : ℝ)*left d⌋ : ℝ) := by exact_mod_cast hcap d
-    rw [← hwidth d, div_le_iff₀ hN, add_mul, div_mul_cancel₀ _ hN.ne']
-    linarith only [h, Int.floor_le ((N : ℝ)*right d), Int.lt_floor_add_one ((N : ℝ)*left d)]
-  · have htotal : (∑ d, ∑ r, ((geometricShellChannels length resolved shell d r).card : ℝ)) =
-        (⌊(N : ℝ)*(g.v : ℝ)⌋ : ℝ) := by
-      exact_mod_cast ((congrArg (fun m : ℕ => (m : ℤ))
-        (geometricShellChannels_sum length resolved shell)).trans hmass)
-    rw [← Finset.sum_div, htotal, abs_le]
-    constructor
-    · have h := Int.floor_le ((N : ℝ)*(g.v : ℝ))
-      have hh : (⌊(N : ℝ)*(g.v : ℝ)⌋ : ℝ)/N ≤ (g.v : ℝ) := (div_le_iff₀ hN).mpr (by
-        simpa only [mul_comm] using h)
-      linarith only [hh, show (0 : ℝ) ≤ 1/N by positivity]
-    · rw [sub_le_iff_le_add, ← add_div, le_div_iff₀ hN]
-      linarith only [Int.lt_floor_add_one ((N : ℝ)*(g.v : ℝ))]
 
 end APSP.PriceCertificate
 
 end
 
-/-! ### merged from `FrontierH2_MixCost` -/
+/-! ### merged from `PkgStubStmt` -/
 
 section
 
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# Mixture sub-skeleton, layer 1: the cost formula, split into its counts
-
-`ActionReplay.replayActionCosts` is the closed cost formula that the kernel-checked price
-certificate controls (through `PriceTreeReplay.actionBudgetExcess`). Its building blocks
-(`tableCost`, `readShellCost`, `omega`, ...) are `private` in `ActionReplay`. This file restates
-them as public definitions with identical bodies. `mixCosts_eq` and `actionBudgetExcess_eq`
-prove that the restatement agrees, by `rfl`.
-
-`mixRates` names the three *counts* inside the three costs. They are what the combinatorics
-must realize:
-
-| field   | meaning (log on the `D = 2^H` scale, per unit of private mass)            | formula                              |
-|---------|----------------------------------------------------------------------------|--------------------------------------|
-| `table` | marginal-table volume relative to the bank, plus replication: `R+A`        | `B(c,d)-B(1,d)-B(c,1-v)-2(v-x)+B(c-d,p)` `+ B(p,w)-C` |
-| `route` | routed owner groups per query: `Q`                                         | `Σ_i B(s_i,r_i+u_i(s_i-r_i)) - C + 2x` |
-| `group` | keys per owner group: `z`                                                  | `B(c-1+x+w,w)`                       |
-| `W`     | tile rank exponent `Ω(a,1,k)+ξ`                                            |                                      |
-
-The costs are then `[table+(W-k-1)z, route+(W-k-a)z, k z]` (`mixCosts_rates`, by `rfl`).
-
-Numerical check (scratch `mix/counts.py`): the explicit finite counts of the local
-construction in `FrontierH2_MixLocal` (catalog ratio, outside words, copies, group size, route
-list), divided by `H`, converge to `table`, `group` and `route` at every witness leaf. The
-error is `1.6e-6, 9e-5, 5e-5, 5e-6` for `R`, `A`, `z`, `Q` at `H = 2·10^6`.
--/
-
-namespace APSPResearch.Mix
-
-open APSP.PriceCertificate
-
-noncomputable section
-
-/-- `ActionReplay.omega`: Uznański's curve value of the shape `(a,1,k)`. -/
-def mixOmega (a k : ℚ) : ℚ :=
-  let large := max a (max 1 k)
-  let small := min a (min 1 k)
-  let middle := a+1+k-large-small
-  large+middle+(max 0 ((large+middle)*small-large*middle))^2/(4*large*middle*small)
-
-def mixDot (a b : List ℚ) : ℚ := ((a.zip b).map fun (x,y) => x*y).sum
-
-def mixProfileDot (shells : List (ℚ × ℚ)) (a : ℚ × ℚ → ℚ) (profile : List ℝ) : ℝ :=
-  (shells.zipWith (fun shell r => (a shell : ℝ) * r) profile).sum
-
-def mixMaskDot (mask : List ℚ) (profile : List ℝ) : ℝ :=
-  (mask.zipWith (fun (m : ℚ) r => (m : ℝ)*r) profile).sum
-
-def mixAffinePrivateSum (sizes : List ℚ) (profile values : List ℝ) : ℝ :=
-  (sizes.zipWith (fun (n : ℚ) x => (n : ℝ)*x) values).sum -
-    (profile.zipWith (· * ·) values).sum
-
-/-- Relative marginal-table volume `R` (prefix histories, outside words, lost labels). -/
-def mixTableCost (c v d : ℚ) (x : ℝ) : ℝ :=
-  binomialEntropy c d - binomialEntropy 1 d - binomialEntropy c (1-(v : ℝ)) -
-    2*((v : ℝ)-x) + binomialEntropy ((c : ℝ)-d) (1-(d : ℝ)-x)
-
-/-- Routed owners contributed by one shell. -/
-def mixReadShellCost (n u mask : ℚ) (r : ℝ) : ℝ :=
-  (mask : ℝ) * (binomialEntropy (n : ℝ) (r + (u : ℝ) * ((n : ℝ) - r)) -
-    ((n : ℝ) - r) * binomialEntropy 1 (u : ℝ) + 2*r)
-
-def mixShellCost : (ℚ × ℚ) × (ℚ × ℚ) → ℝ → ℝ
-  | ((n, _),(u,m)), r => mixReadShellCost n u m r
-
-/-- The counts inside the three costs of one action at one profile. -/
-structure MixRates where
-  table : ℝ
-  route : ℝ
-  group : ℝ
-  W : ℚ
-
-/-- The counts of an action, with exactly the `let`s of `replayActionCosts`. -/
-def mixRates (sizes reference : List ℚ) (c v : ℚ) (depth : ℕ)
-    (owners : List ℚ) (a k xi : ℚ) (profile : List ℝ) : MixRates :=
-  let u := List.replicate depth 0 ++ owners
-  let mask : List ℚ := List.replicate depth 0 ++ List.replicate owners.length 1
-  let rates := mask.zip u
-  let d := (sizes.take depth).sum
-  let P := mixAffinePrivateSum sizes profile (rates.map fun p => (p.1 : ℝ))
-  let U := mixAffinePrivateSum sizes profile (rates.map fun p => (p.2 : ℝ))
-  let H := mixAffinePrivateSum sizes profile (rates.map fun p => binomialEntropy 1 p.2)
-  let x := mixProfileDot rates Prod.fst profile
-  let w := (mixDot sizes u : ℝ) - mixProfileDot rates Prod.snd profile
-  let Z := binomialEntropy ((c : ℝ)-1+x+w) w
-  let shells := (sizes.zip reference).zip (u.zip mask)
-  ⟨mixTableCost c v d (mixMaskDot mask profile) + (binomialEntropy P U-H),
-    (shells.zipWith mixShellCost profile).sum, Z, mixOmega a k + xi⟩
-
-/-- The three costs from the counts. -/
-def mixCosts (sizes reference : List ℚ) (c v : ℚ) (depth : ℕ)
-    (owners : List ℚ) (a k xi : ℚ) (profile : List ℝ) : List ℝ :=
-  let r := mixRates sizes reference c v depth owners a k xi profile
-  [r.table + ((r.W-k-1 : ℚ) : ℝ)*r.group, r.route + ((r.W-k-a : ℚ) : ℝ)*r.group, (k : ℝ)*r.group]
-
-/-- (proved) The restatement is the replay formula. -/
-theorem mixCosts_eq (sizes reference : List ℚ) (c v : ℚ) (depth : ℕ)
-    (owners : List ℚ) (a k xi : ℚ) (profile : List ℝ) :
-    ActionReplay.replayActionCosts sizes reference c v depth owners a k xi profile =
-      mixCosts sizes reference c v depth owners a k xi profile := rfl
-
-/-- The counts of a menu action at a profile, for a replay geometry. -/
-def actionRates (g : PriceTreeReplay.Geometry) (act : PriceTreeReplay.Action)
-    (profile : List ℝ) : MixRates :=
-  mixRates g.sizes g.sizes g.c g.v act.depth act.owners act.a act.k g.xi profile
-
-/-- The budget excess of the certificate, restated. -/
-def mixExcess (budgets : List ℚ) (costs : List ℝ) (i : Fin 3) : ℝ :=
-  ((costs.zip budgets).map fun (cost,budget) => cost-((1*budget : ℚ) : ℝ))[i.val]?.getD 0
-
-/-- (proved) `actionBudgetExcess` is `mixExcess` of `mixCosts`. -/
-theorem actionBudgetExcess_eq (g : PriceTreeReplay.Geometry) (profile : List ℝ)
-    (act : PriceTreeReplay.Action) (i : Fin 3) :
-    PriceTreeReplay.actionBudgetExcess g profile act i =
-      mixExcess g.budgets (mixCosts g.sizes g.sizes g.c g.v act.depth act.owners act.a act.k
-        g.xi profile) i := rfl
-
-/-- (proved) With three budgets, the excess is cost minus budget, coordinate by coordinate. -/
-theorem mixExcess_three (b₀ b₁ b₂ : ℚ) (c₀ c₁ c₂ : ℝ) :
-    mixExcess [b₀,b₁,b₂] [c₀,c₁,c₂] 0 = c₀-b₀ ∧ mixExcess [b₀,b₁,b₂] [c₀,c₁,c₂] 1 = c₁-b₁ ∧
-      mixExcess [b₀,b₁,b₂] [c₀,c₁,c₂] 2 = c₂-b₂ := by
-  simp [mixExcess]
-
-/-! ## The concrete certificate data
-
-The composition theorem is stated for any accepted geometry whose budgets are the saved
-budgets of the high stage; `GeneratedReflection.Main` supplies `concrete_price_check` for
-`geometry` / `node_root`, whose budgets are these (`v = 501554029466289/6250000000000000`
-is `8024864471460624/10^17` in lowest terms, the reference `59827039/20000000` is
-`299135195/10^8`). -/
-
-/-- The budget list of the saved high stage. -/
-def savedMixBudgets : List ℚ :=
-  PriceTreeReplay.replayBudgets (4460277595135337/10^17) (10107/1000)
-    (8024864471460624/10^17) (299135195/10^8) savedBudgetDecrease
-
-end
-end APSPResearch.Mix
-
-#print axioms APSPResearch.Mix.mixCosts_eq
-#print axioms APSPResearch.Mix.actionBudgetExcess_eq
-#print axioms APSPResearch.Mix.mixExcess_three
-
-end
-
-/-! ### merged from `SelectorDescendantGainMonotone` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open APSP.PriceCertificate.PriceTreeReplay
-open Set
-
-private theorem realPrimeGain_hasDerivAt_shape {c v : ℝ}
-    (hc : 1 < c) (hv : 0 ≤ v) :
-    HasDerivAt (fun t => realPrimeGain t v)
-      ((Real.log (c-1+v)-Real.log (c-1))/Real.log 2) c := by
-  have h1 : 0 < c-1 := by linarith
-  have h2 : 0 < c-1+v := by linarith
-  have hSub := (hasDerivAt_id c).sub_const 1
-  have hAdd := hSub.add_const v
-  have hA := (Real.hasDerivAt_mul_log h2.ne').comp c hAdd
-  have hB := (Real.hasDerivAt_mul_log h1.ne').comp c hSub
-  have h := ((((hA.sub hB).add_const ((1-v)*Real.log (1-v))).sub_const
-    (v*(2*Real.log 2))).div_const (Real.log 2))
-  convert h using 1 <;> first | rfl | ring
-
-private theorem realPrimeGain_hasDerivAt_fraction {c v : ℝ}
-    (hc : 1 < c) (hv : 0 ≤ v) (hv' : v < 1) :
-    HasDerivAt (realPrimeGain c)
-      ((Real.log (c-1+v)-Real.log (1-v)-2*Real.log 2)/Real.log 2) v := by
-  have h1 : 0 < 1-v := by linarith
-  have h2 : 0 < c-1+v := by linarith
-  have hAdd := (hasDerivAt_id v).const_add (c-1)
-  have hSub := (hasDerivAt_id v).const_sub 1
-  have hA := (Real.hasDerivAt_mul_log h2.ne').comp v hAdd
-  have hB := (Real.hasDerivAt_mul_log h1.ne').comp v hSub
-  have hConst := (hasDerivAt_id v).mul_const (2*Real.log 2)
-  have h := ((((hA.sub_const ((c-1)*Real.log (c-1))).add hB).sub hConst).div_const (Real.log 2))
-  convert h using 1 <;> first | rfl | ring
-
-/-- The normalized descendant gain increases with the shape parameter.
-The entropy parameter need only be nonnegative for this direction. -/
-theorem realPrimeGain_monotone_shape {v : ℝ} (hv : 0 ≤ v) :
-    MonotoneOn (fun c => realPrimeGain c v) (Ioi 1) := by
-  have hf (x : ℝ) (hx : x ∈ Ioi (1 : ℝ)) :=
-    realPrimeGain_hasDerivAt_shape (c := x) hx hv
-  apply monotoneOn_of_deriv_nonneg (convex_Ioi (1 : ℝ))
-  · intro x hx
-    exact (hf x hx).continuousAt.continuousWithinAt
-  · intro x hx
-    exact (hf x (interior_subset hx)).differentiableAt.differentiableWithinAt
-  · intro x hx
-    have hx' : 1 < x := interior_subset hx
-    rw [(hf x hx').deriv]
-    exact div_nonneg (sub_nonneg.mpr (Real.log_le_log (by linarith) (by linarith)))
-      (Real.log_nonneg (by norm_num))
-
-/-- At shape at least five, increasing the selected fraction cannot
-decrease the normalized descendant gain. -/
-theorem realPrimeGain_monotone_fraction {c : ℝ} (hc : 5 ≤ c) :
-    MonotoneOn (realPrimeGain c) (Ico 0 1) := by
-  have hc' : 1 < c := by linarith
-  have hf (x : ℝ) (hx : x ∈ Ico (0 : ℝ) 1) :=
-    realPrimeGain_hasDerivAt_fraction hc' hx.1 hx.2
-  apply monotoneOn_of_deriv_nonneg (convex_Ico (0 : ℝ) 1)
-  · intro x hx
-    exact (hf x hx).continuousAt.continuousWithinAt
-  · intro x hx
-    exact (hf x (interior_subset hx)).differentiableAt.differentiableWithinAt
-  · intro x hx
-    have hx' : x ∈ Ico (0 : ℝ) 1 := interior_subset hx
-    have hBound : Real.log (4 : ℝ) ≤ Real.log (c-1+x) :=
-      Real.log_le_log (by norm_num) (by linarith only [hc,hx'.1])
-    have hLog4 : Real.log (4 : ℝ) = 2*Real.log 2 := by
-      rw [show (4 : ℝ) = (2 : ℝ)^2 by norm_num, Real.log_pow]
-      norm_num
-    have hLog1 : Real.log (1-x) ≤ 0 := Real.log_nonpos (by linarith only [hx'.2])
-      (by linarith only [hx'.1])
-    rw [(hf x hx').deriv]
-    exact div_nonneg (by linarith) (Real.log_nonneg (by norm_num))
-
-/-- In particular, rounding up either of the parameters in their
-certified domain preserves the gain. -/
-theorem realPrimeGain_le_of_shape_and_fraction {c c' v v' : ℝ}
-    (hc : 5 ≤ c) (hcc : c ≤ c') (hv : 0 ≤ v) (hvv : v ≤ v') (hv' : v' < 1) :
-    realPrimeGain c v ≤ realPrimeGain c' v' := by
-  have hc0 : 1 < c := by linarith
-  exact (realPrimeGain_monotone_shape hv (show c ∈ Ioi (1 : ℝ) from hc0)
-    (show c' ∈ Ioi (1 : ℝ) from hc0.trans_le hcc) hcc).trans
-    (realPrimeGain_monotone_fraction (hc.trans hcc) ⟨hv,hvv.trans_lt hv'⟩ ⟨hv.trans hvv,hv'⟩ hvv)
-
-/-- On a compact domain containing the saved shape and fraction, flooring
-the fraction loses at most eight times the flooring error. -/
-theorem realPrimeGain_fraction_rounding_loss {c v v' : ℝ}
-    (hc : 1 < c) (hc' : c ≤ 20) (hv : 0 ≤ v) (hvv : v ≤ v') (hv' : v' ≤ 9/10) :
-    realPrimeGain c v' ≤ realPrimeGain c v + 8*(v'-v) := by
-  let f (x : ℝ) := 8*x-realPrimeGain c x
-  have hf (x : ℝ) (hx : x ∈ Icc (0 : ℝ) (9/10)) :
-      HasDerivAt f (8-((Real.log (c-1+x)-Real.log (1-x)-2*Real.log 2)/Real.log 2)) x := by
-    have hlt : x < 1 := hx.2.trans_lt (by norm_num)
-    have h := ((hasDerivAt_id x).const_mul 8).sub
-      (realPrimeGain_hasDerivAt_fraction hc hx.1 hlt)
-    convert h using 1 <;> first | rfl | ring
-  have hm : MonotoneOn f (Icc (0 : ℝ) (9/10)) := by
-    apply monotoneOn_of_deriv_nonneg (convex_Icc _ _)
-    · intro x hx
-      exact (hf x hx).continuousAt.continuousWithinAt
-    · intro x hx
-      exact (hf x (interior_subset hx)).differentiableAt.differentiableWithinAt
-    · intro x hx
-      have hx' : x ∈ Icc (0 : ℝ) (9/10) := interior_subset hx
-      have hLogA : Real.log (c-1+x) ≤ 5*Real.log 2 := calc
-        _ ≤ Real.log (32 : ℝ) := Real.log_le_log (by linarith only [hc,hx'.1])
-          (by linarith only [hc',hx'.2])
-        _ = _ := by
-          rw [show (32 : ℝ) = (2 : ℝ)^5 by norm_num,Real.log_pow]
-          norm_num
-      have hLogB : -(4*Real.log 2) ≤ Real.log (1-x) := calc
-        _ = Real.log (1/16 : ℝ) := by
-          rw [one_div,Real.log_inv,show (16 : ℝ) = (2 : ℝ)^4 by norm_num,Real.log_pow]
-          norm_num
-        _ ≤ _ := Real.log_le_log (by norm_num) (by linarith only [hx'.2])
-      have hLog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
-      have hUpper : (Real.log (c-1+x)-Real.log (1-x)-2*Real.log 2)/Real.log 2 ≤ 8 :=
-        (div_le_iff₀ hLog2).2 (by linarith only [hLogA,hLogB,hLog2])
-      rw [(hf x hx').deriv]
-      exact sub_nonneg.mpr hUpper
-  have he := hm (show v ∈ Icc (0 : ℝ) (9/10) from ⟨hv,hvv.trans hv'⟩)
-    (show v' ∈ Icc (0 : ℝ) (9/10) from ⟨hv.trans hvv,hv'⟩) hvv
-  unfold f at he
-  linarith only [he]
-
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierOmegaLite` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-! `omega_lite`: `omega` after discarding every hypothesis that is not a plain ℕ/ℤ
-(in)equality free of "state-like" variables, so that `omega` is not slowed by huge contexts. -/
-
-open Lean Elab Tactic Meta
-
-namespace OmegaLite
-
-def isNumTy (e : Expr) : Bool := e.isConstOf ``Nat || e.isConstOf ``Int
-
-partial def keepHyp (bad : Array FVarId) (ty : Expr) : MetaM Bool := do
-  let ty ← whnfR (← instantiateMVars ty)
-  if ty.isAppOf ``And && ty.getAppNumArgs == 2 then
-    return !(ty.hasAnyFVar (fun f => bad.contains f)) &&
-      ((← keepHyp bad ty.appFn!.appArg!) || (← keepHyp bad ty.appArg!))
-  let okHead :=
-    (ty.isAppOf ``LE.le || ty.isAppOf ``LT.lt || ty.isAppOf ``GE.ge || ty.isAppOf ``GT.gt ||
-      ty.isAppOf ``Eq || ty.isAppOf ``Ne) && ty.getAppNumArgs ≥ 3 && isNumTy ty.getAppArgs[0]!
-  if !okHead then return false
-  return !(ty.hasAnyFVar (fun f => bad.contains f))
-
-elab "omega_lite" : tactic => do
-  let g ← getMainGoal
-  g.withContext do
-    let lctx ← getLCtx
-    let mut bad : Array FVarId := #[]
-    for d in lctx do
-      if d.isImplementationDetail then continue
-      let ty ← whnfR (← instantiateMVars d.type)
-      if (ty.getAppFn.constName?.map (·.toString.endsWith "State")).getD false || ty.isAppOf ``Set then bad := bad.push d.fvarId
-    let mut toClear : Array FVarId := #[]
-    for d in lctx do
-      if d.isImplementationDetail then continue
-      if !(← isProp d.type) then continue
-      if !(← keepHyp bad d.type) then toClear := toClear.push d.fvarId
-    let mut g' := g
-    for f in toClear.reverse do
-      g' ← g'.tryClear f
-    replaceMainGoal [g']
-  evalTactic (← `(tactic| omega))
-
-elab "pos_lite" : tactic => do
-  let g ← getMainGoal
-  g.withContext do
-    let mut g' := g
-    let mut ds : Array LocalDecl := #[]
-    for d in (← getLCtx) do
-      ds := ds.push d
-    for d in ds.reverse do
-      if d.isImplementationDetail then continue
-      if ← isProp d.type then g' ← g'.tryClear d.fvarId
-    replaceMainGoal [g']
-  evalTactic (← `(tactic| positivity))
-
-def isNumTy' (e : Expr) : Bool :=
-  e.isConstOf ``Nat || e.isConstOf ``Int || e.isConstOf ``Real || e.isConstOf ``Rat
-
-def keepNl (bad : Array FVarId) (ty : Expr) : MetaM Bool := do
-  let ty ← whnfR (← instantiateMVars ty)
-  let okHead :=
-    (ty.isAppOf ``LE.le || ty.isAppOf ``LT.lt || ty.isAppOf ``GE.ge || ty.isAppOf ``GT.gt ||
-      ty.isAppOf ``Eq) && ty.getAppNumArgs ≥ 3 && isNumTy' ty.getAppArgs[0]!
-  if !okHead then return false
-  if ty.approxDepth.toNat > 14 then return false
-  return !(ty.hasAnyFVar (fun f => bad.contains f))
-
-elab "prune_ctx" : tactic => do
-  let g ← getMainGoal
-  g.withContext do
-    let mut ds : Array LocalDecl := #[]
-    for d in (← getLCtx) do
-      ds := ds.push d
-    let mut bad : Array FVarId := #[]
-    for d in ds do
-      if d.isImplementationDetail then continue
-      let ty ← whnfR (← instantiateMVars d.type)
-      if (ty.getAppFn.constName?.map (·.toString.endsWith "State")).getD false || ty.isAppOf ``Set then bad := bad.push d.fvarId
-    let mut g' := g
-    for d in ds.reverse do
-      if d.isImplementationDetail then continue
-      if !(← isProp d.type) then continue
-      if !(← keepNl bad d.type) then g' ← g'.tryClear d.fvarId
-    replaceMainGoal [g']
-
-macro "nl_lite" : tactic => `(tactic| first | (prune_ctx; nlinarith) | nlinarith)
-macro "nl_lite" " [" ts:term,* "]" : tactic =>
-  `(tactic| first | (prune_ctx; nlinarith [$ts,*]) | nlinarith [$ts,*])
-
-end OmegaLite
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcostArith` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2q3nsel_cost`: abstract arithmetic of the non-record terms and of the record sum
--/
-
-namespace APSPResearch
-namespace Frontier
-
-noncomputable section
-
-/-- The sort, `T`-term and constant of `h2Q3NSelWork` (abstract). -/
-theorem h2q3nsc_other (R S F T nmax m : ℕ) (hR : 1 ≤ R) (hFS : F ≤ S) (hmS : m ≤ S)
-    (hnmax : nmax+2 ≤ 11*(S+1)) (hT : (T : ℝ) ≤ (24*((m : ℝ)+1))^F) :
-    (((R+1)*(Nat.log 2 R+1)*(F+1)*(S+1)*(nmax+2)+T*(S+F+1)+1 : ℕ) : ℝ) ≤
-      (23+2*24^F)*((R : ℝ)*(((S : ℝ)+1)^(F+3)*((Nat.log 2 R : ℝ)+1))) := by
-  have hY1 : (1 : ℝ) ≤ (S : ℝ)+1 := by
-    have : (0 : ℝ) ≤ S := Nat.cast_nonneg _
-    linarith
-  set Y : ℝ := (S : ℝ)+1 with hY
-  set Lg : ℝ := (Nat.log 2 R : ℝ)+1 with hLg
-  have hLg1 : 1 ≤ Lg := by
-    have : (0 : ℝ) ≤ Nat.log 2 R := Nat.cast_nonneg _
-    linarith
-  have hR1 : (1 : ℝ) ≤ R := by exact_mod_cast hR
-  have hRL : 1 ≤ (R : ℝ)*Lg := by nlinarith
-  have hY0 : 0 ≤ Y := by linarith
-  have hFY : (F : ℝ)+1 ≤ Y := by
-    rw [hY]; have : (F : ℝ) ≤ S := by exact_mod_cast hFS
-    linarith
-  have hmY : (m : ℝ)+1 ≤ Y := by
-    rw [hY]; have : (m : ℝ) ≤ S := by exact_mod_cast hmS
-    linarith
-  have hnY : (nmax : ℝ)+2 ≤ 11*Y := by
-    rw [hY]; have : (nmax : ℝ)+2 ≤ 11*((S : ℝ)+1) := by exact_mod_cast hnmax
-    linarith
-  -- the sort term
-  have hsort : (((R+1)*(Nat.log 2 R+1)*(F+1)*(S+1)*(nmax+2) : ℕ) : ℝ) ≤ 22*((R : ℝ)*(Y^3*Lg)) := by
-    push_cast
-    have e1 : ((R : ℝ)+1) ≤ 2*R := by linarith
-    have e2 : (S : ℝ)+1 = Y := hY.symm
-    rw [e2]
-    have e3 : ((nmax : ℝ)+2) ≤ 11*Y := hnY
-    have h1 : ((R : ℝ)+1)*Lg ≤ (2*R)*Lg := mul_le_mul_of_nonneg_right e1 (by linarith)
-    have h2 : ((R : ℝ)+1)*Lg*((F : ℝ)+1) ≤ (2*R)*Lg*Y :=
-      mul_le_mul h1 hFY (by linarith) (by positivity)
-    have h3 : ((R : ℝ)+1)*Lg*((F : ℝ)+1)*Y ≤ (2*R)*Lg*Y*Y :=
-      mul_le_mul_of_nonneg_right h2 hY0
-    have h4 : ((R : ℝ)+1)*Lg*((F : ℝ)+1)*Y*((nmax : ℝ)+2) ≤ (2*R)*Lg*Y*Y*(11*Y) :=
-      mul_le_mul h3 e3 (by linarith) (by positivity)
-    calc _ = ((R : ℝ)+1)*Lg*((F : ℝ)+1)*Y*((nmax : ℝ)+2) := rfl
-      _ ≤ (2*R)*Lg*Y*Y*(11*Y) := h4
-      _ = 22*((R : ℝ)*(Y^3*Lg)) := by ring
-  -- the T term
-  have hTt : (((T*(S+F+1)+1 : ℕ)) : ℝ) ≤ (2*24^F+1)*((R : ℝ)*(Y^(F+3)*Lg)) := by
-    push_cast
-    have hSF : (S : ℝ)+F+1 ≤ 2*Y := by
-      rw [hY]; have : (F : ℝ) ≤ S := by exact_mod_cast hFS
-      linarith
-    have hT' : (T : ℝ) ≤ 24^F*Y^F := by
-      have : 24*((m : ℝ)+1) ≤ 24*Y := by linarith
-      calc (T : ℝ) ≤ (24*((m : ℝ)+1))^F := hT
-        _ ≤ (24*Y)^F := pow_le_pow_left₀ (by positivity) this _
-        _ = 24^F*Y^F := mul_pow _ _ _
-    have h1 : (T : ℝ)*((S : ℝ)+F+1) ≤ (24^F*Y^F)*(2*Y) :=
-      mul_le_mul hT' hSF (by positivity) (by positivity)
-    have hYF : Y^(F+1) ≤ Y^(F+3) := pow_le_pow_right₀ hY1 (by omega)
-    have h2 : (1 : ℝ) ≤ Y^(F+1) := one_le_pow₀ hY1
-    have e : (24^F*Y^F)*(2*Y) = 2*24^F*Y^(F+1) := by ring
-    have h5 : (2*24^F+1)*Y^(F+1) ≤ (2*24^F+1)*(Y^(F+3)*(R*Lg)) := by
-      have : Y^(F+1) ≤ Y^(F+3)*(R*Lg) := by
-        calc Y^(F+1) ≤ Y^(F+3) := hYF
-          _ = Y^(F+3)*1 := (mul_one _).symm
-          _ ≤ Y^(F+3)*(R*Lg) := mul_le_mul_of_nonneg_left hRL (by positivity)
-      exact mul_le_mul_of_nonneg_left this (by positivity)
-    calc (T : ℝ)*((S : ℝ)+F+1)+1 ≤ 2*24^F*Y^(F+1)+Y^(F+1) := by linarith
-      _ = (2*24^F+1)*Y^(F+1) := by ring
-      _ ≤ _ := h5
-      _ = _ := by ring
-  have hsum : (((R+1)*(Nat.log 2 R+1)*(F+1)*(S+1)*(nmax+2)+T*(S+F+1)+1 : ℕ) : ℝ) =
-      (((R+1)*(Nat.log 2 R+1)*(F+1)*(S+1)*(nmax+2) : ℕ) : ℝ)+(((T*(S+F+1)+1 : ℕ)) : ℝ) := by
-    push_cast; ring
-  rw [hsum]
-  have hYY : Y^3 ≤ Y^(F+3) := pow_le_pow_right₀ hY1 (by omega)
-  have h22 : 22*((R : ℝ)*(Y^3*Lg)) ≤ 22*((R : ℝ)*(Y^(F+3)*Lg)) := by
-    have : (R : ℝ)*(Y^3*Lg) ≤ (R : ℝ)*(Y^(F+3)*Lg) :=
-      mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hYY (by linarith)) (by linarith)
-    linarith
-  have : (23+2*24^F : ℝ)*((R : ℝ)*(Y^(F+3)*Lg)) =
-      22*((R : ℝ)*(Y^(F+3)*Lg))+(2*24^F+1)*((R : ℝ)*(Y^(F+3)*Lg)) := by ring
-  rw [this]
-  linarith
-
-/-- The record sum, abstract. -/
-theorem h2q3nsc_body {ng G : ℕ} (rows keys : Fin ng → ℕ) (Rg Kg : Fin G → ℕ) (gs : Fin ng → Fin G)
-    (hinj : Function.Injective gs) (hk : ∀ s, keys s = Kg (gs s)) (hr : ∀ s, rows s ≤ Rg (gs s))
-    (hpos : ∀ s, 1 ≤ keys s) (Ctx Scan : ℕ) :
-    ∑ s, rows s*(Ctx+keys s*Scan+1) ≤ (Ctx+Scan+1)*∑ g, Rg g*Kg g := by
-  have h1 : ∀ s, rows s*(Ctx+keys s*Scan+1) ≤ (Rg (gs s)*Kg (gs s))*(Ctx+Scan+1) := by
-    intro s
-    have hk1 := hpos s
-    have h2 : Ctx+keys s*Scan+1 ≤ keys s*(Ctx+Scan+1) := by
-      have a1 : Ctx ≤ keys s*Ctx := Nat.le_mul_of_pos_left _ hk1
-      have a2 : 1 ≤ keys s*1 := by omega
-      nlinarith
-    calc rows s*(Ctx+keys s*Scan+1) ≤ Rg (gs s)*(keys s*(Ctx+Scan+1)) :=
-          Nat.mul_le_mul (hr s) h2
-      _ = (Rg (gs s)*Kg (gs s))*(Ctx+Scan+1) := by rw [hk s]; ring
-  calc ∑ s, rows s*(Ctx+keys s*Scan+1) ≤ ∑ s, (Rg (gs s)*Kg (gs s))*(Ctx+Scan+1) :=
-        Finset.sum_le_sum fun s _ => h1 s
-    _ = (Ctx+Scan+1)*∑ s, Rg (gs s)*Kg (gs s) := by rw [← Finset.sum_mul, mul_comm]
-    _ ≤ (Ctx+Scan+1)*∑ g, Rg g*Kg g := by
-        refine Nat.mul_le_mul_left _ ?_
-        rw [← Finset.sum_image (f := fun g => Rg g*Kg g) (fun a _ b _ h => hinj h)]
-        exact Finset.sum_le_sum_of_subset (Finset.subset_univ _)
-
-theorem h2q3nsc_zA (Z A B1 Y Dm R : ℝ) (hB1 : 0 ≤ B1) (hA0 : 0 ≤ A) (hZ : Z ≤ B1*Y^6*Dm)
-    (hR : A*Dm*Y^6 ≤ R) : Z*A ≤ B1*R := by
-  refine le_trans (mul_le_mul_of_nonneg_right hZ hA0) ?_
-  have : B1*Y^6*Dm*A = B1*(A*Dm*Y^6) := by ring
-  rw [this]
-  exact mul_le_mul_of_nonneg_left hR hB1
-
-theorem h2q3nsc_fin (O ZA B1 B2 Kr Ka E K : ℝ) (hE : 0 ≤ E) (hO : O ≤ B2*(Ka*(E+1)))
-    (hZA : ZA ≤ B1*(Kr*(E+1))) (hK : B1*Kr+B2*Ka ≤ K) : O+ZA ≤ K*(E+1) := by
-  have h5 : (B1*Kr+B2*Ka)*(E+1) ≤ K*(E+1) := mul_le_mul_of_nonneg_right hK (by linarith)
-  nlinarith [hO, hZA, h5]
-
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesSort` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# Counting-sort facts of the compact scatter (pure list lemmas)
-
-For a stream `F`, the compact cell `cellF F k = #{z' < F k} + #{k' < k, F k' = F k}`; the sorted
-stream (`mergeSort`) has `F k` at cell `cellF F k`; cells are injective and `< |F|`.
--/
-
-namespace APSPResearch
-namespace Frontier
-
-def h2q3csCell (F : List ℕ) (k : ℕ) : ℕ :=
-  let z := F.getD k 0
-  (F.filter fun z' => z' < z).length+((F.take k).filter fun z' => z' = z).length
-
-def h2q3csSort (F : List ℕ) : List ℕ := F.mergeSort fun a b => decide (a ≤ b)
-
-theorem h2q3cs_sorted (F : List ℕ) : (h2q3csSort F).Pairwise (· ≤ ·) := by
-  have := List.pairwise_mergeSort (le := fun a b : ℕ => decide (a ≤ b))
-    (by intro a b c; simpa using Nat.le_trans) (by intro a b; simpa using Nat.le_total a b) F
-  unfold h2q3csSort; simpa using this
-
-theorem h2q3cs_perm (F : List ℕ) : (h2q3csSort F).Perm F := List.mergeSort_perm _ _
-
-theorem h2q3cs_length (F : List ℕ) : (h2q3csSort F).length = F.length := (h2q3cs_perm F).length_eq
-
-
-theorem h2q3cs_count_le (S : List ℕ) (hS : S.Pairwise (· ≤ ·)) (P : ℕ → Bool)
-    (hP : ∀ a b, a ≤ b → P a = false → P b = false) (c : ℕ) (hc : c < S.length)
-    (h : P S[c] = false) : S.countP P ≤ c := by
-  rw [← List.take_append_drop c S, List.countP_append]
-  have h1 : (S.drop c).countP P = 0 := by
-    rw [List.countP_eq_zero]
-    intro a ha
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
-    have hle : S[c] ≤ (S.drop c)[i] := by
-      rcases Nat.eq_zero_or_pos i with rfl | hi0
-      · simp
-      · have := List.pairwise_iff_getElem.mp hS c (c+i) hc (by simp at hi; omega) (by omega)
-        simpa using this
-    simpa using hP _ _ hle h
-  have h2 : (S.take c).countP P ≤ c := by
-    refine List.countP_le_length.trans ?_
-    simp
-  omega
-
-theorem h2q3cs_count_gt (S : List ℕ) (hS : S.Pairwise (· ≤ ·)) (P : ℕ → Bool)
-    (hP : ∀ a b, a ≤ b → P b = true → P a = true) (c : ℕ) (hc : c < S.length)
-    (h : P S[c] = true) : c+1 ≤ S.countP P := by
-  have h1 : (S.take (c+1)).countP P = c+1 := by
-    rw [List.countP_eq_length.mpr]
-    · simp; omega
-    · intro a ha
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
-      simp only [List.getElem_take]
-      have hi' : i < c+1 := by simp at hi; omega
-      rcases Nat.lt_or_ge i c with hlt | hge
-      · have := List.pairwise_iff_getElem.mp hS i c (by omega) hc hlt
-        exact hP _ _ this h
-      · have : i = c := by omega
-        subst this; exact h
-  calc c+1 = (S.take (c+1)).countP P := h1.symm
-    _ ≤ S.countP P := by
-      conv_rhs => rw [← List.take_append_drop (c+1) S]
-      rw [List.countP_append]; omega
-
-
-theorem h2q3cs_cell_eq (F : List ℕ) (k : ℕ) :
-    h2q3csCell F k = F.countP (fun z' => decide (z' < F.getD k 0)) +
-      (F.take k).countP (fun z' => decide (z' = F.getD k 0)) := by
-  unfold h2q3csCell
-  simp [List.countP_eq_length_filter]
-
-theorem h2q3cs_le_split (F : List ℕ) (z : ℕ) :
-    F.countP (fun a => decide (a ≤ z)) =
-      F.countP (fun a => decide (a < z)) + F.countP (fun a => decide (a = z)) := by
-  induction F with
-  | nil => simp
-  | cons a t ih =>
-    simp only [List.countP_cons, ih]
-    rcases lt_trichotomy a z with h | h | h
-    · simp [h, h.le, h.ne]; omega
-    · simp [h]; omega
-    · have h1 : ¬ a ≤ z := by omega
-      have h2 : ¬ a < z := by omega
-      have h3 : a ≠ z := by omega
-      simp [h1, h2, h3]
-
-theorem h2q3cs_cell_range (F : List ℕ) (k : ℕ) (hk : k < F.length) :
-    F.countP (fun a => decide (a < F[k])) ≤ h2q3csCell F k ∧
-    h2q3csCell F k < F.countP (fun a => decide (a ≤ F[k])) ∧
-    ∃ hc : h2q3csCell F k < (h2q3csSort F).length, (h2q3csSort F)[h2q3csCell F k] = F[k] := by
-  have hz : F.getD k 0 = F[k] := by simp [hk]
-  have hsp := h2q3cs_le_split F F[k]
-  have he : (F.take k).countP (fun a => decide (a = F[k])) <
-      F.countP (fun a => decide (a = F[k])) := by
-    have e := congrArg (List.countP (fun a => decide (a = F[k]))) (List.take_append_drop k F)
-    rw [List.countP_append] at e
-    have : 0 < (F.drop k).countP (fun a => decide (a = F[k])) := by
-      rw [List.countP_pos_iff]
-      exact ⟨F[k], by simp [List.mem_drop_iff_getElem]; exact ⟨0, by simpa using hk, by simp⟩, by simp⟩
-    omega
-  have hcell := h2q3cs_cell_eq F k
-  rw [hz] at hcell
-  have hr1 : F.countP (fun a => decide (a < F[k])) ≤ h2q3csCell F k := by omega
-  have hr2 : h2q3csCell F k < F.countP (fun a => decide (a ≤ F[k])) := by omega
-  have hlen : F.countP (fun a => decide (a ≤ F[k])) ≤ F.length := List.countP_le_length
-  have hc : h2q3csCell F k < (h2q3csSort F).length := by rw [h2q3cs_length]; omega
-  refine ⟨hr1, hr2, hc, ?_⟩
-  have hS := h2q3cs_sorted F
-  have hperm := h2q3cs_perm F
-  have h1 : (h2q3csSort F)[h2q3csCell F k] ≤ F[k] := by
-    by_contra hlt
-    have := h2q3cs_count_le _ hS (fun a => decide (a ≤ F[k]))
-      (by intro a b hab ha; simp at ha ⊢; omega) _ hc (by simpa using hlt)
-    rw [hperm.countP_eq] at this
-    omega
-  have h2 : F[k] ≤ (h2q3csSort F)[h2q3csCell F k] := by
-    by_contra hlt
-    have := h2q3cs_count_gt _ hS (fun a => decide (a < F[k]))
-      (by intro a b hab hb; simp at hb ⊢; omega) _ hc (by simpa using hlt)
-    rw [hperm.countP_eq] at this
-    omega
-  omega
-
-theorem h2q3cs_cell_inj (F : List ℕ) (k k' : ℕ) (hk : k < F.length) (hk' : k' < F.length)
-    (hlt : k < k') : h2q3csCell F k ≠ h2q3csCell F k' := by
-  obtain ⟨a1, a2, -⟩ := h2q3cs_cell_range F k hk
-  obtain ⟨b1, b2, -⟩ := h2q3cs_cell_range F k' hk'
-  have hcell := h2q3cs_cell_eq F k
-  have hcell' := h2q3cs_cell_eq F k'
-  have hz : F.getD k 0 = F[k] := by simp [hk]
-  have hz' : F.getD k' 0 = F[k'] := by simp [hk']
-  rw [hz] at hcell; rw [hz'] at hcell'
-  rcases lt_trichotomy F[k] F[k'] with h | h | h
-  · have : F.countP (fun a => decide (a ≤ F[k])) ≤ F.countP (fun a => decide (a < F[k'])) :=
-      List.countP_mono_left (by intro a _ ha; simp at ha ⊢; omega)
-    omega
-  · have hsub : (F.take (k+1)).countP (fun a => decide (a = F[k'])) ≤
-        (F.take k').countP (fun a => decide (a = F[k'])) := by
-      have : F.take (k+1) = (F.take k').take (k+1) := by
-        rw [List.take_take]; congr 1; omega
-      rw [this]; exact (List.take_sublist _ _).countP_le
-    have hk1 : (F.take (k+1)).countP (fun a => decide (a = F[k'])) =
-        (F.take k).countP (fun a => decide (a = F[k'])) + 1 := by
-      rw [List.take_add_one, List.countP_append]; simp [hk, h]
-    rw [← h] at hsub hk1
-    rw [← h] at hcell'
-    omega
-  · have : F.countP (fun a => decide (a ≤ F[k'])) ≤ F.countP (fun a => decide (a < F[k])) :=
-      List.countP_mono_left (by intro a _ ha; simp at ha ⊢; omega)
-    omega
-
-
-/-! ## Streams of a list of groups -/
-
-/-- Stream position offset of `a` in `l` (keys strictly increasing). -/
-def h2q3csOff {α : Type*} (l : List α) (key len : α → ℕ) (a : α) : ℕ :=
-  ((l.filter fun b => key b < key a).map len).sum
-
-theorem h2q3cs_off_cons_self {α : Type*} (b : α) (l' : List α) (key len : α → ℕ)
-    (hl : ∀ c ∈ l', key b < key c) : h2q3csOff (b :: l') key len b = 0 := by
-  unfold h2q3csOff
-  rw [List.filter_cons]
-  have h2 : (l'.filter fun c => key c < key b) = [] := by
-    rw [List.filter_eq_nil_iff]
-    intro c hc; have := hl c hc; simp; omega
-  simp [h2]
-
-theorem h2q3cs_off_cons {α : Type*} (b a : α) (l' : List α) (key len : α → ℕ)
-    (hl : key b < key a) :
-    h2q3csOff (b :: l') key len a = len b + h2q3csOff l' key len a := by
-  unfold h2q3csOff
-  rw [List.filter_cons]
-  simp [hl]
-
-theorem h2q3cs_off_get {α β : Type*} (l : List α) (key len : α → ℕ) (g : α → List β)
-    (hg : ∀ a, (g a).length = len a) (hl : l.Pairwise fun a b => key a < key b) (a : α) (ha : a ∈ l)
-    (t : ℕ) (ht : t < len a) :
-    (l.flatMap g)[h2q3csOff l key len a + t]? = (g a)[t]? := by
-  induction l with
-  | nil => simp at ha
-  | cons b l' ih =>
-    rw [List.pairwise_cons] at hl
-    rcases List.mem_cons.mp ha with rfl | ha'
-    · rw [h2q3cs_off_cons_self _ _ _ _ hl.1]
-      have : t < (g a).length := by rw [hg]; exact ht
-      simp [List.getElem?_append_left this]
-    · rw [h2q3cs_off_cons _ _ _ _ _ (hl.1 a ha'), List.flatMap_cons,
-        show len b + h2q3csOff l' key len a + t = (g b).length + (h2q3csOff l' key len a + t) by
-          rw [hg]; omega,
-        List.getElem?_append_right (by omega)]
-      simp only [Nat.add_sub_cancel_left]
-      exact ih hl.2 ha'
-
-theorem h2q3cs_off_lt {α : Type*} (l : List α) (key len : α → ℕ)
-    (hl : l.Pairwise fun a b => key a < key b) (a a' : α) (ha : a ∈ l) (ha' : a' ∈ l)
-    (hlt : key a < key a') : h2q3csOff l key len a + len a ≤ h2q3csOff l key len a' := by
-  induction l with
-  | nil => simp at ha
-  | cons b l' ih =>
-    rw [List.pairwise_cons] at hl
-    rcases List.mem_cons.mp ha with rfl | ha1
-    · rcases List.mem_cons.mp ha' with rfl | ha2
-      · omega
-      · rw [h2q3cs_off_cons_self _ _ _ _ hl.1, h2q3cs_off_cons _ _ _ _ _ hlt]
-        omega
-    · rcases List.mem_cons.mp ha' with rfl | ha2
-      · have := hl.1 a ha1; omega
-      · rw [h2q3cs_off_cons _ _ _ _ _ (hl.1 a ha1), h2q3cs_off_cons _ _ _ _ _ (hl.1 a' ha2)]
-        have := ih hl.2 ha1 ha2
-        omega
-
-
-theorem h2q3cs_idx_map {α : Type*} (l : List α) (P : α → Bool) :
-    ((List.range l.length).filter fun t => (l[t]?.map P).getD false).map (fun t => l[t]?) =
-      (l.filter P).map some := by
-  induction l using List.reverseRecOn with
-  | nil => simp
-  | append_singleton l a ih =>
-    rw [List.length_append, List.length_singleton, List.range_succ, List.filter_append,
-      List.map_append]
-    have h1 : ((List.range l.length).filter fun t => ((l ++ [a])[t]?.map P).getD false) =
-        ((List.range l.length).filter fun t => (l[t]?.map P).getD false) := by
-      refine List.filter_congr fun t ht => ?_
-      have : t < l.length := List.mem_range.mp ht
-      rw [List.getElem?_append_left this]
-    rw [h1, List.map_congr_left (g := fun t => l[t]?)]
-    · rw [ih, List.filter_append]
-      by_cases hp : P a = true <;> simp [hp]
-    · intro t ht
-      have : t < l.length := by
-        have := (List.mem_filter.mp ht).1; exact List.mem_range.mp this
-      simp [List.getElem?_append_left this]
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowCyclicScanRAM` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-open Light
-
-/-- Count one cyclic window in an unpadded raw axis. Every slot wraps
-at most once because both the starting position and width fit. -/
-def selectorLowCyclicCountBody : Stmt :=
-  .for 6 (v 2)
-    (.ite (v 3 +' v 6 <' v 1)
-      (.set 7 (v 3 +' v 6)) (.set 7 (v 3 +' v 6 -' v 1)) ;;
-      .ite (M (v 0 +' v 7) =' v 4) (.set 5 (v 5 +' k 1)) .skip ;;
-      .set 7 (k 0)) ;;
-  .set 0 (v 5)
-
-def selectorLowCyclicCountTime (width : ℕ) : ℕ := 90*width+30
-
-def selectorLowCyclicPrefixCount (len start width : ℕ) (word : ℕ → ℕ) (symbol : ℕ) : ℕ :=
-  ((Finset.range width).filter (fun j => word ((start+j)%len) = symbol)).card
-
-theorem selectorLowCyclicPrefixCount_succ (len start j : ℕ) (word : ℕ → ℕ) (symbol : ℕ) :
-    selectorLowCyclicPrefixCount len start (j+1) word symbol =
-      selectorLowCyclicPrefixCount len start j word symbol+
-        if word ((start+j)%len) = symbol then 1 else 0 := by
-  simp only [selectorLowCyclicPrefixCount,Finset.card_filter,Finset.sum_range_succ]
-
-theorem selectorLowCyclicCount_meets {lim : Limits} {P : Program}
-    {d entry ptr len width start symbol : ℕ} {μ : ℕ → ℤ}
-    (word : ℕ → ℕ)
-    (he : P[entry]? = some selectorLowCyclicCountBody)
-    (hRead : ∀ j < len, μ (ptr+j) = (word j : ℤ))
-    (hFit : ∀ j < len, (word j : ℤ) ≤ lim.word)
-    (hStart : start < len) (hWidth : width ≤ len) (hPtr : ptr+len ≤ lim.space)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hLen : (2*(len : ℤ)) ≤ lim.word)
-    (_hSymbol : (symbol : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word) :
-    Meets lim P entry d [ptr,len,width,start,symbol] μ (selectorLowCyclicCountTime width)
-      (fun ret out => ret = (selectorLowCyclicPrefixCount len start width word symbol : ℤ) ∧ out = μ) := by
-  let count := fun j => selectorLowCyclicPrefixCount len start j word symbol
-  let state := fun j cursor => State.mk (frame [ptr,len,width,start,symbol,count j,j,cursor]) μ
-  apply Meets.of_body he
-  unfold selectorLowCyclicCountBody selectorLowCyclicCountTime
-  refine Ends.next (90*width+20)
-    (Ends.for (fun j σ => σ = state j 0) width 80
-      ?_ ?_ ?_ ?_ (by omega) ?_) ?_
-  · change (⟨Function.update (frame [ptr,len,width,start,symbol]) 6 0, μ⟩ : State) = state 0 0
-    congr 1
-    funext i
-    have hframe := frame_append_zeros [↑ptr,↑len,↑width,↑start,↑symbol] 3
-    rw [Function.update_apply]
-    by_cases hi : i = 6
-    · subst i; rfl
-    · simpa [state,count,selectorLowCyclicPrefixCount,hi] using congrFun hframe.symm i
-  · rintro j σ hj _ rfl
-    let cursor := (start+j)%len
-    have hCursor : cursor < len := Nat.mod_lt _ (by omega)
-    have hRead' := hRead cursor hCursor
-    have hVal := hFit cursor hCursor
-    have hCount : count j ≤ j := (Finset.card_filter_le _ _).trans_eq (Finset.card_range _)
-    have hAddr : ((ptr : ℤ)+(cursor : ℤ)).toNat = ptr+cursor := by omega
-    refine Ends.pieceThen
-      (show Ends lim P d
-        (.ite (v 3 +' v 6 <' v 1) (.set 7 (v 3 +' v 6)) (.set 7 (v 3 +' v 6 -' v 1)))
-        (state j 0) 27 (fun σ => σ = state j cursor) from
-        Ends.iteLast ?_ ?_ (by light_side [state]) (by light_time)) ?_
-    · intro h
-      have hs : start+j < len := by
-        simpa [state,Cond.Holds,Expr.val,frame,Nat.cast_add,← Nat.cast_lt (α := ℤ)] using h
-      have hEq : cursor = start+j := Nat.mod_eq_of_lt hs
-      refine Ends.setTo (cursor : ℤ) ?_ (by light_side [state,hEq]) (by light_time)
-      simp [state,setLocal]
-    · intro h
-      have hs : len ≤ start+j := by
-        have hz : (len : ℤ) ≤ (start : ℤ)+j := by
-          simpa [state,Cond.Holds,Expr.val,frame] using h
-        exact_mod_cast hz
-      have hEq : cursor = start+j-len := by
-        dsimp [cursor]
-        rw [Nat.mod_eq_sub_mod hs, Nat.mod_eq_of_lt (by omega)]
-      have hEqZ : (cursor : ℤ) = (start : ℤ)+j-len := by omega
-      refine Ends.setTo (cursor : ℤ) ?_ (by light_side [state,hEqZ]) (by light_time)
-      simp [state,setLocal]
-    · rintro _ rfl
-      refine Ends.pieceThen
-        (show Ends lim P d
-          (.ite (M (v 0 +' v 7) =' v 4) (.set 5 (v 5 +' k 1)) .skip)
-          (state j cursor) 30 (fun σ =>
-          σ = ⟨frame [ptr,len,width,start,symbol,count (j+1),j,cursor],μ⟩) from
-          Ends.iteLast ?_ ?_ (by light_side [state,hAddr,hRead']) (by light_time)) ?_
-      · intro h
-        have hEq : word cursor = symbol := by
-          simpa [state,Cond.Holds,Expr.val,frame,hAddr,hRead'] using h
-        refine Ends.setTo ((count j : ℤ)+1) ?_ (by light_side [state]) (by light_time)
-        change word ((start+j)%len) = symbol at hEq
-        simp [setLocal,count,selectorLowCyclicPrefixCount_succ,hEq]
-      · intro h
-        have hEq : word cursor ≠ symbol := by
-          simpa [state,Cond.Holds,Expr.val,frame,hAddr,hRead'] using h
-        change word ((start+j)%len) ≠ symbol at hEq
-        exact Ends.skip (by simp [state,count,selectorLowCyclicPrefixCount_succ,hEq])
-      · rintro _ rfl
-        exact Ends.setTo 0
-          (by simp [state,setLocal,update_frame_setLocal]) (by light_side) (by light_time)
-  · rintro _ _ rfl
-    have hc : count width ≤ width := (Finset.card_filter_le _ _).trans_eq (Finset.card_range _)
-    exact Ends.setTo (count width) ⟨rfl,rfl⟩ (by light_side [state]) (by light_time)
-  · rintro _ _ _ _ rfl
-    light_side [state]
-  · light_time
-  · light_time
-
-end APSPResearch
+/-! `stub_pi% @c.stmt`: the statement recorded by a packaging-time statement holder.
+
+A holder `def c.stmt binders (_ : T) : Prop := True` is elaborated from the header of a former
+development stub `theorem c binders : T`.  `stub_pi% @c.stmt` elaborates to `∀ binders, T`: the
+type of the holder with its last argument's type as the conclusion, i.e. exactly the type of `c`.
+Generated by pkg/scripts/prune_dead.py. -/
+
+open Lean Elab Term Meta in
+elab "stub_pi% " "@" c:ident : term => do
+  let n ← realizeGlobalConstNoOverloadWithInfo c
+  let ci ← getConstInfo n
+  let us ← mkFreshLevelMVarsFor ci
+  let ty := ci.type.instantiateLevelParams ci.levelParams us
+  forallTelescope ty fun xs _ => do
+    let some last := xs.back? | throwError "stub_pi%: {n} has no statement argument"
+    mkForallFVars xs.pop (← inferType last)
 
 end
 

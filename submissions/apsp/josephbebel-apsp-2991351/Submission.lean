@@ -33,7 +33,7 @@ JoshuaQFEX/apsp-bound) are cited in the pull request; no priority is claimed for
 By Joseph Bebel (GitHub josephbebel), with AI assistance from Claude (Anthropic) and GPT (OpenAI), 2026.
 -/
 import Submission.EndStatement
-import Submission.M166
+import Submission.M155
 
 theorem Race.bound : EndStatement.APSP.SolvedInTime ((14956759739477 : Rat) / 5000000000000) :=
   APSPResearch.Frontier.apsp_target_q3

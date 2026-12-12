@@ -1,6 +1,8 @@
 module
 
-public import Submission.M38
+public import Submission.M47
+public import Submission.M51
+public import Submission.M52
 
 /-
 Copyright (c) 2026 Anthropic, PBC. All rights reserved.
@@ -8,777 +10,583 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.ProgramCode` -/
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Query` -/
 
 section
 
 /-!
-# The code of a whole program
+# A query, from the block that holds the data structure (proof of Theorem 30, "Query")
 
-`compileProgram P p0 dec` is the program of the word RAM that runs procedure p0 of the light
-program P.  With dec = false it accepts at the end of the run; with dec = true it accepts if the
-result of the procedure is positive and rejects if not.  It has five parts:
-
-| position | part |
-|---|---|
-| 0 | `headCode`: the numbers 1, 0, -1, and a jump to the start-up code |
-| `mainPos` | `mainCode`: the outermost statement `mainStmt p0`, then the verdict (`tailCode`) |
-| `firstBody` | `bodiesCode`: the bodies of the procedures, each with its return sequence |
-| `dispPos` | the dispatcher for the positions below `dispPos` |
-| `3 * dispPos` | `startCode`: the pool, the outermost frame, and a jump back to `mainPos` |
-
-The start-up code comes last so that no position in the rest of the code depends on its length.
-
-The number `frameSize` of local variables of every frame is read off the text of P: it is the width
-of the text.  The pool holds the numbers up to `dispPos`: every position to return to, and with them
-the smaller numbers that the code needs (`two_mul_frameSize_add_le_dispPos`).
-
-The facts proved here are about positions only: each part is where the table says
-(`codeAt_headCode`, …, `codeAt_startCode`), and every body is at its entry (`codeAt_bodies`).
+"Given (I, J), we find its tile from the bands of row I and column J, the subset Q of its block
+product, and its output string w […], all in O(L) operations". Below, the output string is called η.
+queryAt(I, J, b0) has four parts. It reads the sizes, the addresses of the tables and the bands of I
+and J from the block at b0 (queryAtReads), computes the addresses of the areas of Section 4
+(queryAtAreas), lets outDigits write the digits of η (queryAtOut), reads the root of the trie of the
+tile from the table of roots, and lets queryCore compute the sum of Lemma 28 from the two encodings
+and this trie (queryAtCore). queryCore is handed the encodings as the memory holds them; at the
+leaves that it reads they are the true ones (`coreArgs_agree`). There is one lemma for each part;
+for each of the two calls a record holds the arguments (outArgs, coreArgs) and a lemma says that the
+block holds what the routine assumes (outArgs_pre, coreArgs_pre). queryAt_spec puts the four parts
+together.
 -/
 
 @[expose] public section
 
-open ThreeSumApsp.WordRam
+open ThreeSumApsp
 
-namespace Light.Compiler
+namespace Light.Sec4
 
-open EndStatement (Instr)
+open ThreeSumApsp.Spec
 
-/-! ## The number read off the text -/
+/-! ## The program -/
 
-/-- The number of local variables of every frame: the width of the text, and at least 3 for the
-outermost frame. -/
-def frameSize (P : Program) : ℕ := max 3 (maxOf Stmt.width P)
+namespace QueryAt
 
-/-- The outermost frame has room for the result and the two arguments. -/
-theorem three_le_frameSize (P : Program) : 3 ≤ frameSize P := le_max_left _ _
+/-- The local variables of queryAt: the arguments I, J, b0; the sizes L, m, t, L - m, K₀, nB, 10^L;
+the addresses of the tables BAND, BLOCK, DIG3 and of the area WD; the bands of I and J; the
+addresses of the areas BOX, SS, ROOTS, TR; and a local for the result of outDigits, which is not
+used. -/
+abbrev Row : ℕ := 0
+@[inherit_doc Row] abbrev Col : ℕ := 1
+@[inherit_doc Row] abbrev Base : ℕ := 2
+@[inherit_doc Row] abbrev Levels : ℕ := 3
+@[inherit_doc Row] abbrev Inner : ℕ := 4
+@[inherit_doc Row] abbrev Switch : ℕ := 5
+@[inherit_doc Row] abbrev Outer : ℕ := 6
+@[inherit_doc Row] abbrev Blocks : ℕ := 7
+@[inherit_doc Row] abbrev Bands : ℕ := 8
+@[inherit_doc Row] abbrev Leaves : ℕ := 9
+@[inherit_doc Row] abbrev BandTab : ℕ := 10
+@[inherit_doc Row] abbrev BlockTab : ℕ := 11
+@[inherit_doc Row] abbrev DigitTab : ℕ := 12
+@[inherit_doc Row] abbrev Digits : ℕ := 13
+@[inherit_doc Row] abbrev BandI : ℕ := 14
+@[inherit_doc Row] abbrev BandJ : ℕ := 15
+@[inherit_doc Row] abbrev Box : ℕ := 16
+@[inherit_doc Row] abbrev Str : ℕ := 17
+@[inherit_doc Row] abbrev Roots : ℕ := 18
+@[inherit_doc Row] abbrev Tries : ℕ := 19
+@[inherit_doc Row] abbrev Void : ℕ := 20
 
-/-- Every body fits into a frame. -/
-theorem width_le_frameSize {P : Program} {b : Stmt} (hb : b ∈ P) : b.width ≤ frameSize P :=
-  (maxOf_le_iff.1 le_rfl b hb).trans (le_max_right _ _)
+end QueryAt
 
-/-! ## The parts of the code -/
+open QueryAt in
+/-- The first part of queryAt(I, J, b0): what is read from the directory and from the table BAND. -/
+def queryAtReads : Stmt :=
+  .set Levels (M (v Base +' k Dir.levels)) ;;
+  .set Inner (M (v Base +' k Dir.inner)) ;;
+  .set Switch (M (v Base +' k Dir.switch)) ;;
+  .set Outer (M (v Base +' k Dir.outer)) ;;
+  .set Blocks (M (v Base +' k Dir.blocks)) ;;
+  .set Bands (M (v Base +' k Dir.bands)) ;;
+  .set Leaves (M (v Base +' k Dir.leaves)) ;;
+  .set BandTab (M (v Base +' k Dir.band)) ;;
+  .set BlockTab (M (v Base +' k Dir.block)) ;;
+  .set DigitTab (M (v Base +' k Dir.digits)) ;;
+  .set Digits (M (v Base +' k Dir.sharedEnd)) ;;
+  .set BandI (M (v BandTab +' v Row)) ;;
+  .set BandJ (M (v BandTab +' v Col))
 
-/-- The outermost statement: procedure p0 is called on the local variables 1 and 2 of the outermost
-frame, and its result goes to local variable 0. -/
-def _root_.Light.mainStmt (p0 : ℕ) : Stmt := .call p0 [.var 1, .var 2] 0
+open QueryAt in
+/-- The second part: the areas of Section 4 lie one behind the other from WD on. -/
+def queryAtAreas : Stmt :=
+  .set Box (v Digits +' v Levels +' v Levels) ;;
+  .set Str (v Box +' v Levels) ;;
+  .set Roots (v Str +' v Inner +' k 1) ;;
+  .set Tries (v Roots +' v Bands *' v Bands)
 
-/-- What follows the outermost statement, from position pos on: the result, which is local
-variable 0 of the outermost frame, goes to the cell `cRESULT`; then the machine accepts, or, if dec
-is set, it accepts if the result is positive and rejects if not. -/
-def tailCode (dec : Bool) (pos : ℕ) : List Instr :=
-  .add cRESULT (cStack mainFrame) cZERO ::
-    (if dec then [.sub cD cZERO (cStack mainFrame), .bltz cD (pos + 4), .reject, .accept]
-      else [.accept])
+open QueryAt in
+/-- The call of outDigits: the digits of the output string. -/
+def queryAtOut : Stmt :=
+  .call Proc.outDigits [M (v BlockTab +' v Row), M (v BlockTab +' v Col),
+    v DigitTab +' v Row *' v Outer, v DigitTab +' v Col *' v Outer, M (v Base +' k Dir.mask),
+    v Blocks, v Levels, v Digits] Void
 
-/-- The position of the outermost statement: after the four instructions of `headCode`. -/
-def mainPos : ℕ := 4
+open QueryAt in
+/-- The call of queryCore: the sum of Lemma 28. The tile of (I, J) has the number bandI nB + bandJ,
+and the root of its trie is read from the table of roots. -/
+def queryAtCore : Stmt :=
+  .call Proc.queryCore [M (v Base +' k Dir.encA) +' v BandI *' v Leaves,
+    M (v Base +' k Dir.encB) +' v BandJ *' v Leaves, v Tries,
+    M (v Roots +' (v BandI *' v Bands +' v BandJ)), v Digits, v Str, v Box, v Levels, v Inner,
+    v Switch] Row
 
-/-- The position of the code that follows the outermost statement. -/
-def tailPos (F : ℕ) : ℕ := mainPos + (mainStmt 0).size F
+/-- queryAt(I, J, b0) returns (XY)[I, J]: the result of a procedure is its local 0, into which the
+last call stores. -/
+def queryAtBody : Stmt := queryAtReads ;; queryAtAreas ;; queryAtOut ;; queryAtCore
 
-/-- The position of the first body: after the outermost statement and what follows it. -/
-def firstBody (F : ℕ) (dec : Bool) : ℕ := tailPos F + (tailCode dec 0).length
+/-- What the locals hold after the first part. -/
+def queryAtRead (p : Sec2.Par) (t b0 I J : ℕ) : List ℤ :=
+  [I, J, b0, p.L, p.m, t, p.Lo, p.K0, p.nB, p.T, p.aBAND b0, p.aBLOCK b0, p.aDIG3 b0, aWD p b0,
+    (I / (p.K0 * p.N0) : ℕ), (J / (p.K0 * p.N0) : ℕ)]
 
-/-- The positions of the bodies, the first of them at pos.  A body is followed by the return
-sequence. -/
-def entries (F : ℕ) : List Stmt → ℕ → List ℕ
-  | [], _ => []
-  | b :: bs, pos => pos :: entries F bs (pos + b.size F + epilogueSize)
+/-- What the locals hold after the second part. -/
+def queryAtLocals (p : Sec2.Par) (t b0 I J : ℕ) : List ℤ :=
+  queryAtRead p t b0 I J ++ [(aBOX p b0 : ℤ), aSS p b0, aROOTS p b0, aTR p b0]
 
-/-- The position after the bodies, the first of them at pos. -/
-def endPos (F : ℕ) : List Stmt → ℕ → ℕ
-  | [], pos => pos
-  | b :: bs, pos => endPos F bs (pos + b.size F + epilogueSize)
+section Proof
 
-/-- The position after the last body, which is the position of the dispatcher.  It is also the
-largest number in the pool. -/
-def dispPos (P : Program) (dec : Bool) : ℕ := endPos (frameSize P) P (firstBody (frameSize P) dec)
+variable {lim : Limits} {P : Program} {d : ℕ} {p : Sec2.Par} {t : ℕ} {hmL : p.m ≤ p.L}
+  {aX aY b0 : ℕ} {X : Matrix (Fin p.N) (Fin (D p.m)) ℤ} {Y : Matrix (Fin (D p.m)) (Fin p.N) ℤ}
+  {U : ℤ} {μ : ℕ → ℤ}
 
-/-- What the code of the statements of P needs to know about the whole code. -/
-def codeLayout (P : Program) (dec : Bool) : CodeLayout :=
-  ⟨frameSize P, entries (frameSize P) P (firstBody (frameSize P) dec), dispPos P dec⟩
+/-! ## The first two parts -/
 
-/-- The bodies with their return sequences, the first of them at pos. -/
-def bodiesCode (G : CodeLayout) : List Stmt → ℕ → List Instr
-  | [], _ => []
-  | b :: bs, pos =>
-    (compileStmt G b pos ++ epilogue G) ++ bodiesCode G bs (pos + b.size G.F + epilogueSize)
-
-/-- The first three instructions: the numbers 1, 0, -1. -/
-def headStraight : List Instr := [.one cONE, .sub cZERO cONE cONE, .sub cNEG cZERO cONE]
-
-/-- The code that fills the pool with the numbers 0, …, N. -/
-def poolCode (N : ℕ) : List Instr :=
-  .sub (cPool 0) cONE cONE :: (List.range N).map fun n => .add (cPool (n + 1)) (cPool n) cONE
-
-/-- The code that puts zeros into the local variables of the outermost frame. -/
-def zeroCode (F : ℕ) : List Instr :=
-  (List.range F).map fun x => .sub (cStack (mainFrame + x)) cONE cONE
-
-/-- The code that sets up the outermost frame: FP, zeros in its local variables, and then the two
-arguments in its local variables 1 and 2. -/
-def frameCode (F : ℕ) : List Instr :=
-  .sub cFP cZERO (cPool (2 * mainFrame)) ::
-    (zeroCode F ++
-      [.add (cStack (mainFrame + 1)) cARG1 cZERO, .add (cStack (mainFrame + 2)) cARG2 cZERO])
-
-/-- The start-up code without its last jump. -/
-def startStraight (F N : ℕ) : List Instr := poolCode N ++ frameCode F
-
-/-- The first part: the numbers 1, 0, -1, and the jump to the start-up code. -/
-def headCode (P : Program) (dec : Bool) : List Instr :=
-  headStraight ++ [.bltz cNEG (3 * dispPos P dec)]
-
-/-- The second part: the outermost statement and the verdict. -/
-def mainCode (P : Program) (p0 : ℕ) (dec : Bool) : List Instr :=
-  compileStmt (codeLayout P dec) (mainStmt p0) mainPos ++ tailCode dec (tailPos (frameSize P))
-
-/-- The last part: the start-up code and the jump back to the outermost statement. -/
-def startCode (P : Program) (dec : Bool) : List Instr :=
-  startStraight (frameSize P) (dispPos P dec) ++ [.bltz cNEG mainPos]
-
-/-- **The code of a program.**  With dec = false the machine accepts at the end of the run; with
-dec = true it accepts if the result of procedure p0 is positive and rejects if not. -/
-def _root_.Light.compileProgram (P : Program) (p0 : ℕ) (dec : Bool) : List Instr :=
-  headCode P dec ++ mainCode P p0 dec ++ bodiesCode (codeLayout P dec) P
-      (firstBody (frameSize P) dec) ++
-    dispatcher (dispPos P dec) ++ startCode P dec
-
-/-! ## Lengths and positions -/
-
-private theorem le_endPos (F : ℕ) : ∀ (bs : List Stmt) (pos : ℕ), pos ≤ endPos F bs pos
-  | [], _ => le_rfl
-  | b :: bs, pos => le_trans (by omega) (le_endPos F bs (pos + b.size F + epilogueSize))
-
-/-- The length of the outermost statement. -/
-theorem size_mainStmt (p0 F : ℕ) : (mainStmt p0).size F = 2 * F + 11 := by
-  simp +arith [mainStmt, Stmt.size, callSize, argsSize, Expr.size]
-
-/-- The outermost statement uses the local variables 0, 1, 2. -/
-theorem width_mainStmt (p0 : ℕ) : (mainStmt p0).width = 3 := rfl
-
-private theorem length_tailCode (dec : Bool) (pos : ℕ) :
-    (tailCode dec pos).length = if dec then 5 else 2 := by
-  cases dec <;> rfl
-
-/-- The dispatcher comes after four instructions, the 2 F + 11 instructions of the outermost
-statement and at least two for the verdict.  So the pool also holds the distance 2 (F + 1) between
-two frames and the number 2 · `mainFrame` from which the start-up code forms the first frame
-pointer, and it reaches further down than the 2 F + 1 temporaries. -/
-theorem two_mul_frameSize_add_le_dispPos (P : Program) (dec : Bool) :
-    2 * frameSize P + 17 ≤ dispPos P dec := by
-  have : firstBody (frameSize P) dec ≤ dispPos P dec := le_endPos _ _ _
-  have htail : 2 ≤ if dec then 5 else 2 := by split_ifs <;> omega
-  simp only [firstBody, tailPos, mainPos, size_mainStmt, length_tailCode] at this
-  omega
-
-private theorem length_bodiesCode (G : CodeLayout) :
-    ∀ (bs : List Stmt) (pos : ℕ), pos + (bodiesCode G bs pos).length = endPos G.F bs pos
-  | [], _ => rfl
-  | b :: bs, pos => by
-    have ih := length_bodiesCode G bs (pos + b.size G.F + epilogueSize)
-    simp only [bodiesCode, endPos, List.length_append, length_compileStmt, length_epilogue]
+/-- The first part reads the sizes, the addresses of the tables, and the two bands. -/
+theorem queryAtReads_spec (hlim : Lim30 lim p t b0 U) (hds : DSReady p t hmL aX aY b0 X Y μ)
+    {I J : ℕ} (hI : I < p.N) (hJ : J < p.N) :
+    Ends lim P d queryAtReads ⟨frame [(I : ℤ), (J : ℤ), (b0 : ℤ)], μ⟩ 90
+      (· = ⟨frame (queryAtRead p t b0 I J), μ⟩) := by
+  have hw := hlim.std.space_le
+  have hdir : b0 + 31 < lim.space ∧ p.aBAND b0 + p.N ≤ lim.space := by
+    have := hlim.space
+    obtain ⟨⟩ := areas p t b0
     omega
-
-section parts
-
-variable (P : Program) (p0 : ℕ) (dec : Bool)
-
-private theorem length_through_mainCode :
-    (headCode P dec ++ mainCode P p0 dec).length = firstBody (frameSize P) dec := by
-  simp only [headCode, headStraight, mainCode, List.length_append, length_compileStmt,
-    size_mainStmt, length_tailCode, firstBody, tailPos, mainPos, codeLayout, List.length_cons,
-    List.length_nil]
-  omega
-
-private theorem length_through_bodiesCode :
-    (headCode P dec ++ mainCode P p0 dec ++
-      bodiesCode (codeLayout P dec) P (firstBody (frameSize P) dec)).length = dispPos P dec := by
-  rw [List.length_append, length_through_mainCode]
-  exact length_bodiesCode (codeLayout P dec) P _
-
-private theorem length_through_dispatcher :
-    (headCode P dec ++ mainCode P p0 dec ++
-      bodiesCode (codeLayout P dec) P (firstBody (frameSize P) dec) ++
-      dispatcher (dispPos P dec)).length = 3 * dispPos P dec := by
-  rw [List.length_append, length_through_bodiesCode, length_dispatcher]
-  omega
-
-/-- The first part is at position 0. -/
-theorem codeAt_headCode : CodeAt (compileProgram P p0 dec) 0 (headCode P dec) :=
-  (codeAt_self _).left.left.left.left
-
-private theorem codeAt_mainCode : CodeAt (compileProgram P p0 dec) mainPos (mainCode P p0 dec) :=
-  (codeAt_self _).left.left.left.right
-
-/-- The outermost statement is at `mainPos`. -/
-theorem codeAt_mainStmt :
-    CodeAt (compileProgram P p0 dec) mainPos
-      (compileStmt (codeLayout P dec) (mainStmt p0) mainPos) :=
-  (codeAt_mainCode P p0 dec).left
-
-/-- The code for the verdict follows the outermost statement. -/
-theorem codeAt_tailCode :
-    CodeAt (compileProgram P p0 dec) (tailPos (frameSize P))
-      (tailCode dec (tailPos (frameSize P))) :=
-  (codeAt_mainCode P p0 dec).right.cast_pos (by
-    simp only [length_compileStmt, size_mainStmt, tailPos, codeLayout])
-
-/-- The bodies begin at `firstBody`. -/
-theorem codeAt_bodiesCode :
-    CodeAt (compileProgram P p0 dec) (firstBody (frameSize P) dec)
-      (bodiesCode (codeLayout P dec) P (firstBody (frameSize P) dec)) :=
-  (codeAt_self _).left.left.right.cast_pos (by rw [length_through_mainCode, Nat.zero_add])
-
-/-- The dispatcher is at `dispPos`. -/
-theorem codeAt_dispatcher_dispPos :
-    CodeAt (compileProgram P p0 dec) (dispPos P dec) (dispatcher (dispPos P dec)) :=
-  (codeAt_self _).left.right.cast_pos (by rw [length_through_bodiesCode, Nat.zero_add])
-
-/-- The start-up code follows the dispatcher. -/
-theorem codeAt_startCode :
-    CodeAt (compileProgram P p0 dec) (3 * dispPos P dec) (startCode P dec) :=
-  (codeAt_self _).right.cast_pos (by rw [length_through_dispatcher, Nat.zero_add])
-
-end parts
-
-/-- Every body is at its entry, followed by the return sequence, and ends at or before the position
-after the bodies. -/
-theorem codeAt_bodies {code : List Instr} (G : CodeLayout) :
-    ∀ (bs : List Stmt) (pos : ℕ), CodeAt code pos (bodiesCode G bs pos) →
-      ∀ (p : ℕ) (b : Stmt), bs[p]? = some b → ∃ e, (entries G.F bs pos)[p]? = some e ∧
-        CodeAt code e (compileStmt G b e ++ epilogue G) ∧
-        e + b.size G.F + epilogueSize ≤ endPos G.F bs pos
-  | [], _, _, p, b, h => by simp at h
-  | b₀ :: bs, pos, hc, 0, b, h => by
-    obtain rfl : b₀ = b := by simpa using h
-    exact ⟨pos, rfl, hc.left, le_endPos _ _ _⟩
-  | b₀ :: bs, pos, hc, p + 1, b, h =>
-    codeAt_bodies G bs _
-      (hc.right.cast_pos (by
-        rw [List.length_append, length_compileStmt, length_epilogue, Nat.add_assoc])) p b
-      (by simpa using h)
-
-end Light.Compiler
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.StartUp` -/
-
-section
-
-/-!
-# The start-up code
-
-A compiled program may start on any memory: nothing is assumed about the cells below -2.  Its first
-three instructions and its start-up code write everything that the compiled statements rely on.
-`startMem F N m` is the memory in which the outermost statement starts, if the run starts in m.
-
-* `rel_startMem`: it represents the state in which the local variables 1 and 2 hold the two
-  arguments (the contents of the cells -1 and -2) and all other local variables hold 0.
-* `agreeOutside_startMem`: it differs from m only in the registers for 1, 0, -1, in the pool, in FP
-  and in the outermost frame.
-* `steps_start`: the machine gets from position 0 to the outermost statement in N + F + 9 steps.
-
-The code has three pieces: the numbers 1, 0, -1 (`headStraight`), the pool (`poolCode`), the
-outermost frame (`frameCode`).  There is no store among them, so the cells that a piece may change
-are read off its text (`agreeOutside_effects`).  What a piece writes is found by running it: the two
-loops unrolled in the code are inductions (`effects_poolCode`, `effects_zeroCode`).
--/
-
-@[expose] public section
-
-open ThreeSumApsp.WordRam
-
-namespace Light.Compiler
-
-variable {W : ℕ} {F N : ℕ} {m : ℤ → BitVec W}
-
-/-! ## The numbers 1, 0, -1 -/
-
-private theorem effects_headStraight (m : ℤ → BitVec W) :
-    effects headStraight m =
-      Function.update (Function.update (Function.update m cONE (wd W 1)) cZERO (wd W 0)) cNEG
-        (wd W (-1)) := by
-  simp only [headStraight, effects_cons, effects_nil]
-  rw [effect_one, effect_sub cZERO (by cell_read) (by cell_read),
-    effect_sub cNEG (by cell_read) (by cell_read)]
+  have dir := hds.shared.dirCells
+  have cellT : μ ((b0 : ℤ) + 31).toNat = (t : ℕ) :=
+    (congrArg μ (toNat_natCast_add_natCast b0 31)).trans hds.cellT
+  have bandI := hds.shared.band I hI
+  have bandJ := hds.shared.band J hJ
+  -- levels := dir[0]; inner := dir[1]; switch := dir[31]; outer := dir[4]
+  light_set (p.L : ℕ) using dir.levels
+  light_set (p.m : ℕ) using dir.inner
+  light_set (t : ℕ) using cellT
+  light_set (p.Lo : ℕ) using dir.outer
+  -- blocks := dir[7]; bands := dir[9]; leaves := dir[10]
+  light_set (p.K0 : ℕ) using dir.blocks
+  light_set (p.nB : ℕ) using dir.bands
+  light_set (p.T : ℕ) using dir.leaves
+  -- bandTab := dir[22]; blockTab := dir[23]; digitTab := dir[24]; digits := dir[30]
+  light_set (p.aBAND b0 : ℕ) using dir.band
+  light_set (p.aBLOCK b0 : ℕ) using dir.block
+  light_set (p.aDIG3 b0 : ℕ) using dir.digits
+  light_set (aWD p b0 : ℕ) using dir.sharedEnd
+  -- bandI := bandTab[I]; bandJ := bandTab[J]
+  light_set (I / (p.K0 * p.N0) : ℕ) using bandI
+  light_set (J / (p.K0 * p.N0) : ℕ) using bandJ
   rfl
 
-/-- The three registers after the first three instructions. -/
-private theorem effects_headStraight_consts (m : ℤ → BitVec W) :
-    effects headStraight m cONE = wd W 1 ∧ effects headStraight m cZERO = wd W 0 ∧
-      effects headStraight m cNEG = wd W (-1) := by
-  rw [effects_headStraight]
-  refine ⟨?_, ?_, ?_⟩ <;> cell_read
+/-- The second part computes the addresses of the areas of Section 4. -/
+theorem queryAtAreas_spec (hlim : Lim30 lim p t b0 U) (I J : ℕ) :
+    Ends lim P d queryAtAreas ⟨frame (queryAtRead p t b0 I J), μ⟩ 50
+      (· = ⟨frame (queryAtLocals p t b0 I J), μ⟩) := by
+  light_facts hlim hlim.std
+  obtain ⟨⟩ := areas p t b0
+  unfold queryAtLocals queryAtRead
+  -- the product nB², in the integers
+  have htr : ((aROOTS p b0 + p.nB * p.nB : ℕ) : ℤ) = aTR p b0 := by
+    exact_mod_cast (by omega : aROOTS p b0 + p.nB * p.nB = aTR p b0)
+  have hsq0 : (0 : ℤ) ≤ (p.nB : ℤ) * p.nB := by positivity
+  push_cast at htr
+  -- box := digits + L + L; str := box + L; roots := str + m + 1
+  light_set (aBOX p b0 : ℕ)
+  light_set (aSS p b0 : ℕ)
+  light_set (aROOTS p b0 : ℕ)
+  -- tries := roots + nB nB
+  light_set (aTR p b0 : ℕ)
+  rfl
 
-/-! ## The pool -/
+/-! ## The call of outDigits -/
 
-private theorem poolCode_succ (N : ℕ) :
-    poolCode (N + 1) = poolCode N ++ [.add (cPool (N + 1)) (cPool N) cONE] := by
-  simp [poolCode, List.range_succ]
+/-- Bits as natural numbers. -/
+theorem segN_of_segB {μ : ℕ → ℤ} {a : ℕ} {l : List Bool} (h : Sec2.SegB μ a l) :
+    SegN μ a (l.map fun b => if b then 1 else 0) := by
+  unfold Sec2.SegB at h
+  unfold SegN
+  rw [List.map_map]
+  convert h using 2
+  funext b
+  cases b <;> simp
 
-private theorem agreeOutside_poolCode (N : ℕ) (m : ℤ → BitVec W) :
-    AgreeOutside (Pool N) m (effects (poolCode N) m) := by
-  refine agreeOutside_effects (l := poolCode N)
-    (List.forall_mem_cons.2 ⟨?_, List.forall_mem_map.2 fun n hn => ?_⟩) m
-  · show cPool 0 ∈ Pool N
-    cells
-  · have := List.mem_range.1 hn
-    show cPool (n + 1) ∈ Pool N
-    cells
+/-- The arguments of the call of outDigits, and the data behind them. -/
+def outArgs (p : Sec2.Par) (b0 I J : ℕ) : OutDigitsArgs :=
+  ⟨I / p.N0 % p.K0, J / p.N0 % p.K0, p.aDIG3 b0 + I * p.Lo, p.aDIG3 b0 + J * p.Lo, p.aMASK b0, p.K0,
+    p.L, aWD p b0, p.m, digitList 3 p.Lo (I % p.N0), digitList 3 p.Lo (J % p.N0)⟩
 
-/-- After `poolCode N` the pool holds the numbers 0, …, N. -/
-private theorem effects_poolCode (hone : m cONE = wd W 1) (N : ℕ) :
-    ∀ n ≤ N, effects (poolCode N) m (cPool n) = wd W n := by
-  induction N with
-  | zero =>
-    intro n hn
-    obtain rfl : n = 0 := by omega
-    simp only [poolCode, List.range_zero, List.map_nil, effects_cons, effects_nil]
-    rw [effect_sub _ hone hone, Function.update_self]
-    rfl
-  | succ N ih =>
-    intro n hn
-    rw [poolCode_succ, effects_append, effects_cons, effects_nil,
-      effect_add _ (ih N le_rfl) ((agreeOutside_poolCode N m).read (by cells) hone)]
-    obtain rfl | hlt := hn.eq_or_lt
-    · rw [Function.update_self]
-      push_cast
-      rfl
-    · rw [Function.update_of_ne (by cells), ih n (by omega)]
+/-- The block holds what outDigits assumes. -/
+theorem outArgs_pre (hlim : Lim30 lim p t b0 U) (hds : DSReady p t hmL aX aY b0 X Y μ) {I J : ℕ}
+    (hI : I < p.N) (hJ : J < p.N) : OutDigitsPre lim μ (outArgs p b0 I J) := by
+  have hgI : I / p.N0 % p.K0 < p.K0 := Nat.mod_lt _ (K0_pos hmL)
+  have hgJ : J / p.N0 % p.K0 < p.K0 := Nat.mod_lt _ (K0_pos hmL)
+  have hidx : I / p.N0 % p.K0 * p.K0 + J / p.N0 % p.K0 < p.KK := Nat.mul_add_lt_mul hgI hgJ
+  -- the three tables lie below WD, and WD inside the memory
+  have hsp := hlim.space
+  have hmaskI := Nat.mul_add_le_mul hidx (le_refl p.L)
+  have hrowI := Nat.mul_add_le_mul hI (le_refl p.Lo)
+  have hrowJ := Nat.mul_add_le_mul hJ (le_refl p.Lo)
+  have hLo : p.L - p.m = p.Lo := rfl
+  obtain ⟨⟩ := areas p t b0
+  refine'
+    { std := hlim.std
+      m_le := hmL
+      gI_lt := hgI
+      gJ_lt := hgJ
+      index_lt := tableIndex_lt p.L p.m (⟨_, hgI⟩, ⟨_, hgJ⟩)
+      segMask := segN_of_segB (hds.shared.mask _ hidx)
+      segI := hds.shared.dig3 I hI
+      segJ := hds.shared.dig3 J hJ
+      lenI := length_digitList ..
+      lenJ := length_digitList ..
+      ltI := fun _ => lt_of_mem_digitList (by norm_num)
+      ltJ := fun _ => lt_of_mem_digitList (by norm_num)
+      spaceMasks := by change p.aMASK b0 + p.KK * p.L < lim.space; omega
+      .. }
+  -- the six fields that are left: the tables lie apart from WD, and all within the memory
+  all_goals
+    simp only [outArgs, OutDigitsArgs.base]
+    omega
 
-/-- The memory after the first three instructions and the code for the pool. -/
-private def poolMem (N : ℕ) (m : ℤ → BitVec W) : ℤ → BitVec W :=
-  effects (poolCode N) (effects headStraight m)
+/-- The third part writes the digits of the output string of (I, J) at WD. -/
+theorem queryAtOut_spec (hOut : OutDigitsSpec lim P) (hlim : Lim30 lim p t b0 U)
+    (hds : DSReady p t hmL aX aY b0 X Y μ) {I J : ℕ} (hI : I < p.N) (hJ : J < p.N)
+    (hd : d + 1 ≤ lim.depth) :
+    Ends lim P d queryAtOut ⟨frame (queryAtLocals p t b0 I J), μ⟩ (tOutDigits p.L + 40) fun σ' =>
+      ∃ (r : ℤ) (μ' : ℕ → ℤ), σ' = ⟨frame (queryAtLocals p t b0 I J ++ [r]), μ'⟩ ∧
+        SegN μ' (aWD p b0) (digitsO (outStrOfPos (stdLayout hmL) I J)) ∧
+        SameOutside μ μ' (aWD p b0) p.L := by
+  have hw := hlim.std.space_le
+  have hpre := outArgs_pre hlim hds hI hJ
+  have blockI := hds.shared.block I hI
+  have blockJ := hds.shared.block J hJ
+  have hsp := hlim.space
+  have hrowI := Nat.mul_add_le_mul hI (le_refl p.Lo)
+  have hrowJ := Nat.mul_add_le_mul hJ (le_refl p.Lo)
+  have hbound : b0 + 31 < lim.space ∧ p.aBLOCK b0 + p.N ≤ lim.space ∧
+      p.aDIG3 b0 + p.N * p.Lo ≤ lim.space := by
+    obtain ⟨⟩ := areas p t b0
+    omega
+  have hprodI : ((p.aDIG3 b0 + I * p.Lo : ℕ) : ℤ) ≤ lim.space := by
+    exact_mod_cast (by omega : p.aDIG3 b0 + I * p.Lo ≤ lim.space)
+  have hprodJ : ((p.aDIG3 b0 + J * p.Lo : ℕ) : ℤ) ≤ lim.space := by
+    exact_mod_cast (by omega : p.aDIG3 b0 + J * p.Lo ≤ lim.space)
+  have hI0 : (0 : ℤ) ≤ (I : ℤ) * p.Lo := by positivity
+  have hJ0 : (0 : ℤ) ≤ (J : ℤ) * p.Lo := by positivity
+  push_cast at hprodI hprodJ
+  -- outDigits(blockTab[I], blockTab[J], digitTab + I (L - m), digitTab + J (L - m), dir[21], …)
+  light_call (hOut _ μ hpre) using queryAtLocals, queryAtRead, outArgs, blockI, blockJ,
+    hds.shared.dirCells.mask with r μ' h
+  refine ⟨r, μ', rfl, ?_, h.2⟩
+  rw [digitsO_outStrOfPos]
+  exact h.1
 
-private theorem agreeOutside_poolMem (N : ℕ) (m : ℤ → BitVec W) :
-    AgreeOutside (Constants N) m (poolMem N m) := by
-  refine AgreeOutside.trans_union ?_ (agreeOutside_poolCode N _)
-  rw [effects_headStraight]
-  exact (((AgreeOutside.refl _ m).update (by simp) _).update (by simp) _).update (by simp) _
+/-! ## The call of queryCore -/
 
-/-- The code for the pool leaves the numbers 1, 0, -1 in their registers. -/
-private theorem poolMem_consts (N : ℕ) (m : ℤ → BitVec W) :
-    poolMem N m cONE = wd W 1 ∧ poolMem N m cZERO = wd W 0 ∧ poolMem N m cNEG = wd W (-1) := by
-  obtain ⟨one, zero, neg⟩ := effects_headStraight_consts m
-  have keep := agreeOutside_poolCode N (effects headStraight m)
-  exact ⟨keep.read (by cells) one, keep.read (by cells) zero, keep.read (by cells) neg⟩
+/-- The number of the tile of the position (I, J). -/
+def tileOf (p : Sec2.Par) (I J : ℕ) : ℕ := I / (p.K0 * p.N0) * p.nB + J / (p.K0 * p.N0)
 
-private theorem poolMem_pool (m : ℤ → BitVec W) {n : ℕ} (hn : n ≤ N) :
-    poolMem N m (cPool n) = wd W n :=
-  effects_poolCode (effects_headStraight_consts m).1 N n hn
+/-- The arguments of the call of queryCore, and the data behind them: the encodings are what the
+memory μ holds. -/
+def coreArgs (p : Sec2.Par) (t : ℕ) (hmL : p.m ≤ p.L) (b0 : ℕ)
+    (X : Matrix (Fin p.N) (Fin (D p.m)) ℤ) (Y : Matrix (Fin (D p.m)) (Fin p.N) ℤ) (μ : ℕ → ℤ)
+    (I J : ℕ) : QueryCoreArgs where
+  L := p.L
+  m := p.m
+  t := t
+  encA := memRow p b0 μ (I / (p.K0 * p.N0))
+  encB := memCol p b0 μ (J / (p.K0 * p.N0))
+  η := outStrOfPos (stdLayout hmL) I J
+  aA := p.aENCA b0 + I / (p.K0 * p.N0) * p.T
+  aB := p.aENCB b0 + J / (p.K0 * p.N0) * p.T
+  tr := aTR p b0
+  root := (dsTries p t hmL X Y).root (tileOf p I J)
+  wd := aWD p b0
+  ss := aSS p b0
+  box := aBOX p b0
+  T := (dsTries p t hmL X Y).cells
 
-/-! ## The outermost frame -/
+/-- Every product of two encoded numbers fits in a word. -/
+theorem abs_enc_mul_le (hlim : Lim30 lim p t b0 U) (hU : 0 ≤ U) (hX : ∀ i j, |X i j| ≤ U)
+    (hY : ∀ i j, |Y i j| ≤ U) (β β' : ℕ) (τ : Leaf p.L) :
+    |encRow p hmL X β τ * encCol p hmL Y β' τ| ≤ lim.word := by
+  obtain ⟨hrow, hcol⟩ := abs_enc_le hmL X Y U hU hX hY β β'
+  rw [abs_mul]
+  calc |encRow p hmL X β τ| * |encCol p hmL Y β' τ| ≤ (7 ^ p.L * U) * (7 ^ p.L * U) :=
+        mul_le_mul (hrow τ) (hcol τ) (abs_nonneg _) ((abs_nonneg _).trans (hrow τ))
+    _ ≤ 10 ^ p.m * ((7 ^ p.L * U) * (7 ^ p.L * U)) :=
+        le_mul_of_one_le_left (mul_self_nonneg _) (one_le_pow₀ (by norm_num))
+    _ ≤ lim.word := hlim.value
 
-private theorem zeroCode_succ (F : ℕ) :
-    zeroCode (F + 1) = zeroCode F ++ [.sub (cStack (mainFrame + F)) cONE cONE] := by
-  simp [zeroCode, List.range_succ]
+section Tile
 
-/-- The instructions of `zeroCode` write into the outermost frame. -/
-private theorem writesIn_zeroCode (F : ℕ) : ∀ i ∈ zeroCode F, WritesIn (MainFrame F) i :=
-  List.forall_mem_map.2 fun x hx => by
-    have := List.mem_range.1 hx
-    show cStack (mainFrame + x) ∈ MainFrame F
-    cells
+variable (I J : Fin p.N)
 
-/-- The local variables of the outermost frame hold zeros. -/
-private theorem effects_zeroCode (hone : m cONE = wd W 1) (F : ℕ) :
-    ∀ x < F, effects (zeroCode F) m (cStack (mainFrame + x)) = wd W 0 := by
-  induction F with
-  | zero => exact fun x hx => absurd hx x.not_lt_zero
-  | succ F ih =>
-    intro x hx
-    have hone' := (agreeOutside_effects (writesIn_zeroCode F) m).read (by cells) hone
-    rw [zeroCode_succ, effects_append, effects_cons, effects_nil, effect_sub _ hone' hone']
-    obtain rfl | hlt := (Nat.lt_succ_iff.1 hx).eq_or_lt
-    · rw [Function.update_self]
-      rfl
-    · rw [Function.update_of_ne (by cells), ih x hlt]
+/-- The tile of the position (I, J) is one of the nB² tiles. -/
+theorem tileOf_lt (hmL : p.m ≤ p.L) : tileOf p I J < p.nB * p.nB :=
+  Nat.mul_add_lt_mul (bandOf_lt_numBands hmL p.N I I.isLt) (bandOf_lt_numBands hmL p.N J J.isLt)
 
-private theorem agreeOutside_frameCode (h3 : 3 ≤ F) (m : ℤ → BitVec W) :
-    AgreeOutside ({cFP} ∪ MainFrame F) m (effects (frameCode F) m) := by
-  refine agreeOutside_effects (l := frameCode F) (List.forall_mem_cons.2 ⟨?_,
-    List.forall_mem_append.2 ⟨fun i hi => ?_, List.forall_mem_cons.2 ⟨?_,
-      List.forall_mem_singleton.2 ?_⟩⟩⟩) m
-  · -- FP := 0 - 2 mainFrame
-    exact Or.inl rfl
-  · -- the zeros
-    exact (writesIn_zeroCode F i hi).mono Set.subset_union_right
-  · -- local variable 1 := the first argument
-    show cStack (mainFrame + 1) ∈ _
-    cells
-  · -- local variable 2 := the second argument
-    show cStack (mainFrame + 2) ∈ _
-    cells
+/-- It is given by the encodings of the band of I and of the band of J. -/
+theorem getElem?_tileOf :
+    (tileList p.nB (encRow p hmL X) (encCol p hmL Y))[tileOf p I J]?
+      = some ⟨arrT (encRow p hmL X ((I : ℕ) / (p.K0 * p.N0))),
+        arrT (encCol p hmL Y ((J : ℕ) / (p.K0 * p.N0)))⟩ :=
+  getElem?_tileList p.nB _ _ (bandOf_lt_numBands hmL p.N I I.isLt)
+    (bandOf_lt_numBands hmL p.N J J.isLt)
 
-/-- The code for the outermost frame: FP, then zeros, then the two arguments. -/
-private theorem effects_frameCode {i j : ℤ} (hzero : m cZERO = wd W 0)
-    (hpool : m (cPool (2 * mainFrame)) = wd W (2 * mainFrame : ℕ)) (hi : m cARG1 = wd W i)
-    (hj : m cARG2 = wd W j) (F : ℕ) :
-    effects (frameCode F) m =
-      Function.update (Function.update
-        (effects (zeroCode F) (Function.update m cFP (wd W (cStack mainFrame))))
-        (cStack (mainFrame + 1)) (wd W i)) (cStack (mainFrame + 2)) (wd W j) := by
-  -- what the last two instructions read has not been written since the beginning
-  have read (a : ℤ) (ha : a ∉ MainFrame F) (hfp : a ≠ cFP) :
-      effects (zeroCode F) (Function.update m cFP (wd W (cStack mainFrame))) a = m a :=
-    ((agreeOutside_effects (writesIn_zeroCode F) _).cell ha).trans (Function.update_of_ne hfp _ _)
-  have zero := (read cZERO (by cells) (by cells)).trans hzero
-  have arg1 := (read cARG1 (by cells) (by cells)).trans hi
-  have arg2 := (read cARG2 (by cells) (by cells)).trans hj
-  simp only [frameCode, effects_cons, effects_append, effects_nil]
-  -- FP := 0 - 2 mainFrame
-  rw [effect_sub cFP hzero hpool, show (0 : ℤ) - (2 * mainFrame : ℕ) = cStack mainFrame from rfl]
-  -- after the zeros: local variable 1 := the first argument + 0
-  rw [effect_add _ arg1 zero, add_zero]
-  -- local variable 2 := the second argument + 0
-  rw [effect_add _ (by cell_read using arg2) (by cell_read using zero), add_zero]
+/-- After the shared stage, the encodings as the memory holds them agree with the encodings of the
+band of I and of the band of J at the leaves with at most m symbols P₀. -/
+theorem coreArgs_agree (hSR : Sec2.SharedReadyP p hmL aX aY b0 X Y μ) :
+    RetAgree p.L p.m (arrT (coreArgs p t hmL b0 X Y μ I J).encA)
+        (arrT (encRow p hmL X ((I : ℕ) / (p.K0 * p.N0)))) ∧
+      RetAgree p.L p.m (arrT (coreArgs p t hmL b0 X Y μ I J).encB)
+        (arrT (encCol p hmL Y ((J : ℕ) / (p.K0 * p.N0)))) :=
+  ⟨retAgree_arrT fun τ hτ => memRow_eq hSR (bandOf_lt_numBands hmL p.N I I.isLt) τ hτ,
+    retAgree_arrT fun τ hτ => memCol_eq hSR (bandOf_lt_numBands hmL p.N J J.isLt) τ hτ⟩
 
-/-! ## The memory in which the outermost statement starts -/
+variable (ht : t ≤ p.m)
 
-/-- The memory after the first three instructions and the start-up code. -/
-def startMem (F N : ℕ) (m : ℤ → BitVec W) : ℤ → BitVec W :=
-  effects (startStraight F N) (effects headStraight m)
+include ht
 
-private theorem startMem_eq (F N : ℕ) (m : ℤ → BitVec W) :
-    startMem F N m = effects (frameCode F) (poolMem N m) := effects_append _ _ _
+/-- Every box of the query is found in the trie of the tile. -/
+theorem coreArgs_walk (l : List ℕ)
+    (hl : l ∈ boxesOf p.m t (digitsO (coreArgs p t hmL b0 X Y μ I J).η)) :
+    WalkOK (coreArgs p t hmL b0 X Y μ I J).T (coreArgs p t hmL b0 X Y μ I J).root l :=
+  walkOK_allTries ht (getElem?_tileOf (hmL := hmL) (X := X) (Y := Y) I J)
+    (card_innerSetO_outStrOfPos (stdLayout hmL) I J) hl
 
-/-- The start-up code changes only the registers for 1, 0, -1, the pool, FP and the outermost
-frame. -/
-theorem agreeOutside_startMem (h3 : 3 ≤ F) (N : ℕ) (m : ℤ → BitVec W) :
-    AgreeOutside (Constants N ∪ ({cFP} ∪ MainFrame F)) m (startMem F N m) :=
-  startMem_eq F N m ▸ (agreeOutside_poolMem N m).trans_union (agreeOutside_frameCode h3 _)
+/-- Every partial sum of the query fits in a word. -/
+theorem coreArgs_sums (hSR : Sec2.SharedReadyP p hmL aX aY b0 X Y μ) (hlim : Lim30 lim p t b0 U)
+    (hU : 0 ≤ U) (hX : ∀ i j, |X i j| ≤ U) (hY : ∀ i j, |Y i j| ≤ U) (j : ℕ) :
+    |((coreArgs p t hmL b0 X Y μ I J).terms.take j).sum| ≤ lim.word := by
+  obtain ⟨hrow, hcol⟩ := abs_enc_le hmL X Y U hU hX hY ((I : ℕ) / (p.K0 * p.N0))
+    ((J : ℕ) / (p.K0 * p.N0))
+  have hcard : (innerSetO (coreArgs p t hmL b0 X Y μ I J).η).card = p.m :=
+    card_innerSetO_outStrOfPos (stdLayout hmL) I J
+  have hterms := queryTerms_allTries ht (getElem?_tileOf (hmL := hmL) (X := X) (Y := Y) I J) hcard
+  obtain ⟨hA, hB⟩ := coreArgs_agree (t := t) I J hSR
+  have hcongr := queryTerms_congr hA hB t
+    (trieLookup (coreArgs p t hmL b0 X Y μ I J).T (coreArgs p t hmL b0 X Y μ I J).root) hcard
+  rw [QueryCoreArgs.terms]
+  exact (congrArg (fun l => |(l.take j).sum|) (hcongr.trans hterms)).trans_le
+    ((abs_query_partial_sum_le hrow hcol ht hcard j).trans hlim.value)
 
-/-- After the start-up code the memory represents the state in which the outermost statement
-starts: the local variables 1 and 2 hold the two arguments, all others 0.  Nothing is assumed about
-the cells below -2 of the initial memory. -/
-theorem rel_startMem (Z : Sizes W) (h3 : 3 ≤ Z.F) (hpool : 2 * mainFrame ≤ Z.disp) {μ : ℕ → ℤ}
-    {i j : ℤ} (hm : ∀ a < Z.lim.space, m (a : ℤ) = wd W (μ a)) (hi : m cARG1 = wd W i)
-    (hj : m cARG2 = wd W j) :
-    Rel Z ⟨frame [0, i, j], μ⟩ mainFrame (startMem Z.F Z.disp m) := by
-  obtain ⟨one, zero, neg⟩ := poolMem_consts Z.disp m
-  have keep₁ := agreeOutside_poolMem Z.disp m
-  have keep₂ := agreeOutside_frameCode h3 (poolMem Z.disp m)
-  have written := effects_frameCode zero (poolMem_pool m hpool) (keep₁.read (by cells) hi)
-    (keep₁.read (by cells) hj) Z.F
-  have zeros (x : ℕ) (hx : x < Z.F) (h1 : x ≠ 1) (h2 : x ≠ 2) :
-      effects (frameCode Z.F) (poolMem Z.disp m) (cStack (mainFrame + x)) = wd W 0 := by
-    rw [written, Function.update_of_ne (by cells), Function.update_of_ne (by cells)]
-    exact effects_zeroCode (by cell_read using one) Z.F x hx
-  rw [startMem_eq]
-  exact {
-    one := keep₂.read (by cells) one
-    zero := keep₂.read (by cells) zero
-    neg := keep₂.read (by cells) neg
-    pool := fun n hn => keep₂.read (by cells) (poolMem_pool m hn)
-    fp := by
-      rw [written, Function.update_of_ne (by cells), Function.update_of_ne (by cells),
-        (agreeOutside_effects (writesIn_zeroCode Z.F) _).cell (by cells), Function.update_self]
-    loc := fun x hx => match x with
-      | 0 => zeros 0 hx (by omega) (by omega)
-      | 1 => by rw [written, Function.update_of_ne (by cells)]; exact Function.update_self ..
-      | 2 => by rw [written]; exact Function.update_self ..
-      | x + 3 => zeros (x + 3) hx (by omega) (by omega)
-    mem := fun a ha => keep₂.read (by cells) (keep₁.read (by cells) (hm a ha)) }
+/-- What queryCore returns for the tile of (I, J) is (XY)[I, J], by Theorem 30. -/
+theorem coreArgs_value (hSR : Sec2.SharedReadyP p hmL aX aY b0 X Y μ) :
+    trieQuery p.m t (arrT (coreArgs p t hmL b0 X Y μ I J).encA)
+      (arrT (coreArgs p t hmL b0 X Y μ I J).encB) (coreArgs p t hmL b0 X Y μ I J).T
+      (coreArgs p t hmL b0 X Y μ I J).root (digitsO (coreArgs p t hmL b0 X Y μ I J).η)
+      = (X * Y) I J := by
+  have hcard : (innerSetO (coreArgs p t hmL b0 X Y μ I J).η).card = p.m :=
+    card_innerSetO_outStrOfPos (stdLayout hmL) I J
+  obtain ⟨hA, hB⟩ := coreArgs_agree (t := t) I J hSR
+  refine (trieQuery_congr hA hB t _ _ hcard).trans ?_
+  exact (trieQuery_allTries ht _ _ (getElem?_tileOf I J) hcard).trans
+    (Theorem30.correct t ht (stdLayout hmL) X Y I J)
 
-/-! ## The run from the first instruction to the outermost statement -/
+end Tile
 
-private theorem straight_headStraight : ∀ i ∈ headStraight, Straight i := by
-  simp [headStraight, Straight]
+/-- The block, with the digits of the output string at WD, holds what queryCore assumes. -/
+theorem coreArgs_pre (ht : t ≤ p.m) (hlim : Lim30 lim p t b0 U) (hX : ∀ i j, |X i j| ≤ U)
+    (hY : ∀ i j, |Y i j| ≤ U) (hds : DSReady p t hmL aX aY b0 X Y μ) (I J : Fin p.N)
+    (hwd : SegN μ (aWD p b0) (digitsO (outStrOfPos (stdLayout hmL) I J))) :
+    QueryCorePre lim μ (coreArgs p t hmL b0 X Y μ I J) := by
+  have hU : 0 ≤ U := (abs_nonneg _).trans (hX I ⟨0, Nat.pow_pos (by norm_num)⟩)
+  have hβ : (I : ℕ) / (p.K0 * p.N0) < p.nB := bandOf_lt_numBands hmL p.N I I.isLt
+  have hβ' : (J : ℕ) / (p.K0 * p.N0) < p.nB := bandOf_lt_numBands hmL p.N J J.isLt
+  -- the encodings lie below WD, the tries behind the scratch strings
+  have hsp := hlim.space
+  have hlen := length_dsTries_le p t hmL X Y
+  have hrowA := Nat.mul_add_le_mul hβ (le_refl p.T)
+  have hrowB := Nat.mul_add_le_mul hβ' (le_refl p.T)
+  have hT : 10 ^ p.L = p.T := rfl
+  obtain ⟨⟩ := areas p t b0
+  refine'
+    { std := hlim.std
+      t_le := ht
+      card := card_innerSetO_outStrOfPos (stdLayout hmL) I J
+      segA := seg_memEnc μ _ p.L
+      segB := seg_memEnc μ _ p.L
+      segT := hds.trie
+      segDigits := hwd
+      walk := coreArgs_walk I J ht
+      sums := coreArgs_sums I J ht hds.shared hlim hU hX hY
+      prod := fun τ hτ => by
+        change |memRow p b0 μ _ τ * memCol p b0 μ _ τ| ≤ _
+        rw [memRow_eq hds.shared hβ τ hτ, memCol_eq hds.shared hβ' τ hτ]
+        exact abs_enc_mul_le hlim hU hX hY _ _ τ
+      pow := hlim.pow_le
+      .. }
+  -- the fifteen fields that are left: the areas lie apart from each other and within the memory
+  all_goals
+    simp only [coreArgs]
+    omega
 
-private theorem straight_startStraight (F N : ℕ) : ∀ i ∈ startStraight F N, Straight i := by
-  simp [startStraight, poolCode, frameCode, zeroCode, Straight, or_imp, forall_and]
+/-- The fourth part returns (XY)[I, J] and changes the scratch strings BOX and SS only. -/
+theorem queryAtCore_spec (hCore : QueryCoreSpec lim P) (ht : t ≤ p.m) (hlim : Lim30 lim p t b0 U)
+    (hX : ∀ i j, |X i j| ≤ U) (hY : ∀ i j, |Y i j| ≤ U) (hds : DSReady p t hmL aX aY b0 X Y μ)
+    (I J : Fin p.N) (hd : d + 2 ≤ lim.depth) (r : ℤ)
+    (hwd : SegN μ (aWD p b0) (digitsO (outStrOfPos (stdLayout hmL) I J))) :
+    Ends lim P d queryAtCore ⟨frame (queryAtLocals p t b0 I J ++ [r]), μ⟩
+      (tQueryCore p.L p.m t + 60) fun σ' =>
+        σ'.loc 0 = (X * Y) I J ∧ SameOutside2 μ σ'.mem (aSS p b0) p.m (aBOX p b0) p.L := by
+  have hw := hlim.std.space_le
+  have hpre := coreArgs_pre ht hlim hX hY hds I J hwd
+  have hvalue := coreArgs_value (hmL := hmL) (b0 := b0) (X := X) (Y := Y) I J ht hds.shared
+  have dir := hds.shared.dirCells
+  have htile := tileOf_lt I J hmL
+  have cellRoot : μ (aROOTS p b0 + tileOf p I J)
+      = ((dsTries p t hmL X Y).root (tileOf p I J) : ℕ) :=
+    hds.roots.read (by rw [length_dsTries_roots]; exact htile)
+  have hdir : b0 + 31 < lim.space ∧ aROOTS p b0 + p.nB * p.nB < lim.space := by
+    have hsp := hlim.space
+    obtain ⟨⟩ := areas p t b0
+    omega
+  have hmeets := (hCore _ μ hpre _ (by omega))
+  have hencA := hpre.aA_lt
+  have hencB := hpre.aB_lt
+  simp only [coreArgs, tileOf] at hmeets hvalue hencA hencB htile cellRoot
+  unfold queryAtLocals queryAtRead
+  -- the bands, the root and 10^L become variables; the products in the arguments, in the integers
+  generalize 10 ^ p.L = leaves at hencA hencB
+  generalize (I : ℕ) / (p.K0 * p.N0) = β at *
+  generalize (J : ℕ) / (p.K0 * p.N0) = β' at *
+  generalize (dsTries p t hmL X Y).root (β * p.nB + β') = root at *
+  have hencA' : ((p.aENCA b0 + β * p.T : ℕ) : ℤ) ≤ lim.space := by exact_mod_cast (by omega)
+  have hencB' : ((p.aENCB b0 + β' * p.T : ℕ) : ℤ) ≤ lim.space := by exact_mod_cast (by omega)
+  have hroot' : ((aROOTS p b0 + (β * p.nB + β') : ℕ) : ℤ) < lim.space := by
+    exact_mod_cast (by omega)
+  have hrow0 : (0 : ℤ) ≤ (β : ℤ) * p.T := by positivity
+  have hcol0 : (0 : ℤ) ≤ (β' : ℤ) * p.T := by positivity
+  have hband0 : (0 : ℤ) ≤ (β : ℤ) * p.nB := by positivity
+  have haddr : ((aROOTS p b0 : ℤ) + ((β : ℤ) * p.nB + β')).toNat
+      = aROOTS p b0 + (β * p.nB + β') := by exact_mod_cast Int.toNat_natCast _
+  push_cast at hencA' hencB' hroot'
+  -- queryCore(dir[26] + bandI 10^L, dir[27] + bandJ 10^L, tries, roots[bandI nB + bandJ], …)
+  light_call hmeets using dir.encA, dir.encB, haddr, cellRoot with r' μ' h
+  refine ⟨?_, h.2⟩
+  simp only [setLocal, List.cons_append, frame, List.getD_cons_zero]
+  rw [h.1, hvalue]
 
-private theorem length_startStraight (F N : ℕ) : (startStraight F N).length = N + F + 4 := by
-  simp +arith [startStraight, poolCode, frameCode, zeroCode]
+/-! ## The routine -/
 
-/-- From the first instruction to the outermost statement. -/
-theorem steps_start (P : Program) (p0 : ℕ) (dec : Bool) (hneg : InRange W (-1))
-    (m : ℤ → BitVec W) :
-    Steps (compileProgram P p0 dec) (dispPos P dec + frameSize P + 9) ⟨0, m⟩
-      ⟨mainPos, startMem (frameSize P) (dispPos P dec) m⟩ := by
-  have head := codeAt_headCode P p0 dec
-  have start := codeAt_startCode P p0 dec
-  obtain ⟨-, -, neg₀⟩ := effects_headStraight_consts m
-  obtain ⟨-, -, neg⟩ := poolMem_consts (dispPos P dec) m
-  have neg₁ : startMem (frameSize P) (dispPos P dec) m cNEG = wd W (-1) := by
-    rw [startMem_eq, (agreeOutside_frameCode (three_le_frameSize P) _).cell (by cells), neg]
-  -- 1, 0, -1; jump to the start-up code; the start-up code; jump back
-  refine ((((steps_straight _ 0 m head.left straight_headStraight).trans
-    (steps_jump head.right neg₀ hneg)).trans
-    (steps_straight _ _ _ start.left (straight_startStraight _ _))).trans
-    (steps_jump start.right neg₁ hneg)).cast_count ?_
-  rw [length_startStraight, show headStraight.length = 3 from rfl]
-  omega
+/-- **queryAt** meets its specification. -/
+theorem queryAt_spec (hP : P[Proc.queryAt]? = some queryAtBody) (hOut : OutDigitsSpec lim P)
+    (hCore : QueryCoreSpec lim P) : QueryAtSpec lim P := by
+  intro p t hmL aX aY b0 X Y U μ I J ht hlim hX hY hds
+  refine fun d hd => ⟨queryAtBody, hP, ?_⟩
+  unfold tQueryAt
+  -- the sizes, the tables, the bands
+  light_piece (queryAtReads_spec hlim hds I.isLt J.isLt) with _ rfl
+  -- the areas
+  light_piece (queryAtAreas_spec hlim I J) with _ rfl
+  -- the digits of the output string, which change WD only
+  light_piece (queryAtOut_spec hOut hlim hds I.isLt J.isLt (by omega))
+    with _ ⟨r, μ₁, rfl, hwd, same₁⟩
+  have same₁' : SameOutside μ μ₁ (aWD p b0) (3 * p.L + p.m) := same₁.mono le_rfl (by omega)
+  -- the sum of Lemma 28, which changes BOX and SS only
+  light_piece (queryAtCore_spec hCore ht hlim hX hY (hds.of_same same₁') I J (by omega) r hwd)
+    with ⟨loc₂, μ₂⟩ ⟨hr, same₂⟩
+  have same₂' : SameOutside μ μ₂ (aWD p b0) (3 * p.L + p.m) := by
+    obtain ⟨⟩ := areas p t b0
+    exact same₁'.then same₂ fun b hb => ⟨hb, by omega, by omega⟩
+  exact ⟨hr, hds.of_same same₂', same₂'⟩
 
-end Light.Compiler
+end Proof
+
+end Light.Sec4
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.WholeProgram` -/
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Routines` -/
 
 section
 
 /-!
-# The compiler is correct on whole programs
+# The routines of Section 4, assembled
 
-`compileProgram_correct`: if the call of procedure p0 of the light program P ends after c
-steps, the compiled program gives its verdict within `ramSteps P dec c` = c₀ + K c steps, where c₀
-and K depend on the text of P (and on dec) only.  If the memory of the machine held the memory of
-the light program and the two arguments before (`Input`), it holds the final memory afterwards, with
-the result in the cell -3 (`Outcome`).
-
-The run of the machine has three parts.
-
-1. The start-up code (`steps_start`) leads to a memory that represents the first state
-   (`rel_startMem`).
-2. The outermost statement is the call of p0.  The compiled program satisfies what the simulation
-   theorem assumes (`setting`, `start_mainStmt`), so `sim` gives a run of at most K c steps to a
-   memory that represents the last state.
-3. The code that follows copies the result to the cell -3 and gives the verdict (`steps_tail`).
-
-Each part comes with the set of cells that it may change.  The cells below `-lowCell` and the cells
-from `lim.space` on are in none of the three sets (`not_mem_of_far`), and neither are the cells -1
-and -2.
-
-The notions of the compiler and of its proof are in the namespace `Light.Compiler`.  The statements
-about programs name four of them, which are in `Light`: `compileProgram`, `mainStmt`, `verdictOf`,
-`ramSteps`.  The passage to the notions of the word RAM also uses `compileProgram_correct` with
-`Fits`, `Holds`, `Input` and `Outcome`, the cells `cARG1`, `cARG2`, `cRESULT`, and the numbers
-`startCost`, `stepsPerStep`, `dispPos`, `frameSize`, `stackCells`, `lowCell`.
+The fourteen routines with the numbers 40 to 53, as a list (procs40), and the theorem that every
+program that holds them at these numbers (Has40) meets all their specifications (specs40). Each
+routine is proved under the specifications of the routines that it calls; here these assumptions are
+discharged, in the order in which the routines call each other. For the programs of Theorem 30, its
+offline form and Corollary 26, which hold the fourteen routines behind forty others
+(has40_of_append), this gives the specifications of the two routines that know the memory map:
+preCoreSpec_of and preCoreSpec_all for the preprocessing, queryAtSpec_all for a query.
 -/
 
 @[expose] public section
 
-open ThreeSumApsp.WordRam
+namespace Light.Sec4
 
-namespace Light.Compiler
+/-- The bodies of the procedures number 40, 41, …, 53. -/
+def procs40 : List Stmt :=
+  [nineFirstBody, nineNextBody, scatterBody, starFirstBody, hornerBody, lookupBody, insertBody,
+    newRootBody, sumTenBody,
+    fillListBody, tileBody, allTilesBody, outDigitsBody, queryCoreBody]
 
-open EndStatement (Instr exec)
+/-- The program P holds the routines of Section 4 at their numbers. -/
+def Has40 (P : Program) : Prop := ∀ i < 14, P[40 + i]? = procs40[i]?
 
-variable {W : ℕ}
+/-- The specifications of all the routines of Section 4. -/
+structure Specs40 (lim : Limits) (P : Program) : Prop where
+  nineFirst : NineFirstSpec lim P
+  nineNext : NineNextSpec lim P
+  scatter : ScatterSpec lim P
+  starFirst : StarFirstSpec lim P
+  horner : HornerSpec lim P
+  lookup : LookupSpec lim P
+  insert : InsertSpec lim P
+  newRoot : NewRootSpec lim P
+  sumTen : SumTenSpec lim P
+  fillList : FillListSpec lim P
+  tile : TileSpec lim P
+  allTiles : AllTilesSpec lim P
+  outDigits : OutDigitsSpec lim P
+  queryCore : QueryCoreSpec lim P
 
-/-! ## The verdict -/
+/-- **Every program that holds the routines of Section 4 at their numbers meets all their
+specifications.** -/
+theorem specs40 {lim : Limits} {P : Program} (h : Has40 P) (hs : Std lim) : Specs40 lim P := by
+  have nineFirst : NineFirstSpec lim P := nineFirst_spec (h 0 (by omega)) hs
+  have nineNext : NineNextSpec lim P := nineNext_spec (h 1 (by omega)) hs
+  have scatter : ScatterSpec lim P := scatter_spec (h 2 (by omega)) hs
+  have starFirst : StarFirstSpec lim P := starFirst_spec (h 3 (by omega)) hs
+  have horner : HornerSpec lim P := horner_spec (h 4 (by omega)) hs
+  have lookup : LookupSpec lim P := lookup_spec (h 5 (by omega)) hs
+  have insert : InsertSpec lim P := insert_spec (h 6 (by omega)) hs
+  have newRoot : NewRootSpec lim P := newRoot_spec (h 7 (by omega)) hs
+  have sumTen : SumTenSpec lim P := sumTen_spec (h 8 (by omega)) lookup hs
+  have fillList : FillListSpec lim P := fillList_spec
+    (h 9 (by omega)) nineFirst nineNext starFirst horner insert sumTen
+  have tile : TileSpec lim P := tile_spec (h 10 (by omega)) newRoot fillList
+  have allTiles : AllTilesSpec lim P := allTiles_spec (h 11 (by omega)) tile
+  have outDigits : OutDigitsSpec lim P := outDigits_spec (h 12 (by omega))
+  have queryCore : QueryCoreSpec lim P :=
+    queryCore_spec (h 13 (by omega)) ⟨nineFirst, nineNext, scatter, horner, lookup⟩
+  exact ⟨nineFirst, nineNext, scatter, starFirst, horner, lookup, insert, newRoot, sumTen,
+    fillList, tile, allTiles,
+    outDigits, queryCore⟩
 
-/-- The verdict: accept, or, if dec is set, accept exactly if the result is positive. -/
-def _root_.Light.verdictOf (dec : Bool) (r : ℤ) : Bool := !dec || decide (0 < r)
+/-- The preprocessing at a given place of the memory, for a program that also holds its body and
+meets the specification of the shared stage. -/
+theorem preCoreSpec_of {lim : Limits} {P : Program} {c : ℕ} (h : Has40 P)
+    (h54 : P[Proc.preCore]? = some preCoreBody) (hs : Std lim)
+    (hShared : Sec2.SharedSpecP lim P c) : PreCoreSpec lim P c :=
+  preCore_spec h54 hShared (specs40 h hs).allTiles
 
-/-- What the code that follows the outermost statement leaves, if it starts in the memory m and the
-result is r: the machine is about to give the verdict, the cell `cRESULT` holds the result, and only
-that cell and the register D have changed. -/
-private structure Verdict (code : List Instr) (dec : Bool) (r : ℤ) (m : ℤ → BitVec W)
-    (cfg : Cfg W) : Prop where
-  verdict : step code cfg = .inr (verdictOf dec r)
-  result : cfg.mem cRESULT = wd W r
-  agree : AgreeOutside {cRESULT, cD} m cfg.mem
+/-- The same for all limits: the specification assumes Lim30, which contains the standing
+assumptions. -/
+theorem preCoreSpec_all {P : Program} {c : ℕ} (h : Has40 P)
+    (h54 : P[Proc.preCore]? = some preCoreBody)
+    (hShared : ∀ lim, Std lim → Sec2.SharedSpecP lim P c) : ∀ lim, PreCoreSpec lim P c :=
+  fun lim p t hmL aX aY b0 X Y U μ ht hlim =>
+    preCoreSpec_of h h54 hlim.std (hShared lim hlim.std) p t hmL aX aY b0 X Y U μ ht hlim
 
-/-- The code that follows the outermost statement gets there in at most three steps. -/
-private theorem steps_tail {code : List Instr} {pos : ℕ} {dec : Bool}
-    (hcode : CodeAt code pos (tailCode dec pos)) {m : ℤ → BitVec W} {r : ℤ}
-    (hres : m (cStack mainFrame) = wd W r) (hzero : m cZERO = wd W 0) (hr : InRange W (-r)) :
-    ∃ (n : ℕ) (cfg : Cfg W), n ≤ 3 ∧ Steps code n ⟨pos, m⟩ cfg ∧ Verdict code dec r m cfg := by
-  -- the cell for the result := the result
-  have copy : Steps code 1 ⟨pos, m⟩ ⟨pos + 1, Function.update m cRESULT (wd W r)⟩ :=
-    add_zero r ▸ steps_add hcode hres hzero
-  cases dec with
-  | false =>
-    -- accept
-    have read : Function.update m cRESULT (wd W r) cRESULT = wd W r := Function.update_self ..
-    exact ⟨1, _, by omega, copy, step_accept hcode.tail.head, read,
-      (AgreeOutside.refl _ m).update (by simp) _⟩
-  | true =>
-    have rest : CodeAt code (pos + 1)
-      [.sub cD cZERO (cStack mainFrame), .bltz cD (pos + 4), .reject, .accept] := hcode.tail
-    -- D := 0 - the result; go to accept if D < 0; reject
-    have run := (copy.trans (steps_sub rest (by cell_read using hzero)
-      (by cell_read using hres))).trans
-      (steps_bltz rest.tail (Function.update_self ..) (by rwa [zero_sub]))
-    have keep : AgreeOutside {cRESULT, cD} m
-        (Function.update (Function.update m cRESULT (wd W r)) cD (wd W (0 - r))) :=
-      ((AgreeOutside.refl _ m).update (by simp) _).update (by simp) _
-    have read : Function.update (Function.update m cRESULT (wd W r)) cD (wd W (0 - r)) cRESULT =
-        wd W r := by
-      cell_read
-    by_cases hpos : 0 < r
-    · rw [if_pos (by omega)] at run
-      exact ⟨3, _, le_rfl, run,
-        (step_accept rest.tail.tail.tail.head).trans (by simp [verdictOf, hpos]), read, keep⟩
-    · rw [if_neg (by omega)] at run
-      exact ⟨3, _, le_rfl, run,
-        (step_reject rest.tail.tail.head).trans (by simp [verdictOf, hpos]), read, keep⟩
+/-- A query at a given place of the memory, for all limits. -/
+theorem queryAtSpec_all {P : Program} (h : Has40 P)
+    (h55 : P[Proc.queryAt]? = some queryAtBody) : ∀ lim, QueryAtSpec lim P :=
+  fun _ p t hmL aX aY b0 X Y U μ I J ht hlim =>
+    queryAt_spec h55 (specs40 h hlim.std).outDigits
+      (specs40 h hlim.std).queryCore p t hmL aX aY b0 X Y U μ I J ht hlim
 
-/-! ## Time and space of the compiled program -/
+/-- A list that has forty procedures, then the routines of Section 4, then anything, holds them at
+their numbers. -/
+theorem has40_of_append {A B : List Stmt} (hA : A.length = 40) : Has40 (A ++ procs40 ++ B) := by
+  intro i hi
+  have hlen : procs40.length = 14 := rfl
+  rw [List.append_assoc, List.getElem?_append_right (by omega), hA, Nat.add_sub_cancel_left,
+    List.getElem?_append_left (by omega)]
 
-/-- A bound for the number of steps of the compiled program outside the outermost statement:
-`dispPos` + `frameSize` + 9 before it (`steps_start`), at most three after it (`steps_tail`), and
-the verdict. -/
-def startCost (P : Program) (dec : Bool) : ℕ := dispPos P dec + frameSize P + 13
-
-/-- A bound for the number of steps of the compiled program, for c steps of the light program. -/
-def _root_.Light.ramSteps (P : Program) (dec : Bool) (c : ℕ) : ℕ :=
-  startCost P dec + stepsPerStep (dispPos P dec) * c
-
-/-- The number of cells of the stack that a run within the limits needs. -/
-def stackCells (P : Program) (lim : Limits) : ℕ :=
-  mainFrame + (frameSize P + 1) * (lim.depth + 1)
-
-/-- A bound for the extent of the negative cells that the compiled program uses: the stack ends
-before the cell -2 · stackCells, and the pool, which reaches further down than the temporaries, ends
-at the cell -(25 + 4 · dispPos). -/
-def lowCell (P : Program) (dec : Bool) (lim : Limits) : ℕ :=
-  max (2 * stackCells P lim) (25 + 4 * dispPos P dec)
-
-private theorem frame_le_stackCells (P : Program) (lim : Limits) :
-    mainFrame + frameSize P + 1 ≤ stackCells P lim := by
-  have := Nat.le_mul_of_pos_right (frameSize P + 1) (show 0 < lim.depth + 1 by omega)
-  unfold stackCells
-  omega
-
-/-! ## The setting of the simulation theorem -/
-
-section setting
-
-variable {lim : Limits} {P : Program} {p0 : ℕ} {dec : Bool}
-
-/-- The compiled program, with its numbers, satisfies what the simulation theorem assumes once and
-for all. -/
-private def setting (P : Program) (p0 : ℕ) (dec : Bool)
-    (hfit : Fits W lim (dispPos P dec) (stackCells P lim)) : Setting W where
-  toCodeLayout := codeLayout P dec
-  lim := lim
-  Q := stackCells P lim
-  fits := hfit
-  offsets_le := by
-    have := two_mul_frameSize_add_le_dispPos P dec
-    simp only [codeLayout]
-    omega
-  P := P
-  code := compileProgram P p0 dec
-  bodyAt := codeAt_bodies (codeLayout P dec) P _ (codeAt_bodiesCode P p0 dec)
-  dispatcherAt := codeAt_dispatcher_dispPos P p0 dec
-  width _ hb := width_le_frameSize hb
-
-variable (hfit : Fits W lim (dispPos P dec) (stackCells P lim))
-
-/-- The outermost statement is at `mainPos` and runs in the frame `mainFrame`. -/
-private theorem start_mainStmt {σ : State} {m : ℤ → BitVec W} (hσ : σ.Bounded lim)
-    (R : Rel (setting P p0 dec hfit).toSizes σ mainFrame m) :
-    Start (setting P p0 dec hfit) 0 (mainStmt p0) σ mainPos mainFrame m where
-  rel := R
-  low := by decide
-  high := (Nat.le_succ _).trans (frame_le_stackCells P lim)
-  codeAt := codeAt_mainStmt P p0 dec
-  below := by
-    have := two_mul_frameSize_add_le_dispPos P dec
-    simp only [size_mainStmt, setting, codeLayout, mainPos]
-    omega
-  width := (width_mainStmt p0).trans_le (three_le_frameSize P)
-  bounded := hσ
-  room := by
-    simp only [setting, codeLayout, stackCells, Nat.sub_zero, Nat.mul_succ]
-    omega
-
-/-- The cells below `-lowCell` and the cells from `lim.space` on are not among those that the
-start-up code, the outermost statement or the code for the verdict may change. -/
-private theorem not_mem_of_far {a : ℤ}
-    (ha : a < -(lowCell P dec lim : ℤ) ∨ (lim.space : ℤ) ≤ a) :
-    a ∉ Constants (dispPos P dec) ∪ ({cFP} ∪ MainFrame (frameSize P)) ∪
-      Writable (setting P p0 dec hfit).toSizes mainFrame ∪ {cRESULT, cD} := by
-  have hframe := frame_le_stackCells P lim
-  have htemps := two_mul_frameSize_add_le_dispPos P dec
-  have hstack : 2 * stackCells P lim ≤ lowCell P dec lim := le_max_left _ _
-  have hpool : 25 + 4 * dispPos P dec ≤ lowCell P dec lim := le_max_right _ _
-  simp only [Writable, setting, codeLayout]
-  rcases ha with ha | ha <;> cells
-
-end setting
-
-/-! ## The theorem -/
-
-/-- The cells 0, 1, 2, … of the memory m of the machine hold the memory μ of the light language,
-and μ holds words. -/
-structure Holds (W : ℕ) (lim : Limits) (μ : ℕ → ℤ) (m : ℤ → BitVec W) : Prop where
-  rep : ∀ a : ℕ, m (a : ℤ) = wd W (μ a)
-  bounded : ∀ a, |μ a| ≤ lim.word
-
-/-- What a run of a compiled program needs in the memory m: the memory μ of the light language, and
-the arguments i and j, which are words, in their two cells. -/
-structure Input (lim : Limits) (μ : ℕ → ℤ) (i j : ℤ) (m : ℤ → BitVec W) : Prop
-    extends Holds W lim μ m where
-  arg1 : m cARG1 = wd W i
-  arg2 : m cARG2 = wd W j
-  arg1_le : |i| ≤ lim.word
-  arg2_le : |j| ≤ lim.word
-
-/-- What a run of a compiled program from the memory m leaves in the memory m', if the light run
-ends in σ'. -/
-structure Outcome (lim : Limits) (P : Program) (dec : Bool) (m : ℤ → BitVec W) (σ' : State)
-    (m' : ℤ → BitVec W) : Prop where
-  /-- The cells 0, 1, 2, … hold the final memory. -/
-  holds : Holds W lim σ'.mem m'
-  /-- The cell for the result holds the result. -/
-  result : (m' cRESULT).toInt = σ'.loc 0
-  /-- The first argument is still there. -/
-  arg1 : m' cARG1 = m cARG1
-  /-- The second argument is still there. -/
-  arg2 : m' cARG2 = m cARG2
-  /-- The cells far below 0 and the cells from lim.space on are unchanged. -/
-  far : ∀ a : ℤ, a < -(lowCell P dec lim : ℤ) ∨ (lim.space : ℤ) ≤ a → m' a = m a
-
-/-- **The compiler is correct.**  Let the call of procedure p0 of the program P on the arguments i,
-j and the memory μ end after c steps within the limits, and let the word size fit the limits.  Then
-the compiled program, started on any memory whose cells `a ≥ 0` hold the words of μ and whose
-cells -1 and -2 hold i and j, gives its verdict within `startCost + stepsPerStep · c` steps.  Then
-the cell -3 holds the result of the procedure and the cells `a ≥ 0` hold the final memory.  The
-cells -1 and -2, the cells below `-lowCell` and the cells from `lim.space` on are unchanged.  The
-two constants of the time depend on the text of P and on dec only. -/
-theorem compileProgram_correct {lim : Limits} {P : Program} {p0 : ℕ} {dec : Bool} {μ : ℕ → ℤ}
-    {i j : ℤ} {σ' : State} {c : ℕ} {m : ℤ → BitVec W}
-    (h : Exec lim P 0 (mainStmt p0) ⟨frame [0, i, j], μ⟩ σ' c)
-    (hfit : Fits W lim (dispPos P dec) (stackCells P lim)) (hm : Input lim μ i j m) :
-    ∃ m' : ℤ → BitVec W, exec (compileProgram P p0 dec) (ramSteps P dec c) 0 m
-        = some (verdictOf dec (σ'.loc 0), m') ∧ Outcome lim P dec m σ' m' := by
-  have hF := three_le_frameSize P
-  have hdisp := two_mul_frameSize_add_le_dispPos P dec
-  have hσ : State.Bounded lim ⟨frame [0, i, j], μ⟩ :=
-    bounded_frame (by simp [hm.arg1_le, hm.arg2_le, (abs_nonneg i).trans hm.arg1_le]) hm.bounded
-  have hσ' := h.bounded hσ
-  -- the start-up code
-  have run₁ := steps_start P p0 dec (setting P p0 dec hfit).inRange_neg_one m
-  have keep₁ := agreeOutside_startMem hF (dispPos P dec) m
-  -- the outermost statement
-  obtain ⟨m', n, fin⟩ := sim (setting P p0 dec hfit) h mainPos mainFrame _ (start_mainStmt hfit hσ
-    (rel_startMem _ hF (by simp only [setting, codeLayout, mainFrame]; omega)
-      (fun a _ => hm.rep a) hm.arg1 hm.arg2))
-  have hn : n ≤ stepsPerStep (dispPos P dec) * c := fin.le
-  have run₂ := fin.run.cast_pos (p' := tailPos (frameSize P))
-    (by simp only [tailPos, size_mainStmt, setting, codeLayout])
-  -- the verdict
-  obtain ⟨k, cfg, hk, run₃, tail⟩ := steps_tail (codeAt_tailCode P p0 dec)
-    (fin.rel.loc 0 (show 0 < frameSize P by omega)) fin.rel.zero
-    (hfit.inRange (by rw [abs_neg]; exact hσ'.1 0))
-  have run := (run₁.trans run₂).trans run₃
-  have keep := (keep₁.trans_union fin.agree).trans_union tail.agree
-  have far (a : ℤ) ha : cfg.mem a = m a := keep.cell (not_mem_of_far hfit ha)
-  refine ⟨cfg.mem, exec_mono (c := ⟨0, m⟩) (exec_of_steps run tail.verdict) ?_,
-    { holds := ⟨fun a => ?_, hσ'.2⟩
-      result := tail.result ▸ toInt_wd (hfit.inRange (hσ'.1 0))
-      arg1 := keep.cell (by cells)
-      arg2 := keep.cell (by cells)
-      far := far }⟩
-  · simp only [ramSteps, startCost]
-    omega
-  · by_cases ha : a < lim.space
-    · exact tail.agree.read (by cells) (fin.rel.mem a ha)
-    · rw [far _ (Or.inr (by exact_mod_cast not_lt.1 ha)), h.mem_outside a (not_lt.1 ha)]
-      exact hm.rep a
-
-end Light.Compiler
+end Light.Sec4
 
 end
 end

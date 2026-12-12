@@ -1,53 +1,82 @@
-import Submission.M101
+import Submission.M110
 
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Shard05` -/
+/-! ### merged from `GeneratedReflection.MixShapeCheck` -/
 
 section
 open APSP.PriceCertificate APSP.PriceCertificate.PriceTreeReplay
-open APSP.PriceCertificate.ActionReplay APSP.PriceCertificate.CertificateReflection
+open private leafActions validAction ReplayTree.leaves leafMenu leafActions_guards
+  from Submission.M6
 
-set_option maxRecDepth 100000
+namespace APSP.PriceCertificate.MixShapeCheck
 
--- 36 reference groups, 868 action evaluations
-theorem part_root100000000000100_0 : K.kLeaf geometry leaf_root100000000000100 grp_root100000000000100_0 thr_root100000000000100_0 = true := by decide +kernel
-theorem part_root100000000001100_2 : K.kLeaf geometry leaf_root100000000001100 grp_root100000000001100_2 thr_root100000000001100_2 = true := by decide +kernel
-theorem part_root100000110_3 : K.kLeaf geometry leaf_root100000110 grp_root100000110_3 thr_root100000110_3 = true := by decide +kernel
-theorem part_root100010000000000000_1 : K.kLeaf geometry leaf_root100010000000000000 grp_root100010000000000000_1 thr_root100010000000000000_1 = true := by decide +kernel
-theorem part_root1000100000001_0 : K.kLeaf geometry leaf_root1000100000001 grp_root1000100000001_0 thr_root1000100000001_0 = true := by decide +kernel
-theorem part_root100010000011_3 : K.kLeaf geometry leaf_root100010000011 grp_root100010000011_3 thr_root100010000011_3 = true := by decide +kernel
-theorem part_root10001000010000001_1 : K.kLeaf geometry leaf_root10001000010000001 grp_root10001000010000001_1 thr_root10001000010000001_1 = true := by decide +kernel
-theorem part_root1000100001001_2 : K.kLeaf geometry leaf_root1000100001001 grp_root1000100001001_2 thr_root1000100001001_2 = true := by decide +kernel
-theorem part_root10001001000000_0 : K.kLeaf geometry leaf_root10001001000000 grp_root10001001000000_0 thr_root10001001000000_0 = true := by decide +kernel
-theorem part_root10001001001_0 : K.kLeaf geometry leaf_root10001001001 grp_root10001001001_0 thr_root10001001001_0 = true := by decide +kernel
-theorem part_root100010010101_2 : K.kLeaf geometry leaf_root100010010101 grp_root100010010101_2 thr_root100010010101_2 = true := by decide +kernel
-theorem part_root10001011_2 : K.kLeaf geometry leaf_root10001011 grp_root10001011_2 thr_root10001011_2 = true := by decide +kernel
-theorem part_root100100000001_0 : K.kLeaf geometry leaf_root100100000001 grp_root100100000001_0 thr_root100100000001_0 = true := by decide +kernel
-theorem part_root100100100000000_5 : K.kLeaf geometry leaf_root100100100000000 grp_root100100100000000_5 thr_root100100100000000_5 = true := by decide +kernel
-theorem part_root1001001000100_2 : K.kLeaf geometry leaf_root1001001000100 grp_root1001001000100_2 thr_root1001001000100_2 = true := by decide +kernel
-theorem part_root1001001011_0 : K.kLeaf geometry leaf_root1001001011 grp_root1001001011_0 thr_root1001001011_0 = true := by decide +kernel
-theorem part_root100100110000101_1 : K.kLeaf geometry leaf_root100100110000101 grp_root100100110000101_1 thr_root100100110000101_1 = true := by decide +kernel
-theorem part_root10010011001100000000_3 : K.kLeaf geometry leaf_root10010011001100000000 grp_root10010011001100000000_3 thr_root10010011001100000000_3 = true := by decide +kernel
-theorem part_root1001001100110001_1 : K.kLeaf geometry leaf_root1001001100110001 grp_root1001001100110001_1 thr_root1001001100110001_1 = true := by decide +kernel
-theorem part_root1001001101_3 : K.kLeaf geometry leaf_root1001001101 grp_root1001001101_3 thr_root1001001101_3 = true := by decide +kernel
-theorem part_root1001001111_2 : K.kLeaf geometry leaf_root1001001111 grp_root1001001111_2 thr_root1001001111_2 = true := by decide +kernel
-theorem part_root1001110001_0 : K.kLeaf geometry leaf_root1001110001 grp_root1001110001_0 thr_root1001110001_0 = true := by decide +kernel
-theorem part_root10011101000000010_4 : K.kLeaf geometry leaf_root10011101000000010 grp_root10011101000000010_4 thr_root10011101000000010_4 = true := by decide +kernel
-theorem part_root1001110100000011_3 : K.kLeaf geometry leaf_root1001110100000011 grp_root1001110100000011_3 thr_root1001110100000011_3 = true := by decide +kernel
-theorem part_root100111010000010100_3 : K.kLeaf geometry leaf_root100111010000010100 grp_root100111010000010100_3 thr_root100111010000010100_3 = true := by decide +kernel
-theorem part_root1001110100001_2 : K.kLeaf geometry leaf_root1001110100001 grp_root1001110100001_2 thr_root1001110100001_2 = true := by decide +kernel
-theorem part_root10011101010000000_2 : K.kLeaf geometry leaf_root10011101010000000 grp_root10011101010000000_2 thr_root10011101010000000_2 = true := by decide +kernel
-theorem part_root1001110101010_1 : K.kLeaf geometry leaf_root1001110101010 grp_root1001110101010_1 thr_root1001110101010_1 = true := by decide +kernel
-theorem part_root100111011000000_2 : K.kLeaf geometry leaf_root100111011000000 grp_root100111011000000_2 thr_root100111011000000_2 = true := by decide +kernel
-theorem part_root100111011000011_1 : K.kLeaf geometry leaf_root100111011000011 grp_root100111011000011_1 thr_root100111011000011_1 = true := by decide +kernel
-theorem part_root1001110110001000001_0 : K.kLeaf geometry leaf_root1001110110001000001 grp_root1001110110001000001_0 thr_root1001110110001000001_0 = true := by decide +kernel
-theorem part_root10011101111_1 : K.kLeaf geometry leaf_root10011101111 grp_root10011101111_1 thr_root10011101111_1 = true := by decide +kernel
-theorem part_root10001000000000001001_0 : K.kLeaf geometry leaf_root10001000000000001001 grp_root10001000000000001001_0 thr_root10001000000000001001_0 = true := by decide +kernel
-theorem part_root10001000000100_2 : K.kLeaf geometry leaf_root10001000000100 grp_root10001000000100_2 thr_root10001000000100_2 = true := by decide +kernel
-theorem part_root10001000000000001000_3 : K.kLeaf geometry leaf_root10001000000000001000 grp_root10001000000000001000_3 thr_root10001000000000001000_3 = true := by decide +kernel
-theorem part_root100000010_0 : K.kLeaf geometry leaf_root100000010 grp_root100000010_0 thr_root100000010_0 = true := by decide +kernel
+/-! Every decoded menu action passed `leafActions`, hence `validAction`, which already gives all the
+shape conditions except `a ≤ 1`.  That one is certified on the raw leaf actions. -/
+
+/-- The only shape condition `validAction` does not imply. -/
+def rawOk (tree : ReplayTree) : Bool :=
+  (ReplayTree.leaves tree).all fun leaf => leaf.actions.all fun a => decide (a.a ≤ 1)
+
+theorem leafActions_eq (g : Geometry) (node : ReplayLeaf) (row : List Action)
+    (h : leafActions g node = .ok row) : row = node.actions := by
+  simp only [leafActions] at h
+  split at h
+  · contradiction
+  · exact (Except.ok.inj h).symm
+
+theorem menu_row_leaf (g : Geometry) (tree : ReplayTree) (row : List Action)
+    (hm : row ∈ decodedMenu g tree) :
+    ∃ node ∈ (ReplayTree.leaves tree), leafActions g node = .ok row := by
+  unfold decodedMenu leafMenu at hm
+  obtain ⟨node, hn, ha⟩ := List.mem_filterMap.mp hm
+  cases he : leafActions g node with
+  | error err => simp [he, Except.toOption] at ha
+  | ok r =>
+    have eq : r = row := Option.some.inj (by simpa [he, Except.toOption] using ha)
+    exact ⟨node, hn, by rw [he, eq]⟩
+
+/-- Generic: every decoded menu action is valid, and is one of the raw leaf actions. -/
+theorem menu_action_valid (g : Geometry) (tree : ReplayTree) (b : MenuAction g tree) :
+    validAction g b.action ∧ ∃ node ∈ (ReplayTree.leaves tree), b.action ∈ node.actions := by
+  have key : ∀ row ∈ decodedMenu g tree, ∀ a ∈ row,
+      validAction g a ∧ ∃ node ∈ (ReplayTree.leaves tree), a ∈ node.actions := by
+    intro row hrow a ha
+    obtain ⟨node, hn, he⟩ := menu_row_leaf g tree row hrow
+    exact ⟨(leafActions_guards g node _ he).2 a ha, node, hn, by rwa [leafActions_eq g node _ he] at ha⟩
+  exact key _ (List.get_mem _ b.1) _ (List.get_mem _ b.2)
+
+theorem hshape_hvalid_of_rawOk (g : Geometry) (tree : ReplayTree) (h : rawOk tree = true)
+    (b : MenuAction g tree) :
+    (b.action.depth < g.sizes.length ∧ b.action.depth + b.action.owners.length = g.sizes.length) ∧
+    0 < b.action.a ∧ b.action.a ≤ 1 ∧ 1 ≤ b.action.k ∧
+      ∀ u ∈ b.action.owners, 0 ≤ u ∧ u ≤ 1 := by
+  obtain ⟨hv, node, hn, hmem⟩ := menu_action_valid g tree b
+  obtain ⟨h1, h2, -, h4, h5, h6⟩ := hv
+  have hle : b.action.a ≤ 1 := by
+    have := List.all_eq_true.mp (List.all_eq_true.mp h node hn) _ hmem
+    simpa using this
+  refine ⟨⟨h1, h2⟩, h4, hle, h5.le, fun u hu => ?_⟩
+  have := List.all_eq_true.mp h6 u hu
+  simp only [decide_eq_true_eq] at this
+  exact ⟨this.1.le, this.2.le⟩
+
+theorem concrete_rawOk : rawOk node_root = true := by decide +kernel
+
+theorem concrete_hshape : ∀ b : MenuAction geometry node_root,
+    0 < b.action.a ∧ b.action.a ≤ 1 ∧ 1 ≤ b.action.k ∧
+      ∀ u ∈ b.action.owners, 0 ≤ u ∧ u ≤ 1 :=
+  fun b => (hshape_hvalid_of_rawOk _ _ concrete_rawOk b).2
+
+theorem concrete_hvalid : ∀ b : MenuAction geometry node_root,
+    b.action.depth < geometry.sizes.length ∧
+      b.action.depth + b.action.owners.length = geometry.sizes.length :=
+  fun b => (hshape_hvalid_of_rawOk _ _ concrete_rawOk b).1
+
+end APSP.PriceCertificate.MixShapeCheck
+#print axioms APSP.PriceCertificate.MixShapeCheck.concrete_hshape
+#print axioms APSP.PriceCertificate.MixShapeCheck.concrete_hvalid
 
 end
 

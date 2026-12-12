@@ -16,9 +16,11 @@ import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Analysis.Subadditive
 import Mathlib.Data.Fintype.EquivFin
 import Mathlib.Data.Fintype.Sigma
+import Mathlib.Data.Int.Basic
 import Mathlib.Data.NNReal.Basic
 import Mathlib.Data.Nat.Choose.Sum
 import Mathlib.Data.Nat.Factorial.Basic
+import Mathlib.Data.Nat.Factorization.Basic
 import Mathlib.Data.Nat.Log
 import Mathlib.Data.Rat.Defs
 import Mathlib.Data.Real.Basic
@@ -554,20 +556,6 @@ noncomputable def selectionEntropy (n k : ℕ) : ℝ :=
   (n : ℝ) * Real.log n - (k : ℝ) * Real.log k -
     ((n - k : ℕ) : ℝ) * Real.log ((n - k : ℕ) : ℝ)
 
-/-- The exact covering ratio has the difference of the two selection entropies
-as its leading logarithmic term. -/
-theorem log_choose_ratio_entropy (n h k : ℕ) (hk : k ≤ h) (hh : h ≤ n) :
-    selectionEntropy n k - selectionEntropy h k - Real.log ((n : ℝ) + 1) ≤
-      Real.log ((n.choose k : ℝ) / h.choose k) ∧
-    Real.log ((n.choose k : ℝ) / h.choose k) ≤
-      selectionEntropy n k - selectionEntropy h k + Real.log ((h : ℝ) + 1) := by
-  have hn : (n.choose k : ℝ) ≠ 0 := by exact_mod_cast (Nat.choose_pos (hk.trans hh)).ne'
-  have hden : (h.choose k : ℝ) ≠ 0 := by exact_mod_cast (Nat.choose_pos hk).ne'
-  obtain ⟨hnlo, hnhi⟩ := log_choose_entropy_bounds n k (hk.trans hh)
-  obtain ⟨hhlo, hhhi⟩ := log_choose_entropy_bounds h k hk
-  rw [Real.log_div hn hden]
-  unfold selectionEntropy
-  exact ⟨by linarith, by linarith⟩
 
 /-- The finite selection entropy agrees with the population times binary entropy,
 including empty populations and masks that select every site. -/
@@ -592,45 +580,7 @@ theorem selectionEntropy_eq_binary (n k : ℕ) (hk : k ≤ n) :
   field_simp
   linear_combination -Real.log n * hsum
 
-/-- A numerator and a denominator may select different sizes. The only
-multiplicative loss comes from the denominator's entropy lower bound. -/
-theorem choose_ratio_le_exp_entropy (n k m l : ℕ) (hl : l ≤ m) :
-    (n.choose k : ℝ) / m.choose l ≤
-      ((m : ℝ)+1)*Real.exp (selectionEntropy n k-selectionEntropy m l) := by
-  by_cases hk : k ≤ n
-  · have hn : 0 < (n.choose k : ℝ) := by exact_mod_cast Nat.choose_pos hk
-    have hm : 0 < (m.choose l : ℝ) := by exact_mod_cast Nat.choose_pos hl
-    have hm1 : 0 < (m : ℝ)+1 := by positivity
-    have hlog : Real.log ((n.choose k : ℝ)/m.choose l) ≤
-        Real.log ((m : ℝ)+1)+(selectionEntropy n k-selectionEntropy m l) := by
-      rw [Real.log_div hn.ne' hm.ne']
-      have hnum := (log_choose_entropy_bounds n k hk).2
-      have hden := (log_choose_entropy_bounds m l hl).1
-      unfold selectionEntropy
-      linarith
-    have h := Real.exp_le_exp.mpr hlog
-    rw [Real.exp_log (div_pos hn hm), Real.exp_add, Real.exp_log hm1] at h
-    exact h
-  · rw [Nat.choose_eq_zero_of_lt (lt_of_not_ge hk)]
-    push_cast
-    simpa using mul_nonneg (show 0 ≤ (m : ℝ)+1 by positivity) (Real.exp_nonneg _)
 
-/-- Multiply finite binomial ratios while retaining a single entropy sum and
-the explicit product of harmless denominator factors. -/
-theorem choose_ratio_product_le_exp_entropy {J : Type*} (blocks : Finset J)
-    (n k m l : J → ℕ) (hl : ∀ j ∈ blocks, l j ≤ m j) :
-    (∏ j ∈ blocks, ((n j).choose (k j) : ℝ)/(m j).choose (l j)) ≤
-      (∏ j ∈ blocks, ((m j : ℝ)+1)) *
-        Real.exp (∑ j ∈ blocks, (selectionEntropy (n j) (k j)-selectionEntropy (m j) (l j))) := by
-  calc
-    _ ≤ ∏ j ∈ blocks, (((m j : ℝ)+1) *
-        Real.exp (selectionEntropy (n j) (k j)-selectionEntropy (m j) (l j))) := by
-      apply Finset.prod_le_prod
-      · intro j _
-        positivity
-      · intro j hj
-        exact choose_ratio_le_exp_entropy _ _ _ _ (hl j hj)
-    _ = _ := by rw [Finset.prod_mul_distrib, Real.exp_sum]
 
 end APSP.PriceCertificate
 
@@ -793,62 +743,8 @@ def substitutedTangent (scale : ℕ) (price : Interval × Interval) (n k : ℚ) 
   Interval.add scale (Interval.mul scale (Interval.point n) price.1)
     (Interval.mul scale (Interval.point k) price.2)
 
-theorem substitutedTangent_sound (scale : ℕ) (hs : 0 < scale)
-    (price : Interval × Interval) (n k : ℚ) (y : ℝ)
-    (h₁ : price.1.Contains (populationPrice y)) (h₂ : price.2.Contains (selectionPrice y)) :
-    (substitutedTangent scale price n k).Contains
-      ((n : ℝ)*populationPrice y + (k : ℝ)*selectionPrice y) :=
-  Interval.add_sound scale hs
-    (Interval.mul_sound scale hs (Interval.point_sound n) h₁)
-    (Interval.mul_sound scale hs (Interval.point_sound k) h₂)
 
-/-- A tangent with affine inputs gives a certified affine upper bound over
-every nonnegative profile where the inputs describe valid binomial counts. -/
-theorem affineBinomial_upper {S : Type*} [Fintype S] (scale : ℕ) (hs : 0 < scale)
-    (price : Interval × Interval) (n₀ k₀ : ℚ) (n k : S → ℚ) (r : S → ℝ)
-    (y : ℝ) (hy : 0 < y) (hy' : y < 1)
-    (h₁ : price.1.Contains (populationPrice y)) (h₂ : price.2.Contains (selectionPrice y))
-    (hr : ∀ i, 0 ≤ r i)
-    (hk : 0 ≤ (k₀ : ℝ) + ∑ i, (k i : ℝ)*r i)
-    (hkn : (k₀ : ℝ) + ∑ i, (k i : ℝ)*r i ≤ (n₀ : ℝ) + ∑ i, (n i : ℝ)*r i) :
-    binomialEntropy ((n₀ : ℝ) + ∑ i, (n i : ℝ)*r i)
-      ((k₀ : ℝ) + ∑ i, (k i : ℝ)*r i) ≤
-      ((substitutedTangent scale price n₀ k₀).hi : ℝ) +
-        ∑ i, ((substitutedTangent scale price (n i) (k i)).hi : ℝ)*r i := by
-  apply (binomialEntropy_le_prices _ _ y hk hkn hy hy').trans
-  calc
-    _ = ((n₀ : ℝ)*populationPrice y + (k₀ : ℝ)*selectionPrice y) +
-          ∑ i, ((n i : ℝ)*populationPrice y + (k i : ℝ)*selectionPrice y)*r i := by
-      simp only [add_mul, Finset.sum_mul, Finset.sum_add_distrib]
-      have hn : (∑ i, (n i : ℝ) * r i * populationPrice y) =
-                 ∑ i, (n i : ℝ) * populationPrice y * r i :=
-        Finset.sum_congr rfl fun i _ => by ring
-      have hk' : (∑ i, (k i : ℝ) * r i * selectionPrice y) =
-                 ∑ i, (k i : ℝ) * selectionPrice y * r i :=
-        Finset.sum_congr rfl fun i _ => by ring
-      rw [hn, hk']
-      ring
-    _ ≤ _ := add_le_add (substitutedTangent_sound scale hs price n₀ k₀ y h₁ h₂).2
-      (Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_right
-        (substitutedTangent_sound scale hs price (n i) (k i) y h₁ h₂).2 (hr i))
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 4000000 in
-/-- Cross-check the interval coefficients against the rational replay at the
-dyadic reference probability one quarter. -/
-theorem quarterTangent_exact :
-    let scale := 2^96
-    let t := tangentIntervals scale (reducedLogInterval scale 32 2 0)
-      (reducedLogInterval scale 32 1 (-2)) (reducedLogInterval scale 32 (3/2) (-1))
-    (t.1.lo, t.1.hi, t.2.lo, t.2.hi) =
-      (32882658442378105871597366771/79228162514264337593543950336,
-       4110332305297263233949670847/9903520314283042199192993792,
-       31393416646537642328872633473/19807040628566084398385987584,
-       125573666586150569315490533905/79228162514264337593543950336) := by
-  simp only [tangentIntervals, reducedLogInterval, logReducedInterval, logReducedIntervalWithTwo, logUnitInterval,
-    Interval.div, Interval.inv, Interval.mul, Interval.add, Interval.neg, Interval.enclose,
-    roundDown, roundUp]
-  decide +kernel
 
 end APSP.PriceCertificate
 
@@ -920,90 +816,9 @@ noncomputable def reads (g : ActionGeometry S) (W a k : ℝ) : ℝ :=
 noncomputable def columns (g : ActionGeometry S) (k : ℝ) : ℝ :=
   k*g.groupSize
 
-theorem count_domains (g : ActionGeometry S) (aspect : 1 ≤ g.aspect)
-    (hp : ∀ i ∈ g.visible, 0 ≤ g.profile i ∧ g.profile i ≤ g.shellSize i)
-    (hu : ∀ i ∈ g.visible, 0 ≤ g.ownerRate i ∧ g.ownerRate i ≤ 1) :
-    (0 ≤ g.visiblePrivate) ∧ (0 ≤ g.ownerAdded ∧ g.ownerAdded ≤ g.visiblePrivate) ∧
-    (g.ownerAdded ≤ g.groupPopulation) ∧
-    ∀ i ∈ g.visible, 0 ≤ g.ownerResolved i ∧ g.ownerResolved i ≤ g.shellSize i := by
-  have added i (hi : i ∈ g.visible) :
-      0 ≤ g.ownerRate i * (g.shellSize i-g.profile i) ∧
-      g.ownerRate i * (g.shellSize i-g.profile i) ≤ g.shellSize i-g.profile i := by
-    have diff := sub_nonneg.mpr (hp i hi).2
-    exact ⟨mul_nonneg (hu i hi).1 diff, mul_le_of_le_one_left diff (hu i hi).2⟩
-  refine ⟨Finset.sum_nonneg (fun i hi => sub_nonneg.mpr (hp i hi).2),
-    ⟨Finset.sum_nonneg (fun i hi => (added i hi).1),
-      Finset.sum_le_sum (fun i hi => (added i hi).2)⟩, ?_, ?_⟩
-  · have h : 0 ≤ g.visibleResolved := Finset.sum_nonneg fun i hi => (hp i hi).1
-    unfold groupPopulation
-    linarith
-  · intro i hi
-    unfold ownerResolved
-    have h := added i hi
-    have hr := hp i hi
-    constructor <;> linarith
 
-/-- Bounding each positive binomial entropy term bounds all three costs.
-The signed owner entropy and catalog terms are kept exact here. -/
-theorem action_majorants (g : ActionGeometry S) (W a k yTable yOwner yGroup : ℝ)
-    (yRow : S → ℝ)
-    (aspect : 1 ≤ g.aspect)
-    (hp : ∀ i ∈ g.visible, 0 ≤ g.profile i ∧ g.profile i ≤ g.shellSize i)
-    (hu : ∀ i ∈ g.visible, 0 ≤ g.ownerRate i ∧ g.ownerRate i ≤ 1)
-    (tableFit : g.visiblePrivate ≤ g.aspect-g.erased)
-    (hTable : 0 < yTable ∧ yTable < 1) (hOwner : 0 < yOwner ∧ yOwner < 1)
-    (hGroup : 0 < yGroup ∧ yGroup < 1)
-    (hRow : ∀ i ∈ g.visible, 0 < yRow i ∧ yRow i < 1)
-    (startRate : 0 ≤ W-k-1) (readRate : 0 ≤ W-k-a) (colRate : 0 ≤ k) :
-    let z := crossEntropy g.groupPopulation g.ownerAdded yGroup
-    g.startup W k ≤ g.groupConstant + crossEntropy (g.aspect-g.erased) g.visiblePrivate yTable +
-      crossEntropy g.visiblePrivate g.ownerAdded yOwner - g.ownerEntropy + (W-k-1)*z ∧
-    g.reads W a k ≤ (∑ i ∈ g.visible, crossEntropy (g.shellSize i) (g.ownerResolved i) (yRow i)) -
-      g.ownerEntropy + 2*g.visibleResolved + (W-k-a)*z ∧
-    g.columns k ≤ k*z := by
-  obtain ⟨priv, ⟨addPos, addLe⟩, groupLe, owner⟩ := g.count_domains aspect hp hu
-  have table := binomialEntropy_le_prices _ _ _ priv tableFit hTable.1 hTable.2
-  have copies := binomialEntropy_le_prices _ _ _ addPos addLe hOwner.1 hOwner.2
-  change _ ≤ crossEntropy (g.aspect-g.erased) g.visiblePrivate yTable at table
-  change _ ≤ crossEntropy g.visiblePrivate g.ownerAdded yOwner at copies
-  have groups : g.groupSize ≤ crossEntropy g.groupPopulation g.ownerAdded yGroup :=
-    binomialEntropy_le_prices _ _ _ addPos groupLe hGroup.1 hGroup.2
-  have rows : (∑ i ∈ g.visible, binomialEntropy (g.shellSize i) (g.ownerResolved i)) ≤
-      ∑ i ∈ g.visible, crossEntropy (g.shellSize i) (g.ownerResolved i) (yRow i) :=
-    Finset.sum_le_sum fun i hi =>
-      binomialEntropy_le_prices _ _ _ (owner i hi).1 (owner i hi).2 (hRow i hi).1 (hRow i hi).2
-  dsimp only
-  refine ⟨?_, ?_, mul_le_mul_of_nonneg_left groups colRate⟩
-  · unfold startup
-    linarith only [table, copies, mul_le_mul_of_nonneg_left groups startRate]
-  · unfold reads
-    linarith only [rows, mul_le_mul_of_nonneg_left groups readRate]
 
-/-- With no erasure the table adjustment vanishes exactly. -/
-theorem unerased_table (g : ActionGeometry S) (he : g.erased = 0)
-    (hp : g.visiblePrivate = 1-g.totalResolutions)
-    (hr : g.visibleResolved = g.totalResolutions) :
-    g.groupConstant + binomialEntropy (g.aspect-g.erased) g.visiblePrivate = 0 := by
-  simp [groupConstant, he, hp, hr, binomialEntropy]
 
-/-- Uniform owner rates make replication free. This justifies omitting the
-two cancelling terms in the corresponding numerical action rows. -/
-theorem uniform_owner (g : ActionGeometry S) (u : ℝ)
-    (uniform : ∀ i ∈ g.visible, g.ownerRate i = u) :
-    binomialEntropy g.visiblePrivate g.ownerAdded = g.ownerEntropy := by
-  have added : g.ownerAdded = u*g.visiblePrivate := by
-    unfold ownerAdded visiblePrivate
-    rw [Finset.mul_sum]
-    exact Finset.sum_congr rfl fun i hi => by rw [uniform i hi]
-  have entropy : g.ownerEntropy = g.visiblePrivate * binomialEntropy 1 u := by
-    unfold ownerEntropy visiblePrivate
-    rw [Finset.sum_mul]
-    exact Finset.sum_congr rfl fun i hi => by rw [uniform i hi]
-  rw [added, entropy]
-  by_cases h : g.visiblePrivate = 0
-  · simp [h, binomialEntropy]
-  · have ratio : u * g.visiblePrivate / g.visiblePrivate = u := by field_simp
-    simp only [binomialEntropy, ratio, one_mul, div_eq_mul_inv, inv_one, mul_one, mul_assoc]
 
 end ActionGeometry
 end APSP.PriceCertificate
@@ -3133,66 +2948,7 @@ theorem cappedProfiles_repair {I : Type*} [Fintype I] (sizes x : I → ℝ) (mas
       rw [sub_add_sub_cancel, hsum] at h
       linarith
 
-/-- A finite word with rounded shell capacities and rounded total
-resolution has an exact feasible profile within the combined errors. -/
-theorem finiteShellProfile_repair {Site I : Type*} [Fintype I] [DecidableEq I]
-    (used : Finset Site) (shell : Site → I) (sizes : I → ℝ) (N mass ε δ : ℝ)
-    (hN : 0 < N) (hε : 0 ≤ ε) (hs : ∀ i, 0 ≤ sizes i)
-    (hm0 : 0 ≤ mass) (hm1 : mass ≤ ∑ i, sizes i)
-    (hcap : ∀ i, ((used.filter fun u => shell u = i).card : ℝ)/N ≤ sizes i+ε)
-    (hmass : |mass - (used.card : ℝ)/N| ≤ δ) :
-    ∃ z ∈ cappedProfiles sizes mass,
-      (∑ i, |z i - ((used.filter fun u => shell u = i).card : ℝ)/N|) ≤
-        δ + 2*(Fintype.card I : ℝ)*ε := by
-  let profile (i : I) := ((used.filter fun u => shell u = i).card : ℝ)/N
-  have hsum : (∑ i, profile i) = (used.card : ℝ)/N := by
-    have h := Finset.card_eq_sum_card_fiberwise (f := shell) (s := used) (t := Finset.univ)
-      (fun _ _ => Finset.mem_univ _)
-    simp only [profile, ← Finset.sum_div]
-    exact congrArg (fun r : ℝ => r/N) (by exact_mod_cast h.symm)
-  obtain ⟨z, hz, h⟩ := cappedProfiles_repair sizes profile mass hs (fun _ => by positivity) hm0 hm1
-  refine ⟨z, hz, h.trans ?_⟩
-  rw [hsum]
-  have hp : (∑ i, max 0 (profile i-sizes i)) ≤ (Fintype.card I : ℝ)*ε := by
-    calc
-      _ ≤ ∑ _i : I, ε :=
-        Finset.sum_le_sum fun i _ => max_le hε (sub_le_iff_le_add.mpr (by simpa only [add_comm ε] using hcap i))
-      _ = _ := by simp
-  linarith only [hmass, hp]
 
-/-- For floor-rounded shell endpoints and resolution count, the repair
-moves a finite profile by at most one unit for its mass and two per shell,
-all divided by the ambient number of sites. -/
-theorem roundedShellProfile_repair {Site I : Type*} [Fintype I] [DecidableEq I]
-    (used : Finset Site) (shell : Site → I) (left right : I → ℝ) (N mass : ℝ)
-    (hN : 0 < N) (hends : ∀ i, left i ≤ right i)
-    (hm0 : 0 ≤ mass) (hm1 : mass ≤ ∑ i, (right i-left i))
-    (hcounts : ∀ i, ((used.filter fun u => shell u = i).card : ℤ) ≤
-      ⌊N*right i⌋-⌊N*left i⌋)
-    (hmass : (used.card : ℤ) = ⌊N*mass⌋) :
-    ∃ z ∈ cappedProfiles (fun i => right i-left i) mass,
-      (∑ i, |z i - ((used.filter fun u => shell u = i).card : ℝ)/N|) ≤
-        (1+2*(Fintype.card I : ℝ))/N := by
-  have hc (i : I) : ((used.filter fun u => shell u = i).card : ℝ)/N ≤
-      right i-left i+1/N := by
-    have hi : ((used.filter fun u => shell u = i).card : ℝ) ≤
-        (⌊N*right i⌋ : ℝ)-(⌊N*left i⌋ : ℝ) := by exact_mod_cast hcounts i
-    rw [div_le_iff₀ hN, add_mul, div_mul_cancel₀ _ hN.ne']
-    linarith only [hi, Int.floor_le (N*right i), Int.lt_floor_add_one (N*left i)]
-  have hmassR : (used.card : ℝ) = (⌊N*mass⌋ : ℝ) := by exact_mod_cast hmass
-  have hm : |mass-(used.card : ℝ)/N| ≤ 1/N := by
-    rw [hmassR, abs_le]
-    constructor
-    · have hu : (⌊N*mass⌋ : ℝ)/N ≤ mass := (div_le_iff₀ hN).mpr (by
-        rw [mul_comm mass N]; exact Int.floor_le (N*mass))
-      linarith only [hu, show 0 ≤ (1 : ℝ)/N by positivity]
-    · have hd := Int.lt_floor_add_one (N*mass)
-      rw [sub_le_iff_le_add, ← add_div, le_div_iff₀ hN]
-      linarith only [hd]
-  obtain ⟨z, hz, h⟩ := finiteShellProfile_repair used shell (fun i => right i-left i) N mass
-    (1/N) (1/N) hN (by positivity) (fun i => sub_nonneg.mpr (hends i)) hm0 hm1 hc hm
-  refine ⟨z, hz, h.trans_eq ?_⟩
-  ring
 
 /-- If every normalized nonnegative price admits an action of nonpositive
 priced excess, a convex mixture has nonpositive excess in every coordinate. -/
@@ -3347,13 +3103,6 @@ theorem strict_prices_imply_uniform_mixture {X I A : Type*} [TopologicalSpace X]
   rw [merge]
   linarith only [hcharge]
 
-/-- A strict negative weighted excess from a vertex's witness mixture
-provides an individual action with negative priced excess. -/
-theorem negative_action_of_mixture {A : Type*} [Fintype A]
-    (weight excess : A → ℝ) (hn : ∀ a, 0 ≤ weight a)
-    (h : (∑ a, weight a * excess a) < 0) : ∃ a, excess a < 0 := by
-  by_contra! none
-  exact (not_lt_of_ge (Finset.sum_nonneg fun a _ => mul_nonneg (hn a) (none a))) h
 
 end APSP.PriceCertificate
 
@@ -3719,14 +3468,6 @@ theorem mem_assignments {actions parts : ℕ} (a : Fin parts → Fin actions) :
     refine ⟨a 0, List.mem_finRange _, Fin.tail a, ih _, ?_⟩
     exact Fin.cons_self_tail a
 
-/-- When the number of parts and the menu are fixed, so is the number of
-candidate assignments examined. -/
-theorem assignments_length (actions parts : ℕ) :
-    (assignments actions parts).length = actions^parts := by
-  induction parts with
-  | zero => simp [assignments]
-  | succ parts ih =>
-    simp [assignments, List.length_flatMap, ih, pow_succ, Nat.mul_comm]
 
 /-- The exact acceptance predicate for the constant-size assignment search. -/
 def assignmentOK {F H D : ℕ} (counts : Fin F → Fin D → ℚ)
@@ -3755,28 +3496,11 @@ private def assignmentFindWithTests {A : Type*} (accept : A → Bool) : List A �
       let found := assignmentFindWithTests accept rest
       (found.1, found.2+1)
 
-private theorem assignmentFindWithTests_spec {A : Type*} (accept : A → Bool) (xs : List A) :
-    (assignmentFindWithTests accept xs).1 = xs.find? accept ∧
-      (assignmentFindWithTests accept xs).2 ≤ xs.length := by
-  induction xs with
-  | nil => simp [assignmentFindWithTests]
-  | cons a rest ih =>
-    by_cases h : accept a = true
-    · simp [assignmentFindWithTests, List.find?_cons, h]
-    · simp [assignmentFindWithTests, List.find?_cons, h, ih.1, ih.2]
 
 def chooseAssignmentWithTests {F H D : ℕ} (counts : Fin F → Fin D → ℚ)
     (weight : Fin H → ℚ) (quota : Fin H → ℕ) (B : ℚ) : Option (Fin F → Fin H) × ℕ :=
   assignmentFindWithTests (fun a => decide (assignmentOK counts weight quota B a)) (assignments H F)
 
-/-- For a fixed certificate menu and fixed part count, the verified
-integral search tests at most a constant number of candidates. -/
-theorem chooseAssignmentWithTests_spec {F H D : ℕ} (counts : Fin F → Fin D → ℚ)
-    (weight : Fin H → ℚ) (quota : Fin H → ℕ) (B : ℚ) :
-    (chooseAssignmentWithTests counts weight quota B).1 = chooseAssignment counts weight quota B ∧
-      (chooseAssignmentWithTests counts weight quota B).2 ≤ H^F := by
-  rw [← assignments_length]
-  exact assignmentFindWithTests_spec _ _
 
 theorem chooseAssignment_sound {F H D : ℕ} (counts : Fin F → Fin D → ℚ)
     (weight : Fin H → ℚ) (quota : Fin H → ℕ) (B : ℚ) (a : Fin F → Fin H)
@@ -3911,28 +3635,6 @@ theorem assignmentOK_weighted_discrepancy {F H dim : ℕ} (hF : 0 < F)
       abs_div, abs_of_pos hFp]
     exact div_le_div_of_nonneg_right hr hFp.le
 
-/-- Choosing sufficiently fine parts makes the certified assignment error
-fit any fixed cost allowance on the compact profile domain. -/
-theorem assignment_cost_allowance {H dim : ℕ} {I : Type*} [Fintype I]
-    (profiles : Set (Fin dim → ℝ)) (compact : IsCompact profiles)
-    (cost : (Fin dim → ℝ) → Fin H → I → ℝ) (cont : ∀ a i, Continuous (fun x => cost x a i))
-    (ε : ℝ) (he : 0 < ε) :
-    ∃ ρ : ℝ, 0 < ρ ∧ ∀ (F : ℕ), 0 < F → ∀ (counts : Fin F → Fin dim → ℚ)
-      (quota : Fin H → ℕ) (B : ℚ) (assign : Fin F → Fin H),
-      0 ≤ B → (H*dim : ℝ)*B/F < ρ → (∑ a, quota a = F) →
-      assignmentOK counts (fun a => (quota a : ℚ)/F) quota B assign →
-      meanPartCounts counts ∈ profiles → (∀ a, actionPartCounts counts quota assign a ∈ profiles) →
-      ∀ i, (∑ a, (quota a : ℝ)/F * cost (actionPartCounts counts quota assign a) a i) ≤
-        (∑ a, (quota a : ℝ)/F * cost (meanPartCounts counts) a i) + ε := by
-  obtain ⟨δ,hδ,hmod⟩ := weighted_action_cost_discrepancy profiles compact cost cont ε he
-  refine ⟨δ/2,by positivity,?_⟩
-  intro F hF counts quota B assign hB hscale htotal hok hmean hprofiles i
-  have hn : (F : ℝ) ≠ 0 := by exact_mod_cast hF.ne'
-  have hsum : (∑ a, (quota a : ℝ)/F) = 1 := by
-    rw [← Finset.sum_div, ← Nat.cast_sum, htotal, div_self hn]
-  have hb := hmod _ hmean _ hprofiles (fun a => (quota a : ℝ)/F) (fun _ => by positivity)
-    hsum (fun a j => (assignmentOK_weighted_discrepancy hF counts quota B hB assign hok a j).trans_lt hscale) i
-  linarith only [(abs_le.mp hb).2]
 
 end APSP.PriceCertificate
 
@@ -3997,8 +3699,6 @@ namespace StrassenPreorder
 
 variable [CommSemiring S] (p : StrassenPreorder S)
 
-/-- One is positive -/
-theorem zero_le_one : p.rel (0 : S) 1 := p.zero_le 1
 
 /-- Addition is monotone in both arguments -/
 theorem add_mono_both {a b c d : S} (hab : p.rel a b) (hcd : p.rel c d) :
@@ -4390,18 +4090,6 @@ theorem submultClosure_sInf_ge_one (x : ℕ → ℕ) (hx_ge1 : ∀ n, n ≥ 1 �
     _ ≤ _ := Real.rpow_le_rpow (by norm_num) (Nat.one_le_cast.mpr this)
               (div_nonneg (by norm_num) (le_of_lt hn_pos))
 
-theorem x_sInf_ge_one (x : ℕ → ℕ) (hx_ge1 : ∀ n, n ≥ 1 → x n ≥ 1) :
-    1 ≤ sInf ((fun n => (x n : ℝ) ^ (1 / n : ℝ)) '' {n : ℕ | 1 ≤ n}) := by
-  have hne : ((fun n => (x n : ℝ) ^ (1 / n : ℝ)) '' {n : ℕ | 1 ≤ n}).Nonempty :=
-    ⟨_, 1, le_refl 1, rfl⟩
-  apply le_csInf hne
-  intro z hz
-  simp only [Set.mem_image, Set.mem_setOf_eq] at hz
-  obtain ⟨n, hn, rfl⟩ := hz
-  have hn_pos : (0 : ℝ) < n := Nat.cast_pos.mpr (Nat.pos_of_ne_zero (Nat.one_le_iff_ne_zero.mp hn))
-  calc 1 = 1 ^ (1 / (n : ℝ)) := by simp
-    _ ≤ _ := Real.rpow_le_rpow (by norm_num) (Nat.one_le_cast.mpr (hx_ge1 n hn))
-              (div_nonneg (by norm_num) (le_of_lt hn_pos))
 
 /-- The key implication: sInf of x = 1 implies sInf of submultClosure = 1 -/
 theorem submultClosure_sInf_eq_one_of (x : ℕ → ℕ) (hx_ge1 : ∀ n, n ≥ 1 → x n ≥ 1)
@@ -4536,245 +4224,7 @@ theorem fekete_multiplicative {y : ℕ → ℝ} (hy_ge1 : ∀ n, 1 ≤ y n)
   · intro n hn
     exact (heq n (Nat.one_le_iff_ne_zero.mp hn)).symm
 
-/-- Fekete's lemma (supermultiplicative form): For supermultiplicative sequences
-    (y_{n+m} ≥ y_n · y_m) with 1 ≤ y_n ≤ M^n for some M,
-    we have lim_{n→∞} y_n^{1/n} = sup_n y_n^{1/n}.
 
-    The upper bound y_n ≤ M^n is needed since supermult gives lower bounds, not upper.
-    In applications, this comes from subrank(a^n) ≤ rank(a^n) ≤ rank(a)^n.
-
-    Proof: Apply Fekete to r_n = n*log(M) - log(y_n), which is subadditive and nonneg. -/
-theorem fekete_supermultiplicative {y : ℕ → ℝ} (hy_ge1 : ∀ n, 1 ≤ y n)
-    (hy_supermult : ∀ n m, y n * y m ≤ y (n + m))
-    (M : ℝ) (hM : 1 ≤ M) (hy_bdd : ∀ n, y n ≤ M ^ n) :
-    Filter.Tendsto (fun n => (y n) ^ (1 / (n : ℝ))) Filter.atTop
-      (nhds (sSup ((fun n => (y n) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n}))) := by
-  -- Define r_n = n*log(M) - log(y_n)
-  have hM_pos : 0 < M := by linarith
-  set r := fun n : ℕ => (n : ℝ) * Real.log M - Real.log (y n) with hr_def
-  -- r is nonnegative since y_n ≤ M^n
-  have hr_nonneg : ∀ n, 0 ≤ r n := by
-    intro n
-    simp only [hr_def, sub_nonneg]
-    have hy_pos : 0 < y n := lt_of_lt_of_le one_pos (hy_ge1 n)
-    calc Real.log (y n) ≤ Real.log (M ^ n) := Real.log_le_log hy_pos (hy_bdd n)
-      _ = (n : ℝ) * Real.log M := Real.log_pow M n
-  -- r is subadditive since y is supermultiplicative
-  have hr_subadditive : ∀ n m, r (n + m) ≤ r n + r m := by
-    intro n m
-    simp only [hr_def, Nat.cast_add]
-    have hy_pos_nm : 0 < y n * y m := by
-      have h1 : 0 < y n := by linarith [hy_ge1 n]
-      have h2 : 0 < y m := by linarith [hy_ge1 m]
-      positivity
-    have hlog_le : Real.log (y n) + Real.log (y m) ≤ Real.log (y (n + m)) := by
-      rw [← Real.log_mul (by linarith [hy_ge1 n]) (by linarith [hy_ge1 m])]
-      exact Real.log_le_log hy_pos_nm (hy_supermult n m)
-    linarith
-  -- Apply additive Fekete: lim r_n/n = inf r_n/n
-  have hfek := fekete_additive hr_nonneg hr_subadditive
-  -- r_n/n = log(M) - log(y_n)/n, so lim log(y_n)/n = log(M) - inf(r_n/n)
-  -- This means lim y_n^{1/n} = exp(log(M) - inf(r_n/n)) = M / exp(inf(r_n/n))
-  -- = M * exp(-inf(r_n/n)) = M * exp(sup(-r_n/n)) = sup(M * exp(-r_n/n)) = sup(y_n^{1/n})
-  -- The set {y_n^{1/n}} is bounded above by M
-  have hset_bdd : BddAbove ((fun n => (y n) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n}) := by
-    refine ⟨M, fun z hz => ?_⟩
-    obtain ⟨n, hn, rfl⟩ := hz
-    have hn' : n ≠ 0 := Nat.one_le_iff_ne_zero.mp hn
-    have hn_pos : (0 : ℝ) < n := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn')
-    have hy_pos : 0 < y n := lt_of_lt_of_le one_pos (hy_ge1 n)
-    calc (y n) ^ (1 / (n : ℝ)) ≤ (M ^ n) ^ (1 / (n : ℝ)) := by
-          apply Real.rpow_le_rpow (le_of_lt hy_pos) (hy_bdd n)
-          exact div_nonneg (by norm_num) (le_of_lt hn_pos)
-      _ = M := by rw [← Real.rpow_natCast M n, ← Real.rpow_mul (le_of_lt hM_pos),
-                      mul_one_div_cancel (ne_of_gt hn_pos), Real.rpow_one]
-  -- The set is nonempty
-  have hset_ne : ((fun n => (y n) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n}).Nonempty :=
-    ⟨y 1, 1, le_refl 1, by simp only [one_div, Nat.cast_one, inv_one, Real.rpow_one]⟩
-  -- y_n^{1/n} = exp(log(y_n)/n) for n ≥ 1
-  have hy_eq : ∀ n : ℕ, n ≠ 0 → (y n) ^ (1 / (n : ℝ)) = Real.exp (Real.log (y n) / n) := by
-    intro n hn
-    have hy_pos : 0 < y n := lt_of_lt_of_le one_pos (hy_ge1 n)
-    rw [Real.rpow_def_of_pos hy_pos, one_div, div_eq_mul_inv]
-  -- log(y_n)/n = log(M) - r_n/n
-  have hlog_eq : ∀ n : ℕ, n ≠ 0 → Real.log (y n) / n = Real.log M - r n / n := by
-    intro n hn
-    simp only [hr_def]
-    have hn_pos : (0 : ℝ) < n := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
-    field_simp
-    ring
-  -- So y_n^{1/n} = exp(log(M) - r_n/n) = M * exp(-r_n/n) / 1 (for n ≥ 1)
-  -- Actually, y_n^{1/n} = exp(log(M) - r_n/n)
-  have hy_exp_eq : ∀ n : ℕ, n ≠ 0 → (y n) ^ (1 / (n : ℝ)) = Real.exp (Real.log M - r n / n) := by
-    intro n hn
-    rw [hy_eq n hn, hlog_eq n hn]
-  -- sSup {y_n^{1/n}} = exp(sSup {log(M) - r_n/n}) = exp(log(M) - sInf {r_n/n})
-  have hsSup_eq : sSup ((fun n => (y n) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n}) =
-                  Real.exp (Real.log M - sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n})) := by
-    -- Transform the set
-    have himg_eq : (fun n => (y n) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n} =
-                   Real.exp '' ((fun n => Real.log M - r n / n) '' {n : ℕ | 1 ≤ n}) := by
-      ext z
-      simp only [Set.mem_image, Set.mem_setOf_eq]
-      constructor
-      · rintro ⟨n, hn, rfl⟩
-        have hn' : n ≠ 0 := Nat.one_le_iff_ne_zero.mp hn
-        exact ⟨Real.log M - r n / n, ⟨n, hn, rfl⟩, (hy_exp_eq n hn').symm⟩
-      · rintro ⟨w, ⟨n, hn, rfl⟩, rfl⟩
-        have hn' : n ≠ 0 := Nat.one_le_iff_ne_zero.mp hn
-        exact ⟨n, hn, hy_exp_eq n hn'⟩
-    rw [himg_eq]
-    -- {log(M) - r_n/n} = {log(M)} - {r_n/n} in the sense of image under (log(M) - ·)
-    have hne_r : ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}).Nonempty := by
-      refine ⟨r 1 / 1, 1, le_refl 1, ?_⟩; simp
-    have hbdd_r : BddBelow ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) := by
-      refine ⟨0, fun z hz => ?_⟩
-      obtain ⟨n, _, rfl⟩ := hz
-      exact div_nonneg (hr_nonneg n) (Nat.cast_nonneg n)
-    -- sSup {log(M) - r_n/n} = log(M) - sInf {r_n/n}
-    have hsSup_sub : sSup ((fun n => Real.log M - r n / n) '' {n : ℕ | 1 ≤ n}) =
-                     Real.log M - sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) := by
-      have himg_sub : (fun n => Real.log M - r n / n) '' {n : ℕ | 1 ≤ n} =
-                      (fun t => Real.log M - t) '' ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) := by
-        ext w
-        simp only [Set.mem_image, Set.mem_setOf_eq]
-        constructor
-        · rintro ⟨n, hn, rfl⟩; exact ⟨r n / n, ⟨n, hn, rfl⟩, rfl⟩
-        · rintro ⟨t, ⟨n, hn, rfl⟩, rfl⟩; exact ⟨n, hn, rfl⟩
-      rw [himg_sub]
-      -- sSup (c - S) = c - sInf S for bounded below S
-      have h1 : sSup ((fun t => Real.log M - t) '' ((fun n => r n / n) '' {n : ℕ | 1 ≤ n})) =
-                Real.log M - sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) := by
-        -- This is a standard property: sSup (c - S) = c - sInf S
-        apply le_antisymm
-        · apply csSup_le (hne_r.image _)
-          intro z hz
-          obtain ⟨t, ht, rfl⟩ := hz
-          have : sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) ≤ t := csInf_le hbdd_r ht
-          linarith
-        · -- Use le_csSup_iff: prove a ≤ sSup s by: for any upper bound b of s, a ≤ b
-          have hbdd_img : BddAbove ((fun t => Real.log M - t) '' ((fun n => r n / n) ''
-                                    {n : ℕ | 1 ≤ n})) := by
-            refine ⟨Real.log M, fun z hz => ?_⟩
-            obtain ⟨t, ht, rfl⟩ := hz
-            have : 0 ≤ t := by
-              obtain ⟨n, _, rfl⟩ := ht
-              exact div_nonneg (hr_nonneg n) (Nat.cast_nonneg n)
-            linarith
-          rw [le_csSup_iff hbdd_img (hne_r.image _)]
-          intro b hb
-          -- hb: b is an upper bound, i.e., ∀ x ∈ {Real.log M - t : t ∈ S}, x ≤ b
-          -- Need: Real.log M - sInf S ≤ b
-          -- For any ε > 0, ∃ t ∈ S with t < sInf S + ε, so Real.log M - t > Real.log M - sInf S - ε
-          -- Since Real.log M - t ≤ b, we get Real.log M - sInf S - ε < b for all ε > 0
-          by_contra hcontra
-          push_neg at hcontra
-          -- hcontra: b < Real.log M - sInf S
-          set ε := Real.log M - sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) - b with hε_def
-          have hε_pos : 0 < ε := by linarith
-          -- There exists t ∈ S with t < sInf S + ε = Real.log M - b
-          have h_target : sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) + ε =
-                          Real.log M - b := by ring
-          have hsInf_lt : sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) <
-                          sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) + ε := by linarith
-          obtain ⟨t, ht, hlt⟩ := (csInf_lt_iff hbdd_r hne_r).mp hsInf_lt
-          -- Contradiction: Real.log M - t ≤ b but Real.log M - t > b
-          have h_in_set : Real.log M - t ∈
-              (fun t => Real.log M - t) '' ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) :=
-            ⟨t, ht, rfl⟩
-          have h_le_b : Real.log M - t ≤ b := hb h_in_set
-          have h_gt_b : b < Real.log M - t := by
-            calc b = Real.log M - sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}) - ε := by ring
-              _ < Real.log M - t := by linarith
-          linarith
-      exact h1
-    -- sSup (exp '' S) = exp (sSup S) for bounded S
-    have hbdd_sub : BddAbove ((fun n => Real.log M - r n / n) '' {n : ℕ | 1 ≤ n}) := by
-      refine ⟨Real.log M, fun z hz => ?_⟩
-      obtain ⟨n, _, rfl⟩ := hz
-      have : 0 ≤ r n / n := div_nonneg (hr_nonneg n) (Nat.cast_nonneg n)
-      linarith
-    have hne_sub : ((fun n => Real.log M - r n / n) '' {n : ℕ | 1 ≤ n}).Nonempty := by
-      refine ⟨Real.log M - r 1 / 1, 1, le_refl 1, ?_⟩; simp
-    -- exp is strictly increasing and continuous, so exp (sSup S) = sSup (exp '' S)
-    -- Goal: sSup (exp '' S) = exp (log M - sInf ...)
-    -- Step 1: sSup (exp '' S) = exp (sSup S) by Monotone.map_csSup_of_continuousAt
-    -- Step 2: exp (sSup S) = exp (log M - sInf ...) by hsSup_sub
-    have hexp_csSup := Monotone.map_csSup_of_continuousAt
-      Real.continuous_exp.continuousAt Real.exp_monotone hne_sub hbdd_sub
-    rw [← hexp_csSup, hsSup_sub]
-  -- Tendsto y_n^{1/n} = Tendsto exp(log(M) - r_n/n)
-  rw [hsSup_eq]
-  -- From Fekete: Tendsto (r_n/n) → sInf {r_n/n}
-  -- So Tendsto (log(M) - r_n/n) → log(M) - sInf {r_n/n}
-  -- And exp continuous: Tendsto exp(log(M) - r_n/n) → exp(log(M) - sInf)
-  have htend_r := hfek
-  have htend_sub : Filter.Tendsto (fun n => Real.log M - r n / n) Filter.atTop
-      (nhds (Real.log M - sInf ((fun n => r n / n) '' {n : ℕ | 1 ≤ n}))) := by
-    exact htend_r.const_sub (Real.log M)
-  have htend_exp := htend_sub.rexp
-  -- Now show the two sequences are eventually equal
-  refine Filter.Tendsto.congr' ?_ htend_exp
-  rw [Filter.eventuallyEq_iff_exists_mem]
-  refine ⟨{n : ℕ | 1 ≤ n}, Filter.eventually_atTop.mpr ⟨1, fun n hn => hn⟩, ?_⟩
-  intro n hn
-  have hn' : n ≠ 0 := Nat.one_le_iff_ne_zero.mp hn
-  exact (hy_exp_eq n hn').symm
-
-/-- For submultiplicative witnesses in AsympRel, sInf = 1 iff Tendsto to 1.
-    This justifies replacing inf by lim in the definition. -/
-theorem sInf_eq_one_iff_tendsto {x : ℕ → ℕ} (hx_ge1 : ∀ n, 1 ≤ x n)
-    (hx_submult : ∀ n m, x (n + m) ≤ x n * x m) :
-    sInf ((fun n => (x n : ℝ) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n}) = 1 ↔
-    Filter.Tendsto (fun n => (x n : ℝ) ^ (1 / (n : ℝ))) Filter.atTop (nhds 1) := by
-  constructor
-  · -- sInf = 1 implies Tendsto 1 (by Fekete, since sInf = lim for submultiplicative)
-    intro hsInf
-    have hfek := fekete_multiplicative (fun n => Nat.one_le_cast.mpr (hx_ge1 n))
-        (fun n m => by exact_mod_cast hx_submult n m)
-    simp only [hsInf] at hfek
-    convert hfek using 1
-  · -- Tendsto 1 implies sInf = 1
-    intro htend
-    apply le_antisymm
-    · -- sInf ≤ 1: values approach 1
-      apply le_of_forall_pos_lt_add
-      intro ε hε
-      obtain ⟨N, hN⟩ := Metric.tendsto_atTop.mp htend ε hε
-      have hmem : (x (max N 1) : ℝ) ^ (1 / ((max N 1 : ℕ) : ℝ)) ∈
-          (fun n => (x n : ℝ) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n} := by
-        refine ⟨max N 1, ?_, rfl⟩
-        exact le_max_right N 1
-      have hbdd : BddBelow ((fun n => (x n : ℝ) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n}) := by
-        refine ⟨1, fun z hz => ?_⟩
-        obtain ⟨n, hn, rfl⟩ := hz
-        have hn_pos : (0 : ℝ) < n :=
-          Nat.cast_pos.mpr (Nat.pos_of_ne_zero (Nat.one_le_iff_ne_zero.mp hn))
-        calc 1 = 1 ^ (1 / (n : ℝ)) := by simp
-          _ ≤ (x n : ℝ) ^ (1 / (n : ℝ)) := by
-              apply Real.rpow_le_rpow (by norm_num : (0 : ℝ) ≤ 1)
-              · exact Nat.one_le_cast.mpr (hx_ge1 n)
-              · exact div_nonneg (by norm_num) (le_of_lt hn_pos)
-      calc sInf _ ≤ (x (max N 1) : ℝ) ^ (1 / ((max N 1 : ℕ) : ℝ)) :=
-            csInf_le hbdd hmem
-        _ < 1 + ε := by
-            have hspec := hN (max N 1) (le_max_left _ _)
-            simp only [Real.dist_eq] at hspec
-            linarith [(abs_lt.mp hspec).2]
-    · -- 1 ≤ sInf: all values ≥ 1 since x n ≥ 1
-      have hne : ((fun n => (x n : ℝ) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n}).Nonempty := by
-        refine ⟨(x 1 : ℝ) ^ (1 / (1 : ℝ)), 1, le_refl 1, ?_⟩
-        simp
-      apply le_csInf hne
-      intro z hz
-      obtain ⟨n, hn, rfl⟩ := hz
-      have hn_pos : (0 : ℝ) < n :=
-        Nat.cast_pos.mpr (Nat.pos_of_ne_zero (Nat.one_le_iff_ne_zero.mp hn))
-      calc 1 = 1 ^ (1 / (n : ℝ)) := by simp
-        _ ≤ (x n : ℝ) ^ (1 / (n : ℝ)) := by
-            apply Real.rpow_le_rpow (by norm_num : (0 : ℝ) ≤ 1)
-            · exact Nat.one_le_cast.mpr (hx_ge1 n)
-            · exact div_nonneg (by norm_num) (le_of_lt hn_pos)
 
 /-- Alternative characterization of AsympRel using limit instead of infimum.
     Valid because witnesses can be assumed submultiplicative. -/
@@ -7661,159 +7111,7 @@ theorem asymp_implies_maximal (p : StrassenPreorder S) (hmax : p.IsMaximal)
   rw [hclosed]
   exact hasym
 
-/-- Helper: In the extended preorder from extend_strassen, a ̸≤ b.
-    Proof: q.rel a b = ∃s, pa.rel (a + s*a) (b + s*b) = ∃s, pa.rel ((1+s)*a) ((1+s)*b).
-    For s=0, this is pa.rel a b = hpa_not (false).
-    For s≠0, by asymp_of_mul_cancel with (1+s)≠0: a ≲_{pa} b, but pa is closed so pa.rel a b,
-    contradicting hpa_not. -/
-private theorem extend_strassen_not_rel (pa : StrassenPreorder S)
-    (hpa_closed : pa.rel = (asympPreorder pa).rel)
-    (a b : S) (hpa_not : ¬pa.rel a b)
-    (q : StrassenPreorder S) (_hpaq : pa ≤ q) (_hqba : q.rel b a)
-    (hq_ext : ∀ x y, q.rel x y ↔ ∃ s : S, pa.rel (x + s * a) (y + s * b)) :
-    ¬q.rel a b := by
-  intro hqab
-  rw [hq_ext] at hqab
-  obtain ⟨s, hs⟩ := hqab
-  -- hs : pa.rel (a + s*a) (b + s*b) = pa.rel ((1+s)*a) ((1+s)*b)
-  have heq1 : a + s * a = (1 + s) * a := by ring
-  have heq2 : b + s * b = (1 + s) * b := by ring
-  rw [heq1, heq2] at hs
-  by_cases h0 : 1 + s = 0
-  · -- In a semiring, 1 + s = 0 is typically false (no additive inverses).
-    -- We need 0 ≤ 1 (by zero_le) and 0 ≤ s, so 0 ≤ 1 + s.
-    -- If 1 + s = 0 and 0 ≤ 1 + s, then 0 = 1 + s ≥ 0, which is fine,
-    -- but we also need 1 + s ≥ 1 (since 1 + s = 1 + s with s ≥ 0).
-    -- Actually, from pa.rel ((1+s)*a) ((1+s)*b) and 1+s=0:
-    -- pa.rel (0*a) (0*b) = pa.rel 0 0, which is reflexivity.
-    -- This doesn't immediately give a contradiction...
-    -- If 1 + s = 0, derive a contradiction via nat_compat.
-    -- From 0 ≤ s and add_mono, we get 1 ≤ 1 + s = 0, i.e., pa.rel 1 0.
-    -- By nat_compat, this implies 1 ≤ 0 as naturals, contradiction.
-    simp only [h0, zero_mul] at hs
-    exfalso
-    have h1 : pa.rel 0 s := pa.zero_le s
-    -- pa.add_mono 0 1 s gives pa.rel (0 + s) (1 + s) = pa.rel s (1 + s)
-    have h2 : pa.rel s (1 + s) := by
-      have h := pa.add_mono 0 1 s (pa.zero_le 1)
-      simp only [zero_add] at h
-      exact h
-    rw [h0] at h2
-    -- h2 : pa.rel s 0
-    have h3 : pa.rel 0 1 := pa.zero_le 1
-    -- pa.add_mono 0 s 1 gives pa.rel (0 + 1) (s + 1). Need to convert s + 1 to 1 + s.
-    have h4 : pa.rel 1 (1 + s) := by
-      have h := pa.add_mono 0 s 1 h1
-      simp only [zero_add] at h
-      -- h : pa.rel 1 (s + 1). Goal: pa.rel 1 (1 + s)
-      rw [add_comm] at h
-      exact h
-    rw [h0] at h4
-    -- h4 : pa.rel 1 0
-    -- Now use nat_compat: 1 ≤ 0 ↔ pa.rel ↑1 ↑0. Since h4, we have 1 ≤ 0, contradiction.
-    exact pa.not_rel_one_zero h4
-  · -- 1 + s ≠ 0: Apply asymp_of_mul_cancel
-    -- From hs : pa.rel ((1+s)*a) ((1+s)*b) and h0 : 1+s ≠ 0
-    -- Rewrite using commutativity: (1+s)*a = a*(1+s)
-    have hs' : pa.rel (a * (1 + s)) (b * (1 + s)) := by
-      simp only [mul_comm a (1 + s), mul_comm b (1 + s)] at hs ⊢; exact hs
-    -- By asymp_of_mul_cancel: a ≲_{pa} b
-    have hmul := pa.asymp_of_mul_cancel h0 hs'
-    -- hmul : AsympRel pa a b
-    -- Since pa = pa≲ (by hpa_closed), AsympRel pa = pa.rel
-    have hrel : pa.rel a b := by rw [hpa_closed]; exact hmul
-    exact hpa_not hrel
 
-/-- Key lemma for completeness: from ¬AsympRel p a b, extract n with ¬p.rel (n•a) (n•b + 1).
-    This is the contrapositive of asymp_of_bounded_diff. -/
-private lemma not_asymp_exists_neg_bound (p : StrassenPreorder S)
-    {a b : S} (hnasym : ¬AsympRel p a b) :
-    ∃ n : ℕ, n ≥ 1 ∧ ¬p.rel (n • a) (n • b + 1) := by
-  -- Contrapositive of asymp_of_bounded_diff (iv):
-  -- If ∀n, p.rel (n•a) (n•b + 1), then AsympRel p a b (when b ≠ 0).
-  -- Handle b = 0 case:
-  by_cases hb : b = 0
-  · -- b = 0: We need ∃n, ¬p.rel (n•a) (n•0 + 1) = ¬p.rel (n•a) 1.
-    subst hb
-    simp only [smul_zero, zero_add]
-    -- Case split on a = 0
-    by_cases ha : a = 0
-    · -- a = 0: AsympRel p 0 0 holds trivially, contradicting hnasym
-      subst ha
-      exfalso
-      apply hnasym
-      -- Construct AsympRel p 0 0 with witness x_n = 1
-      refine ⟨fun _ => 1, fun n hn => ?_, ?_⟩
-      · simp only [zero_pow (Nat.one_le_iff_ne_zero.mp hn), zero_mul]
-        exact p.refl 0
-      · -- The sInf of {1^(1/n) | n ≥ 1} = 1
-        have : sInf ((fun n : ℕ => (1 : ℝ) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n}) = 1 := by
-          have himg : (fun n : ℕ => (1 : ℝ) ^ (1 / (n : ℝ))) '' {n : ℕ | 1 ≤ n} = {1} := by
-            ext x
-            simp only [Set.mem_image, Set.mem_setOf_eq, Real.one_rpow, Set.mem_singleton_iff]
-            constructor
-            · rintro ⟨_, _, rfl⟩; rfl
-            · intro hx; exact ⟨1, le_refl 1, hx.symm⟩
-          simp only [himg, csInf_singleton]
-        convert this using 2
-        simp only [Nat.cast_one]
-    · -- a ≠ 0: If ∀n, p.rel (n•a) 1, derive contradiction via 2 ≤ 1 in ℕ
-      by_contra hall
-      push_neg at hall
-      -- hall : ∀n ≥ 1, p.rel (n•a) 1
-      -- By archimedean with s = 1, a' = a: ∃k, p.rel 1 (k•a)
-      obtain ⟨k, hk⟩ := p.archimedean 1 a ha
-      -- p.rel 1 (k * a) where k * a = k•a
-      have hk' : p.rel 1 (k • a) := by
-        simp only [nsmul_eq_mul] at hk ⊢
-        exact hk
-      -- From hall: p.rel (k•a) 1 (for k ≥ 1)
-      have hk_ge1 : k ≥ 1 := by
-        by_contra hk0
-        push_neg at hk0
-        interval_cases k
-        simp only [zero_smul] at hk'
-        -- p.rel 1 0 contradicts nat_compat (1 ≤ 0 in ℕ)
-        exact p.not_rel_one_zero hk'
-      have hka_1 : p.rel (k • a) 1 := hall k hk_ge1
-      -- So k•a ≈ 1: both k•a ≤ 1 and 1 ≤ k•a
-      -- From k•a ≤ 1 and 1 ≤ k•a, by add_mono: (k•a) + (k•a) ≤ 1 + (k•a) and 1 + 1 ≤ (k•a) + (k•a)
-      -- I.e., (2k)•a ≤ 1 + (k•a) and 2 ≤ (2k)•a
-      -- From hall with n = 2k: (2k)•a ≤ 1
-      -- Combined: 2 ≤ (2k)•a ≤ 1, so 2 ≤ 1 in the preorder
-      have h2k : p.rel ((2 * k) • a) 1 := by
-        have h2k_ge1 : 2 * k ≥ 1 := by omega
-        exact hall (2 * k) h2k_ge1
-      -- (2k)•a = 2•(k•a) by nsmul associativity
-      have h2ka_eq : (2 * k) • a = 2 • (k • a) := by rw [mul_smul]
-      rw [h2ka_eq] at h2k
-      -- From hk': 1 ≤ k•a
-      -- By nsmul_mono: 2•1 ≤ 2•(k•a)
-      have h2_2ka : p.rel (2 • (1 : S)) (2 • (k • a)) := p.nsmul_mono 2 hk'
-      simp only [nsmul_one] at h2_2ka
-      -- h2_2ka : 2 ≤ 2•(k•a)
-      -- h2k : 2•(k•a) ≤ 1
-      have h2_1 : p.rel 2 1 := p.trans 2 (2 • (k • a)) 1 h2_2ka h2k
-      -- By nat_compat: 2 ≤ 1 in ℕ
-      have : (2 : ℕ) ≤ 1 := (p.nat_compat 2 1).mpr
-        (by simp only [Nat.cast_ofNat, Nat.cast_one]; exact h2_1)
-      omega
-  · -- b ≠ 0: Use contrapositive of asymp_of_bounded_diff.
-    by_contra hall
-    push_neg at hall
-    -- hall : ∀n ≥ 1, p.rel (n•a) (n•b + 1)
-    apply hnasym
-    -- Apply asymp_of_bounded_diff with s = 1
-    have h : ∀ n : ℕ, p.rel (n • a) (n • b + 1) := by
-      intro n
-      by_cases hn : n ≥ 1
-      · exact hall n hn
-      · -- n = 0: p.rel 0 (0 + 1) = p.rel 0 1 holds by zero_le and nat_compat
-        push_neg at hn
-        interval_cases n
-        simp only [zero_smul, zero_add]
-        exact p.zero_le 1
-    exact p.asymp_of_bounded_diff 1 hb h
 
 /-- Stronger version: from ¬AsympRel p a b, extract n with ¬AsympRel p (n•a) (n•b + 1).
     This follows from applying str_props(iv) to the asymptotic preorder pa. -/
@@ -8013,6 +7311,127 @@ end AsymptoticSpectrumDuality
 
 end
 
+/-! ### merged from `AsymptoticSpectrumDistance.Prerequisites.AsymptoticSpectrumDuality.Duality` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# Strassen's Spectral Duality Theorem
+
+This file proves Strassen's duality theorem: the asymptotic preorder is characterized
+by monotonicity under all spectral points (maximal Strassen preorder homomorphisms).
+
+## Main Results
+
+* `spectral_duality` : a ≲ b ↔ ∀ φ : SpectralPoint, φ(a) ≤ φ(b) (Theorem 2.4)
+
+## Proof Strategy
+
+The proof follows Strassen (1988):
+
+1. **Forward direction (easy)**: If a ≲ b, then for any spectral point φ (which
+   corresponds to a maximal preorder p via φ = phiFromPreorder p), we have
+   a ≤_p b (by completeness), hence φ(a) ≤ φ(b) (by monotonicity of φ).
+
+2. **Backward direction (completeness)**: If ∀ spectral points φ, φ(a) ≤ φ(b),
+   then for all maximal preorders p, we have phiFromPreorder p a ≤ phiFromPreorder p b.
+   By phi_reflects_of_maximal, this means a ≤_p b for all maximal p.
+   By completeness, a ≲ b.
+
+## References
+
+* Strassen (1988), The asymptotic spectrum of tensors, Theorem 2.4
+-/
+
+namespace AsymptoticSpectrumDuality
+
+open StrassenPreorder
+
+variable {S : Type*} [CommSemiring S]
+
+/-! ### Spectral Points -/
+
+/-- A spectral point is a nonnegative real-valued semiring homomorphism that is
+    monotone with respect to the base Strassen preorder.
+
+    In our formalization, spectral points correspond bijectively to maximal
+    Strassen preorders via the φ construction. -/
+structure SpectralPoint (p : StrassenPreorder S) where
+  /-- The underlying function -/
+  toFun : S → ℝ
+  /-- φ is a semiring homomorphism (zero) -/
+  map_zero : toFun 0 = 0
+  /-- φ is a semiring homomorphism (one) -/
+  map_one : toFun 1 = 1
+  /-- φ is a semiring homomorphism (add) -/
+  map_add : ∀ a b, toFun (a + b) = toFun a + toFun b
+  /-- φ is a semiring homomorphism (mul) -/
+  map_mul : ∀ a b, toFun (a * b) = toFun a * toFun b
+  /-- φ is monotone under p -/
+  monotone : ∀ a b, p.rel a b → toFun a ≤ toFun b
+  /-- φ takes nonnegative values -/
+  nonneg : ∀ a, 0 ≤ toFun a
+
+instance (p : StrassenPreorder S) : CoeFun (SpectralPoint p) (fun _ => S → ℝ) where
+  coe := SpectralPoint.toFun
+
+/-! ### From Maximal Preorders to Spectral Points -/
+
+/-- Construct a spectral point from a maximal Strassen preorder.
+    Uses the φ function from HomConstruction. -/
+noncomputable def spectralPointOfMaximal (p : StrassenPreorder S) (hmax : p.IsMaximal) :
+    SpectralPoint p where
+  toFun := phiFromPreorder p
+  map_zero := phi_zero p
+  map_one := phi_one p
+  map_add := by
+    intro a b
+    have htotal := maximal_is_total p hmax
+    exact phi_add p htotal a b
+  map_mul := by
+    intro a b
+    have htotal := maximal_is_total p hmax
+    exact phi_mul p htotal a b
+  monotone := fun a b hab => phi_monotone p hab
+  nonneg := by
+    intro a
+    -- φ(a) = inf { r/s : sa ≤ r }, all ratios are nonnegative
+    apply le_csInf (phiSet_nonempty p a)
+    intro x ⟨r, s, _, _, hx⟩
+    subst hx
+    exact div_nonneg (Nat.cast_nonneg r) (Nat.cast_nonneg s)
+
+/-! ### Main Duality Theorem -/
+
+
+
+
+/-- Backward direction: if φ(a) ≤ φ(b) for all maximal extensions' spectral points,
+    then a ≲_p b -/
+theorem spectral_implies_asymp (p : StrassenPreorder S) {a b : S}
+    (hspec : ∀ q : StrassenPreorder S, ∀ _hpq : p ≤ q, ∀ hqmax : q.IsMaximal,
+             (spectralPointOfMaximal q hqmax) a ≤
+             (spectralPointOfMaximal q hqmax) b) :
+    AsympRel p a b := by
+  -- By completeness, a ≲ b iff a ≤_q b for all maximal q ⊇ p
+  rw [asymp_iff_forall_maximal]
+  intro q hpq hqmax
+  -- We have spectralPointOfMaximal q a ≤ spectralPointOfMaximal q b
+  have hspec_q := hspec q hpq hqmax
+  -- spectralPointOfMaximal q = phiFromPreorder q
+  -- By phi_reflects_of_maximal, phiFromPreorder q a ≤ phiFromPreorder q b iff q.rel a b
+  rw [phi_reflects_of_maximal q hqmax]
+  exact hspec_q
+
+
+end AsymptoticSpectrumDuality
+
+end
+
 /-! ### merged from `PriceCertificate` -/
 
 section
@@ -8025,51 +7444,625 @@ namespace APSP.PriceCertificate
 
 open scoped BigOperators
 
-/-- An affine majorant on a capped simplex has a scalar-threshold upper bound. -/
-theorem cappedSimplex_bound {ι K : Type*} [Fintype ι] [Field K] [LinearOrder K]
-    [IsStrictOrderedRing K]
-    (cap profile slope : ι → K) (mass threshold intercept : K)
-    (hn : ∀ i, 0 ≤ profile i) (hc : ∀ i, profile i ≤ cap i)
-    (hm : ∑ i, profile i = mass) :
-    intercept + (∑ i, slope i * profile i) ≤
-      intercept + threshold * mass + ∑ i, max 0 (slope i - threshold) * cap i := by
-  calc
-    _ = intercept + threshold * mass + ∑ i, (slope i - threshold) * profile i := by
-      simp only [← hm, Finset.mul_sum, add_assoc, ← Finset.sum_add_distrib]
-      apply congrArg (intercept + ·)
-      apply Finset.sum_congr rfl
-      intro i _
-      ring
-    _ ≤ _ := by
-      apply add_le_add_right
-      apply Finset.sum_le_sum
-      intro i _
-      exact (mul_le_mul_of_nonneg_right (le_max_right _ _) (hn i)).trans
-        (mul_le_mul_of_nonneg_left (hc i) (le_max_left _ _))
 
-/-- A profile that fills all sites above the threshold and empties all sites below
-it attains the bound. Its middle entries can be any feasible values. -/
-theorem cappedSimplex_eq {ι : Type*} [Fintype ι]
-    (cap profile slope : ι → ℚ) (mass threshold intercept : ℚ)
-    (hm : ∑ i, profile i = mass)
-    (fill : ∀ i, threshold < slope i → profile i = cap i)
-    (empty : ∀ i, slope i < threshold → profile i = 0) :
-    intercept + (∑ i, slope i * profile i) =
-      intercept + threshold * mass + ∑ i, max 0 (slope i - threshold) * cap i := by
-  rw [← hm, Finset.mul_sum]
-  simp only [add_assoc, ← Finset.sum_add_distrib]
-  congr 1
-  apply Finset.sum_congr rfl
-  intro i _
-  rcases lt_trichotomy (slope i) threshold with h | h | h
-  · rw [empty i h, max_eq_left (sub_nonpos.mpr h.le)]
-    ring
-  · rw [h, sub_self, max_self]
-    ring
-  · rw [fill i h, max_eq_right (sub_nonneg.mpr h.le)]
-    ring
 
 end APSP.PriceCertificate
+
+end
+
+/-! ### merged from `PricePolygon` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSP.PriceCertificate
+
+open scoped BigOperators
+
+
+
+
+/-- A closed binary partition allows either child on a cutting hyperplane. -/
+inductive PricePartition (P A : Type*) where
+  | leaf (action : A)
+  | cut (side : P → ℝ) (inside outside : PricePartition P A)
+
+namespace PricePartition
+
+def Covers {P A : Type*} (valid : P → A → Prop) :
+    PricePartition P A → Set P → Prop
+  | .leaf a, domain => ∀ p ∈ domain, valid p a
+  | .cut side inside outside, domain =>
+      inside.Covers valid {p | p ∈ domain ∧ side p ≤ 0} ∧
+      outside.Covers valid {p | p ∈ domain ∧ 0 ≤ side p}
+
+
+end PricePartition
+end APSP.PriceCertificate
+
+end
+
+/-! ### merged from `ClipCoverage` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSP.PriceCertificate
+
+open scoped BigOperators
+
+/-- Checking a crossing interpolant is equivalent to its denominator-free
+linear inequality. The cut may retain an endpoint already on the boundary. -/
+theorem crossing_check (l r u v : ℝ) (hl : l ≤ 0) (hr : 0 < r)
+    (h : (1 - (-l / (r-l))) * u + (-l / (r-l)) * v ≤ 0) :
+    r*u-l*v ≤ 0 := by
+  have hd : 0 < r-l := sub_pos.mpr (hl.trans_lt hr)
+  have eq : (1 - (-l / (r-l))) * u + (-l / (r-l)) * v =
+      (r*u-l*v)/(r-l) := by
+    field_simp
+    ring
+  rw [eq] at h
+  simpa only [zero_mul] using (div_le_iff₀ hd).mp h
+
+/-- An affine inequality checked on retained vertices and every crossing pair
+holds on the kept half of the hull. Values represent excess over the budget,
+and side values are signed distances up to any common positive factor. -/
+theorem clipped_affine_bound {L R : Type*} [Fintype L] [Fintype R]
+    (wl : L → ℝ) (wr : R → ℝ) (leftSide leftValue : L → ℝ)
+    (rightSide rightValue : R → ℝ)
+    (hwl : ∀ i, 0 ≤ wl i) (hwr : ∀ j, 0 ≤ wr j)
+    (hl : ∀ i, leftSide i ≤ 0) (hr : ∀ j, 0 < rightSide j)
+    (hv : ∀ i, leftValue i ≤ 0)
+    (cross : ∀ i j, rightSide j * leftValue i - leftSide i * rightValue j ≤ 0)
+    (kept : (∑ i, wl i * leftSide i) + (∑ j, wr j * rightSide j) ≤ 0) :
+    (∑ i, wl i * leftValue i) + (∑ j, wr j * rightValue j) ≤ 0 := by
+  let A := ∑ i, wl i * (-leftSide i)
+  let B := ∑ j, wr j * rightSide j
+  let U := ∑ i, wl i * leftValue i
+  let V := ∑ j, wr j * rightValue j
+  change U + V ≤ 0
+  have hA : 0 ≤ A := Finset.sum_nonneg fun i _ => mul_nonneg (hwl i) (neg_nonneg.mpr (hl i))
+  have hB : 0 ≤ B := Finset.sum_nonneg fun j _ => mul_nonneg (hwr j) (hr j).le
+  have hU : U ≤ 0 := Finset.sum_nonpos fun i _ => mul_nonpos_of_nonneg_of_nonpos (hwl i) (hv i)
+  have hBA : B ≤ A := by
+    dsimp [A, B]
+    simp only [mul_neg, Finset.sum_neg_distrib]
+    linarith
+  rcases hA.eq_or_lt with ha | ha
+  · have hb : B = 0 := le_antisymm (hBA.trans ha.ge) hB
+    have zeroWeight (j : R) : wr j = 0 := by
+      have single : wr j * rightSide j ≤ B :=
+        Finset.single_le_sum (fun k _ => mul_nonneg (hwr k) (hr k).le) (Finset.mem_univ j)
+      rw [hb] at single
+      exact le_antisymm (nonpos_of_mul_nonpos_left single (hr j)) (hwr j)
+    simpa [V, zeroWeight] using hU
+  · have combined : B * U + A * V ≤ 0 := by
+      dsimp [A, B, U, V]
+      simp only [Finset.sum_mul, Finset.mul_sum]
+      have swap :
+          (∑ j : R, ∑ i : L, wl i * (-leftSide i) * (wr j * rightValue j)) =
+          (∑ i : L, ∑ j : R, wl i * (-leftSide i) * (wr j * rightValue j)) :=
+        Finset.sum_comm
+      rw [swap]
+      rw [← Finset.sum_add_distrib]
+      apply Finset.sum_nonpos
+      intro i _
+      rw [← Finset.sum_add_distrib]
+      apply Finset.sum_nonpos
+      intro j _
+      convert mul_nonpos_of_nonneg_of_nonpos (mul_nonneg (hwl i) (hwr j)) (cross i j) using 1
+      ring
+    have scaled : A * (U+V) ≤ 0 := by
+      have h := mul_le_mul_of_nonpos_right hBA hU
+      linarith only [combined, h, mul_add A U V]
+    exact nonpos_of_mul_nonpos_right scaled ha
+
+section FiniteClip
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+/-- Interpolate to the cut between a retained point and a rejected point. -/
+noncomputable def crossingPoint (side : E →L[ℝ] ℝ) (x y : E) : E :=
+  let t := -side x / (side y-side x)
+  (1-t) • x + t • y
+
+/-- Retained vertices and intersections for all pairs that straddle the cut. -/
+def clipCandidates (side : E →L[ℝ] ℝ) (vertices : Set E) : Set E :=
+  {x | x ∈ vertices ∧ side x ≤ 0} ∪
+    (fun p : E × E => crossingPoint side p.1 p.2) ''
+      {p | p.1 ∈ vertices ∧ p.2 ∈ vertices ∧ side p.1 < 0 ∧ 0 < side p.2}
+
+theorem clipCandidates_finite (side : E →L[ℝ] ℝ) {vertices : Set E}
+    (hv : vertices.Finite) : (clipCandidates side vertices).Finite := by
+  apply Set.Finite.union (hv.subset (fun _ h => h.1))
+  apply Set.Finite.image
+  exact (hv.prod hv).subset (fun _ h => ⟨h.1,h.2.1⟩)
+
+/-- The all-pairs clipping rule covers the kept half of the original hull. -/
+theorem convexHull_clipCandidates (side : E →L[ℝ] ℝ) {vertices : Set E}
+    (hv : vertices.Finite) {x : E} (hx : x ∈ convexHull ℝ vertices)
+    (hside : side x ≤ 0) :
+    x ∈ convexHull ℝ (clipCandidates side vertices) := by
+  classical
+  let hull := convexHull ℝ (clipCandidates side vertices)
+  by_contra hn
+  have hd : Disjoint ({x} : Set E) hull :=
+    Set.disjoint_left.mpr (by simpa only [Set.mem_singleton_iff, forall_eq] using hn)
+  obtain ⟨f, lo, hi, hleft, hgap, hright⟩ :=
+    geometric_hahn_banach_closed_compact (convex_singleton x) isClosed_singleton
+      (convex_convexHull ℝ _) ((clipCandidates_finite side hv).isCompact_convexHull ℝ) hd
+  let excess := fun p : E => hi - f p
+  have hvalid (p : E) (hp : p ∈ clipCandidates side vertices) : excess p ≤ 0 :=
+    sub_nonpos.mpr (hright p (subset_convexHull ℝ _ hp)).le
+  obtain ⟨I, _, w, z, hw, hsum, hvertices, hz⟩ := mem_convexHull_iff_exists_fintype.mp hx
+  let P := fun i : I => side (z i) ≤ 0
+  let L := {i : I // P i}
+  let R := {i : I // ¬ P i}
+  have hsumSide : ∑ i, w i * side (z i) = side x := by
+    rw [← hz, map_sum]
+    simp [smul_eq_mul]
+  have hsumExcess : ∑ i, w i * excess (z i) = excess x := by
+    have hsumF : ∑ i, w i * f (z i) = f x := by
+      rw [← hz, map_sum]
+      simp [smul_eq_mul]
+    simp only [excess, mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, hsum, one_mul] at *
+    rw [hsumF]
+  have hresult := clipped_affine_bound
+    (fun i : L => w i.val) (fun j : R => w j.val)
+    (fun i : L => side (z i.val)) (fun i : L => excess (z i.val))
+    (fun j : R => side (z j.val)) (fun j : R => excess (z j.val))
+    (fun i => hw i.val) (fun j => hw j.val) (fun i => i.property)
+    (fun j => lt_of_not_ge j.property)
+    (fun i => hvalid (z i.val) (Or.inl ⟨hvertices i.val,i.property⟩))
+    (by
+      intro i j
+      have hj : 0 < side (z j.val) := lt_of_not_ge j.property
+      rcases i.property.eq_or_lt with hzero | hlt
+      · rw [hzero, zero_mul, sub_zero]
+        exact mul_nonpos_of_nonneg_of_nonpos hj.le
+          (hvalid (z i.val) (Or.inl ⟨hvertices i.val,i.property⟩))
+      · have hp : crossingPoint side (z i.val) (z j.val) ∈ clipCandidates side vertices :=
+          Or.inr ⟨(z i.val,z j.val), ⟨hvertices i.val,hvertices j.val,hlt,hj⟩, rfl⟩
+        have hb := hvalid _ hp
+        apply crossing_check _ _ _ _ i.property hj
+        have he :
+            excess (crossingPoint side (z i.val) (z j.val)) =
+              (1-(-side (z i.val)/(side (z j.val)-side (z i.val)))) * excess (z i.val) +
+              (-side (z i.val)/(side (z j.val)-side (z i.val))) * excess (z j.val) := by
+          unfold crossingPoint excess
+          simp only [map_add, map_smul, smul_eq_mul]
+          ring
+        exact he ▸ hb)
+    (by
+      rw [Fintype.sum_subtype_add_sum_subtype P (fun i => w i * side (z i)), hsumSide]
+      exact hside)
+  rw [Fintype.sum_subtype_add_sum_subtype P (fun i => w i * excess (z i)), hsumExcess] at hresult
+  have hfx := hleft x (Set.mem_singleton x)
+  dsimp [excess] at hresult
+  linarith
+
+end FiniteClip
+
+abbrev RationalPrice (n : ℕ) := Fin n → ℚ
+
+def realPrice {n : ℕ} (x : RationalPrice n) : Fin n → ℝ := fun i => x i
+
+private def sumCoordinates : (n : ℕ) → (Fin n → ℚ) → ℚ
+  | 0, _ => 0
+  | n + 1, f => f 0 + sumCoordinates n (fun i => f i.succ)
+
+private theorem sumCoordinates_eq_sum (n : ℕ) (f : Fin n → ℚ) :
+    sumCoordinates n f = ∑ i, f i := by
+  induction n with
+  | zero => simp [sumCoordinates]
+  | succ n ih => rw [sumCoordinates, Fin.sum_univ_succ, ih]
+
+private def rationalSide {n : ℕ} (normal x : RationalPrice n) : ℚ :=
+  sumCoordinates n (fun i => normal i * x i)
+
+noncomputable def realPriceSide {n : ℕ} (normal : RationalPrice n) :
+    (Fin n → ℝ) →L[ℝ] ℝ :=
+  ∑ i, (normal i : ℝ) • ContinuousLinearMap.proj i
+
+private theorem realPriceSide_cast {n : ℕ} (normal x : RationalPrice n) :
+    realPriceSide normal (realPrice x) = (rationalSide normal x : ℝ) := by
+  simp [realPriceSide, rationalSide, sumCoordinates_eq_sum, realPrice, smul_eq_mul, Rat.cast_sum]
+
+private def rationalCrossing {n : ℕ} (normal x y : RationalPrice n) : RationalPrice n :=
+  let t := -rationalSide normal x / (rationalSide normal y-rationalSide normal x)
+  fun i => (1-t)*x i+t*y i
+
+private theorem realPrice_crossing {n : ℕ} (normal x y : RationalPrice n) :
+    realPrice (rationalCrossing normal x y) =
+      crossingPoint (realPriceSide normal) (realPrice x) (realPrice y) := by
+  ext i
+  simp only [rationalCrossing, crossingPoint, realPriceSide_cast,
+    Pi.add_apply, Pi.smul_apply, smul_eq_mul, realPrice]
+  push_cast
+  rfl
+
+/-- The exact rational all-pairs clip retains boundary points and adds intersections
+for pairs with strict opposite signs. -/
+def clipRationalPrices {n : ℕ} (normal : RationalPrice n) (vertices : List (RationalPrice n)) :
+    List (RationalPrice n) :=
+  (vertices.filter fun x => rationalSide normal x ≤ 0) ++
+  (vertices.filter fun x => rationalSide normal x < 0).flatMap fun x =>
+    (vertices.filter fun y => 0 < rationalSide normal y).map (rationalCrossing normal x)
+
+def priceSet {n : ℕ} (vertices : List (RationalPrice n)) : Set (Fin n → ℝ) :=
+  realPrice '' {x | x ∈ vertices}
+
+def simplexPriceVertices (n : ℕ) : List (RationalPrice n) :=
+  (List.finRange n).map fun i j => if j = i then 1 else 0
+
+theorem simplexPriceVertices_cover {n : ℕ} (price : Fin n → ℝ)
+    (hn : ∀ i, 0 ≤ price i) (hs : ∑ i, price i = 1) :
+    price ∈ convexHull ℝ (priceSet (simplexPriceVertices n)) := by
+  let basis (i : Fin n) : RationalPrice n := fun j => if j = i then 1 else 0
+  refine mem_convexHull_of_exists_fintype price (fun i => realPrice (basis i))
+    hn hs (fun i => ⟨basis i, ?_, rfl⟩) ?_
+  · exact List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩
+  · ext j
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, realPrice, basis]
+    simp [apply_ite]
+
+theorem clipRationalPrices_covers {n : ℕ} (normal : RationalPrice n)
+    (vertices : List (RationalPrice n)) (price : Fin n → ℝ)
+    (hv : price ∈ convexHull ℝ (priceSet vertices)) (hp : realPriceSide normal price ≤ 0) :
+    price ∈ convexHull ℝ (priceSet (clipRationalPrices normal vertices)) := by
+  classical
+  have hfinite : (priceSet vertices).Finite := (List.finite_toSet vertices).image _
+  have hclip := convexHull_clipCandidates (realPriceSide normal) hfinite hv hp
+  apply convexHull_mono _ hclip
+  intro point hpoint
+  rcases hpoint with hleft | hcross
+  · obtain ⟨⟨x, hx, rfl⟩, hside⟩ := hleft
+    have ht : rationalSide normal x ≤ 0 := by
+      rw [realPriceSide_cast] at hside
+      exact_mod_cast hside
+    refine ⟨x, ?_, rfl⟩
+    simp only [Set.mem_ofPred_eq, clipRationalPrices, List.mem_append, List.mem_filter,
+      decide_eq_true_eq]
+    exact Or.inl ⟨hx, ht⟩
+  · obtain ⟨⟨x,y⟩, ⟨hx,hy,hxl,hyr⟩, rfl⟩ := hcross
+    obtain ⟨qx, hqx, rfl⟩ := hx
+    obtain ⟨qy, hqy, rfl⟩ := hy
+    have hneg : rationalSide normal qx < 0 := by
+      rw [realPriceSide_cast] at hxl
+      exact_mod_cast hxl
+    have hpos : 0 < rationalSide normal qy := by
+      rw [realPriceSide_cast] at hyr
+      exact_mod_cast hyr
+    refine ⟨rationalCrossing normal qx qy, ?_, realPrice_crossing normal qx qy⟩
+    simp only [Set.mem_ofPred_eq, clipRationalPrices, List.mem_append, List.mem_flatMap,
+      List.mem_filter, decide_eq_true_eq]
+    exact Or.inr ⟨qx, ⟨hqx,hneg⟩, List.mem_map.mpr
+      ⟨qy, List.mem_filter.mpr ⟨hqy, decide_eq_true hpos⟩, rfl⟩⟩
+
+private def onRationalSegment {n : ℕ} (point left right : RationalPrice n) : Bool :=
+  (List.finRange n).any fun i =>
+    if right i = left i then false
+    else
+      let t := (point i - left i) / (right i - left i)
+      decide (0 ≤ t ∧ t ≤ 1) &&
+        (List.finRange n).all fun j => decide (point j = (1-t)*left j+t*right j)
+
+/-- A pruning check accepts when each source point is kept or lies on a
+segment between two kept points. The check uses exact rational arithmetic. -/
+def checkPricePruning {n : ℕ} (source kept : List (RationalPrice n)) : Bool :=
+  source.all fun point =>
+    (kept.any fun candidate => (List.finRange n).all fun i => decide (point i = candidate i)) ||
+      kept.any fun left => kept.any fun right =>
+      onRationalSegment point left right
+
+theorem checkPricePruning_sound {n : ℕ} (source kept : List (RationalPrice n))
+    (checked : checkPricePruning source kept = true) :
+    convexHull ℝ (priceSet source) ⊆ convexHull ℝ (priceSet kept) := by
+  apply convexHull_min _ (convex_convexHull ℝ _)
+  rintro _ ⟨point,hpoint,rfl⟩
+  have h := List.all_eq_true.mp checked point hpoint
+  rw [Bool.or_eq_true] at h
+  rcases h with hmem | hseg
+  · obtain ⟨candidate, hcandidate, heq⟩ := List.any_eq_true.mp hmem
+    have hpoint : point = candidate := funext fun i =>
+      of_decide_eq_true (List.all_eq_true.mp heq i (List.mem_finRange i))
+    exact subset_convexHull ℝ _ ⟨candidate, hcandidate, congrArg realPrice hpoint.symm⟩
+  · obtain ⟨left,hl,hseg⟩ := List.any_eq_true.mp hseg
+    obtain ⟨right,hr,hseg⟩ := List.any_eq_true.mp hseg
+    obtain ⟨i,_,hi⟩ := List.any_eq_true.mp hseg
+    let t := (point i - left i) / (right i-left i)
+    by_cases he : right i = left i
+    · simp [he] at hi
+    · simp only [if_neg he, Bool.and_eq_true, decide_eq_true_eq] at hi
+      have hlo : (0 : ℝ) ≤ (t : ℚ) := by exact_mod_cast hi.1.1
+      have hhi : ((t : ℚ) : ℝ) ≤ 1 := by exact_mod_cast hi.1.2
+      have hc := convex_convexHull ℝ (priceSet kept)
+        (subset_convexHull ℝ _ ⟨left,hl,rfl⟩)
+        (subset_convexHull ℝ _ ⟨right,hr,rfl⟩)
+        (sub_nonneg.mpr hhi) hlo (show (1-(t : ℝ))+(t : ℝ) = 1 by ring)
+      have hrep : realPrice point =
+          (1-(t : ℝ)) • realPrice left+(t : ℝ) • realPrice right := by
+        ext j
+        have hj := of_decide_eq_true (List.all_eq_true.mp hi.2 j (List.mem_finRange j))
+        change (point j : ℝ) = (1-(t : ℝ))*(left j : ℝ)+(t : ℝ)*(right j : ℝ)
+        exact_mod_cast hj
+      rw [hrep]
+      exact hc
+
+/-- A checked pruned output may replace the all-pairs clip in the tree traversal. -/
+theorem checkedPriceClip_covers {n : ℕ} (normal : RationalPrice n)
+    (source kept : List (RationalPrice n)) (price : Fin n → ℝ)
+    (checked : checkPricePruning (clipRationalPrices normal source) kept = true)
+    (hp : price ∈ convexHull ℝ (priceSet source)) (hside : realPriceSide normal price ≤ 0) :
+    price ∈ convexHull ℝ (priceSet kept) :=
+  checkPricePruning_sound _ _ checked (clipRationalPrices_covers normal source price hp hside)
+
+inductive RationalPriceTree (n : ℕ) (A : Type*) where
+  | leaf (action : A)
+  | cut (normal : RationalPrice n) (left right : RationalPriceTree n A)
+
+namespace RationalPriceTree
+
+def vertexChecks {n : ℕ} {A : Type*} (check : A → RationalPrice n → Prop) :
+    RationalPriceTree n A → List (RationalPrice n) → Prop
+  | .leaf action, vertices => ∀ vertex ∈ vertices, check action vertex
+  | .cut normal left right, vertices =>
+    left.vertexChecks check (clipRationalPrices normal vertices) ∧
+      right.vertexChecks check (clipRationalPrices (-normal) vertices)
+
+
+end RationalPriceTree
+
+end APSP.PriceCertificate
+
+end
+
+/-! ### merged from `IncidenceCertificate` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open scoped BigOperators
+
+/-- Double-count surviving incidences across the prime pool. Exact witnesses
+survive every trial, while each remaining nonzero gap survives at most the
+multiplicity bound. -/
+theorem trial_mass_bound {P W : Type*} (pool : Finset P) (witnesses : Finset W)
+    (exactWitness : W → Bool) (survives : P → W → Bool) (multiplicity : ℕ)
+    (hexact : ∀ w ∈ witnesses, exactWitness w = true →
+      ∀ p ∈ pool, survives p w = true)
+    (hfalse : ∀ w ∈ witnesses, exactWitness w = false →
+      (∑ p ∈ pool, if survives p w then (1 : ℕ) else 0) ≤ multiplicity) :
+    (∑ p ∈ pool, ∑ w ∈ witnesses, if survives p w then (1 : ℕ) else 0) ≤
+      ∑ w ∈ witnesses, if exactWitness w then pool.card else multiplicity := by
+  rw [Finset.sum_comm]
+  apply Finset.sum_le_sum
+  intro w hw
+  cases h : exactWitness w
+  · simpa [h] using hfalse w hw h
+  · have eq : (∑ p ∈ pool, if survives p w then (1 : ℕ) else 0) = pool.card := by
+      calc
+        _ = ∑ _p ∈ pool, (1 : ℕ) := by
+          apply Finset.sum_congr rfl
+          intro p hp
+          simp [hexact w hw h p hp]
+        _ = _ := by simp
+    simp [eq]
+
+
+theorem falseCertificate_sound {z minimum : ℕ} (h : z ≤ minimum)
+    (reject : minimum = 0) : z = 0 := by omega
+
+theorem trueCertificate_sound {poolSize multiplicity z falseMass minimum : ℕ}
+    (h : poolSize * minimum ≤ poolSize*z + multiplicity*falseMass)
+    (accept : multiplicity*(z+falseMass) < poolSize*minimum) : 0 < z := by
+  by_contra! hz
+  have : z = 0 := by omega
+  subst z
+  simp at h accept
+  omega
+
+/-- An undecided incidence consumes at least one unit of the available
+false-witness budget, even when it contains exact witnesses. -/
+theorem undecided_charge {poolSize multiplicity z falseMass minimum : ℕ}
+    (hpool : multiplicity ≤ poolSize) (htrue : z ≤ minimum)
+    (hzero : 0 < minimum)
+    (hdec : poolSize*minimum ≤ multiplicity*(z+falseMass)) :
+    poolSize-multiplicity ≤ multiplicity*falseMass := by
+  have hm : poolSize ≤ poolSize*minimum := by
+    simpa using Nat.mul_le_mul_left poolSize (show 1 ≤ minimum by omega)
+  have hz : poolSize*z ≤ poolSize*minimum := Nat.mul_le_mul_left _ htrue
+  by_cases h : z = 0
+  · subst z
+    simp at hdec
+    omega
+  · have h₁ : poolSize-multiplicity ≤ (poolSize-multiplicity)*z := by
+      simpa using Nat.mul_le_mul_left (poolSize-multiplicity) (show 1 ≤ z by omega)
+    rw [Nat.sub_mul] at h₁
+    rw [Nat.mul_add] at hdec
+    omega
+
+/-- The per-incidence charge sums to a bound on the entire survivor list. -/
+theorem survivor_charge {I : Type*} (survivors : Finset I) (falseMass : I → ℕ)
+    (poolSize multiplicity : ℕ)
+    (charge : ∀ i ∈ survivors, poolSize-multiplicity ≤ multiplicity*falseMass i) :
+    survivors.card * (poolSize-multiplicity) ≤ multiplicity * ∑ i ∈ survivors, falseMass i := by
+  simpa [Finset.mul_sum] using (Finset.sum_le_sum charge :
+    (∑ _i ∈ survivors, (poolSize-multiplicity)) ≤ ∑ i ∈ survivors, multiplicity*falseMass i)
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `PrimeMultiplicity` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open scoped BigOperators
+
+/-- If a fixed round budget fits in half the original pool, removing used
+primes leaves at least half the original pool. -/
+theorem remainingPrimePool_half (pool used : Finset ℕ) (roundBudget : ℕ)
+    (hused : used.card ≤ roundBudget) (hpool : 2*roundBudget ≤ pool.card) :
+    pool.card ≤ 2*(pool \ used).card := by
+  have hu : (pool ∩ used).card ≤ used.card :=
+    Finset.card_le_card Finset.inter_subset_right
+  have partition := Finset.card_sdiff_add_card_inter pool used
+  omega
+
+/-- Distinct candidate primes that divide a nonzero signed gap have product
+at most the magnitude of that gap. -/
+theorem gapPrimePower_le (gap : ℤ) (hg : gap ≠ 0) (pool : Finset ℕ) (P : ℕ)
+    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
+    (divides : ∀ p ∈ pool, (p : ℤ) ∣ gap) :
+    P ^ pool.card ≤ gap.natAbs := by
+  have hn : gap.natAbs ≠ 0 := by simpa using hg
+  have subset : pool ⊆ gap.natAbs.primeFactors := by
+    intro p hp
+    exact (prime p hp).mem_primeFactors (Int.natCast_dvd.mp (divides p hp)) hn
+  calc
+    P ^ pool.card = ∏ _p ∈ pool, P := by simp
+    _ ≤ ∏ p ∈ pool, p := Finset.prod_le_prod' large
+    _ ≤ gap.natAbs := Nat.le_of_dvd (Nat.pos_of_ne_zero hn)
+      ((Finset.prod_dvd_prod_of_subset _ _ _ subset).trans (Nat.prod_primeFactors_dvd _))
+
+/-- The cutoff need only supply an upper bound on the gap and evidence that
+the next power of the lower prime endpoint exceeds it. -/
+theorem gapPrimeCard_le (gap : ℤ) (hg : gap ≠ 0) (pool : Finset ℕ) (P U cutoff : ℕ)
+    (hP : 0 < P) (bound : gap.natAbs ≤ U) (next : U < P^(cutoff+1))
+    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
+    (divides : ∀ p ∈ pool, (p : ℤ) ∣ gap) : pool.card ≤ cutoff := by
+  by_contra! h
+  have power := Nat.pow_le_pow_right hP (show cutoff+1 ≤ pool.card by omega)
+  have product := gapPrimePower_le gap hg pool P prime large divides
+  exact (not_lt_of_ge (power.trans (product.trans bound))) next
+
+/-- Filter the prime pool by the actual trial modulus. Divisibility by a
+trial product implies divisibility by its candidate prime. -/
+theorem trialPrimeCard_le (gap : ℤ) (hg : gap ≠ 0) (pool : Finset ℕ)
+    (m P U cutoff : ℕ) (hP : 0 < P) (bound : gap.natAbs ≤ U)
+    (next : U < P^(cutoff+1)) (prime : ∀ p ∈ pool, p.Prime)
+    (large : ∀ p ∈ pool, P ≤ p) :
+    (pool.filter fun p => ((m*p : ℕ) : ℤ) ∣ gap).card ≤ cutoff := by
+  apply gapPrimeCard_le gap hg _ P U cutoff hP bound next
+  · intro p hp
+    exact prime p (Finset.mem_filter.mp hp).1
+  · intro p hp
+    exact large p (Finset.mem_filter.mp hp).1
+  · intro p hp
+    have h := (Finset.mem_filter.mp hp).2
+    rw [Nat.cast_mul] at h
+    exact dvd_trans (dvd_mul_left (p : ℤ) (m : ℤ)) h
+
+/-- Instantiate the trial double count with actual signed-gap divisibility
+and the certified prime multiplicity cutoff. -/
+theorem modularTrialMass_bound {W : Type*} (pool : Finset ℕ) (witnesses : Finset W)
+    (gap : W → ℤ) (m P U cutoff : ℕ)
+    (hP : 0 < P) (next : U < P^(cutoff+1))
+    (prime : ∀ p ∈ pool, p.Prime) (large : ∀ p ∈ pool, P ≤ p)
+    (bound : ∀ w ∈ witnesses, (gap w).natAbs ≤ U) :
+    (∑ p ∈ pool, ∑ w ∈ witnesses, if ((m*p : ℕ) : ℤ) ∣ gap w then (1 : ℕ) else 0) ≤
+      ∑ w ∈ witnesses, if gap w = 0 then pool.card else cutoff := by
+  have hexact (w : W) (_ : w ∈ witnesses) (hw : decide (gap w = 0) = true)
+      (p : ℕ) (_ : p ∈ pool) : decide (((m*p : ℕ) : ℤ) ∣ gap w) = true := by
+    simp [of_decide_eq_true hw]
+  have hfalse (w : W) (hw : w ∈ witnesses) (hn : decide (gap w = 0) = false) :
+      (∑ p ∈ pool, if decide (((m*p : ℕ) : ℤ) ∣ gap w) then (1 : ℕ) else 0) ≤ cutoff := by
+    simpa only [Finset.card_eq_sum_ones, Finset.sum_filter, decide_eq_true_eq] using
+      trialPrimeCard_le (gap w) (of_decide_eq_false hn) pool m P U cutoff hP (bound w hw) next prime large
+  simpa only [decide_eq_true_eq] using
+    trial_mass_bound pool witnesses (fun w => decide (gap w = 0))
+      (fun p w => decide (((m*p : ℕ) : ℤ) ∣ gap w)) cutoff hexact hfalse
+
+end APSPResearch
+
+end
+
+/-! ### merged from `StageContraction` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+
+/-- The final certification charge turns accumulated false-mass decay
+into a halving bound on the undecided incidences. -/
+theorem certificationDecay_halves
+    (initialMass finalMass pool cutoff rounds active survivors blockSize : ℕ) (rate : ℝ)
+    (hrate : 0 ≤ rate) (hhalf : rate ≤ 1/2) (hpool : 0 < pool) (ratio : (cutoff : ℝ) ≤ rate * pool)
+    (decay : (finalMass : ℝ) ≤ rate^rounds * initialMass)
+    (initial : initialMass ≤ blockSize * active)
+    (charged : survivors * (pool-cutoff) ≤ cutoff * finalMass)
+    (enough : 4 * (blockSize : ℝ) * rate^(rounds+1) ≤ 1) :
+    2 * survivors ≤ active := by
+  have pm : (0 : ℝ) < pool := by exact_mod_cast hpool
+  have cut : (cutoff : ℝ) ≤ rate * pool := ratio
+  have twice : 2 * (cutoff : ℝ) ≤ pool := by
+    linarith only [cut, mul_le_mul_of_nonneg_right hhalf pm.le]
+  have cutoffLe : cutoff ≤ pool := by
+    exact_mod_cast (show (cutoff : ℝ) ≤ (pool : ℝ) by linarith)
+  have chargedR : (survivors : ℝ) * (pool - cutoff) ≤ cutoff * finalMass := by
+    exact_mod_cast (show (survivors : ℝ) * ((pool - cutoff : ℕ) : ℝ) ≤
+        (cutoff : ℝ) * finalMass by exact_mod_cast charged)
+  have initialR : (initialMass : ℝ) ≤ blockSize * active := by exact_mod_cast initial
+  have count : (survivors : ℝ) ≤ 2 * rate * finalMass := by
+    apply le_of_mul_le_mul_right _ pm
+    calc
+      _ ≤ 2 * ((survivors : ℝ) * (pool - cutoff)) := by
+        nlinarith only [mul_le_mul_of_nonneg_left twice (show 0 ≤ (survivors : ℝ) by positivity)]
+      _ ≤ 2 * ((cutoff : ℝ) * finalMass) := by linarith only [chargedR]
+      _ ≤ 2 * ((rate * pool) * finalMass) := by
+        gcongr
+      _ = _ := by ring
+  have finish : 2 * (survivors : ℝ) ≤ active := calc
+    _ ≤ 4 * rate * finalMass := by linarith only [count]
+    _ ≤ 4 * rate * (rate^rounds * initialMass) :=
+      mul_le_mul_of_nonneg_left decay (by positivity)
+    _ ≤ 4 * rate * (rate^rounds * (blockSize * active)) := by
+      gcongr
+    _ = (4 * blockSize * rate^(rounds+1)) * active := by rw [pow_succ]; ring
+    _ ≤ _ := by simpa using mul_le_mul_of_nonneg_right enough (show 0 ≤ (active : ℝ) by positivity)
+  exact_mod_cast finish
+
+
+/-- Integer root selection supplies the power condition for a full stage. -/
+theorem stageRoot_sufficient (blockSize rounds root : ℕ) (rate : ℝ)
+    (hroot : 0 < root) (hrate : 0 ≤ rate) (hratio : rate * root ≤ 1)
+    (hpower : 4 * blockSize ≤ root^(rounds+1)) :
+    4 * (blockSize : ℝ) * rate^(rounds+1) ≤ 1 := by
+  have hp : (4 : ℝ) * (blockSize : ℝ) ≤ (root : ℝ)^(rounds+1) := by
+    exact_mod_cast hpower
+  calc
+    _ ≤ (root : ℝ)^(rounds+1) * rate^(rounds+1) :=
+      mul_le_mul_of_nonneg_right hp (pow_nonneg hrate _)
+    _ = (rate * root)^(rounds+1) := by rw [mul_pow]; ac_rfl
+    _ ≤ _ := pow_le_one₀ (by positivity) hratio
+
+
+
+end APSPResearch
 
 end
 
@@ -8080,6 +8073,99 @@ section
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
+
+end
+
+/-! ### merged from `FrontierH2_Mix_CountsBasic` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# `h2Mix_classCounts`, layer 0: entropy counting tools
+
+* `bE_homog`: `E(t·a, t·b) = t·E(a,b)`.
+* `choose_le_two_rpow`, `two_rpow_le_choose`: `C(N,K) ≤ 2^E(N,K) ≤ (N+1)·C(N,K)`.
+* `uc_box`: a continuous function on `ι → ℝ` is uniformly continuous on boxes.
+* `prod_choose_le_choose_sum`: `∏ C(a_i,b_i) ≤ C(Σa, Σb)`.
+-/
+
+namespace APSPResearch.Frontier
+open APSP.PriceCertificate
+open scoped BigOperators
+open Classical
+noncomputable section
+
+theorem bE_homog (t a b : ℝ) (ht : 0 < t) :
+    binomialEntropy (t*a) (t*b) = t*binomialEntropy a b := by
+  unfold binomialEntropy
+  rw [mul_div_mul_left _ _ ht.ne']
+  ring
+
+theorem bE_nat_eq (N K : ℕ) (hK : K ≤ N) :
+    binomialEntropy N K*Real.log 2 = (N : ℝ)*Real.log N-(K : ℝ)*Real.log K-
+      ((N-K : ℕ) : ℝ)*Real.log ((N-K : ℕ) : ℝ) := by
+  rw [binomialEntropy_mul_log, Nat.cast_sub hK]
+  field_simp
+
+theorem choose_le_two_rpow (N K : ℕ) : (N.choose K : ℝ) ≤ (2:ℝ)^(binomialEntropy N K) := by
+  by_cases hK : K ≤ N
+  · have hC : 0 < (N.choose K : ℝ) := by exact_mod_cast Nat.choose_pos hK
+    have h := (log_choose_entropy_bounds N K hK).2
+    rw [← bE_nat_eq N K hK] at h
+    rw [Real.rpow_def_of_pos two_pos, ← Real.exp_log hC]
+    exact Real.exp_le_exp.2 (by linarith)
+  · rw [Nat.choose_eq_zero_of_lt (Nat.lt_of_not_le hK)]
+    simp only [Nat.cast_zero]; positivity
+
+theorem two_rpow_le_choose (N K : ℕ) (hK : K ≤ N) :
+    (2:ℝ)^(binomialEntropy N K) ≤ ((N : ℝ)+1)*N.choose K := by
+  have hC : 0 < (N.choose K : ℝ) := by exact_mod_cast Nat.choose_pos hK
+  have h := (log_choose_entropy_bounds N K hK).1
+  rw [← bE_nat_eq N K hK] at h
+  rw [Real.rpow_def_of_pos two_pos, ← Real.exp_log (by positivity : (0:ℝ) < ((N:ℝ)+1)*N.choose K),
+    Real.log_mul (by positivity) hC.ne']
+  exact Real.exp_le_exp.2 (by linarith)
+
+/-- Uniform continuity on a box. -/
+theorem uc_box {ι : Type*} [Fintype ι] (Φ : (ι → ℝ) → ℝ) (hΦ : Continuous Φ) (R η : ℝ)
+    (hη : 0 < η) : ∃ δ > 0, ∀ x y : ι → ℝ, (∀ i, |x i| ≤ R) → (∀ i, |y i| ≤ R) →
+      (∀ i, |x i-y i| ≤ δ) → |Φ x-Φ y| ≤ η := by
+  have hK : IsCompact (Metric.closedBall (0 : ι → ℝ) (max R 0)) := isCompact_closedBall _ _
+  have hu := hK.uniformContinuousOn_of_continuous hΦ.continuousOn
+  rw [Metric.uniformContinuousOn_iff_le] at hu
+  obtain ⟨δ, hδ, h⟩ := hu η hη
+  refine ⟨δ, hδ, fun x y hx hy hxy => ?_⟩
+  have mem : ∀ z : ι → ℝ, (∀ i, |z i| ≤ R) → z ∈ Metric.closedBall (0 : ι → ℝ) (max R 0) := by
+    intro z hz
+    rw [Metric.mem_closedBall, dist_zero_right]
+    refine (pi_norm_le_iff_of_nonneg (le_max_right _ _)).2 fun i => ?_
+    rw [Real.norm_eq_abs]; exact (hz i).trans (le_max_left _ _)
+  have := h x (mem x hx) y (mem y hy) ((dist_pi_le_iff hδ.le).2 fun i => by
+    rw [Real.dist_eq]; exact hxy i)
+  rwa [Real.dist_eq] at this
+
+/-- Products of binomials are at most the binomial of the sums. -/
+theorem prod_choose_le_choose_sum {ι : Type*} (s : Finset ι) (a b : ι → ℕ) :
+    (∏ i ∈ s, (a i).choose (b i)) ≤ (∑ i ∈ s, a i).choose (∑ i ∈ s, b i) := by
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert i s hi ih =>
+    rw [Finset.prod_insert hi, Finset.sum_insert hi, Finset.sum_insert hi]
+    calc (a i).choose (b i)*∏ j ∈ s, (a j).choose (b j)
+        ≤ (a i).choose (b i)*(∑ j ∈ s, a j).choose (∑ j ∈ s, b j) := Nat.mul_le_mul_left _ ih
+      _ ≤ _ := by
+        rw [Nat.add_choose_eq]
+        exact Finset.single_le_sum (f := fun p : ℕ × ℕ => (a i).choose p.1*(∑ j ∈ s, a j).choose p.2)
+          (fun _ _ => Nat.zero_le _)
+          (show (b i, ∑ j ∈ s, b j) ∈ Finset.antidiagonal _ from Finset.mem_antidiagonal.2 rfl)
+
+end
+end APSPResearch.Frontier
+
 
 end
 

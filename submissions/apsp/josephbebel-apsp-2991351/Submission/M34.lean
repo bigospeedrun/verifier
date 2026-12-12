@@ -1,44 +1,19 @@
 module
 
-public import Mathlib.Algebra.BigOperators.GroupWithZero.Finset
-public import Mathlib.Algebra.Group.Action.Defs
-public import Mathlib.Algebra.MvPolynomial.Basic
-public import Mathlib.Algebra.MvPolynomial.CommRing
-public import Mathlib.Algebra.Order.BigOperators.Group.Finset
-public import Mathlib.Algebra.Order.BigOperators.GroupWithZero.List
-public import Mathlib.Algebra.Order.Field.Basic
-public import Mathlib.Algebra.Order.Ring.Rat
-public import Mathlib.Analysis.Complex.Exponential
+public import Mathlib.Algebra.BigOperators.Associated
+public import Mathlib.Algebra.Field.GeomSum
+public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
+public import Mathlib.Algebra.Order.Floor.Div
+public import Mathlib.Algebra.Order.Ring.Int
+public import Mathlib.Analysis.Complex.ExponentialBounds
+public import Mathlib.Analysis.SpecialFunctions.BinaryEntropy
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
-public import Mathlib.Analysis.SpecialFunctions.Log.Basic
-public import Mathlib.Analysis.SpecialFunctions.Pow.Real
-public import Mathlib.Combinatorics.SimpleGraph.Basic
-public import Mathlib.Data.Bool.Count
-public import Mathlib.Data.Finset.Powerset
-public import Mathlib.Data.Finset.Sort
-public import Mathlib.Data.Fintype.BigOperators
-public import Mathlib.Data.Fintype.Fin
-public import Mathlib.Data.Nat.Choose.Basic
-public import Mathlib.Data.Nat.Choose.Bounds
-public import Mathlib.Data.Nat.Choose.Sum
+public import Mathlib.Data.List.MinMax
 public import Mathlib.Data.Nat.Size
-public import Mathlib.Data.Nat.SuccPred
-public import Mathlib.LinearAlgebra.Finsupp.LinearCombination
-public import Mathlib.LinearAlgebra.Matrix.Notation
-public import Mathlib.MeasureTheory.Integral.Bochner.Basic
-public import Mathlib.NumberTheory.PrimeCounting
-public import Mathlib.Order.Interval.Finset.Fin
-public import Mathlib.Probability.Independence.Basic
-public import Mathlib.RingTheory.AdjoinRoot
-public import Mathlib.Tactic.DeriveFintype
-public import Mathlib.Tactic.GCongr
-public import Mathlib.Tactic.Linarith
-public import Mathlib.Tactic.LinearCombination
-public import Mathlib.Tactic.NoncommRing
-public import Mathlib.Tactic.NormNum
-public import Mathlib.Tactic.Positivity
-public import Mathlib.Tactic.Ring
-public import Submission.EndStatement
+public import Mathlib.NumberTheory.Bertrand
+public import Submission.M32
+public import Submission.M33
+public import Submission.M44
 public import Submission.M7
 
 /-
@@ -47,1681 +22,3450 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.PaperStatements` -/
+/-
+Copyright (c) 2026 Anthropic, PBC. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+SPDX-License-Identifier: Apache-2.0
+Parameter and numerical refinements (c) 2026 Joshua Wharton, QFEX.
+Author of modifications: Joshua Wharton <joshua@qfex.com>
+-/
+
+/-! ### merged from `Submission.ThreeSumApsp.Lang.Tasks` -/
 
 section
 
 /-!
-# Further statements of the paper
+# Problems, solvers, and the interpretation of "is solved in time T" in the light language
 
-Statements of the paper «Truly Subquadratic 3SUM and Truly Subcubic APSP via Triangles in Sparse
-Lopsided Graphs» (Josh Alman, Virginia Vassilevska Williams) beyond the five claims of
-`EndStatement.lean`, each as a proposition, with the definitions that they use; and statements that
-the notions which this file and `EndStatement.lean` both define agree. The file imports
-`EndStatement.lean` and Mathlib. It proves none of the statements: the proofs are in the library,
-the folder `ThreeSumApsp/`. The five claims do not depend on this file: it is for a reader who wants
-to believe a further lemma, equation, table or theorem of the paper.
+A *task* is a problem together with a calling convention: which arguments a procedure gets, what the
+memory holds when it is called, and what the result and the memory have to be when it returns.
+`Solves task P p T need` says that procedure number `p` of the program `P` solves the task within
+`T` steps, if the limits of the run allow for `need`.  A reduction of the paper is a *host*: a
+procedure that calls an arbitrary solver of another task.
 
-`Challenge/PaperStatements.lean` states that the propositions hold: `PaperStatements.lemma_6` says
-that `PaperStatements.Lemma_6` holds, and `ThreeSumApsp.wordRam_theorem_5` that the running-time
-sentence `ThreeSumApsp.WordRam.Items.Theorem_5` holds.
+Conventions.
 
-The parts, in this order:
+* A solver gets sizes, a bound `U` on the absolute values of the numbers, the addresses of its
+  arrays, and as last argument the free pointer `fr`.  All inputs and outputs lie below `fr`.  The
+  solver may write its output segments and any cell from `fr` on, and no other cell.  Nothing is
+  assumed about the cells from `fr` on, so a solver can be called again and again.
+* A solver has to be correct for every valid bound `U` that it is given.
+* A solver is a pair of a program and a procedure number.  What is proved about it holds for every
+  program that begins with this program, so a host appends its own procedures.
 
-* Section 2: definitions
-* Section 2: statements
-* Section 3: definitions
-* The reduction of Chan and He: definitions
-* Section 3: statements
-* Section 4: definitions
-* Section 4: statements
-* Section 5: definitions
-* Section 5: statements
-* The word RAM: problems
-* Agreement with the definitions of EndStatement.lean
-* The word RAM: running times
-
-In a comment, "this part" means the part in which the comment stands.
+A `Task` is a problem whose time and need depend on a size and a bound.  `TaskN` and `SolvesN` are
+the same notions with a list of parameters.
 -/
 
 @[expose] public section
 
-/-!
-## Section 2: definitions
-
-Definitions used by the statements of Section 2, "Quickly computing certain entries of a thin matrix
-product".  They follow the paper's order and names.  Only what the statements need, directly or
-through another definition, is defined here; the other notions of the section, among them the tiling
-of Section 2.3.4, are defined with the proofs.
-
-Conventions used throughout.
-
-* The paper numbers indices from 1; Lean's `Fin n` starts at 0.  So the paper's `x₁, x₂, x₃` are
-  `LeftVar.x 0, LeftVar.x 1, LeftVar.x 2`, the paper's `p₂₁` is `LeftVar.p 1 0`, and so on.
-* A string of length `L` over an alphabet `α` is a function `Fin L → α`.  The paper's level
-  `ℓ ∈ {1, …, L}` is the element `ℓ - 1` of `Fin L`; the order of the levels is the order of
-  `Fin L`.
-* The string `s u'` (the variable `s` followed by the string `u'`) is `Fin.cons s u'`; the first
-  variable of `u` is `u 0` and the rest of it is `Fin.tail u`.  The empty string is `Fin.elim0`.
-* A linear form is given by the vector of its coefficients: a linear form in the left variables is a
-  function `LeftVar → ℤ`.  `Pi.single s 1` is the form consisting of the single variable `s`.
--/
-
-section Sec2Definitions
-
-open Finset
-
-namespace ThreeSumApsp
-
-/-! ### 2.2 Schönhage's identity for an inner product and an outer product -/
-
-/-- Section 2.2: "We call x₁, x₂, x₃, p₁₁, p₁₂, p₂₁, p₂₂ the seven left variables". -/
-inductive LeftVar : Type
-  | x (i : Fin 3)
-  | p (i j : Fin 2)
-  deriving DecidableEq, Fintype
-
-/-- Section 2.2: "and y₁, y₂, y₃, q₁₁, q₁₂, q₂₁, q₂₂ the seven right variables". -/
-inductive RightVar : Type
-  | y (j : Fin 3)
-  | q (i j : Fin 2)
-  deriving DecidableEq, Fintype
-
-/-- Section 2.2: "We will also use ten output variables z_ij (for 1 ≤ i, j ≤ 3) and z₀". -/
-inductive OutVar : Type
-  | z (i j : Fin 3)
-  | z0
-  deriving DecidableEq, Fintype
-
-/-- Section 2.2: "Schönhage's identity has ten terms, which we name P_ij (for 1 ≤ i, j ≤ 3,
-corresponding to the entries of p̂ and q̂) and P₀". -/
-inductive Term : Type
-  | P (i j : Fin 3)
-  | P0
-  deriving DecidableEq, Fintype
-
-/-- The linear form consisting of the single left variable `x_i`. -/
-def xForm (i : Fin 3) : LeftVar → ℤ := Pi.single (LeftVar.x i) 1
-/-- The linear form consisting of the single left variable `p_ij`. -/
-def pForm (i j : Fin 2) : LeftVar → ℤ := Pi.single (LeftVar.p i j) 1
-/-- The linear form consisting of the single right variable `y_j`. -/
-def yForm (j : Fin 3) : RightVar → ℤ := Pi.single (RightVar.y j) 1
-/-- The linear form consisting of the single right variable `q_ij`. -/
-def qForm (i j : Fin 2) : RightVar → ℤ := Pi.single (RightVar.q i j) 1
-/-- The linear form consisting of the single output variable `z_ij`. -/
-def zForm (i j : Fin 3) : OutVar → ℤ := Pi.single (OutVar.z i j) 1
-/-- The linear form consisting of the single output variable `z₀`. -/
-def z0Form : OutVar → ℤ := Pi.single OutVar.z0 1
-
-/-- Section 2.2: the 3 × 3 matrix `p̂` of linear forms,
-"p̂ = (p₁₁, p₁₂, 0; p₂₁, p₂₂, 0; -p₁₁-p₂₁, -p₁₂-p₂₂, 0)". -/
-def pHat : Matrix (Fin 3) (Fin 3) (LeftVar → ℤ) :=
-  !![pForm 0 0, pForm 0 1, 0;
-     pForm 1 0, pForm 1 1, 0;
-     -pForm 0 0 - pForm 1 0, -pForm 0 1 - pForm 1 1, 0]
-
-/-- Section 2.2: the 3 × 3 matrix `q̂` of linear forms,
-"q̂ = (q₁₁, q₁₂, -q₁₁-q₁₂; q₂₁, q₂₂, -q₂₁-q₂₂; 0, 0, 0)". -/
-def qHat : Matrix (Fin 3) (Fin 3) (RightVar → ℤ) :=
-  !![qForm 0 0, qForm 0 1, -qForm 0 0 - qForm 0 1;
-     qForm 1 0, qForm 1 1, -qForm 1 0 - qForm 1 1;
-     0, 0, 0]
-
-/-- Section 2.2: the linear form `φ_λ` in the left variables,
-"φ_{P_ij} = x_i + p̂_ij" and "φ_{P₀} = -(x₁ + x₂ + x₃)".
-Section 2.3.1: "let φ_λ(s) ∈ {0, ±1} denote the coefficient of s in φ_λ"; this is `phi lam s`. -/
-def phi : Term → LeftVar → ℤ
-  | .P i j => xForm i + pHat i j
-  | .P0 => -(xForm 0 + xForm 1 + xForm 2)
-
-/-- Section 2.2: the linear form `ψ_λ` in the right variables,
-"ψ_{P_ij} = y_j + q̂_ij" and "ψ_{P₀} = y₁ + y₂ + y₃".
-Section 2.3.1: `ψ_λ(t)`, the coefficient of `t` in `ψ_λ`, is `psi lam t`. -/
-def psi : Term → RightVar → ℤ
-  | .P i j => yForm j + qHat i j
-  | .P0 => yForm 0 + yForm 1 + yForm 2
-
-/-- Section 2.2: the linear form `χ_λ` in the output variables,
-"χ_{P_ij} = z_ij + z₀" and "χ_{P₀} = z₀". -/
-def chi : Term → OutVar → ℤ
-  | .P i j => zForm i j + z0Form
-  | .P0 => z0Form
-
-/-- All 24 variables of the identity: the left, the right and the output variables. -/
-abbrev Var : Type := LeftVar ⊕ RightVar ⊕ OutVar
-
-/-- The polynomials in which Schönhage's identity is an identity. -/
-abbrev TriPoly : Type := MvPolynomial Var ℤ
-
-/-- A left variable, as a polynomial. -/
-noncomputable def polyL (s : LeftVar) : TriPoly := MvPolynomial.X (Sum.inl s)
-/-- A right variable, as a polynomial. -/
-noncomputable def polyR (t : RightVar) : TriPoly := MvPolynomial.X (Sum.inr (Sum.inl t))
-/-- An output variable, as a polynomial. -/
-noncomputable def polyO (z : OutVar) : TriPoly := MvPolynomial.X (Sum.inr (Sum.inr z))
-
-/-- A linear form in the left variables, as a polynomial. -/
-noncomputable def formL (f : LeftVar → ℤ) : TriPoly := ∑ s, MvPolynomial.C (f s) * polyL s
-/-- A linear form in the right variables, as a polynomial. -/
-noncomputable def formR (f : RightVar → ℤ) : TriPoly := ∑ t, MvPolynomial.C (f t) * polyR t
-/-- A linear form in the output variables, as a polynomial. -/
-noncomputable def formO (f : OutVar → ℤ) : TriPoly := ∑ z, MvPolynomial.C (f z) * polyO z
-
-/-- Section 2.2: "G := ∑_{i,j=1}^{3} x_i y_j z_ij + (∑_{i,j=1}^{2} p_ij q_ij) z₀". -/
-noncomputable def G : TriPoly :=
-  (∑ i : Fin 3, ∑ j : Fin 3, polyL (.x i) * polyR (.y j) * polyO (.z i j))
-    + (∑ i : Fin 2, ∑ j : Fin 2, polyL (.p i j) * polyR (.q i j)) * polyO .z0
-
-/-- Lemma 6: "E := ∑_{i,j=1}^{3} (x_i q̂_ij + p̂_ij y_j + p̂_ij q̂_ij) z_ij". -/
-noncomputable def E : TriPoly :=
-  ∑ i : Fin 3, ∑ j : Fin 3,
-    (polyL (.x i) * formR (qHat i j) + formL (pHat i j) * polyR (.y j)
-      + formL (pHat i j) * formR (qHat i j)) * polyO (.z i j)
-
-/-- Section 2.2: "We call the variables of the inner product, p, q, and z₀, inner". -/
-def LeftVar.IsInner : LeftVar → Prop
-  | .x _ => False
-  | .p _ _ => True
-/-- Section 2.2: the right variables `q` are inner, the `y` are outer. -/
-def RightVar.IsInner : RightVar → Prop
-  | .y _ => False
-  | .q _ _ => True
-/-- Section 2.2: the output variable `z₀` is inner, the `z_ij` are outer. -/
-def OutVar.IsInner : OutVar → Prop
-  | .z _ _ => False
-  | .z0 => True
-
-instance LeftVar.instDecidablePredIsInner : DecidablePred LeftVar.IsInner
-  | .x _ => isFalse fun h => h
-  | .p _ _ => isTrue trivial
-instance RightVar.instDecidablePredIsInner : DecidablePred RightVar.IsInner
-  | .y _ => isFalse fun h => h
-  | .q _ _ => isTrue trivial
-instance OutVar.instDecidablePredIsInner : DecidablePred OutVar.IsInner
-  | .z _ _ => isFalse fun h => h
-  | .z0 => isTrue trivial
-
-/-- Section 2.2: "We say that a term λ contributes to an output variable z if z appears in χ_λ." -/
-def Term.Contributes (lam : Term) (z : OutVar) : Prop := chi lam z ≠ 0
-
-instance Term.instDecidableContributes (lam : Term) (z : OutVar) : Decidable (lam.Contributes z) :=
-  inferInstanceAs (Decidable (chi lam z ≠ 0))
-
-/-! ### 2.3.1 The recursion -/
-
-/-- Section 2.3.1: "A left string of length L is a string u = u₁ u₂ ⋯ u_L of L left variables, and
-we call u_ℓ its variable at level ℓ." -/
-abbrev LeftStr (L : ℕ) : Type := Fin L → LeftVar
-/-- Section 2.3.1: right strings of length `L`. -/
-abbrev RightStr (L : ℕ) : Type := Fin L → RightVar
-/-- Section 2.3.1: output strings of length `L`. -/
-abbrev OutStr (L : ℕ) : Type := Fin L → OutVar
-/-- Section 2.3.1: "We refer to the call reached by choosing the terms τ₁, …, τ_k at levels 1, …, k
-as the vertex τ₁ ⋯ τ_k, a string of k terms. It is at depth k". -/
-abbrev Vertex (k : ℕ) : Type := Fin k → Term
-/-- Section 2.3.1: "the leaves, the vertices τ = τ₁ ⋯ τ_L at depth L". -/
-abbrev Leaf (L : ℕ) : Type := Vertex L
-
-/-- Section 2.3.1: "An array a on the left strings of length L assigns an integer a[u] to each u
-that is a left string of length L."  So such an array is a function `LeftStr L → ℤ`, and likewise
-for right strings, output strings and leaves.
-
-"the slice of a at a left variable s is the array a_s on the strings of length L - 1 given by
-a_s[u'] := a[s u']"; the same definition is used for every alphabet. -/
-def sliceAt {α β : Type} {L : ℕ} (a : (Fin (L + 1) → α) → β) (s : α) : (Fin L → α) → β :=
-  fun u' => a (Fin.cons s u')
-
-/-- Section 2.3.1, step (2) of `Full`: "A_λ := ∑_s φ_λ(s) a_s". -/
-def encodeStepL {L : ℕ} (lam : Term) (a : LeftStr (L + 1) → ℤ) : LeftStr L → ℤ :=
-  fun u' => ∑ s, phi lam s * sliceAt a s u'
-
-/-- Section 2.3.1, step (2) of `Full`: "B_λ := ∑_t ψ_λ(t) b_t". -/
-def encodeStepR {L : ℕ} (lam : Term) (b : RightStr (L + 1) → ℤ) : RightStr L → ℤ :=
-  fun v' => ∑ t, psi lam t * sliceAt b t v'
-
-/-- Section 2.3.1: "The recursion Full(a, b), for arrays a, b on the left and right strings of
-length L, returns an array on the output strings of length L:
-(1) If L = 0, return the number ab.
-(2) For each term λ of Schönhage's identity, form A_λ := ∑_s φ_λ(s) a_s and B_λ := ∑_t ψ_λ(t) b_t.
-(3) For each term λ, recursively compute C_λ := Full(A_λ, B_λ).
-(4) Return the array c whose slices are c_{z_ij} := C_{P_ij} and c_{z₀} := ∑_λ C_λ."
-
-`Full.run` is this recursion, and it also keeps a record of the multiplications.  Its first
-component is the array that is returned.  Its second component gives, for each leaf `τ`, the two
-numbers that step (1) multiplies at `τ`: the leaf `λ τ'` of a call is the leaf `τ'` of its recursive
-call for `λ`.
-
-An array on the strings of length 0 has one entry, at the empty string `Fin.elim0`; that entry is
-"the number". -/
-def Full.run : (L : ℕ) → (LeftStr L → ℤ) → (RightStr L → ℤ) → (OutStr L → ℤ) × (Leaf L → ℤ × ℤ)
-  | 0, a, b => (fun _ => a Fin.elim0 * b Fin.elim0, fun _ => (a Fin.elim0, b Fin.elim0))
-  | L + 1, a, b =>
-    let R : Term → (OutStr L → ℤ) × (Leaf L → ℤ × ℤ) := fun lam =>
-      Full.run L (encodeStepL lam a) (encodeStepR lam b)
-    (fun w =>
-        match w 0 with
-        | .z i j => (R (.P i j)).1 (Fin.tail w)
-        | .z0 => ∑ lam, (R lam).1 (Fin.tail w),
-      fun τ => (R (τ 0)).2 (Fin.tail τ))
-
-/-- The array that `Full(a, b)` returns. -/
-def Full (L : ℕ) (a : LeftStr L → ℤ) (b : RightStr L → ℤ) : OutStr L → ℤ := (Full.run L a b).1
-
-/-- The two numbers that `Full(a, b)` multiplies at the leaf `τ`, the left one first. -/
-def Full.multipliedAt (L : ℕ) (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (τ : Leaf L) : ℤ × ℤ :=
-  (Full.run L a b).2 τ
-
-/-! ### 2.3.2 Unraveling the recursion computation -/
-
-/-- Section 2.3.2: "Φ_τ(a) := ∑_u a[u] ∏_{ℓ=1}^{L} φ_{τ_ℓ}(u_ℓ)", the sum over all left strings
-`u`. -/
-def Phi {L : ℕ} (τ : Leaf L) (a : LeftStr L → ℤ) : ℤ := ∑ u, a u * ∏ ℓ, phi (τ ℓ) (u ℓ)
-
-/-- Section 2.3.2: "Ψ_τ(b) := ∑_v b[v] ∏_{ℓ=1}^{L} ψ_{τ_ℓ}(v_ℓ)", the sum over all right strings
-`v`. -/
-def Psi {L : ℕ} (τ : Leaf L) (b : RightStr L → ℤ) : ℤ := ∑ v, b v * ∏ ℓ, psi (τ ℓ) (v ℓ)
-
-/-- Section 2.3.2: "a vertex τ₁ ⋯ τ_k contributes to an output string w if τ_ℓ contributes to w_ℓ at
-every level ℓ ≤ k", for a leaf, that is, for `k = L`: the leaf `τ` contributes to `w` if `τ_ℓ`
-contributes to `w_ℓ` at every level `ℓ`. -/
-def Leaf.Contributes {L : ℕ} (τ : Leaf L) (w : OutStr L) : Prop :=
-  ∀ ℓ, (τ ℓ).Contributes (w ℓ)
-
-instance Leaf.instDecidableContributes {L : ℕ} (τ : Leaf L) (w : OutStr L) :
-    Decidable (Leaf.Contributes τ w) :=
-  inferInstanceAs (Decidable (∀ ℓ, (τ ℓ).Contributes (w ℓ)))
-
-/-- Equation (2): "Mult(a, b)[w] := ∑_{τ contributing to w} Φ_τ(a) Ψ_τ(b)". -/
-def Mult {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) : OutStr L → ℤ :=
-  fun w => ∑ τ : Leaf L with Leaf.Contributes τ w, Phi τ a * Psi τ b
-
-/-- Equation (3): "γ(s, t, z) := ∑_{λ contributing to z} φ_λ(s) ψ_λ(t)". -/
-def gamma (s : LeftVar) (t : RightVar) (z : OutVar) : ℤ :=
-  ∑ lam : Term with lam.Contributes z, phi lam s * psi lam t
-
-/-! ### 2.3.3 Batch computation of multiple matrix products -/
-
-/-- Section 2.3.3: "The inner set of a left string is the set of levels at which it has a p (as
-opposed to an x)." -/
-def innerSetL {L : ℕ} (u : LeftStr L) : Finset (Fin L) := univ.filter fun ℓ => (u ℓ).IsInner
-/-- Section 2.3.3: "the inner set of a right string is the set of levels at which it has a q (as
-opposed to a y)". -/
-def innerSetR {L : ℕ} (v : RightStr L) : Finset (Fin L) := univ.filter fun ℓ => (v ℓ).IsInner
-/-- Section 2.3.3: "the inner set of an output string is the set of levels at which it has z₀ (as
-opposed to a z_ij)". -/
-def innerSetO {L : ℕ} (w : OutStr L) : Finset (Fin L) := univ.filter fun ℓ => (w ℓ).IsInner
-
-/-- Section 2.3.3: "N₀ := 3^{L-m}".  Meant for `m ≤ L`; for `m > L` the subtraction of natural
-numbers is cut off at 0 and the value is 1. -/
-def N0 (L m : ℕ) : ℕ := 3 ^ (L - m)
-/-- Section 2.3.3: "D := 4^m". -/
-def D (m : ℕ) : ℕ := 4 ^ m
-/-- Section 2.3.3: "K := binom(L, m)", the number of subsets of `{1, …, L}` of size `m`. -/
-def K (L m : ℕ) : ℕ := L.choose m
-
-/-- The index `i` of an outer left variable `x_i` (the value at a `p` is never used). -/
-def LeftVar.outerIndex : LeftVar → Fin 3
-  | .x i => i
-  | .p _ _ => 0
-/-- The index pair `(i, j)` of an inner left variable `p_ij` (the value at an `x` is never used). -/
-def LeftVar.innerIndex : LeftVar → Fin 2 × Fin 2
-  | .x _ => (0, 0)
-  | .p i j => (i, j)
-/-- The index `j` of an outer right variable `y_j` (the value at a `q` is never used). -/
-def RightVar.outerIndex : RightVar → Fin 3
-  | .y j => j
-  | .q _ _ => 0
-/-- The index pair `(i, j)` of an inner right variable `q_ij` (the value at a `y` is never used). -/
-def RightVar.innerIndex : RightVar → Fin 2 × Fin 2
-  | .y _ => (0, 0)
-  | .q i j => (i, j)
-/-- The first index `i` of an outer output variable `z_ij` (the value at `z₀` is never used). -/
-def OutVar.rowIndex : OutVar → Fin 3
-  | .z i _ => i
-  | .z0 => 0
-/-- The second index `j` of an outer output variable `z_ij` (the value at `z₀` is never used). -/
-def OutVar.colIndex : OutVar → Fin 3
-  | .z _ j => j
-  | .z0 => 0
-
-/-- A string of `L - m` outer left variables `x_{i₁} ⋯ x_{i_{L-m}}`, written as the string of its
-indices `i₁ ⋯ i_{L-m}`.  The same type is used for strings `y_{j₁} ⋯ y_{j_{L-m}}` of outer right
-variables.  Section 2.3.3: these strings index the `N₀` rows of an `N₀ × D` matrix and the `N₀`
-columns of a `D × N₀` matrix. -/
-abbrev OuterStr (L m : ℕ) : Type := Fin (L - m) → Fin 3
-
-/-- A string of `m` inner left variables `π = p_{i₁j₁} ⋯ p_{i_m j_m}`, written as the string of its
-index pairs.  The same type is used for strings `π' = q_{i₁j₁} ⋯ q_{i_m j_m}` of inner right
-variables, so that the paper's `π'`, "with the same indices" as `π`, is the same element of this
-type as `π`. Section 2.3.3: these strings index the `D` columns of an `N₀ × D` matrix and the `D`
-rows of a `D × N₀` matrix. With this convention the paper's "(AB)[r, c] := ∑_π A[r, π] B[π', c]" is
-the usual matrix product. -/
-abbrev InnerStr (m : ℕ) : Type := Fin m → Fin 2 × Fin 2
-
-/-- The levels of a set `Q` of `m` levels "in the order of the levels" (Section 2.3.3): the `k`-th
-lowest level of `Q`. -/
-def innerLevel {L m : ℕ} (Q : Finset (Fin L)) (hQ : Q.card = m) : Fin m ↪o Fin L :=
-  Q.orderEmbOfFin hQ
-
-/-- The number of levels outside a set of `m` levels is `L - m`. -/
-theorem card_compl_of_card_eq {L m : ℕ} (Q : Finset (Fin L)) (hQ : Q.card = m) :
-    Qᶜ.card = L - m := by
-  rw [Finset.card_compl, Fintype.card_fin, hQ]
-
-/-- The levels outside a set `Q` of `m` levels, in the order of the levels: the `k`-th lowest level
-outside `Q`. -/
-def outerLevel {L m : ℕ} (Q : Finset (Fin L)) (hQ : Q.card = m) : Fin (L - m) ↪o Fin L :=
-  Qᶜ.orderEmbOfFin (card_compl_of_card_eq Q hQ)
-
-/-- Section 2.3.3: "its outer part is the string of its variables at the other levels", for a left
-string whose inner set has `m` elements. -/
-def outerPartL {L m : ℕ} (u : LeftStr L) (h : (innerSetL u).card = m) : OuterStr L m :=
-  fun k => (u (outerLevel (innerSetL u) h k)).outerIndex
-/-- Section 2.3.3: "The inner part of a string is the string of its variables at the levels of its
-inner set, in the order of the levels", for a left string whose inner set has `m` elements. -/
-def innerPartL {L m : ℕ} (u : LeftStr L) (h : (innerSetL u).card = m) : InnerStr m :=
-  fun k => (u (innerLevel (innerSetL u) h k)).innerIndex
-/-- The outer part of a right string whose inner set has `m` elements. -/
-def outerPartR {L m : ℕ} (v : RightStr L) (h : (innerSetR v).card = m) : OuterStr L m :=
-  fun k => (v (outerLevel (innerSetR v) h k)).outerIndex
-/-- The inner part of a right string whose inner set has `m` elements. -/
-def innerPartR {L m : ℕ} (v : RightStr L) (h : (innerSetR v).card = m) : InnerStr m :=
-  fun k => (v (innerLevel (innerSetR v) h k)).innerIndex
-
-/-- Section 2.3.3: "if the variables of w at the levels outside Q are z_{i₁j₁}, …, z_{i_{L-m}
-j_{L-m}}, in the order of the levels, then the row of w is the string x_{i₁} ⋯ x_{i_{L-m}}". -/
-def rowO {L m : ℕ} (w : OutStr L) (h : (innerSetO w).card = m) : OuterStr L m :=
-  fun k => (w (outerLevel (innerSetO w) h k)).rowIndex
-/-- Section 2.3.3: "and its column is the string y_{j₁} ⋯ y_{j_{L-m}}". -/
-def colO {L m : ℕ} (w : OutStr L) (h : (innerSetO w).card = m) : OuterStr L m :=
-  fun k => (w (outerLevel (innerSetO w) h k)).colIndex
-
-/-- An `N₀ × D` matrix, its rows and columns indexed by strings as in Section 2.3.3. -/
-abbrev LeftMat (L m : ℕ) : Type := Matrix (OuterStr L m) (InnerStr m) ℤ
-/-- A `D × N₀` matrix, its rows and columns indexed by strings as in Section 2.3.3. -/
-abbrev RightMat (L m : ℕ) : Type := Matrix (InnerStr m) (OuterStr L m) ℤ
-
-/-- Section 2.3.3: "a[u] := X_Q[u] […] for all the left strings u […] whose inner set Q has exactly
-m elements, and a[u] := 0 […] at every other string", where "X_Q[u]" is the entry of `X_Q` "at the
-row and the column of u": the row is the outer part of `u` and the column is its inner part. The
-family `X` gives a matrix `X Q` for every set `Q` of levels; only those with `|Q| = m` are used. -/
-def arrayL {L : ℕ} (m : ℕ) (X : Finset (Fin L) → LeftMat L m) : LeftStr L → ℤ :=
-  fun u =>
-    if h : (innerSetL u).card = m then X (innerSetL u) (outerPartL u h) (innerPartL u h) else 0
-
-/-- Section 2.3.3: "b[v] := Y_Q[v]" for the right strings `v` whose inner set `Q` has exactly `m`
-elements, "the row given by the inner part of v and the column by the outer part", and `b[v] := 0`
-at every other string. -/
-def arrayR {L : ℕ} (m : ℕ) (Y : Finset (Fin L) → RightMat L m) : RightStr L → ℤ :=
-  fun v =>
-    if h : (innerSetR v).card = m then Y (innerSetR v) (innerPartR v h) (outerPartR v h) else 0
-
-/-! ### 2.3.4 Tiling the N × D × N product by products of shape N₀ × D × N₀: the number `M` -/
-
-/-- Section 2.3.4: "M := K N₀²". -/
-def M (L m : ℕ) : ℕ := K L m * N0 L m ^ 2
-
-/-! ### 2.4.1 Sharing the encoding -/
-
-/-- Section 2.4.1: "The encoding of a is the array of the 10^L numbers Φ_τ(a), indexed by the leaves
-τ." -/
-def encodingL {L : ℕ} (a : LeftStr L → ℤ) : Leaf L → ℤ := fun τ => Phi τ a
-
-/-- Section 2.4.1: "The encoding of b, the array of the numbers Ψ_τ(b)". -/
-def encodingR {L : ℕ} (b : RightStr L → ℤ) : Leaf L → ℤ := fun τ => Psi τ b
-
-/-! ### 2.4.2 Skipping the calls that are not needed -/
-
-/-- Section 2.4.2: "for a set S of output strings and an output variable z, the slice S_z is the set
-of output strings w' with z w' ∈ S". -/
-def sliceSet {n : ℕ} (S : Finset (OutStr (n + 1))) (z : OutVar) : Finset (OutStr n) :=
-  univ.filter fun w' => (Fin.cons z w' : OutStr (n + 1)) ∈ S
-
-/-- Section 2.4.2, step (2) of `Pruned`: "let S_λ be the union of the slices S_z over the z to which
-λ contributes". -/
-def childSet {n : ℕ} (S : Finset (OutStr (n + 1))) (lam : Term) : Finset (OutStr n) :=
-  (univ.filter fun z => lam.Contributes z).biUnion fun z => sliceSet S z
-
-/-- Section 2.4.2: "an array on S assigns an integer to each string of S".  We write such an array
-as a function on all output strings that is 0 outside `S`; this restricts an array to `S`. -/
-def restrictTo {n : ℕ} (S : Finset (OutStr n)) (c : OutStr n → ℤ) : OutStr n → ℤ :=
-  fun w => if w ∈ S then c w else 0
-
-/-- A call of `Pruned`.  `vertex` is the vertex `τ₁⋯τ_k` at which it is made, as the pair of its
-depth `k` and the string of terms.  `passed` is the set that is passed to it, as the pair of the
-length of its strings and the set. -/
-structure PrunedCall where
-  vertex : Σ k, Vertex k
-  passed : Σ n, Finset (OutStr n)
-
-/-- The same call, seen from one level higher: the vertex `τ₁⋯τ_k` below the child `λ` is the vertex
-`λ τ₁⋯τ_k`. -/
-def PrunedCall.under (lam : Term) (c : PrunedCall) : PrunedCall where
-  vertex := ⟨c.vertex.1 + 1, (Fin.cons lam c.vertex.2 : Vertex (c.vertex.1 + 1))⟩
-  passed := c.passed
-
-/-- Section 2.4.2: "Pruned_{τ₁⋯τ_k}(S), for a set S of output strings of length L - k, returns the
-array returned by the vertex τ₁⋯τ_k of Full, restricted to the strings in S: (1) If k = L, then look
-up Φ_τ(a) and Ψ_τ(b) from the precomputed encodings (Section 2.4.1) and return Φ_τ(a) Ψ_τ(b) for the
-leaf τ = τ₁⋯τ_L. (2) For each term λ of Schönhage's identity, let S_λ be the union of the slices S_z
-over the z to which λ contributes, i.e., S_{P_ij} := S_{z_ij} ∪ S_{z₀} and S_{P₀} := S_{z₀}. (3) For
-each term λ of Schönhage's identity with S_λ ≠ ∅, compute C_λ := Pruned_{τ₁⋯τ_k λ}(S_λ), an array on
-S_λ. (4) Return the array c on S whose slices are c_{z_ij} := C_{P_ij} and c_{z₀} := ∑_λ C_λ,
-restricted to S_{z_ij} and to S_{z₀}."
-
-`Pruned.run` is this recursion, and it also keeps a record of the calls.  Its first component is the
-array that is returned.  Its second component lists all the calls that are made, this one included,
-each with the set passed to it.  Vertices are named relative to the call we start from, so for the
-call at the root they are the vertices of the paper.
-
-Here `n = L - k`.  The vertex `τ₁⋯τ_k` enters only through the look-ups of step (1), so it is passed
-as the parts of the two encodings that lie below it: `encA τ'` is the entry of the encoding of `a`
-at the leaf `τ₁⋯τ_k τ'`, and likewise `encB`.  At the root these are the two encodings themselves,
-and the child `λ` receives their slices at `λ`.  For a term `λ` with `S_λ = ∅` no call is made:
-nothing is recorded, and `C_λ` is written as the zero array; step (4) does not read it, because then
-`S_{z₀}`, and `S_{z_ij}` if `λ = P_ij`, are empty.  In step (1) the number is returned as an array
-on `S`, like every other result; `S` then consists of the empty string, except when `Pruned` is
-called at the root with `L = 0` and `S = ∅`. -/
-def Pruned.run : (n : ℕ) → (Leaf n → ℤ) → (Leaf n → ℤ) → Finset (OutStr n) →
-    (OutStr n → ℤ) × Multiset PrunedCall
-  | 0, encA, encB, S =>
-    (restrictTo S fun _ => encA Fin.elim0 * encB Fin.elim0, {⟨⟨0, Fin.elim0⟩, ⟨0, S⟩⟩})
-  | n + 1, encA, encB, S =>
-    let R : Term → (OutStr n → ℤ) × Multiset PrunedCall := fun lam =>
-      if (childSet S lam).Nonempty then
-        Pruned.run n (sliceAt encA lam) (sliceAt encB lam) (childSet S lam)
-      else (0, 0)
-    (restrictTo S fun w =>
-        match w 0 with
-        | .z i j => (R (.P i j)).1 (Fin.tail w)
-        | .z0 => ∑ lam, (R lam).1 (Fin.tail w),
-      ⟨⟨0, Fin.elim0⟩, ⟨n + 1, S⟩⟩ ::ₘ
-        univ.val.bind fun lam => ((R lam).2).map (PrunedCall.under lam))
-
-/-- The array that `Pruned(S)` returns. -/
-def Pruned (n : ℕ) (encA encB : Leaf n → ℤ) (S : Finset (OutStr n)) : OutStr n → ℤ :=
-  (Pruned.run n encA encB S).1
-
-/-- All the calls that `Pruned(S)` makes, itself included, each with the set passed to it. -/
-def Pruned.calls (n : ℕ) (encA encB : Leaf n → ℤ) (S : Finset (OutStr n)) : Multiset PrunedCall :=
-  (Pruned.run n encA encB S).2
-
-/-- The leaves that `Pruned(U)`, called at the root, visits: the vertices at depth `L` among its
-calls. -/
-def Pruned.Visits {L : ℕ} (encA encB : Leaf L → ℤ) (U : Finset (OutStr L)) (τ : Leaf L) : Prop :=
-  ∃ c ∈ Pruned.calls L encA encB U, c.vertex = ⟨L, τ⟩
-
-/-- The total size of the sets passed to the calls that `Pruned(U)` makes. -/
-def Pruned.totalSize {L : ℕ} (encA encB : Leaf L → ℤ) (U : Finset (OutStr L)) : ℕ :=
-  ((Pruned.calls L encA encB U).map fun c => c.passed.2.card).sum
-
-/-- Section 2.4.2: "For a set U of output strings of length L, we write Leaves(U) for the set of
-leaves that contribute to some output string of U." -/
-def Leaves {L : ℕ} (U : Finset (OutStr L)) : Finset (Leaf L) :=
-  univ.filter fun τ => ∃ w ∈ U, Leaf.Contributes τ w
-
-/-! ### 2.4.3 Few leaves contribute to a sparse set of entries -/
-
-/-- The term that the private leaf has at a level where the output string has the variable `z`:
-`P₀` for `z₀` and `P_ij` for `z_ij`. -/
-def OutVar.privateTerm : OutVar → Term
-  | .z i j => .P i j
-  | .z0 => .P0
-
-/-- Section 2.4.3: "the leaves contributing to an output string with inner set Q are the 10^m leaves
-that choose any term at each of the m levels of Q, but P_ij at every level outside Q where the
-output string has z_ij. We call the one that chooses P₀ at every level of Q the private leaf of the
-output string." -/
-def privateLeaf {L : ℕ} (w : OutStr L) : Leaf L := fun ℓ => (w ℓ).privateTerm
-
-/-- The set of levels at which a leaf chooses `P₀`. -/
-def P0Levels {L : ℕ} (τ : Leaf L) : Finset (Fin L) := univ.filter fun ℓ => τ ℓ = Term.P0
-
-/-- Section 2.4.3: "we define the order of a leaf as m minus the number of levels at which it
-chooses P₀." The order is an integer; it is negative for a leaf that chooses `P₀` at more than `m`
-levels. -/
-def order {L : ℕ} (m : ℕ) (τ : Leaf L) : ℤ := (m : ℤ) - ((P0Levels τ).card : ℤ)
-
-/-- Section 2.4.3: "α_d := binom(m, d) 9^d". -/
-def alpha (m d : ℕ) : ℕ := m.choose d * 9 ^ d
-
-/-- Section 2.4.3: "β_d := binom(L, m-d) 9^{L-m+d}".  Meant for `d ≤ m ≤ L`; outside this range the
-subtractions of natural numbers are cut off at 0 and the value has no meaning. -/
-def beta (L m d : ℕ) : ℕ := L.choose (m - d) * 9 ^ (L - m + d)
-
-end ThreeSumApsp
-
-end Sec2Definitions
-
-/-!
-## Section 2: statements
-
-The numbered lemmas and equations of Section 2 of the paper, and the figures that
-assert something of their own.
-
-* Equation (1) is `Eq_1`. Equations (2) and (3) are the definitions `Mult` and `gamma`. Equation (4)
-  is the display of `Lemma_9`. Equation (5) is stated in three pieces: `Eq_5_ratio`, `Eq_5_bound`,
-  `Eq_5`. Equation (6) is `Eq_6`.
-* Lemmas 6 to 11 are `Lemma_6` to `Lemma_11`, each as one statement.
-* Of Figure 3 the two worked examples of the caption are stated: `Figure_3`. Of Figure 4 the worked
-  example is stated: `Figure_4`. Figure 6 is `Figure_6`; the two counts
-  `Sec2_card_contributing_of_order` and `Sec2_card_outStr_of_leaf` say what its numbers count.
-* Theorem 5 is a sentence about a machine. It is `Items.Theorem_5`. So of the tiling (Section 2.3.4)
-  and of the proof of Theorem 5 (Section 2.4.4) nothing is stated here but the number `M` and
-  equation (6): the statements of this part are about a single run of the recursion.
-* Remark 12 makes no mathematical claim. Figure 2 recalls Strassen's recursion for intuition; only
-  identity (1) is stated. Figure 5 makes no claim of its own. Figure 7 draws the count of Lemma 11;
-  two remarks of its caption, that "the bound |U|α_d grows with d up to d ≈ 0.9m" and that the proof
-  splits at a point "which is not necessarily where the two bounds cross", are not stated.
-
-`docs/INDEX.md` says for each item of the paper what is stated and what is not.
-
-A hypothesis that is not in the printed text is marked NOTE in the docstring. A hypothesis of the
-printed text that is not needed (such as m ≥ 1, Section 2.3.3) is left out without a mark.
--/
-
-section Sec2Statements
-
-open Finset
-
-namespace PaperStatements
+namespace Light
 
 open ThreeSumApsp
 
-/-! ### 2.1 Strassen's recursive algorithm -/
+/-! ## Limits -/
 
-/-- Equation (1) and the display after it: Strassen's seven products give the product of
-two 2 × 2 matrices.  The entries may be blocks, so they are taken in a ring that need not be
-commutative. -/
-def Eq_1 : Prop :=
-  ∀ {R : Type} [Ring R] (a11 a12 a21 a22 b11 b12 b21 b22 : R),
-    !![a11, a12; a21, a22] * !![b11, b12; b21, b22] =
-      !![(a11 + a22) * (b11 + b22) + a22 * (b21 - b11) - (a11 + a12) * b22
-            + (a12 - a22) * (b21 + b22),
-         a11 * (b12 - b22) + (a11 + a12) * b22;
-         (a21 + a22) * b11 + a22 * (b21 - b11),
-         (a11 + a22) * (b11 + b22) - (a21 + a22) * b11 + a11 * (b12 - b22)
-            + (a21 - a11) * (b11 + b12)]
+/-- What a run needs: the largest absolute value it forms, the number of cells it uses from the free
+pointer on, and the number of levels of calls below the procedure. -/
+structure Need : Type where
+  word : ℕ
+  cells : ℕ
+  depth : ℕ
 
-/-! ### 2.2 Schönhage's identity for an inner product and an outer product -/
+/-- The limits allow for the need of a procedure that is called at depth `d` with the free pointer
+`fr`.  An address always fits in a word. -/
+structure Need.Ok (r : Need) (lim : Limits) (fr d : ℕ) : Prop where
+  word : (r.word : ℤ) ≤ lim.word
+  cells : fr + r.cells ≤ lim.space
+  space : (lim.space : ℤ) ≤ lim.word
+  depth : d + r.depth ≤ lim.depth
 
-/-- **Lemma 6**.  "Summing over the ten terms, ∑_λ φ_λ ψ_λ χ_λ = G + E, where E :=
-∑_{i,j=1}^{3} (x_i q̂_ij + p̂_ij y_j + p̂_ij q̂_ij) z_ij."  An identity of polynomials with integer
-coefficients in the 24 variables. -/
-def Lemma_6 : Prop :=
-  ∑ lam, formL (phi lam) * formR (psi lam) * formO (chi lam) = G + E
+/-- A smaller need is allowed for if a larger one is, also with a larger free pointer and at a
+larger depth if the sums are not larger. -/
+theorem Need.Ok.mono {r r' : Need} {lim : Limits} {fr fr' d d' : ℕ} (h : r.Ok lim fr d)
+    (hw : r'.word ≤ r.word) (hc : fr' + r'.cells ≤ fr + r.cells)
+    (hd : d' + r'.depth ≤ d + r.depth) : r'.Ok lim fr' d' :=
+  ⟨le_trans (by exact_mod_cast hw) h.word, hc.trans h.cells, h.space, hd.trans h.depth⟩
 
-/-! ### 2.3.1 The recursion -/
+/-- A need that depends on a size and a bound is polynomially bounded in the two: by
+`2^s ((n + 1) (U + 1))^k`. -/
+def PolyNeed (need : ℕ → ℕ → Need) : Prop :=
+  ∃ s k : ℕ, ∀ n U : ℕ, (need n U).word ≤ polyBound s k [n, U] ∧ (need n U).cells ≤
+    polyBound s k [n, U] ∧
+    (need n U).depth ≤ polyBound s k [n, U]
 
-/-- Figure 3: "For instance, A_{P₃₁} = a_{x₃} - a_{p₁₁} - a_{p₂₁} and
-A_{P₀} = -a_{x₁} - a_{x₂} - a_{x₃}."  (Indices are counted from 0 in Lean.) -/
-def Figure_3 : Prop :=
-  ∀ {L : ℕ} (a : LeftStr (L + 1) → ℤ) (u' : LeftStr L),
-    encodeStepL (.P 2 0) a u' = sliceAt a (.x 2) u' - sliceAt a (.p 0 0) u' - sliceAt a (.p 1 0) u'
-      ∧ encodeStepL .P0 a u'
-        = -sliceAt a (.x 0) u' - sliceAt a (.x 1) u' - sliceAt a (.x 2) u'
+/-! ## Specifications of single routines -/
 
-/-! ### 2.3.2 Unraveling the recursion computation -/
+/-- A list below fr stays where it is if nothing below fr changes. -/
+theorem Seg.of_kept {μ μ' : ℕ → ℤ} {a fr : ℕ} {l : List ℤ} (h : Seg μ a l) (hk : Kept μ μ' fr)
+    (hle : a + l.length ≤ fr) : Seg μ' a l :=
+  h.of_sameOn hk fun i hi => show a + i < fr by omega
 
-/-- **Lemma 7**.  "At the leaf τ, Full(a, b) multiplies Φ_τ(a) by Ψ_τ(b), and it returns
-Mult(a, b)." -/
-def Lemma_7 : Prop :=
-  ∀ {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ),
-    (∀ τ : Leaf L, Full.multipliedAt L a b τ = (Phi τ a, Psi τ b)) ∧ Full L a b = Mult a b
+/-! ## Tasks and solvers -/
 
-/-- **Lemma 8**.  "For all arrays a, b and every output string w,
-Mult(a, b)[w] = ∑_{u,v} γ(u₁, v₁, w₁) γ(u₂, v₂, w₂) ⋯ γ(u_L, v_L, w_L) a[u] b[v],
-the sum over all left strings u and right strings v." -/
-def Lemma_8 : Prop :=
-  ∀ {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (w : OutStr L),
-    Mult a b w = ∑ u, ∑ v, (∏ ℓ, gamma (u ℓ) (v ℓ) (w ℓ)) * a u * b v
+/-- A problem with a calling convention. -/
+structure Task : Type 1 where
+  /-- The instances, as they lie in the memory: sizes, bound, addresses, contents. -/
+  Inst : Type
+  /-- The size of an instance. -/
+  size : Inst → ℕ
+  /-- The bound on the absolute values of its numbers that is handed to the solver. -/
+  bound : Inst → ℕ
+  /-- The arguments of the call, without the free pointer, which comes last. -/
+  args : Inst → List ℤ
+  /-- The instance is valid, and it lies in the memory below the free pointer. -/
+  Pre : Inst → (ℕ → ℤ) → ℕ → Prop
+  /-- The result and the final memory are right.  (That the cells below the free pointer are
+  otherwise unchanged is part of this.) -/
+  Post : Inst → (ℕ → ℤ) → ℕ → ℤ → (ℕ → ℤ) → Prop
 
-/-! ### 2.3.3 Batch computation of multiple matrix products -/
+/-- **Procedure `p` of the program `P` solves the task** within `T (size) (bound)` steps, whenever
+the limits allow for `need (size) (bound)`; and so it does in every program that begins with `P`. -/
+def Solves (task : Task) (P : Program) (p : ℕ) (T : ℕ → ℕ → ℕ) (need : ℕ → ℕ → Need) : Prop :=
+  ∃ body, P[p]? = some body ∧
+    ∀ (R : Program) (lim : Limits) (d : ℕ) (x : task.Inst) (μ : ℕ → ℤ) (fr : ℕ), task.Pre x μ fr →
+      (need (task.size x) (task.bound x)).Ok lim fr d →
+      Ends lim (P ++ R) d body ⟨frame (task.args x ++ [(fr : ℤ)]), μ⟩
+        (T (task.size x) (task.bound x))
+        fun σ' => task.Post x μ fr (σ'.loc 0) σ'.mem
 
-/-- Figure 4, for `L = 6` and `m = 2`.  This docstring counts levels and indices from 1,
-as the paper does; the Lean text counts them from 0, so that the inner set {2, 5} is `{1, 4}` and x₁
-is `.x 0`.  The strings `u = x₁ p₁₁ x₂ x₃ p₂₂ x₁`, `v = y₃ q₁₁ y₁ y₃ q₂₂ y₂` and
-`w = z₁₃ z₀ z₂₁ z₃₃ z₀ z₁₂` have the inner set `{2, 5}`; `u` has the outer part `x₁x₂x₃x₁` and the
-inner part `p₁₁p₂₂`; `v` has the inner part `q₁₁q₂₂` and the outer part `y₃y₁y₃y₂`; `w` has the row
-`x₁x₂x₃x₁` and the column `y₃y₁y₃y₂`.  The sizes `81 × 16`, `16 × 81` and `81 × 81` of the matrices
-and the number `binom(6, 2) = 15` of products, which the figure also shows, are not stated here. -/
-def Figure_4 : Prop :=
-  innerSetL (![.x 0, .p 0 0, .x 1, .x 2, .p 1 1, .x 0] : LeftStr 6) = {1, 4}
-    ∧ innerSetR (![.y 2, .q 0 0, .y 0, .y 2, .q 1 1, .y 1] : RightStr 6) = {1, 4}
-    ∧ innerSetO (![.z 0 2, .z0, .z 1 0, .z 2 2, .z0, .z 0 1] : OutStr 6) = {1, 4}
-    ∧ ∃ (hu : (innerSetL (![.x 0, .p 0 0, .x 1, .x 2, .p 1 1, .x 0] : LeftStr 6)).card = 2)
-        (hv : (innerSetR (![.y 2, .q 0 0, .y 0, .y 2, .q 1 1, .y 1] : RightStr 6)).card = 2)
-        (hw : (innerSetO (![.z 0 2, .z0, .z 1 0, .z 2 2, .z0, .z 0 1] : OutStr 6)).card = 2),
-        outerPartL _ hu = ![0, 1, 2, 0] ∧ innerPartL _ hu = ![(0, 0), (1, 1)]
-          ∧ innerPartR _ hv = ![(0, 0), (1, 1)] ∧ outerPartR _ hv = ![2, 0, 2, 1]
-          ∧ rowO _ hw = ![0, 1, 2, 0] ∧ colO _ hw = ![2, 0, 2, 1]
+/-- A solver stays a solver when procedures are appended to its program. -/
+theorem Solves.append {task : Task} {P : Program} {p : ℕ} {T : ℕ → ℕ → ℕ} {need : ℕ → ℕ → Need}
+    (h : Solves task P p T need) (R : Program) : Solves task (P ++ R) p T need := by
+  obtain ⟨body, hp, hb⟩ := h
+  refine ⟨body, getElem?_append_of_eq_some hp R, fun R' lim d x μ fr hpre hok => ?_⟩
+  rw [List.append_assoc]
+  exact hb (R ++ R') lim d x μ fr hpre hok
 
-/-- **Lemma 9**.  "For the input arrays a, b above and every output string w whose inner
-set Q has exactly m elements, Mult(a, b)[w] = (X_Q Y_Q)[w]."  (Equation (4).) -/
-def Lemma_9 : Prop :=
-  ∀ {L m : ℕ} (X : Finset (Fin L) → LeftMat L m) (Y : Finset (Fin L) → RightMat L m)
-    (w : OutStr L) (h : (innerSetO w).card = m),
-    Mult (arrayL m X) (arrayR m Y) w
-      = (X (innerSetO w) * Y (innerSetO w)) (rowO w h) (colO w h)
+/-- **A solver meets the specification that its task prescribes**, in every program that begins with
+its program. -/
+theorem Solves.meets {task : Task} {P₀ : Program} {p : ℕ} {T₀ : ℕ → ℕ → ℕ} {need : ℕ → ℕ → Need}
+    (h : Solves task P₀ p T₀ need) (R : Program) {lim : Limits} {d : ℕ} (x : task.Inst) {μ : ℕ → ℤ}
+    (fr : ℕ) (hpre : task.Pre x μ fr) (hok : (need (task.size x) (task.bound x)).Ok lim fr d) :
+    Meets lim (P₀ ++ R) p d (task.args x ++ [(fr : ℤ)]) μ (T₀ (task.size x) (task.bound x))
+      (task.Post x μ fr) := by
+  obtain ⟨body, hp, hb⟩ := h
+  exact ⟨body, getElem?_append_of_eq_some hp R, hb R lim d x μ fr hpre hok⟩
 
-/-! ### 2.4.2 Skipping the calls that are not needed -/
+/-- "The task is solved in time `T`", for a real-valued `T` whose second argument is an upper bound
+on the numbers: some solver with a polynomially bounded need takes at most `T n u` steps on every
+instance of size `n ≥ 1` with a bound `1 ≤ U ≤ u`. -/
+def SolvedIn (task : Task) (T : ℕ → ℝ → ℝ) : Prop :=
+  ∃ (P : Program) (p : ℕ) (Tn : ℕ → ℕ → ℕ) (need : ℕ → ℕ → Need), PolyNeed need ∧
+    Solves task P p Tn need ∧
+    ∀ (n U : ℕ) (u : ℝ), 1 ≤ n → 1 ≤ U → (U : ℝ) ≤ u → (Tn n U : ℝ) ≤ T n u
 
-/-- **Lemma 10**, its three claims together.  "Let a and b be input arrays, and let U be a
-set of output strings of length L. Called at the root, Pruned(U) returns Mult(a, b) restricted to U.
-The leaves it visits are exactly those of Leaves(U), and the sets passed to the calls it makes have
-total size at most (L+1) |Leaves(U)|."
+/-- A larger bound on the running time is still a bound on the running time. -/
+theorem SolvedIn.mono {task : Task} {T T' : ℕ → ℝ → ℝ} (h : SolvedIn task T)
+    (hT : ∀ (n : ℕ) (u : ℝ), 1 ≤ n → 1 ≤ u → T n u ≤ T' n u) : SolvedIn task T' := by
+  obtain ⟨P, p, Tn, need, h1, h2, h3⟩ := h
+  refine ⟨P, p, Tn, need, h1, h2, fun n U u hn hU hu => (h3 n U u hn hU hu).trans (hT n u hn ?_)⟩
+  exact le_trans (by exact_mod_cast hU) hu
 
-NOTE.  The hypothesis `0 < L ∨ U.Nonempty` of the second claim is not in the paper.  It excludes
-only the case `L = 0`, `U = ∅`, in which the root is itself a leaf, so that the call at the root
-visits it, while `Leaves(∅)` is empty.  In the paper `L ≥ m ≥ 1`, and `Pruned` is run only on
-nonempty sets (Section 2.4.4). -/
-def Lemma_10 : Prop :=
-  ∀ {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (U : Finset (OutStr L)),
-    Pruned L (encodingL a) (encodingR b) U = restrictTo U (Mult a b)
-      ∧ (0 < L ∨ U.Nonempty →
-          ∀ τ : Leaf L, Pruned.Visits (encodingL a) (encodingR b) U τ ↔ τ ∈ Leaves U)
-      ∧ Pruned.totalSize (encodingL a) (encodingR b) U ≤ (L + 1) * (Leaves U).card
+/-- The largest time `Tn n U` for a bound `U ≤ u`.  A program has a natural number as the bound on
+its numbers, and a claim on running times a real number. -/
+noncomputable def timeUpTo (Tn : ℕ → ℕ → ℕ) (n : ℕ) (u : ℝ) : ℝ :=
+  ((Finset.range (⌊u⌋₊ + 1)).sup (Tn n) : ℕ)
 
-/-! ### 2.4.3 Few leaves contribute to a sparse set of entries -/
+theorem le_timeUpTo (Tn : ℕ → ℕ → ℕ) (n : ℕ) {U : ℕ} {u : ℝ} (hu : (U : ℝ) ≤ u) :
+    (Tn n U : ℝ) ≤ timeUpTo Tn n u :=
+  Nat.cast_le.2 (Finset.le_sup (f := Tn n)
+    (Finset.mem_range.2 (Nat.lt_succ_of_le (Nat.le_floor hu))))
 
-/-- Section 2.4.3: "exactly α_d := binom(m, d) 9^d leaves of order d contribute to an output
-string".  As everywhere in Section 2.4.3, the output strings are those whose inner sets have exactly
-m elements. -/
-def Sec2_card_contributing_of_order : Prop :=
-  ∀ {L m : ℕ} (w : OutStr L), (innerSetO w).card = m →
-  ∀ d : ℕ,
-    (univ.filter fun τ : Leaf L => Leaf.Contributes τ w ∧ order m τ = d).card = alpha m d
+/-- What bounds the time for every natural number `U ≤ u` bounds `timeUpTo`.  For a negative `u`
+there is still `U = 0`. -/
+theorem timeUpTo_le {Tn : ℕ → ℕ → ℕ} {n : ℕ} {u B : ℝ}
+    (h : ∀ U : ℕ, (U : ℝ) ≤ max u 0 → (Tn n U : ℝ) ≤ B) : timeUpTo Tn n u ≤ B := by
+  obtain ⟨U, hU, hsup⟩ := Finset.exists_mem_eq_sup (Finset.range (⌊u⌋₊ + 1))
+    ⟨0, Finset.mem_range.2 (Nat.succ_pos _)⟩ (Tn n)
+  rw [timeUpTo, hsup]
+  refine h U ((Nat.cast_le.2 (Nat.lt_succ_iff.1 (Finset.mem_range.1 hU))).trans ?_)
+  rcases le_total 0 u with hu | hu
+  · exact (Nat.floor_le hu).trans (le_max_left u 0)
+  · rw [Nat.floor_of_nonpos hu, Nat.cast_zero]
+    exact le_max_right u 0
 
-/-- Section 2.4.3: "A leaf of order d contributes to binom(L-m+d, d) output strings, one for each
-inner set of size m that contains the m-d levels at which it chooses P₀."  Only the number is
-stated.  As everywhere in Section 2.4.3, the output strings are those whose inner sets have exactly
-m elements.
+/-- A solver with a polynomially bounded need solves its task in its own time. -/
+theorem Solves.solvedIn {task : Task} {P : Program} {p : ℕ} {Tn : ℕ → ℕ → ℕ} {need : ℕ → ℕ → Need}
+    (hs : Solves task P p Tn need) (hp : PolyNeed need) : SolvedIn task (timeUpTo Tn) :=
+  ⟨P, p, Tn, need, hp, hs, fun n _ _ _ _ hu => le_timeUpTo Tn n hu⟩
 
-NOTE.  `m ≤ L` is left implicit in the paper. -/
-def Sec2_card_outStr_of_leaf : Prop :=
-  ∀ {L m : ℕ}, m ≤ L →
-  ∀ (d : ℕ) (τ : Leaf L), order m τ = d →
-    (univ.filter fun w : OutStr L => (innerSetO w).card = m ∧ Leaf.Contributes τ w).card
-      = (L - m + d).choose d
+/-! ## Hosts -/
 
-/-- Section 2.4.3, the equality in equation (5), for every `L ≥ m` (it is used again as equation (7)
-in Section 4.3): "β_d / β_{d-1} = 9(m-d+1) / (L-m+d)" for `1 ≤ d ≤ m`.
+/-- A host from the task `lower` to the task `upper`: from every solver of `lower` it makes a solver
+of `upper`, by appending procedures, whose time and need are given functions of those of the solver,
+and whose need stays polynomially bounded. -/
+def IsHost (lower upper : Task) (time : (ℕ → ℕ → ℕ) → ℕ → ℕ → ℕ)
+    (need : (ℕ → ℕ → Need) → ℕ → ℕ → Need) : Prop :=
+  (∀ (P : Program) (p : ℕ) (T : ℕ → ℕ → ℕ) (r : ℕ → ℕ → Need), Solves lower P p T r →
+    ∃ (R : Program) (p' : ℕ), Solves upper (P ++ R) p' (time T) (need r)) ∧
+  ∀ r : ℕ → ℕ → Need, PolyNeed r → PolyNeed (need r)
 
-NOTE.  The paper prints the equality under `L = 19m` in (5) and under `L ≥ 10m` in (7); here it is
-stated for every `L ≥ m`. -/
-def Eq_5_ratio : Prop :=
-  ∀ {L m : ℕ}, m ≤ L →
-  ∀ d : ℕ, 1 ≤ d → d ≤ m →
-    (beta L m d : ℚ) / (beta L m (d - 1) : ℚ)
-      = 9 * ((m : ℚ) - (d : ℚ) + 1) / ((L : ℚ) - (m : ℚ) + (d : ℚ))
+/-- From a host to a transfer of running times.  What remains is arithmetic: a bound for the host's
+time function, given a bound for the solver's. -/
+theorem IsHost.solvedIn {lower upper : Task} {time : (ℕ → ℕ → ℕ) → ℕ → ℕ → ℕ}
+    {need : (ℕ → ℕ → Need) → ℕ → ℕ → Need} (h : IsHost lower upper time need) {T T' : ℕ → ℝ → ℝ}
+    (hs : SolvedIn lower T)
+    (hb : ∀ Tn : ℕ → ℕ → ℕ, (∀ (n U : ℕ) (u : ℝ), 1 ≤ n → 1 ≤ U → (U : ℝ) ≤ u → (Tn n U : ℝ) ≤
+    T n u) → ∀ (n U : ℕ) (u : ℝ), 1 ≤ n → 1 ≤ U → (U : ℝ) ≤ u → (time Tn n U : ℝ) ≤ T' n u) :
+    SolvedIn upper T' := by
+  obtain ⟨P, p, Tn, r, hr, hsol, hT⟩ := hs
+  obtain ⟨R, p', hsol'⟩ := h.1 P p Tn r hsol
+  exact ⟨P ++ R, p', time Tn, need r, h.2 r hr, hsol', hb Tn hT⟩
 
-/-- Section 2.4.3, the inequalities in equation (5): "if L = 19m, then for 1 ≤ d ≤ m we have
-β_d / β_{d-1} = 9(m-d+1)/(L-m+d) ≤ 9m/(18m+1) < 1/2". -/
-def Eq_5_bound : Prop :=
-  ∀ m d : ℕ, 1 ≤ d → d ≤ m →
-    (beta (19 * m) m d : ℚ) / (beta (19 * m) m (d - 1) : ℚ) ≤ 9 * (m : ℚ) / (18 * (m : ℚ) + 1)
-      ∧ 9 * (m : ℚ) / (18 * (m : ℚ) + 1) < 1 / 2
+/-! ## Tasks with a list of parameters -/
 
-/-- **Equation (5)**, conclusion: if `L = 19m` then "β_d ≤ 2^{-d} M", for `0 ≤ d ≤ m`.
-The inequality is multiplied out. -/
-def Eq_5 : Prop :=
-  ∀ m d : ℕ, d ≤ m → 2 ^ d * beta (19 * m) m d ≤ M (19 * m) m
+/-- A problem with a calling convention and a list of parameters. -/
+structure TaskN : Type 1 where
+  /-- The instances, as they lie in the memory. -/
+  Inst : Type
+  /-- The parameters on which time and need depend. -/
+  pars : Inst → List ℕ
+  /-- The arguments of the call, without the free pointer, which comes last. -/
+  args : Inst → List ℤ
+  /-- The instance is valid, and it lies in the memory below the free pointer. -/
+  Pre : Inst → (ℕ → ℤ) → ℕ → Prop
+  /-- The result and the final memory are right. -/
+  Post : Inst → (ℕ → ℤ) → ℕ → ℤ → (ℕ → ℤ) → Prop
 
-/-- Figure 6, for `L = 6`, `m = 2` and the output string `w = z₁₃ z₀ z₂₁ z₃₃ z₀ z₁₂` of
-Figure 4: its private leaf is `P₁₃ P₀ P₂₁ P₃₃ P₀ P₁₂`, and the numbers of the figure, evaluated:
-`α₀ = 1`, `α₁ = 18`, `α₂ = 81`, `binom(5, 1) = 5` and `binom(6, 2) = 15` (the "1 output string" of
-the private leaf, `binom(4, 0) = 1`, is left out).  That `α_d` leaves of order `d` contribute to
-`w`, and that a leaf of order `d` contributes to `binom(L-m+d, d)` output strings, is stated in
-general by `sec2_card_contributing_of_order` and `sec2_card_outStr_of_leaf`. -/
-def Figure_6 : Prop :=
-  privateLeaf (![.z 0 2, .z0, .z 1 0, .z 2 2, .z0, .z 0 1] : OutStr 6)
-      = ![.P 0 2, .P0, .P 1 0, .P 2 2, .P0, .P 0 1]
-    ∧ alpha 2 0 = 1 ∧ alpha 2 1 = 18 ∧ alpha 2 2 = 81
-    ∧ (6 - 2 + 1).choose 1 = 5 ∧ (6 - 2 + 2).choose 2 = 15
+/-- Procedure `p` of the program `P` solves the task within `T pars` steps, whenever the limits
+allow for `need pars`; and so it does in every program that begins with `P`. -/
+def SolvesN (task : TaskN) (P : Program) (p : ℕ) (T : List ℕ → ℕ) (need : List ℕ → Need) : Prop :=
+  ∃ body, P[p]? = some body ∧
+    ∀ (R : Program) (lim : Limits) (d : ℕ) (x : task.Inst) (μ : ℕ → ℤ) (fr : ℕ), task.Pre x μ fr →
+      (need (task.pars x)).Ok lim fr d →
+      Ends lim (P ++ R) d body ⟨frame (task.args x ++ [(fr : ℤ)]), μ⟩ (T (task.pars x))
+        fun σ' => task.Post x μ fr (σ'.loc 0) σ'.mem
 
-/-- **Lemma 11**, both inequalities together.  "For every set U of output strings whose inner
-sets have exactly m elements, |Leaves(U)| ≤ ∑_{d=0}^{m} min{|U| α_d, β_d}, and if L = 19m,
-then |Leaves(U)| ≤ 2^{-m/9} (2^m |U| + 2M)." -/
-def Lemma_11 : Prop :=
-  ∀ {L m : ℕ} (U : Finset (OutStr L)), (∀ w ∈ U, (innerSetO w).card = m) →
-    (Leaves U).card ≤ ∑ d ∈ range (m + 1), min (U.card * alpha m d) (beta L m d)
-      ∧ (L = 19 * m →
-          ((Leaves U).card : ℝ)
-            ≤ (2 : ℝ) ^ (-(m : ℝ) / 9) * ((2 : ℝ) ^ m * (U.card : ℝ) + 2 * (M L m : ℝ)))
+/-- A solver stays a solver when procedures are appended to its program. -/
+theorem SolvesN.append {task : TaskN} {P : Program} {p : ℕ} {T : List ℕ → ℕ} {need : List ℕ → Need}
+    (h : SolvesN task P p T need) (R : Program) : SolvesN task (P ++ R) p T need := by
+  obtain ⟨body, hp, hb⟩ := h
+  refine ⟨body, getElem?_append_of_eq_some hp R, fun R' lim d x μ fr hpre hok => ?_⟩
+  rw [List.append_assoc]
+  exact hb (R ++ R') lim d x μ fr hpre hok
 
-/-! ### 2.4.4 Proof of Theorem 5 -/
+/-- A solver meets the specification of its task, at the depth d at which it runs. -/
+theorem SolvesN.meets {task : TaskN} {P₀ : Program} {p : ℕ} {T₀ : List ℕ → ℕ}
+    {need : List ℕ → Need} (h : SolvesN task P₀ p T₀ need) (R : Program) {lim : Limits} {d : ℕ}
+    (x : task.Inst) {μ : ℕ → ℤ} {fr : ℕ} (hpre : task.Pre x μ fr)
+    (hok : (need (task.pars x)).Ok lim fr d) :
+    Meets lim (P₀ ++ R) p d (task.args x ++ [(fr : ℤ)]) μ (T₀ (task.pars x))
+      (task.Post x μ fr) := by
+  obtain ⟨body, hp, hb⟩ := h
+  exact ⟨body, getElem?_append_of_eq_some hp R, hb R lim d x μ fr hpre hok⟩
 
-/-- **Equation (6)**, the second consequence of `N ≥ D^18`: "10^L ≤ 2^{-m/9} N N₀", for
-`L = 19m`. -/
-def Eq_6 : Prop :=
-  ∀ m N : ℕ, D m ^ 18 ≤ N →
-    (10 : ℝ) ^ (19 * m) ≤ (2 : ℝ) ^ (-(m : ℝ) / 9) * (N : ℝ) * (N0 (19 * m) m : ℝ)
+/-- A need that is polynomially bounded in the parameters. -/
+def PolyNeedN (need : List ℕ → Need) : Prop :=
+  ∃ s k : ℕ, ∀ ps : List ℕ, (need ps).word ≤ polyBound s k ps ∧ (need ps).cells ≤ polyBound s k ps ∧
+    (need ps).depth ≤ polyBound s k ps
 
-end PaperStatements
+end Light
 
-end Sec2Statements
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Problems` -/
+
+section
 
 /-!
-## Section 3: definitions
+# The problems for Section 3.4, read from lists of integers
 
-Definitions used by the statements of Section 3, "Exact Triangle reduces to computing certain
-entries of a thin matrix product".  They follow the paper's order and names.  Only what the
-statements need, directly or through another definition, is defined here; some of the definitions
-are used by the statements about programs and not by those of Section 3.
+A routine has its input in arrays.  Here an array is a list of integers, a matrix is stored row by
+row, and a cell is read with `List.getD _ _ 0` (`entry`).  This file says which instance of Exact
+Triangle, Negative Triangle, Convolution-3SUM, 3SUM or APSP such lists hold (`vecOf`, `triOf`,
+`graphOf`), and what the (min,+)-product of two lists is (`minPlusEntry`, `minPlusList`).  Two
+operations on matrices serve several reductions: `affL m c` replaces each entry `x` by `m x + c`,
+and `subMat` cuts out a block.
 
-Conventions used throughout.
+An entry of the (min,+)-product is computed as a running minimum.  It is at most each of the sums
+`A[i,k] + B[k,j]` (`minPlusEntry_le`) and it is one of them (`exists_minPlusEntry_eq`).
+-/
 
-* A part of `n` vertices is the type `Fin n`.  A pair `(a, b) ∈ A × B` is an element of
-  `Fin n × Fin n`, a triple `(a, b, c) ∈ A × B × C` an element of `Fin n × Fin n × Fin n`.
-* The paper numbers the pieces from 1; here pieces and chunks are numbered from 0.
-* `√D` is the real square root `Real.sqrt D`, `⌊·⌋` and `⌈·⌉` are `Nat.floor` and `Nat.ceil` of real
-  numbers, and `log` is the natural logarithm `Real.log` unless a base is written.
-* `x ≡ y (mod p)` is `Int.ModEq`, written `x ≡ y [ZMOD p]`.  A residue or label in `ℤ_p` is an
-  element of `Fin p`.
-* No definition of this part mentions time.  For the sentences of the paper about running time see
-  `docs/REMARKS.md`, "Section 3: running times". -/
+@[expose] public section
 
-section Sec3Definitions
+namespace ThreeSumApsp.Spec
+
+/-! ## Instances -/
+
+/-- The entry `(i, j)` of a matrix with `n` columns that is stored in the list `L`, row by row. -/
+abbrev entry (n : ℕ) (L : List ℤ) (i j : ℕ) : ℤ := L.getD (i * n + j) 0
+
+/-- A bound on the numbers of the list is a bound on the entries of the matrix. -/
+theorem abs_entry_le (n : ℕ) {L : List ℤ} {U : ℤ} (hU : 0 ≤ U) (hL : AbsLe L U) (i j : ℕ) :
+    |entry n L i j| ≤ U :=
+  AbsLe.abs_getD_le hU hL _
+
+/-- The `N` numbers in a list. -/
+def vecOf (N : ℕ) (x : List ℤ) : Fin N → ℤ := fun i => x.getD i 0
+
+/-- The complete tripartite graph with `n` vertices per part whose three weight matrices are in
+three lists, row by row: the weight of `(a, b)` at `a n + b` of the first, of `(b, c)` at `b n + c`
+of the second, of `(a, c)` at `a n + c` of the third. -/
+def triOf (n : ℕ) (AB BC AC : List ℤ) : TriangleInstance ℤ n where
+  wAB a b := AB.getD (a * n + b) 0
+  wBC b c := BC.getD (b * n + c) 0
+  wAC a c := AC.getD (a * n + c) 0
+
+/-- The weight matrix of a directed graph on `n` vertices: the weight of the edge `(i, j)` is in
+cell `i n + j` of `w` if cell `i n + j` of `adj` holds 1, and there is no edge otherwise. -/
+def graphOf (n : ℕ) (adj w : List ℤ) : Fin n → Fin n → WithTop ℤ := fun i j =>
+  if adj.getD (i * n + j) 0 = 1 then ((w.getD (i * n + j) 0 : ℤ) : WithTop ℤ) else ⊤
+
+/-- The weights of the instance read from three lists are bounded if the numbers of the lists
+are. -/
+theorem triOf_bounded {n U : ℕ} {AB BC AC : List ℤ} (hAB : AbsLe AB U) (hBC : AbsLe BC U)
+    (hAC : AbsLe AC U) : (triOf n AB BC AC).WeightsBoundedBy (U : ℤ) :=
+  ⟨fun _ _ => AbsLe.abs_getD_le (Int.natCast_nonneg U) hAB _,
+    fun _ _ => AbsLe.abs_getD_le (Int.natCast_nonneg U) hBC _,
+    fun _ _ => AbsLe.abs_getD_le (Int.natCast_nonneg U) hAC _⟩
+
+/-! ## Operations on matrices -/
+
+/-- The list of the numbers `m x + c`. -/
+def affL (m c : ℤ) (l : List ℤ) : List ℤ := l.map fun x => m * x + c
+
+/-- The list of the numbers `m x + c` is as long as the list of the `x`. -/
+@[simp] theorem length_affL (m c : ℤ) (l : List ℤ) : (affL m c l).length = l.length := by
+  simp [affL]
+
+/-- The `h × h` block of an `s × s` matrix whose upper left corner is `(r0, c0)`; both row by
+row. -/
+def subMat (s h r0 c0 : ℕ) (L : List ℤ) : List ℤ :=
+  (List.range (h * h)).map fun q => entry s L (r0 + q / h) (c0 + q % h)
+
+/-- A block has `h²` entries. -/
+@[simp] theorem length_subMat (s h r0 c0 : ℕ) (L : List ℤ) :
+    (subMat s h r0 c0 L).length = h * h := by
+  simp [subMat]
+
+/-- The entry `(i, j)` of a block is the entry `(r0 + i, c0 + j)` of the matrix. -/
+theorem entry_subMat {s h r0 c0 : ℕ} {L : List ℤ} {i j : ℕ} (hi : i < h) (hj : j < h) :
+    entry h (subMat s h r0 c0 L) i j = entry s L (r0 + i) (c0 + j) := by
+  rw [entry, subMat, List.getD_map_range _ (Nat.mul_add_lt_mul hi hj), Nat.mul_add_div_of_lt hj,
+    Nat.mul_add_mod_of_lt hj]
+
+/-- A bound on the entries of a matrix is a bound on the entries of its blocks. -/
+theorem abs_le_of_mem_subMat {s h r0 c0 : ℕ} {L : List ℤ} {U : ℤ} (hU : 0 ≤ U) (hL : AbsLe L U) :
+    AbsLe (subMat s h r0 c0 L) U :=
+  List.forall_mem_map.2 fun _ _ => AbsLe.abs_getD_le hU hL _
+
+/-! ## The (min,+)-product -/
+
+/-- The smallest of `A[i,k] + B[k,j]` over `k < n`, by one pass, for `n ≥ 1`. -/
+def minPlusEntry (n : ℕ) (A B : List ℤ) (i j : ℕ) : ℤ :=
+  (List.range (n - 1)).foldl
+    (fun acc k => min acc (entry n A i (k + 1) + entry n B (k + 1) j))
+    (entry n A i 0 + entry n B 0 j)
+
+/-- The (min,+)-product of two `n × n` matrices, row by row. -/
+def minPlusList (n : ℕ) (A B : List ℤ) : List ℤ :=
+  (List.range (n * n)).map fun q => minPlusEntry n A B (q / n) (q % n)
+
+/-- The (min,+)-product has `n²` entries. -/
+theorem length_minPlusList (n : ℕ) (A B : List ℤ) : (minPlusList n A B).length = n * n := by
+  simp [minPlusList]
+
+/-- An entry of the product is at most each of the sums. -/
+theorem minPlusEntry_le (n : ℕ) (A B : List ℤ) (i j : ℕ) {k : ℕ} (hk : k < n) :
+    minPlusEntry n A B i j ≤ entry n A i k + entry n B k j :=
+  List.foldl_min_le (fun k => entry n A i k + entry n B k j) (n - 1) (by omega)
+
+/-- An entry of the product is one of the sums. -/
+theorem exists_minPlusEntry_eq {n : ℕ} (hn : 1 ≤ n) (A B : List ℤ) (i j : ℕ) :
+    ∃ k < n, minPlusEntry n A B i j = entry n A i k + entry n B k j := by
+  obtain ⟨k, hk, he⟩ :=
+    List.exists_foldl_min_eq (fun k => entry n A i k + entry n B k j) (n - 1)
+  exact ⟨k, by omega, he⟩
+
+/-- The entries of the product of two matrices with entries of absolute value at most `U` have
+absolute value at most `2U`. -/
+theorem abs_minPlusEntry_le {n : ℕ} (hn : 1 ≤ n) {A B : List ℤ} {U : ℤ} (hU : 0 ≤ U)
+    (hA : AbsLe A U) (hB : AbsLe B U) (i j : ℕ) : |minPlusEntry n A B i j| ≤ 2 * U := by
+  obtain ⟨k, -, he⟩ := exists_minPlusEntry_eq hn A B i j
+  have ha := AbsLe.abs_getD_le hU hA (i * n + k)
+  have hb := AbsLe.abs_getD_le hU hB (k * n + j)
+  rw [he]
+  exact (abs_add_le _ _).trans (by linarith)
+
+/-- The entry `(i, j)` of the product stands at the place `i n + j`. -/
+theorem entry_minPlusList {n : ℕ} (A B : List ℤ) {i j : ℕ} (hi : i < n) (hj : j < n) :
+    entry n (minPlusList n A B) i j = minPlusEntry n A B i j := by
+  rw [entry, minPlusList, List.getD_map_range _ (Nat.mul_add_lt_mul hi hj),
+    Nat.mul_add_div_of_lt hj,
+    Nat.mul_add_mod_of_lt hj]
+
+end ThreeSumApsp.Spec
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Util.Flag` -/
+
+section
+
+/-!
+# The answer of a decision problem as a number
+
+A routine for a decision problem returns 1 for yes and 0 for no: `flag p` is this number for the
+proposition `p`.
+-/
+
+@[expose] public section
 
 namespace ThreeSumApsp
-
-/-! ### 3.1 The Lopsided All-Edges Sparse Triangle problem -/
-
-/-- **Definition 13**, the input: "an unweighted undirected tripartite graph with two parts
-A and B of n vertices each and a middle part M [...], with arbitrary edges in M × A and M × B.  Let
-W ⊆ A × B be the set of edges between A and B."  The bound "of at most D vertices" on the middle
-part is `LopInstance.MiddleAtMost`. -/
-structure LopInstance (n : ℕ) where
-  /-- The middle part `M`. -/
-  M : Type
-  /-- The middle part is finite. -/
-  [fintypeM : Fintype M]
-  /-- `adjA a v`: the vertex `a ∈ A` and the middle vertex `v ∈ M` are adjacent. -/
-  adjA : Fin n → M → Prop
-  /-- `adjB v b`: the middle vertex `v ∈ M` and the vertex `b ∈ B` are adjacent. -/
-  adjB : M → Fin n → Prop
-  /-- The set `W ⊆ A × B` of edges between `A` and `B`; Section 3.1 calls its elements the query
-  pairs. -/
-  W : Finset (Fin n × Fin n)
-
-attribute [instance] LopInstance.fintypeM
-
-/-- Definition 13: "a middle part M of at most D vertices".  An instance of Lop-AE-SparseTri(n, D),
-and of #Lop-AE-SparseTri(n, D), is an `I : LopInstance n` with `I.MiddleAtMost D`. -/
-def LopInstance.MiddleAtMost {n : ℕ} (I : LopInstance n) (D : ℕ) : Prop :=
-  Fintype.card I.M ≤ D
-
-/-- Definitions 13 and 14: the common neighbors of `a` and `b` in `M`. -/
-def LopInstance.commonNeighbors {n : ℕ} (I : LopInstance n) (a b : Fin n) : Set I.M :=
-  {v | I.adjA a v ∧ I.adjB v b}
-
-/-- Definition 13: the pair `(a, b)` "lies in a triangle with some vertex of M, that is, [...] a and
-b have a common neighbor in M". -/
-def LopInstance.InTriangle {n : ℕ} (I : LopInstance n) (a b : Fin n) : Prop :=
-  ∃ v : I.M, I.adjA a v ∧ I.adjB v b
-
-/-- **Definition 14**: "the number of triangles it lies in, that is, the number of common
-neighbors of a and b in M". -/
-noncomputable def LopInstance.numTriangles {n : ℕ} (I : LopInstance n) (a b : Fin n) : ℕ :=
-  (I.commonNeighbors a b).ncard
-
-/-- **Definition 13**, the task: "Decide, for every edge (a, b) ∈ W, whether it lies in a triangle
-with some vertex of M".  `ans` is a correct answer to the instance `I` of Lop-AE-SparseTri; its
-values outside `W` are not constrained. -/
-def LopInstance.IsDetectionAnswer {n : ℕ} (I : LopInstance n) (ans : Fin n × Fin n → Bool) : Prop :=
-  ∀ q ∈ I.W, (ans q = true ↔ I.InTriangle q.1 q.2)
-
-/-- Footnote 8, Section 3.1: "An instance of #Lop-AE-SparseTri(n,D) asks for the wanted entries of a
-thin matrix product of two 0/1 matrices."  This is the instance that two matrices and a set `W` of
-positions describe: the middle part is the set of the `D` column indices of `X`, and adjacency means
-that the entry is 1. -/
-def LopInstance.ofMatrices {n D : ℕ} (X : Matrix (Fin n) (Fin D) ℤ) (Y : Matrix (Fin D) (Fin n) ℤ)
-    (W : Finset (Fin n × Fin n)) : LopInstance n where
-  M := Fin D
-  adjA a v := X a v = 1
-  adjB v b := Y v b = 1
-  W := W
-
-/-! #### Cutting a set of pairs into sets of bounded size
-
-Corollary 15 ("splitting W into sets of at most n²/√D query pairs") and the proof of Theorem 17
-("cut it into chunks of at most n²/√D query pairs") cut a set of pairs into smaller sets.  The paper
-does not say how; we cut along the row-major order of the pairs. -/
-
-/-- The position of the pair `(a, b)` in the row-major order of `A × B`. -/
-def pairIndex {n : ℕ} (q : Fin n × Fin n) : ℕ := q.1.val * n + q.2.val
-
-/-- The number of pairs of `S` that come before `q` in row-major order. -/
-def rankIn {n : ℕ} (S : Finset (Fin n × Fin n)) (q : Fin n × Fin n) : ℕ :=
-  (S.filter fun r => pairIndex r < pairIndex q).card
-
-/-- The `j`-th chunk (`j = 0, 1, …`) of `S` when `S` is cut, in row-major order, into chunks of
-`cap` pairs each (the last one may be smaller). -/
-def chunk {n : ℕ} (S : Finset (Fin n × Fin n)) (cap j : ℕ) : Finset (Fin n × Fin n) :=
-  S.filter fun q => rankIn S q / cap = j
-
-/-- The number `⌈|S| / cap⌉` of nonempty chunks of `S` (for `cap ≥ 1`). -/
-noncomputable def numChunks {n : ℕ} (S : Finset (Fin n × Fin n)) (cap : ℕ) : ℕ :=
-  ⌈(S.card : ℝ) / (cap : ℝ)⌉₊
-
-/-- The largest number of query pairs that is "at most n²/√D" (Corollary 15 and Theorem 17;
-Theorem 5 has "at most N²/√D"): `⌊n²/√D⌋`. -/
-noncomputable def queryCap (n D : ℕ) : ℕ := ⌊(n : ℝ) ^ 2 / Real.sqrt D⌋₊
-
-/-! ### 3.2 A deterministic reduction from Exact Triangle to Lop-AE-SparseTri -/
-
-/-- Section 3.2: "An instance of Exact Triangle [...] consists of a complete tripartite graph on
-vertex parts A, B, C of n vertices each, and an integer weight w(e) on every edge".  The three
-fields are the weights `w(a,b)`, `w(b,c)` and `w(a,c)`.  The type `R` of the weights is `ℤ` in
-Section 3; Section 5 also uses real weights.  The bound on the weights is a separate predicate
-(`WeightsBoundedBy`, `WeightsPolyBounded`). -/
-structure TriangleInstance (R : Type) (n : ℕ) where
-  /-- `wAB a b` is the weight `w(a,b)` of the edge between `a ∈ A` and `b ∈ B`. -/
-  wAB : Fin n → Fin n → R
-  /-- `wBC b c` is the weight `w(b,c)` of the edge between `b ∈ B` and `c ∈ C`. -/
-  wBC : Fin n → Fin n → R
-  /-- `wAC a c` is the weight `w(a,c)` of the edge between `a ∈ A` and `c ∈ C`. -/
-  wAC : Fin n → Fin n → R
-
-namespace TriangleInstance
-
-/-- Section 3.2: "Let S(a,b,c) := w(a,b) + w(b,c) + w(a,c)." -/
-def S {R : Type} [Add R] {n : ℕ} (T : TriangleInstance R n) (a b c : Fin n) : R :=
-  T.wAB a b + T.wBC b c + T.wAC a c
-
-/-- Section 3.2: "A zero triangle is a triangle (a,b,c) ∈ A × B × C with S(a,b,c) = 0". -/
-def IsZeroTriangle {R : Type} [Add R] [Zero R] {n : ℕ} (T : TriangleInstance R n) (a b c : Fin n) :
-    Prop :=
-  T.S a b c = 0
-
-/-- Section 3.2: "the task is to decide whether one exists". -/
-def HasZeroTriangle {R : Type} [Add R] [Zero R] {n : ℕ} (T : TriangleInstance R n) : Prop :=
-  ∃ a b c : Fin n, T.IsZeroTriangle a b c
-
-/-- Every weight has absolute value at most `U`. -/
-def WeightsBoundedBy {R : Type} [Lattice R] [AddGroup R] {n : ℕ} (T : TriangleInstance R n)
-    (U : R) : Prop :=
-  (∀ a b, |T.wAB a b| ≤ U) ∧ (∀ b c, |T.wBC b c| ≤ U) ∧ (∀ a c, |T.wAC a c| ≤ U)
-
-/-- Section 3.2: "with |w(e)| ≤ n^ν for some constant ν ≥ 1".  `κ`, the paper's ν, is a real
-number. -/
-def WeightsPolyBounded {n : ℕ} (T : TriangleInstance ℤ n) (κ : ℝ) : Prop :=
-  (∀ a b, ((|T.wAB a b| : ℤ) : ℝ) ≤ (n : ℝ) ^ κ) ∧ (∀ b c, ((|T.wBC b c| : ℤ) : ℝ) ≤ (n : ℝ) ^ κ) ∧
-    (∀ a c, ((|T.wAC a c| : ℤ) : ℝ) ≤ (n : ℝ) ^ κ)
-
-/-- A correct answer to the search version, Section 3.2: "the search version, which asks the
-algorithm to find a zero triangle if one exists".  `some (a, b, c)` must be a zero triangle, and
-`none` means that there is none. -/
-def IsSearchAnswer {R : Type} [Add R] [Zero R] {n : ℕ} (T : TriangleInstance R n)
-    (r : Option (Fin n × Fin n × Fin n)) : Prop :=
-  (∀ a b c, r = some (a, b, c) → T.IsZeroTriangle a b c) ∧ (r = none → ¬ T.HasZeroTriangle)
-
-end TriangleInstance
-
-/-- Section 3.2: a zero triangle of "an instance on an arbitrary n-vertex
-graph": three pairwise adjacent vertices whose three edge weights sum to zero.  `w u v` is the
-weight of the edge `{u, v}`; only the values `w u v`, `w v x`, `w u x`, in this order of the
-arguments, are read, so `w` need not be assumed symmetric. -/
-def GraphHasZeroTriangle {n : ℕ} (G : SimpleGraph (Fin n)) (w : Fin n → Fin n → ℤ) : Prop :=
-  ∃ u v x : Fin n, G.Adj u v ∧ G.Adj v x ∧ G.Adj u x ∧ w u v + w v x + w u x = 0
-
-/-! #### Hashing modulo a prime (proof of Theorem 17) -/
 
 open Classical in
-/-- Proof of Theorem 17: the primes "p ∈ [√D/2, √D)", called "the primes in the range". -/
-noncomputable def primesInRange (D : ℕ) : Finset ℕ :=
-  (Finset.range D).filter fun p => p.Prime ∧ Real.sqrt D / 2 ≤ (p : ℝ) ∧ (p : ℝ) < Real.sqrt D
+/-- The answer of a decision problem as a number: 1 for yes, 0 for no. -/
+noncomputable def flag (p : Prop) : ℤ := if p then 1 else 0
 
-namespace TriangleInstance
+/-- The answer yes is written as 1. -/
+theorem flag_of {p : Prop} (h : p) : flag p = 1 := if_pos h
 
-/-- Proof of Theorem 17: "For every prime p in the range we count the triples with S(a,b,c) ≡ 0 (mod
-p)."  This is that count. -/
-def countZeroMod {n : ℕ} (T : TriangleInstance ℤ n) (p : ℕ) : ℕ :=
-  (Finset.univ.filter fun ((a, b, c) : Fin n × Fin n × Fin n) => T.S a b c ≡ 0 [ZMOD (p : ℤ)]).card
+/-- The answer no is written as 0. -/
+theorem flag_of_not {p : Prop} (h : ¬ p) : flag p = 0 := if_neg h
 
-/-- Proof of Theorem 17: "We select the prime with the smallest count [...] and call it p."  The
-paper does not say how ties are broken, so this is a predicate: `p` is a prime in the range whose
-count is smallest. -/
-def IsSelectedPrime {n : ℕ} (T : TriangleInstance ℤ n) (D p : ℕ) : Prop :=
-  p ∈ primesInRange D ∧ ∀ q ∈ primesInRange D, T.countZeroMod p ≤ T.countZeroMod q
+/-- The number 1 means yes. -/
+theorem flag_eq_one_iff {p : Prop} : flag p = 1 ↔ p := by
+  by_cases h : p
+  · exact iff_of_true (flag_of h) h
+  · exact iff_of_false (by rw [flag_of_not h]; decide) h
 
-end TriangleInstance
+/-- Equivalent questions have the same answer. -/
+theorem flag_congr {p q : Prop} (h : p ↔ q) : flag p = flag q := by
+  rw [propext h]
 
-/-! #### The instances (proof of Theorem 17) -/
-
-/-- Proof of Theorem 17: "let s := ⌊√D⌋". -/
-noncomputable def sOf (D : ℕ) : ℕ := ⌊Real.sqrt D⌋₊
-
-/-- Proof of Theorem 17: the bound "⌈s/g⌉" on the number of vertices of a piece. -/
-noncomputable def pieceSize (D g : ℕ) : ℕ := ⌈(sOf D : ℝ) / (g : ℝ)⌉₊
-
-/-- Proof of Theorem 17: "split C into pieces C₁, …, C_h of at most ⌈s/g⌉ vertices each".  The paper
-does not say how; we take blocks of `⌈s/g⌉` consecutive vertices.  `piece n D g k` is the paper's
-`C_{k+1}`. -/
-noncomputable def piece (n D g k : ℕ) : Finset (Fin n) :=
-  Finset.univ.filter fun c : Fin n => c.val / pieceSize D g = k
-
-/-- Proof of Theorem 17: the number `h` of pieces, `⌈n / ⌈s/g⌉⌉` for the blocks of `piece`
-(meaningful when `⌈s/g⌉ ≥ 1`). -/
-noncomputable def numPieces (n D g : ℕ) : ℕ := ⌈(n : ℝ) / (pieceSize D g : ℝ)⌉₊
-
-/-- The index of an instance built by the reduction of Theorem 17: a residue `ϱ ∈ ℤ_p`, the number
-`j` of a chunk of `W_ϱ`, and the number `k` of a piece of `C`. -/
-abbrev InstanceIndex (p : ℕ) : Type := Fin p × ℕ × ℕ
-
-namespace TriangleInstance
-
-/-- Proof of Theorem 17: "For ϱ ∈ ℤ_p let W_ϱ be the set of edges (a,b) ∈ A × B with w(a,b) ≡ ϱ (mod
-p)". -/
-def residueClass {n : ℕ} (T : TriangleInstance ℤ n) (p : ℕ) (ϱ : Fin p) : Finset (Fin n × Fin n) :=
-  Finset.univ.filter fun q : Fin n × Fin n => T.wAB q.1 q.2 ≡ ((ϱ : ℕ) : ℤ) [ZMOD (p : ℤ)]
-
-/-- Proof of Theorem 17: "and cut it into chunks of at most n²/√D query pairs".  The `j`-th chunk of
-`W_ϱ`. -/
-noncomputable def chunkOf {n : ℕ} (T : TriangleInstance ℤ n) (D p : ℕ) (ϱ : Fin p) (j : ℕ) :
-    Finset (Fin n × Fin n) :=
-  chunk (T.residueClass p ϱ) (queryCap n D) j
-
-/-- Proof of Theorem 17: "For each chunk 𝒬 ⊆ W_ϱ and each piece C_k form the instance of
-Lop-AE-SparseTri(n, D) with query pairs W := 𝒬 and middle part C_k × ℤ_p [...], whose middle
-vertices are pairs (vertex, label) [...], with a ∼ (c, σ) ⟺ σ ≡ w(a,c) + ϱ,   (c, σ) ∼ b ⟺ σ ≡
-−w(b,c)   (mod p)." -/
-noncomputable def lopInstance {n : ℕ} (T : TriangleInstance ℤ n) (D g p : ℕ) :
-    InstanceIndex p → LopInstance n
-  | (ϱ, j, k) =>
-    { M := {c : Fin n // c ∈ piece n D g k} × Fin p
-      adjA := fun a (c, σ) => ((σ : ℕ) : ℤ) ≡ T.wAC a c + ((ϱ : ℕ) : ℤ) [ZMOD (p : ℤ)]
-      adjB := fun (c, σ) b => ((σ : ℕ) : ℤ) ≡ -T.wBC b c [ZMOD (p : ℤ)]
-      W := T.chunkOf D p ϱ j }
-
-/-- Proof of Theorem 17: "For each chunk 𝒬 ⊆ W_ϱ and each piece C_k" there is an instance; these
-are the indices of all the instances. This set depends only on the Exact Triangle instance and on
-`D`, `g`, `p`, not on any answer of the oracle. -/
-noncomputable def instanceIndices {n : ℕ} (T : TriangleInstance ℤ n) (D g p : ℕ) :
-    Finset (InstanceIndex p) :=
-  Finset.univ.biUnion fun ϱ : Fin p =>
-    ((Finset.range (numChunks (T.residueClass p ϱ) (queryCap n D))) ×ˢ
-      (Finset.range (numPieces n D g))).image fun jk => (ϱ, jk)
-
-/-! #### Witnesses (proof of Theorem 17) -/
-
-/-- Proof of Theorem 17: "scan the piece C_k of its instance for a c with S(a,b,c) = 0".  The
-vertices of the piece are tried in increasing order; the result is the first `c` found, or `none` if
-the scan fails. -/
-noncomputable def scanPiece {n : ℕ} (T : TriangleInstance ℤ n) (D g k : ℕ) (a b : Fin n) :
-    Option (Fin n) :=
-  ((List.finRange n).filter fun c => c ∈ piece n D g k).find? fun c => T.S a b c = 0
-
-/-- Proof of Theorem 17: "For every query pair that the oracle accepts".  `ans ι` is the oracle's
-answer to the instance with index `ι`.  The result is the set of all (instance, query pair of that
-instance) that the oracle accepts; each of them calls for one scan. -/
-noncomputable def acceptedPairs {n : ℕ} (T : TriangleInstance ℤ n) (D g p : ℕ)
-    (ans : InstanceIndex p → Fin n × Fin n → Bool) : Finset (InstanceIndex p × (Fin n × Fin n)) :=
-  ((T.instanceIndices D g p) ×ˢ Finset.univ).filter fun (ι, q) =>
-    q ∈ (T.lopInstance D g p ι).W ∧ ans ι q = true
-
-/-- Proof of Theorem 17: the scans, one after the other, over a list of accepted pairs: "We stop as
-soon as a zero triangle is found."  The result is the triangle found (or `none`) together with the
-number of scans that were carried out. -/
-noncomputable def runScans {n : ℕ} (T : TriangleInstance ℤ n) (D g : ℕ) {p : ℕ} :
-    List (InstanceIndex p × (Fin n × Fin n)) → Option (Fin n × Fin n × Fin n) × ℕ
-  | [] => (none, 0)
-  | ((_, _, k), a, b) :: rest =>
-    match T.scanPiece D g k a b with
-    | some c => (some (a, b, c), 1)
-    | none => ((runScans T D g rest).1, (runScans T D g rest).2 + 1)
-
-/-- Proof of Theorem 17: "For every query pair that the oracle accepts, scan [...]".  The paper does
-not say in which order.  `L` is an order of the scans: a list in which every accepted pair occurs
-exactly once. -/
-def IsScanOrder {n : ℕ} (T : TriangleInstance ℤ n) (D g p : ℕ)
-    (ans : InstanceIndex p → Fin n × Fin n → Bool) (L : List (InstanceIndex p × (Fin n × Fin n))) :
-    Prop :=
-  L.Nodup ∧ ∀ x, x ∈ L ↔ x ∈ T.acceptedPairs D g p ans
-
-end TriangleInstance
-
-/-! ### 3.4 3SUM and APSP reduce to Exact Triangle: the problems -/
-
-/-- **3SUM**, Section 1: "Given n numbers, decide whether three of them sum to 0."  This is the
-question that the problem `EndStatement.ThreeSum` asks.
-
-NOTE.  We read "three of them" as three numbers at three different positions of the input. -/
-abbrev ThreeSum {n : ℕ} (x : Fin n → ℤ) : Prop := EndStatement.ThreeSum.yes x
-
-/-- **Convolution-3SUM**, Section 1.2: "do x₀, …, x_{n−1} satisfy x_i + x_j = x_{i+j} for some
-i, j?" -/
-def Convolution3SUM {R : Type} [Add R] {N : ℕ} (x : Fin N → R) : Prop :=
-  ∃ (i j : Fin N) (h : i.val + j.val < N), x i + x j = x ⟨i.val + j.val, h⟩
-
-/-- **Negative Triangle**, Section 1.2: "asks whether an edge-weighted graph has a triangle of
-negative total weight".  The instances here are those of Exact Triangle. -/
-def TriangleInstance.HasNegativeTriangle {R : Type} [Add R] [Zero R] [LT R] {n : ℕ}
-    (T : TriangleInstance R n) : Prop :=
-  ∃ a b c : Fin n, T.S a b c < 0
-
-/-- **The (min,+)-product** of Theorems 21 and 22, "defined by (A⋆B)[i,j] = min_k(A[i,k] + B[k,j])"
-(Section 1): `C` is the (min,+)-product of `A` and `B` if `C[i,j] = min_k (A[i,k] + B[k,j])` for all
-`i, j`.  Stated for rectangular matrices because Section 5 uses them. -/
-def IsMinPlusProduct {R : Type} [Add R] [LE R] {n m l : ℕ} (A : Matrix (Fin n) (Fin m) R)
-    (B : Matrix (Fin m) (Fin l) R) (C : Matrix (Fin n) (Fin l) R) : Prop :=
-  ∀ i j, (∃ k, C i j = A i k + B k j) ∧ ∀ k, C i j ≤ A i k + B k j
-
-/-- The (min,+)-product as a function, for matrices whose entries may be `+∞` (`⊤`): the minimum
-over the empty set, and any sum with `+∞`, is `+∞`. -/
-def minPlus {R : Type} [Add R] [LinearOrder R] {n m l : ℕ} (A : Matrix (Fin n) (Fin m) (WithTop R))
-    (B : Matrix (Fin m) (Fin l) (WithTop R)) : Matrix (Fin n) (Fin l) (WithTop R) :=
-  Matrix.of fun i j => Finset.univ.inf fun k => A i k + B k j
-
-/-! A directed graph on the vertices `Fin n` with edge weights in `R` is a function
-`w : Fin n → Fin n → WithTop R`: `w i j` is the weight of the edge from `i` to `j`, and `⊤` (that
-is, `+∞`) if there is no such edge.  A walk that starts at `i` is given by the list of the vertices
-it visits after `i`. -/
-
-/-- The vertex at which the walk that starts at `i` and then visits `rest` ends. -/
-def walkEnd {n : ℕ} : Fin n → List (Fin n) → Fin n
-  | i, [] => i
-  | _, j :: rest => walkEnd j rest
-
-/-- The total weight of the walk that starts at `i` and then visits `rest`; it is `⊤` if one of its
-edges is missing, and the empty walk has weight 0. -/
-def walkWeight {R : Type} [Add R] [Zero R] {n : ℕ} (w : Fin n → Fin n → WithTop R) :
-    Fin n → List (Fin n) → WithTop R
-  | _, [] => 0
-  | i, j :: rest => w i j + walkWeight w j rest
-
-/-- Section 1 and Theorems 21 and 22: "no negative cycles".  Stated for closed walks, which is the
-same thing: a closed walk decomposes into cycles. -/
-def NoNegativeCycle {R : Type} [Add R] [Zero R] [LE R] {n : ℕ} (w : Fin n → Fin n → WithTop R) :
-    Prop :=
-  ∀ (i : Fin n) (rest : List (Fin n)), walkEnd i rest = i → 0 ≤ walkWeight w i rest
-
-/-- **APSP**, Section 1: "compute the shortest-path distance between every pair of vertices".  `d i
-j` is the least weight of a walk from `i` to `j`, and `⊤` if `j` cannot be reached from `i`. -/
-def IsDistanceMatrix {R : Type} [Add R] [Zero R] [Preorder R] {n : ℕ}
-    (w : Fin n → Fin n → WithTop R) (d : Fin n → Fin n → WithTop R) : Prop :=
-  ∀ i j, IsLeast {x | ∃ rest : List (Fin n), walkEnd i rest = j ∧ walkWeight w i rest = x} (d i j)
-
-/-- Every edge weight of the directed graph has absolute value at most `U`. -/
-def EdgeWeightsBoundedBy {R : Type} [Lattice R] [AddGroup R] {n : ℕ} (w : Fin n → Fin n → WithTop R)
-    (U : R) : Prop :=
-  ∀ (i j : Fin n) (x : R), w i j = (x : WithTop R) → |x| ≤ U
-
-/-- The weight matrix of the graph, for the repeated squaring behind Theorem 21(b).  Its diagonal
-entries are 0, without which repeated squaring would compute walks of exactly `2^t` edges. -/
-def weightMatrix {R : Type} [Zero R] {n : ℕ} (w : Fin n → Fin n → WithTop R) :
-    Matrix (Fin n) (Fin n) (WithTop R) :=
-  Matrix.of fun i j => if i = j then 0 else w i j
-
-/-- Repeated squaring, for Theorem 21(b): `minPlusSquares w t` is the weight matrix after `t`
-squarings in the (min,+)-product. -/
-def minPlusSquares {R : Type} [Add R] [Zero R] [LinearOrder R] {n : ℕ}
-    (w : Fin n → Fin n → WithTop R) : ℕ → Matrix (Fin n) (Fin n) (WithTop R)
-  | 0 => weightMatrix w
-  | t + 1 => minPlus (minPlusSquares w t) (minPlusSquares w t)
-
-/-! #### The shape of the two reductions of [VW13] that Theorem 21 cites -/
-
-/-- The instance on the same vertices obtained from `T` by applying one function to every weight
-`w(a,b)`, one to every `w(b,c)` and one to every `w(a,c)`. -/
-def TriangleInstance.mapWeights {n : ℕ} (T : TriangleInstance ℤ n) :
-    (ℤ → ℤ) × (ℤ → ℤ) × (ℤ → ℤ) → TriangleInstance ℤ n
-  | (fAB, fBC, fAC) =>
-    { wAB := fun a b => fAB (T.wAB a b)
-      wBC := fun b c => fBC (T.wBC b c)
-      wAC := fun a c => fAC (T.wAC a c) }
-
-/-- A rule that says where each edge weight of a triangle instance on `t` vertices per part is
-copied from, given an input `x₀, …, x_{N−1}`: `some (false, i)` stands for `x_i`, `some (true, i)`
-for `−x_i`, and `none` for a filler weight.  The rule does not depend on the numbers `x_i`. -/
-structure TriangleTemplate (t N : ℕ) where
-  /-- The source of `w(a,b)`. -/
-  eAB : Fin t → Fin t → Option (Bool × Fin N)
-  /-- The source of `w(b,c)`. -/
-  eBC : Fin t → Fin t → Option (Bool × Fin N)
-  /-- The source of `w(a,c)`. -/
-  eAC : Fin t → Fin t → Option (Bool × Fin N)
-
-/-- The weight that a source stands for, given the input `x` and the filler weight `fill`. -/
-def templateWeight {N : ℕ} (x : Fin N → ℤ) (fill : ℤ) : Option (Bool × Fin N) → ℤ
-  | none => fill
-  | some (false, i) => x i
-  | some (true, i) => -x i
-
-/-- The triangle instance that a template produces from the input `x` and the filler weight
-`fill`. -/
-def TriangleTemplate.instantiate {t N : ℕ} (τ : TriangleTemplate t N) (x : Fin N → ℤ) (fill : ℤ) :
-    TriangleInstance ℤ t where
-  wAB a b := templateWeight x fill (τ.eAB a b)
-  wBC b c := templateWeight x fill (τ.eBC b c)
-  wAC a c := templateWeight x fill (τ.eAC a c)
-
-/-! #### Asymptotic notation of Section 3 -/
-
-/-- `f(n) = n^{a+o(1)}`.
-
-NOTE.  We read it as an upper bound, as the paper uses it for times and for numbers and sizes of
-instances: there is a sequence `ε(n) → 0` with `|f(n)| ≤ n^{a+ε(n)}` for all large `n`. -/
-def IsPowLittleO (f : ℕ → ℝ) (a : ℝ) : Prop :=
-  ∃ ε : ℕ → ℝ, Filter.Tendsto ε Filter.atTop (nhds 0) ∧
-    ∀ᶠ n : ℕ in Filter.atTop, |f n| ≤ (n : ℝ) ^ (a + ε n)
-
-/-- `f(n) = O(n^a (log n)^{O(1)})`. -/
-def IsPowPolylog (f : ℕ → ℝ) (a : ℝ) : Prop :=
-  ∃ e : ℕ, Asymptotics.IsBigO Filter.atTop f fun n : ℕ => (n : ℝ) ^ a * Real.log n ^ e
-
-/-- `f(n) = O(n^a)`. -/
-def IsBigOPow (f : ℕ → ℝ) (a : ℝ) : Prop :=
-  Asymptotics.IsBigO Filter.atTop f fun n : ℕ => (n : ℝ) ^ a
+/-- An answer is 0 or 1. -/
+theorem flag_mem (p : Prop) : 0 ≤ flag p ∧ flag p < 2 := by
+  by_cases h : p
+  · simp [flag_of h]
+  · simp [flag_of_not h]
 
 end ThreeSumApsp
 
-end Sec3Definitions
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Tasks` -/
+
+section
 
 /-!
-## The reduction of Chan and He: definitions
+# The problems of the paper as tasks
 
-[CH20] is Timothy M. Chan and Qizheng He, *Reducing 3SUM to Convolution-3SUM*, Proc. 3rd SIAM
-Symposium on Simplicity in Algorithms (SOSA 2020).  Theorem 21(a) of the paper cites [CH20].  What
-is used is the reduction in the proof of its Theorem 5.1, a deterministic reduction from 3SUM to
-polylogarithmically many instances of Convolution-3SUM.  The theorem itself is a statement about
-running times, for 3SUM on three sets and Convolution-3SUM on three arrays.
-
-This part defines such a reduction, as a function from inputs to lists of instances.  What is proved
-about it is stated by `Theorem_21a_threeSum_to_convolution` and `Theorem_21a_threeSum_to_exact`.
-The construction follows the proof of Theorem 5.1.  Where it differs from [CH20], and what it adds,
-is listed in `docs/REMARKS.md`, "Section 3: cited results".
-
-### Why all these definitions are trusted
-
-The list of instances depends on the input.  A statement of the form "there is a list of instances
-such that the input has a solution iff one of them has" would be true for trivial reasons.  So the
-statements are about the explicitly defined function `instances`, which is built from `reduction`,
-and their worth rests on the definitions of this part.
-
-* `reduction` takes three sets of at most n integers.  It returns the nodes of a recursion tree, and
-  each node stands for one instance of Convolution-3SUM on three arrays.  3SUM on three sets (are
-  there a, b, c, one from each set, with a + b + c = 0?) and Convolution-3SUM on three arrays (are
-  there i, j with X i + Y j = Z (i + j)?) are the problems of Definitions 2.1 and 2.2 of [CH20], for
-  which Theorem 5.1 is stated.
-* `instances` takes n numbers, for the problem whether three of them, at three different positions,
-  sum to 0.  It returns instances of Convolution-3SUM on one array.  These are the problems of the
-  paper, 3SUM in the reading fixed at `ThreeSum`.
-
-Evaluated literally, `coll` and `heavy` compare all pairs of elements, and each search tests all its
-candidates, so the definitions are a specification and not the algorithm.  Nothing in this part is
-about a machine.
-
-Every choice that the two functions make depends only on which elements collide and how many pairs
-do, on which sets are empty, on binary digits of the numbers and on how often a number occurs.  None
-depends on whether a solution exists, with one exception: the solution 0, 0, 0 exists exactly when 0
-occurs at three positions.  So it is detected by counting, and it is reported through the three-set
-input (`zeroSet x`, {0}, {0}), which has a solution exactly in that case.
-
-In this part `ν` is a node of the recursion tree.  It is not the exponent ν of Theorem 21, which
-the statements call `κ`.
+* The problems for Section 3.4 have a size and a bound (`Task`).
+* The problems of Theorem 5 and of Section 3.1 have the parameters `N`, `D`, `w` and `U` (`TaskN`).
+  The calling convention is the same: sizes, the bound, the addresses of the arrays, the address of
+  the output, and the free pointer last.  The three tasks: the wanted entries of a thin matrix
+  product (`thinTask`; Theorem 5 and Corollary 26), #Lop-AE-SparseTri (`lopCountTask`;
+  Definition 14) and Lop-AE-SparseTri (`lopDetectTask`; Definition 13).  All three have the same
+  instances (`ThinInst`).
+* What "solved in time `T`" means for them: `ThinSolvedIn`, `LopSolvedIn`.
 -/
 
-section ChanHeDefinitions
-
-namespace ThreeSumApsp
-
-namespace ChanHe
-
-open Finset
-
-/-! ### Collisions and heavy elements -/
-
-/-- The number of ordered pairs of distinct elements of `S` that are congruent modulo `M`. -/
-def coll (S : Finset ℤ) (M : ℕ) : ℕ := #{p ∈ S.offDiag | (M : ℤ) ∣ p.1 - p.2}
-
-/-- The elements of `S` that share their residue modulo `M` with another element of `S`.  They play
-the role of the bad elements of [CH20].  The other elements of `S`, those that are alone in their
-residue class modulo `M`, are called light below; they play the role of the good elements of [CH20].
--/
-def heavy (S : Finset ℤ) (M : ℕ) : Finset ℤ := {x ∈ S | ∃ y ∈ S, y ≠ x ∧ (M : ℤ) ∣ x - y}
-
-/-! ### The arrays of one node -/
-
-/-- The elements of `S` with remainder `r` modulo `M`. -/
-def bucket (S : Finset ℤ) (M : ℕ) (r : ℤ) : Finset ℤ := {x ∈ S | x % (M : ℤ) = r}
-
-/-- The array of the light elements of `S`.  Cell `i` holds the element of the bucket of `i` if that
-bucket has exactly one element, and the padding value `pad` otherwise. -/
-def arr (S : Finset ℤ) (M : ℕ) (pad : ℤ) (i : ℕ) : ℤ :=
-  if #(bucket S M i) = 1 then ∑ x ∈ bucket S M i, x else pad
-
-/-- The padding value `2U + 1`.  It is too large to take part in a solution among numbers of
-absolute value at most `U`. -/
-def pad (U : ℕ) : ℤ := 2 * U + 1
-
-/-- The array made from the first or the second set of a node. -/
-def arrXY (S : Finset ℤ) (M U : ℕ) : ℕ → ℤ := arr S M (pad U)
-
-/-- The third array of a node.  A light element `c` of `S` is written as `-c` into the two cells `r`
-and `r + M`, where `r` is the remainder of `-c`.  All other cells, and all cells from `2M` on, hold
-`-pad U`. -/
-def arrZ (S : Finset ℤ) (M U : ℕ) (k : ℕ) : ℤ :=
-  if k < 2 * M then arr (S.image fun c => -c) M (-pad U) (k % M) else -pad U
-
-/-! ### The choice of the modulus -/
-
-/-- The least element of a finite set of natural numbers, and 1 if the set is empty. -/
-def pick (T : Finset ℕ) : ℕ := if h : T.Nonempty then T.min' h else 1
-
-/-- The first prime: the least `p` in `Q` modulo which each of the three sets has at most
-`3Λ|S|²/|Q|` colliding pairs.  Here and below, `Q` is the set of candidate primes, and `Λ` bounds
-how many of them divide a nonzero difference of two elements.  `reduction` takes the primes up to
-`mPar n U` for `Q`, and `Lam U` for `Λ`. -/
-def firstP (Q : Finset ℕ) (Λ : ℕ) (S₁ S₂ S₃ : Finset ℤ) : ℕ :=
-  pick {p ∈ Q | coll S₁ p * #Q ≤ 3 * Λ * #S₁ ^ 2 ∧ coll S₂ p * #Q ≤ 3 * Λ * #S₂ ^ 2 ∧
-    coll S₃ p * #Q ≤ 3 * Λ * #S₃ ^ 2}
-
-/-- The second prime, given the first: the least `q` in `Q` such that, in each of the three sets, at
-most the fraction `3Λ/|Q|` of the pairs that collide modulo `p` still collide modulo `pq`. -/
-def secondP (Q : Finset ℕ) (Λ : ℕ) (S₁ S₂ S₃ : Finset ℤ) (p : ℕ) : ℕ :=
-  pick {q ∈ Q | coll S₁ (p * q) * #Q ≤ 3 * Λ * coll S₁ p ∧
-    coll S₂ (p * q) * #Q ≤ 3 * Λ * coll S₂ p ∧ coll S₃ (p * q) * #Q ≤ 3 * Λ * coll S₃ p}
-
-/-- The modulus of a node: the product of the two primes. -/
-def modulus (Q : Finset ℕ) (Λ : ℕ) (S₁ S₂ S₃ : Finset ℤ) : ℕ :=
-  firstP Q Λ S₁ S₂ S₃ * secondP Q Λ S₁ S₂ S₃ (firstP Q Λ S₁ S₂ S₃)
-
-/-! ### The recursion tree -/
-
-/-- A node of the recursion tree: three sets and the modulus chosen for them. -/
-structure Node where
-  /-- The first set. -/
-  S₁ : Finset ℤ
-  /-- The second set. -/
-  S₂ : Finset ℤ
-  /-- The third set. -/
-  S₃ : Finset ℤ
-  /-- The modulus. -/
-  M : ℕ
-
-/-- The nodes on the first `f` levels of the recursion tree with root `(S₁, S₂, S₃)`; for `f = 0`
-there are none.  A triple with an empty set is not a node and has no children.  Any other triple is
-a node, and each of its three children replaces one of the sets by its heavy elements. -/
-def nodes (Q : Finset ℕ) (Λ : ℕ) : ℕ → Finset ℤ → Finset ℤ → Finset ℤ → List Node
-  | 0, _, _, _ => []
-  | f + 1, S₁, S₂, S₃ =>
-    if S₁ = ∅ ∨ S₂ = ∅ ∨ S₃ = ∅ then [] else
-      let M := modulus Q Λ S₁ S₂ S₃
-      ⟨S₁, S₂, S₃, M⟩ ::
-        (nodes Q Λ f (heavy S₁ M) S₂ S₃ ++ nodes Q Λ f S₁ (heavy S₂ M) S₃ ++
-          nodes Q Λ f S₁ S₂ (heavy S₃ M))
-
-/-! ### The parameters -/
-
-/-- `⌊log₂(2U)⌋ + 1`.  A nonzero difference of two numbers in `[-U, U]` has fewer prime divisors
-than this, and this many binary digits are enough for every number in `[0, 2U]`. -/
-def Lam (U : ℕ) : ℕ := Nat.log 2 (2 * U) + 1
-
-/-- `⌈log₂(⌊log₂ n⌋ + 2)⌉`.  In the recursion tree of `reduction n U`, for three sets of at most
-`n ≥ 1` elements each, all of absolute value at most `U` (the hypotheses of the library's lemma
-`ChanHe.reduction_correct`), a set is empty after this many replacements by its heavy elements. -/
-def height (n : ℕ) : ℕ := Nat.clog 2 (Nat.log 2 n + 2)
-
-/-- The number of levels of the recursion tree that are built.  Under the hypotheses named at
-`height`, each of the three sets of a node has been replaced at most `height n - 1` times, because
-it is not empty.  So a node has at most `3 (height n - 1)` nodes above it. -/
-def fuel (n : ℕ) : ℕ := 3 * height n - 2
-
-/-- The number of primes that we want to choose from. -/
-def wPar (n U : ℕ) : ℕ := 5 * Lam U * (Nat.sqrt n + 1)
-
-/-- The bound `m` on the primes.  There are at least `wPar n U` primes up to `m` (the library's
-lemma `ChanHe.wPar_le_card_primesLE`). -/
-def mPar (n U : ℕ) : ℕ := (wPar n U + 1) * (2 * Nat.log 2 (wPar n U + 1) + 4)
-
-/-! ### The reduction for three sets -/
-
-/-- **The reduction for three sets.**  Here `n` is an upper bound on the sizes of the three sets and
-`U` on the absolute values of their elements; both stay fixed through the recursion.  The result is
-a list of nodes.  The Convolution-3SUM instance of a node `ν` consists of the arrays
-`arrXY ν.S₁ ν.M U`, `arrXY ν.S₂ ν.M U` and `arrZ ν.S₃ ν.M U`, read at any length
-`N ≥ 2 * mPar n U ^ 2`. -/
-def reduction (n U : ℕ) (S₁ S₂ S₃ : Finset ℤ) : List Node :=
-  nodes (Nat.primesLE (mPar n U)) (Lam U) (fuel n) S₁ S₂ S₃
-
-/-! ### From n numbers to three sets -/
-
-/-- The label of an element of `[-U, U]`: its value shifted into `[0, 2U]`. -/
-def lab (U : ℕ) (x : ℤ) : ℕ := (x + U).toNat
-
-/-- The elements of `S` whose label has the binary digit `v` at position `β`. -/
-def splitA (U β : ℕ) (v : Bool) (S : Finset ℤ) : Finset ℤ := {x ∈ S | (lab U x).testBit β = v}
-
-/-- The elements of `S` whose label has the other digit, `!v`, at position `β`, and the digit `w` at
-position `β'`. For fixed `β`, `β'` and `v` the three sets `splitA U β v S`,
-`splitB U β β' v false S` and `splitB U β β' v true S` are pairwise disjoint. -/
-def splitB (U β β' : ℕ) (v w : Bool) (S : Finset ℤ) : Finset ℤ :=
-  {x ∈ S | (lab U x).testBit β = !v ∧ (lab U x).testBit β' = w}
-
-/-- The numbers `2a`, for the values `a ≠ 0` that occur at two positions or more. -/
-def twiceSet {n : ℕ} (x : Fin n → ℤ) : Finset ℤ :=
-  ({a ∈ univ.image x | a ≠ 0 ∧ 2 ≤ #{i : Fin n | x i = a}}).image fun a => 2 * a
-
-/-- The set `{0}` if 0 occurs at three positions or more, and the empty set otherwise.  This is the
-one place where the reduction decides a case by itself: 0 occurs at three positions exactly when
-`0, 0, 0` is a solution. -/
-def zeroSet {n : ℕ} (x : Fin n → ℤ) : Finset ℤ := if 3 ≤ #{i : Fin n | x i = 0} then {0} else ∅
-
-/-! ### Three arrays in one -/
-
-/-- **Three arrays in one.**  With `G = 3W + 1`, where `W` bounds the entries of the three arrays,
-cell `4i + 1` holds `X i + G`, cell `4i + 2` holds `Y i + 3G`, cell `4i + 3` holds `Z i + 4G`, and
-cell `4i` holds `10G`.  In an equation `y_u + y_v = y_{u+v}` the multiples of `G` have to cancel,
-and they do so only when `u` and `v` have the remainders 1 and 2 modulo 4. -/
-def oneArray (W : ℕ) (X Y Z : ℕ → ℤ) (u : ℕ) : ℤ :=
-  let G : ℤ := 3 * W + 1
-  if u % 4 = 1 then X (u / 4) + G else if u % 4 = 2 then Y (u / 4) + 3 * G
-  else if u % 4 = 3 then Z (u / 4) + 4 * G else 10 * G
-
-/-- The one-array instance of a node. -/
-def Node.oneArray (ν : Node) (U : ℕ) : ℕ → ℤ :=
-  ChanHe.oneArray (2 * U + 1) (arrXY ν.S₁ ν.M U) (arrXY ν.S₂ ν.M U) (arrZ ν.S₃ ν.M U)
-
-/-! ### The whole reduction -/
-
-/-- All nodes that the reduction makes from `n` numbers of absolute value at most `U`.  The set of
-values is split in all `2 (Lam (2U))²` ways by two binary digits, for the solutions with three
-distinct values.  Two further three-set inputs are for the solutions that repeat a value.  The bound
-on absolute values is `2U` throughout, because `twiceSet x` needs it. -/
-def allNodes (n U : ℕ) (x : Fin n → ℤ) : List Node :=
-  ((List.range (Lam (2 * U))).flatMap fun β => (List.range (Lam (2 * U))).flatMap fun β' =>
-    [false, true].flatMap fun v =>
-      reduction n (2 * U) (splitA (2 * U) β v (univ.image x))
-        (splitB (2 * U) β β' v false (univ.image x))
-        (splitB (2 * U) β β' v true (univ.image x))) ++
-  (reduction n (2 * U) (twiceSet x) {0} (univ.image x) ++ reduction n (2 * U) (zeroSet x) {0} {0})
-
-/-- **The whole reduction**: the list of one-array Convolution-3SUM instances made from `n` numbers
-of absolute value at most `U`.  Each is read at length `8 * mPar n (2 * U) ^ 2`. -/
-def instances (n U : ℕ) (x : Fin n → ℤ) : List (ℕ → ℤ) :=
-  (allNodes n U x).map fun ν => ν.oneArray (2 * U)
-
-/-- **The count for the searches.**  Each node runs two searches, each search tries at most the
-primes up to `m = mPar n (2 * U)`, and a trial can be decided from one remainder for each element of
-the node's three sets (the library's lemma `ChanHe.coll_eq_sum`).  This is the total number of pairs
-(candidate prime, element) if every search runs through all its candidates.  The definitions above
-do not compute collision counts in this way (`coll` runs through all ordered pairs); the count is
-for a program that would.
-
-It is a count that we define, not a running time that we derive.  Each remainder counts as one,
-whatever the size of the numbers.  The count leaves out the sieve for the primes, the sorting or
-counting of the remainders, the acceptance tests of the searches, the extraction of the heavy
-elements, the splitting of the input, the counting of repeated values, the computation of the
-parameters, and the writing of the arrays. -/
-def scanPairs (n U : ℕ) (x : Fin n → ℤ) : ℕ :=
-  ((allNodes n U x).map fun ν => 2 * #(Nat.primesLE (mPar n (2 * U))) * (#ν.S₁ + #ν.S₂ + #ν.S₃)).sum
-
-/-! ### Sizes for inputs of absolute value at most n ^ κ -/
-
-/-- The common length of the instances made from `n` numbers of absolute value at most `n ^ κ`. -/
-def lenOf (κ n : ℕ) : ℕ := 8 * mPar n (2 * n ^ κ) ^ 2
-
-/-- An upper bound on the number of instances made from `n ≥ 2` numbers of absolute value at most
-`n ^ κ` (the library's lemma `ChanHe.length_instances_pow_le`). -/
-def numBound (κ n : ℕ) : ℕ := 128 * (κ + 2) ^ 2 * (Nat.log 2 n + 1) ^ 7
-
-/-- An upper bound on `scanPairs` for `n ≥ 2` numbers of absolute value at most `n ^ κ`: the product
-of `numBound κ n` nodes, `2m` candidate primes for each node, and `3n` elements. -/
-def workBound (κ n : ℕ) : ℕ := numBound κ n * (2 * mPar n (2 * n ^ κ) * (3 * n))
-
-end ChanHe
-
-end ThreeSumApsp
-
-end ChanHeDefinitions
-
-/-!
-## Section 3: statements
-
-The claims of Section 3 of the paper, proved or cited there, that are
-mathematics and not sentences about a machine.
-
-* Theorem 17, everything but the running time: `Theorem_17`, with `Theorem_17_scanOrder_exists` (its
-  hypothesis on the order of the scans can be met) and two pieces of arithmetic behind two terms of
-  the additional time, `Theorem_17_hashing_sum_sq_le` and `Theorem_17_write_cost`.
-* Remark 18 compares the instances of Theorem 17 with graphs of [VX20]. Stated is what the
-  comparison says about the paper's own instance, namely which residues its edges and query pairs
-  have: `Remark_18_block`.
-* Remark 20: `Remark_20_balance`, `Remark_20_brute_force`.
-* Theorem 21, which the paper cites from the literature without a proof: the correctness, the
-  numbers and the sizes of the instances of the reductions, and the arithmetic behind the printed
-  forms (stated for arbitrary functions, and not applied to the bounds of the reductions). Part (b):
-  `Theorem_21b_repeated_squaring`, `Theorem_21b_entries_bounded`, `Theorem_21b_negative_to_exact`,
-  `Theorem_21b_log_factors`. Part (a): `Theorem_21a_convolution_to_exact`, `Theorem_21a_compose`,
-  and, for the reduction that the paper cites from Chan and He,
-  `Theorem_21a_threeSum_to_convolution` and `Theorem_21a_threeSum_to_exact`.
-* Definitions 13 and 14 are rendered by definitions. Corollaries 15 and 16 and Theorems 19 and 22
-  are sentences about running time; they are stated about programs (`Items.Corollary_15` to
-  `Items.Theorem_22_threeSum`).
-
-Not stated here:
-
-* The running time of the reduction of Theorem 17, the time bound of Theorem 21(a), and Theorem
-  21(b) in its printed form ("If a deterministic algorithm solves Exact Triangle [...] in time T(s)
-  [...], then [...]") have no statement.
-* [VW18, Theorem 4.2] has no mathematical statement.
-* Remark 23, where the paper indicates the method in one sentence and gives no proof, and
-  footnote 9.
-* The other sentences inside proofs, and unnumbered claims, are lemmas of the library or are not
-  formalized.
-
-`docs/INDEX.md` says for each item of the paper what is stated and what is not. `docs/REMARKS.md`,
-"Section 3: running times" and "Section 3: cited results", has the details.
-
-Hypotheses that are added or changed are marked NOTE and listed in `docs/REMARKS.md`, "Section 3:
-differences".  Lower bounds that only exclude empty or degenerate cases (`1 ≤ N`, `1 ≤ U`, `0 ≤ U`,
-`2 ≤ n`, `0 ≤ κ`, `0 ≤ τ` in the statements for Theorem 21) carry no NOTE.
--/
-
-section Sec3Statements
-
-namespace PaperStatements
+@[expose] public section
 
 open ThreeSumApsp
 
-/-! ### 3.2 A deterministic reduction from Exact Triangle to Lop-AE-SparseTri -/
+namespace Light
 
-/-! #### Theorem 17, first step: hashing modulo a prime -/
+open ThreeSumApsp.Spec
 
-/-- Proof of Theorem 17: "each of them O(p²) word operations, so n^{ω+o(1)} D^{3/2} time over the
-fewer than √D primes in the range": the sum of `p²` over the primes in the range is at most
-`D^{3/2}`.  Only this sum is stated.  That the counts are read off a product of matrices over
-ℤ[x]/(x^p − 1) (proof of Theorem 17) is a lemma of the library. -/
-def Theorem_17_hashing_sum_sq_le : Prop :=
-  ∀ D : ℕ, 16 ≤ D →
-    ((∑ p ∈ primesInRange D, p ^ 2 : ℕ) : ℝ) ≤ (D : ℝ) ^ (3 / 2 : ℝ)
+/-! ## The problems for Section 3.4 -/
 
-/-! #### Theorem 17, second step: the instances -/
+/-- Three `n × n` matrices of weights in the memory. -/
+structure TriInst : Type where
+  n : ℕ
+  U : ℕ
+  ab : ℕ
+  bc : ℕ
+  ac : ℕ
+  AB : List ℤ
+  BC : List ℤ
+  AC : List ℤ
 
-/-- Proof of Theorem 17: "Writing them down costs O(n² D g): the two bipartite graphs of an instance
-have O(nD) entries".  The two biadjacency matrices of an instance have `2nD` entries, and there are
-at most `4ng` instances.  The statement is arithmetic on the number of instances: `2nD` is a number
-here, not the size of an object.  The query pairs are not counted; the paper goes on "and the chunks
-are computed once and shared by the pieces".
+/-- The three matrices lie below the free pointer, and their entries are bounded by `U`. -/
+structure TriInst.Pre (x : TriInst) (μ : ℕ → ℤ) (fr : ℕ) : Prop where
+  n_pos : 1 ≤ x.n
+  U_pos : 1 ≤ x.U
+  lenAB : x.AB.length = x.n * x.n
+  lenBC : x.BC.length = x.n * x.n
+  lenAC : x.AC.length = x.n * x.n
+  segAB : Seg μ x.ab x.AB
+  segBC : Seg μ x.bc x.BC
+  segAC : Seg μ x.ac x.AC
+  leAB : AbsLe x.AB x.U
+  leBC : AbsLe x.BC x.U
+  leAC : AbsLe x.AC x.U
+  belowAB : x.ab + x.n * x.n ≤ fr
+  belowBC : x.bc + x.n * x.n ≤ fr
+  belowAC : x.ac + x.n * x.n ≤ fr
 
-NOTE.
-* `g ≤ √D` is not needed.
-* `p` is any prime of the range, selected or not. -/
-def Theorem_17_write_cost : Prop :=
-  ∀ {n D g p : ℕ}, 16 ≤ D → D ≤ n → 1 ≤ g →
-  ∀ T : TriangleInstance ℤ n, p ∈ primesInRange D →
-    ((T.instanceIndices D g p).card : ℝ) * (2 * (n : ℝ) * (D : ℝ))
-      ≤ 8 * ((n : ℝ) ^ 2 * (D : ℝ) * (g : ℝ))
+/-- An instance stays where it is if no cell below the free pointer changes. -/
+theorem TriInst.Pre.keep {x : TriInst} {μ μ' : ℕ → ℤ} {fr : ℕ} (h : x.Pre μ fr)
+    (hs : Kept μ μ' fr := by light_keep) : x.Pre μ' fr := by
+  light_facts h
+  exact { h with segAB := h.segAB.keep, segBC := h.segBC.keep, segAC := h.segAC.keep }
 
-/-! #### Theorem 17, third step: witnesses -/
+/-- The free pointer may grow. -/
+theorem TriInst.Pre.mono {x : TriInst} {μ : ℕ → ℤ} {fr fr' : ℕ} (h : x.Pre μ fr) (hfr : fr ≤ fr') :
+    x.Pre μ fr' :=
+  { h with
+    belowAB := h.belowAB.trans hfr
+    belowBC := h.belowBC.trans hfr
+    belowAC := h.belowAC.trans hfr }
 
-/-- Proof of Theorem 17: the accepted pairs can be put in some order, so the statements about every
-order of the scans are not empty. -/
-def Theorem_17_scanOrder_exists : Prop :=
-  ∀ {n D g p : ℕ} (T : TriangleInstance ℤ n)
-    (ans : InstanceIndex p → Fin n × Fin n → Bool), ∃ L, T.IsScanOrder D g p ans L
+/-- Three matrices one after the other, with the free pointer behind them, are an instance. -/
+theorem triPre_of_arrays {n U base : ℕ} {AB BC AC : List ℤ} {μ : ℕ → ℤ} (hn : 1 ≤ n) (hU : 1 ≤ U)
+    (hAB : ArrayAt μ base AB (n * n) U (base + 3 * (n * n)))
+    (hBC : ArrayAt μ (base + n * n) BC (n * n) U (base + 3 * (n * n)))
+    (hAC : ArrayAt μ (base + 2 * (n * n)) AC (n * n) U (base + 3 * (n * n))) :
+    (⟨n, U, base, base + n * n, base + 2 * (n * n), AB, BC, AC⟩ : TriInst).Pre μ
+      (base + 3 * (n * n)) :=
+  ⟨hn, hU, hAB.len, hBC.len, hAC.len, hAB.seg, hBC.seg, hAC.seg, hAB.bound, hBC.bound, hAC.bound,
+    hAB.below, hBC.below, hAC.below⟩
 
-/-- **Theorem 17** (Exact Triangle to Lop-AE-SparseTri, deterministically), everything
-except the running time: "Let 16 ≤ D ≤ n, and let 1 ≤ g ≤ √D be an integer.  Exact Triangle on n
-vertices per part with weights of absolute value at most n^ν reduces deterministically to at most
-4ng instances of Lop-AE-SparseTri(n, D), each with at most n²/√D query pairs [...].  The reduction
-is non-adaptive: it produces all the instances before it makes any oracle call".
+/-- **Exact Triangle**: et(n, U, ab, bc, ac, fr) returns 1 if there is a zero triangle and 0 if not.
+-/
+noncomputable def etTask : Task where
+  Inst := TriInst
+  size x := x.n
+  bound x := x.U
+  args x := [x.n, x.U, x.ab, x.bc, x.ac]
+  Pre := TriInst.Pre
+  Post x μ fr r μ' := r = flag (triOf x.n x.AB x.BC x.AC).HasZeroTriangle ∧ Kept μ μ' fr
 
-The reduction is defined step by step as in the proof: a selected prime `p`, the instances
-`T.lopInstance D g p ι` for `ι ∈ T.instanceIndices D g p`, and the scans `T.runScans D g L` of the
-accepted pairs in any order `L`.  Non-adaptivity is visible in the statement: the instances do not
-depend on `ans`.  The answer is that of the search version (Section 3.2): a zero triangle, or the
-report that there is none.  The last clause bounds the number of scans times the size of a piece, an
-upper bound on the number of triples that the scans look at; this count is behind the term
-`O(ν n³ log n/g)` of the additional time (`κ` is the paper's ν).  Its constant `C` depends on
-nothing. Arithmetic behind the other two terms is in `theorem_17_hashing_sum_sq_le` and
-`theorem_17_write_cost`.  For the time itself see `docs/REMARKS.md`, "Section 3: running times".
+/-- **Negative Triangle**: nt(n, U, ab, bc, ac, fr) returns 1 if there is a negative triangle and 0
+if not. -/
+noncomputable def ntTask : Task where
+  Inst := TriInst
+  size x := x.n
+  bound x := x.U
+  args x := [x.n, x.U, x.ab, x.bc, x.ac]
+  Pre := TriInst.Pre
+  Post x μ fr r μ' := r = flag (triOf x.n x.AB x.BC x.AC).HasNegativeTriangle ∧ Kept μ μ' fr
 
-NOTE.  The paper does not say that `D` is an integer; here it is a natural number, as in every use
-of the theorem, and the bound on the number of chunks uses this (see the library's lemma
-`TriangleInstance.totalChunks_le`). -/
-def Theorem_17 : Prop :=
-  ∃ C : ℝ, 0 ≤ C ∧ ∀ {n D g : ℕ} {κ : ℝ}, 16 ≤ D → D ≤ n → 1 ≤ g → (g : ℝ) ≤ Real.sqrt D → 1 ≤ κ →
-  ∀ T : TriangleInstance ℤ n, T.WeightsPolyBounded κ →
-  (∃ p, T.IsSelectedPrime D p) ∧
-  ∀ p, T.IsSelectedPrime D p →
-    ((T.instanceIndices D g p).card : ℝ) ≤ 4 * (n : ℝ) * (g : ℝ) ∧
-    (∀ ι ∈ T.instanceIndices D g p, (T.lopInstance D g p ι).MiddleAtMost D ∧
-      ((T.lopInstance D g p ι).W.card : ℝ) ≤ (n : ℝ) ^ 2 / Real.sqrt D) ∧
-    ∀ ans : InstanceIndex p → Fin n × Fin n → Bool,
-      (∀ ι ∈ T.instanceIndices D g p, (T.lopInstance D g p ι).IsDetectionAnswer (ans ι)) →
-      ∀ L : List (InstanceIndex p × (Fin n × Fin n)), T.IsScanOrder D g p ans L →
-        T.IsSearchAnswer (T.runScans D g L).1 ∧
-        ((T.runScans D g L).2 : ℝ) * (pieceSize D g : ℝ)
-          ≤ C * (κ * (n : ℝ) ^ 3 * Real.log n / (g : ℝ))
+/-- A list of `N` numbers in the memory. -/
+structure VecInst : Type where
+  N : ℕ
+  U : ℕ
+  a : ℕ
+  X : List ℤ
 
-/-- **Remark 18**: "With residues in place of their intervals, the block C_k × {−j} of our
-instance for ϱ and C_k is their graph G_{−ϱ−j,j,ϱ}, and our instance puts the p graphs with the same
-ϱ side by side."  The half of the sentence that is about our instance: a middle vertex `(c, σ)` with
-`σ ≡ −j` is adjacent to `a` exactly if `w(a,c) ≡ −ϱ − j` and to `b` exactly if `w(b,c) ≡ j`, while
-the query pairs have `w(a,b) ≡ ϱ`; these three residues, in this order, are the index of the graph.
-The instance has the index `(ϱ, i, k)`: residue, chunk, piece.  The comparison with the graphs of
-[VX20] is not formalized. -/
-def Remark_18_block : Prop :=
-  ∀ {n D g p : ℕ} (T : TriangleInstance ℤ n) (ϱ : Fin p) (i k : ℕ)
-    (c : {c : Fin n // c ∈ piece n D g k}) (σ : Fin p) (j : ℤ),
-  ((σ : ℕ) : ℤ) ≡ -j [ZMOD (p : ℤ)] →
-    (∀ a, (T.lopInstance D g p (ϱ, i, k)).adjA a (c, σ) ↔
-      T.wAC a c ≡ -((ϱ : ℕ) : ℤ) - j [ZMOD (p : ℤ)]) ∧
-    (∀ b, (T.lopInstance D g p (ϱ, i, k)).adjB (c, σ) b ↔ T.wBC b c ≡ j [ZMOD (p : ℤ)]) ∧
-    (∀ q ∈ (T.lopInstance D g p (ϱ, i, k)).W, T.wAB q.1 q.2 ≡ ((ϱ : ℕ) : ℤ) [ZMOD (p : ℤ)])
+/-- The list lies below the free pointer, and its entries are bounded by `U`. -/
+structure VecInst.Pre (x : VecInst) (μ : ℕ → ℤ) (fr : ℕ) : Prop where
+  N_pos : 1 ≤ x.N
+  U_pos : 1 ≤ x.U
+  len : x.X.length = x.N
+  seg : Seg μ x.a x.X
+  le : AbsLe x.X x.U
+  below : x.a + x.N ≤ fr
 
-/-! ### 3.3 Exact Triangle in truly subcubic time
+/-- **Convolution-3SUM**: c3(N, U, x, fr) returns 1 if `x_i + x_j = x_{i+j}` for some `i`, `j`, and
+0 if not. -/
+noncomputable def c3Task : Task where
+  Inst := VecInst
+  size x := x.N
+  bound x := x.U
+  args x := [x.N, x.U, x.a]
+  Pre := VecInst.Pre
+  Post x μ fr r μ' := r = flag (Convolution3SUM (vecOf x.N x.X)) ∧ Kept μ μ' fr
 
-Theorem 19 is a statement about running time: `Items.Theorem_19`.
-Stated here: Remark 20. -/
+/-- **3SUM**: s3(n, U, x, fr) returns 1 if three of the numbers, at different positions, sum to 0,
+and 0 if not. -/
+noncomputable def s3Task : Task where
+  Inst := VecInst
+  size x := x.N
+  bound x := x.U
+  args x := [x.N, x.U, x.a]
+  Pre := VecInst.Pre
+  Post x μ fr r μ' := r = flag (ThreeSum (vecOf x.N x.X)) ∧ Kept μ μ' fr
 
-/-- **Remark 20**: "With g = D^η and a saving D^γ per instance, the instances cost n³
-D^{η−γ} and the scans n³ D^{−η} [...].  They balance at η = γ/2": the larger of the two exponents
-`η − γ` and `−η` is smallest, namely `−γ/2`, exactly at `η = γ/2`. -/
-def Remark_20_balance : Prop :=
-  ∀ (γ η : ℝ),
-    -(γ / 2) ≤ max (η - γ) (-η) ∧ (max (η - γ) (-η) = -(γ / 2) ↔ η = γ / 2)
+/-- Two `n × n` matrices in the memory, and the place for a third. -/
+structure MatInst : Type where
+  n : ℕ
+  U : ℕ
+  a : ℕ
+  b : ℕ
+  c : ℕ
+  A : List ℤ
+  B : List ℤ
 
-/-- **Remark 20**: "With the straightforward algorithm (O(n²/g) per instance, since every
-vertex of A has O(√D/g) neighbors in the middle part) the reduction recovers the brute-force bound
-n³": `n²/√D` query pairs times `⌈s/g⌉` neighbors is at most `2n²/g`, and `4ng` instances at `2n²/g`
-each come to `8n³`.  (That a vertex of `A` has at most `⌈s/g⌉` neighbors in the middle part is the
-library's lemma `TriangleInstance.ncard_nbr_lopInstance_le`.)  The paper adds "up to a logarithmic
-factor".  The cost of the instances has no such factor; the term ν n³ log n/g of Theorem 17, for the
-scans, has one.  Only the cost of the instances is treated here. -/
-def Remark_20_brute_force : Prop :=
-  ∀ {n D g : ℕ}, 16 ≤ D → 1 ≤ g → (g : ℝ) ≤ Real.sqrt D →
-    (n : ℝ) ^ 2 / Real.sqrt D * (pieceSize D g : ℝ) ≤ 2 * (n : ℝ) ^ 2 / (g : ℝ) ∧
-    4 * (n : ℝ) * (g : ℝ) * (2 * (n : ℝ) ^ 2 / (g : ℝ)) = 8 * (n : ℝ) ^ 3
+/-- The two matrices and the place for the product lie below the free pointer; the place for the
+product does not meet the two matrices. -/
+structure MatInst.Pre (x : MatInst) (μ : ℕ → ℤ) (fr : ℕ) : Prop where
+  n_pos : 1 ≤ x.n
+  U_pos : 1 ≤ x.U
+  lenA : x.A.length = x.n * x.n
+  lenB : x.B.length = x.n * x.n
+  segA : Seg μ x.a x.A
+  segB : Seg μ x.b x.B
+  leA : AbsLe x.A x.U
+  leB : AbsLe x.B x.U
+  belowA : x.a + x.n * x.n ≤ fr
+  belowB : x.b + x.n * x.n ≤ fr
+  belowC : x.c + x.n * x.n ≤ fr
+  apartA : Apart x.a (x.n * x.n) x.c (x.n * x.n)
+  apartB : Apart x.b (x.n * x.n) x.c (x.n * x.n)
 
-/-! ### 3.4 3SUM and APSP reduce to Exact Triangle
+/-- **The (min,+)-product**: mp(n, U, a, b, c, fr) writes the product of the matrices at `a` and `b`
+to `c`. -/
+def mpTask : Task where
+  Inst := MatInst
+  size x := x.n
+  bound x := x.U
+  args x := [x.n, x.U, x.a, x.b, x.c]
+  Pre := MatInst.Pre
+  Post x μ fr _ μ' := Seg μ' x.c (minPlusList x.n x.A x.B) ∧ KeptBut μ μ' fr x.c (x.n * x.n)
 
-Theorem 22 is a statement about running time (`Items.Theorem_22_first`, `Items.Theorem_22_second`,
-`Items.Theorem_22_threeSum`).  Theorem 21 is cited from the literature, part (a) from [CH20, VW13]
-and part (b) from [VW10, VW18, VW13], and the paper gives no proof.  The route taken here:
+/-- A directed graph in the memory: adjacency matrix and weights, and the place for the `2n²` cells
+of the answer. -/
+structure GraphInst : Type where
+  n : ℕ
+  U : ℕ
+  adj : ℕ
+  w : ℕ
+  out : ℕ
+  ADJ : List ℤ
+  W : List ℤ
 
-* for (a), from 3SUM to Convolution-3SUM [CH20, Theorem 5.1], and from there to Exact Triangle
-  [VW13, Theorem 4.3];
-* for (b), from Negative Triangle to Exact Triangle [VW13, Theorem 3.3], from the (min,+)-product to
-  Negative Triangle [VW18, Theorem 4.2], and from APSP to the (min,+)-product by repeated squaring.
+/-- The graph and the place for the answer lie below the free pointer; the graph has no negative
+cycle. -/
+structure GraphInst.Pre (x : GraphInst) (μ : ℕ → ℤ) (fr : ℕ) : Prop where
+  n_pos : 1 ≤ x.n
+  U_pos : 1 ≤ x.U
+  lenADJ : x.ADJ.length = x.n * x.n
+  lenW : x.W.length = x.n * x.n
+  segADJ : Seg μ x.adj x.ADJ
+  segW : Seg μ x.w x.W
+  zeroOne : ∀ e ∈ x.ADJ, e = 0 ∨ e = 1
+  leW : AbsLe x.W x.U
+  belowADJ : x.adj + x.n * x.n ≤ fr
+  belowW : x.w + x.n * x.n ≤ fr
+  belowOut : x.out + 2 * (x.n * x.n) ≤ fr
+  apartADJ : Apart x.adj (x.n * x.n) x.out (2 * (x.n * x.n))
+  apartW : Apart x.w (x.n * x.n) x.out (2 * (x.n * x.n))
+  noNegativeCycle : NoNegativeCycle (graphOf x.n x.ADJ x.W)
 
-Stated here: the parts of this route that are mathematics, among them the combinatorial content of
-the two reductions of [VW13]. -/
+/-- **APSP**: ap(n, U, adj, w, out, fr) writes two cells for each pair `(i, j)`, at
+`out + 2 (i n + j)`: 1 and the distance from `i` to `j` if `j` can be reached from `i`, and 0 in the
+first cell if not. -/
+def apTask : Task where
+  Inst := GraphInst
+  size x := x.n
+  bound x := x.U
+  args x := [x.n, x.U, x.adj, x.w, x.out]
+  Pre := GraphInst.Pre
+  Post x μ fr _ μ' :=
+    (∃ dist : Fin x.n → Fin x.n → WithTop ℤ, IsDistanceMatrix (graphOf x.n x.ADJ x.W) dist ∧
+    ∀ i j : Fin x.n,
+      (dist i j = ⊤ → μ' (x.out + 2 * (i.val * x.n + j.val)) = 0) ∧
+      ∀ z : ℤ, dist i j = (z : WithTop ℤ) →
+        μ' (x.out + 2 * (i.val * x.n + j.val)) = 1 ∧
+          μ' (x.out + 2 * (i.val * x.n + j.val) + 1) = z) ∧
+    KeptBut μ μ' fr x.out (2 * (x.n * x.n))
 
-/-- For **Theorem 21(b)**, repeated squaring: if no closed walk has negative weight, then squaring
-the weight matrix `⌈log₂ n⌉` times in the (min,+)-product yields the distance matrix.
-(`Nat.clog 2 n` is `⌈log₂ n⌉`.)  Stated for weights in any linearly ordered commutative group, so
-that it covers integer and real weights. -/
-def Theorem_21b_repeated_squaring : Prop :=
-  ∀ {R : Type} [AddCommGroup R] [LinearOrder R] [IsOrderedAddMonoid R] {n : ℕ}
-    (w : Fin n → Fin n → WithTop R),
-  NoNegativeCycle w →
-    IsDistanceMatrix w (minPlusSquares w (Nat.clog 2 n))
+/-! ## The thin matrix product and the lopsided triangle problems -/
 
-/-- For **Theorem 21(b)**, repeated squaring: a bound on the entries.  If the edge weights have
-absolute value at most `U`, every finite entry of every matrix of the repeated squaring has absolute
-value at most `nU`; with `U = n^ν` this is `n^{ν+1}`.
+/-- Matrices `X` (`N × D`) and `Y` (`D × N`), row by row, `w` wanted positions (rows in `WI`,
+columns in `WJ`), and the place for `w` answers. -/
+structure ThinInst : Type where
+  /-- The number of rows of `X` and of columns of `Y`. -/
+  N : ℕ
+  /-- The number of columns of `X` and of rows of `Y`. -/
+  D : ℕ
+  /-- The number of wanted positions. -/
+  w : ℕ
+  /-- The bound on the absolute values of the entries. -/
+  U : ℕ
+  /-- The address of `X`. -/
+  x : ℕ
+  /-- The address of `Y`. -/
+  y : ℕ
+  /-- The address of `WI`. -/
+  wi : ℕ
+  /-- The address of `WJ`. -/
+  wj : ℕ
+  /-- The address of the answers. -/
+  out : ℕ
+  /-- The first matrix, row by row. -/
+  X : List ℤ
+  /-- The second matrix, row by row. -/
+  Y : List ℤ
+  /-- The rows of the wanted positions. -/
+  WI : List ℕ
+  /-- The columns of the wanted positions. -/
+  WJ : List ℕ
 
-NOTE.  A missing edge has the weight `⊤` here, while the (min,+)-product of Theorem 21(b) is on
-integer matrices with entries of absolute value at most `U` (`IsMinPlusProduct`).  Nothing is stated
-here about replacing `⊤` by a large number. -/
-def Theorem_21b_entries_bounded : Prop :=
-  ∀ {R : Type} [AddCommGroup R] [LinearOrder R] [IsOrderedAddMonoid R] {n : ℕ}
-    (w : Fin n → Fin n → WithTop R),
-  NoNegativeCycle w →
-  ∀ U : R, 0 ≤ U → EdgeWeightsBoundedBy w U →
-  ∀ (t : ℕ) (i j : Fin n) (x : R), minPlusSquares w t i j = (x : WithTop R) →
-    |x| ≤ n • U
+/-- Everything lies below the free pointer, the entries are bounded by `U`, the positions are
+distinct positions of an `N × N` matrix, and the place for the answers meets none of the inputs. -/
+structure ThinInst.Pre (x : ThinInst) (μ : ℕ → ℤ) (fr : ℕ) : Prop where
+  N_pos : 1 ≤ x.N
+  D_pos : 1 ≤ x.D
+  U_pos : 1 ≤ x.U
+  lenX : x.X.length = x.N * x.D
+  lenY : x.Y.length = x.D * x.N
+  lenWI : x.WI.length = x.w
+  lenWJ : x.WJ.length = x.w
+  segX : Seg μ x.x x.X
+  segY : Seg μ x.y x.Y
+  segWI : SegN μ x.wi x.WI
+  segWJ : SegN μ x.wj x.WJ
+  leX : AbsLe x.X x.U
+  leY : AbsLe x.Y x.U
+  ltWI : ∀ i ∈ x.WI, i < x.N
+  ltWJ : ∀ j ∈ x.WJ, j < x.N
+  nodup : (x.WI.zip x.WJ).Nodup
+  belowX : x.x + x.N * x.D ≤ fr
+  belowY : x.y + x.D * x.N ≤ fr
+  belowWI : x.wi + x.w ≤ fr
+  belowWJ : x.wj + x.w ≤ fr
+  belowOut : x.out + x.w ≤ fr
+  apartX : Apart x.out x.w x.x (x.N * x.D)
+  apartY : Apart x.out x.w x.y (x.D * x.N)
+  apartWI : Apart x.out x.w x.wi x.w
+  apartWJ : Apart x.out x.w x.wj x.w
 
-/-- For **Theorem 21(b)**: the logarithmic factors.  Let `τ` be the time of Exact Triangle and `τ'`
-that of Negative Triangle, both on `n^{1/3}` vertices per part.  With `τ' = O(τ log U)`, the bound
-`O(n² τ' log U)` of [VW18, Theorem 4.2] becomes `O(n² τ log² U)`, and `⌈log₂ n⌉` products with
-`U = n^{κ+1}` cost `O(n² τ log³ n)`.  Here `κ` is the paper's ν, and `τ` stands for the `T(n^{1/3})`
-of Theorem 21(b); `τ` and `τ'` are arbitrary numbers, so the statement is arithmetic only.
+/-! The ten arguments of a procedure for one of these tasks, as local variables. -/
 
-NOTE.
-* Both halves are stated for `U = n^{κ+1}`, the first one too.
-* The condition that T(s)/s is nondecreasing, and the like condition of [VW18, Theorem 4.2], do not
-  occur. -/
-def Theorem_21b_log_factors : Prop :=
-  ∀ {n : ℕ} {κ c τ τ' : ℝ}, 2 ≤ n → 0 ≤ κ → 0 ≤ τ → τ' ≤ c * (τ * Real.log ((n : ℝ) ^ (κ + 1))) →
-    (n : ℝ) ^ 2 * τ' * Real.log ((n : ℝ) ^ (κ + 1))
-      ≤ c * ((n : ℝ) ^ 2 * τ * Real.log ((n : ℝ) ^ (κ + 1)) ^ 2) ∧
-    (Nat.clog 2 n : ℝ) * ((n : ℝ) ^ 2 * τ * Real.log ((n : ℝ) ^ (κ + 1)) ^ 2)
-      ≤ 3 * (κ + 1) ^ 2 * ((n : ℝ) ^ 2 * τ * Real.log n ^ 3)
+namespace ThinArg
 
-/-- The combinatorial content of [VW13, Theorem 3.3] in the form needed for **Theorem 21(b)**:
-whether an instance with weights in `[−U, U]` has a negative triangle is decided by asking
-`O(log U)` times whether there is a zero triangle, each time after changing the weights, edge by
-edge, to numbers of absolute value `O(U)`.  The instances are obtained from the given one by
-applying to each weight a function that depends only on `U`, on the number of the instance and on
-which of the three parts' pairs the edge joins.  There are at most `2⌊log₂ U⌋ + 6` of them, and
-their weights are at most `6U` in absolute value. -/
-def Theorem_21b_negative_to_exact : Prop :=
-  ∀ U : ℕ, 1 ≤ U →
-    ∃ L : List ((ℤ → ℤ) × (ℤ → ℤ) × (ℤ → ℤ)),
-      L.length ≤ 2 * Nat.log 2 U + 6 ∧
-      (∀ fAB fBC fAC, (fAB, fBC, fAC) ∈ L → ∀ x : ℤ, |x| ≤ (U : ℤ) →
-        |fAB x| ≤ 6 * (U : ℤ) ∧ |fBC x| ≤ 6 * (U : ℤ) ∧ |fAC x| ≤ 6 * (U : ℤ)) ∧
-      ∀ (n : ℕ) (T : TriangleInstance ℤ n), T.WeightsBoundedBy (U : ℤ) →
-        (T.HasNegativeTriangle ↔ ∃ f ∈ L, (T.mapWeights f).HasZeroTriangle)
+/-- N. -/
+abbrev Rows : ℕ := 0
+/-- D. -/
+abbrev Cols : ℕ := 1
+/-- The number w of wanted positions. -/
+abbrev Wanted : ℕ := 2
+/-- The bound U on the entries. -/
+abbrev Bound : ℕ := 3
+/-- The address of X. -/
+abbrev AdrX : ℕ := 4
+/-- The address of Y. -/
+abbrev AdrY : ℕ := 5
+/-- The address of the rows of the wanted positions. -/
+abbrev AdrWI : ℕ := 6
+/-- The address of their columns. -/
+abbrev AdrWJ : ℕ := 7
+/-- The address of the output. -/
+abbrev AdrOut : ℕ := 8
+/-- The free pointer. -/
+abbrev Free : ℕ := 9
 
-/-- The combinatorial content of [VW13, Theorem 4.3] in the form needed for **Theorem 21(a)**:
-whether an array of `N` integers is a yes-instance of Convolution-3SUM is decided by asking `O(√N)`
-times whether there is a zero triangle, each time in an instance with `O(√N)` vertices in each part
-whose weights are entries of the array, up to sign, or a filler.  There are at most `2t` instances,
-each with `t ≤ √N + 1` vertices in every part.  Each of their weights is a copy of some `±x_i`, at a
-position `i` that does not depend on the numbers, or the filler `2U + 1`, where `U` bounds the
-`|x_i|`. -/
-def Theorem_21a_convolution_to_exact : Prop :=
-  ∀ N : ℕ, 1 ≤ N →
-    ∃ (t : ℕ) (L : List (TriangleTemplate t N)),
-      (t : ℝ) ≤ Real.sqrt N + 1 ∧
-      L.length ≤ 2 * t ∧
-      ∀ (x : Fin N → ℤ) (U : ℤ), (∀ i, |x i| ≤ U) →
-        (Convolution3SUM x ↔ ∃ τ ∈ L, (τ.instantiate x (2 * U + 1)).HasZeroTriangle)
+end ThinArg
+
+/-- The entries of both matrices are 0 or 1. -/
+def ThinInst.ZeroOne (x : ThinInst) : Prop := (∀ v ∈ x.X, v = 0 ∨ v = 1) ∧ ∀ v ∈ x.Y, v = 0 ∨ v = 1
+
+/-- The entry `(XY)[I, J]`. -/
+def thinEntry (N D : ℕ) (X Y : List ℤ) (I J : ℕ) : ℤ :=
+  ((List.range D).map fun k => X.getD (I * D + k) 0 * Y.getD (k * N + J) 0).sum
+
+/-- The wanted entries, in the order of the positions. -/
+def thinOut (N D : ℕ) (X Y : List ℤ) (WI WJ : List ℕ) : List ℤ :=
+  (WI.zip WJ).map fun q => thinEntry N D X Y q.1 q.2
+
+/-- **The wanted entries of a thin matrix product** (Theorem 5, Corollary 26):
+`thin(N, D, w, U, x, y, wi, wj, out, fr)`. -/
+def thinTask : TaskN where
+  Inst := ThinInst
+  pars x := [x.N, x.D, x.w, x.U]
+  args x := [x.N, x.D, x.w, x.U, x.x, x.y, x.wi, x.wj, x.out]
+  Pre := ThinInst.Pre
+  Post x μ fr _ μ' := Seg μ' x.out (thinOut x.N x.D x.X x.Y x.WI x.WJ) ∧ KeptBut μ μ' fr x.out x.w
+
+/-- **#Lop-AE-SparseTri** (Definition 14), the graph given by its two biadjacency matrices: the same
+call with `U = 1` on matrices of zeros and ones; the answers are the numbers of common
+neighbours. -/
+def lopCountTask : TaskN where
+  Inst := ThinInst
+  pars x := [x.N, x.D, x.w]
+  args x := [x.N, x.D, x.w, x.U, x.x, x.y, x.wi, x.wj, x.out]
+  Pre x μ fr := x.Pre μ fr ∧ x.ZeroOne ∧ x.U = 1
+  Post x μ fr _ μ' := Seg μ' x.out (thinOut x.N x.D x.X x.Y x.WI x.WJ) ∧ KeptBut μ μ' fr x.out x.w
+
+/-- **Lop-AE-SparseTri** (Definition 13): the answer is 1 if the pair has a common neighbour and 0
+if not. -/
+def lopDetectTask : TaskN where
+  Inst := ThinInst
+  pars x := [x.N, x.D, x.w]
+  args x := [x.N, x.D, x.w, x.U, x.x, x.y, x.wi, x.wj, x.out]
+  Pre x μ fr := x.Pre μ fr ∧ x.ZeroOne ∧ x.U = 1
+  Post x μ fr _ μ' :=
+    Seg μ' x.out ((thinOut x.N x.D x.X x.Y x.WI x.WJ).map fun v => if v = 0 then 0 else 1) ∧
+      KeptBut μ μ' fr x.out x.w
+
+/-- "The thin matrix product is solved in time `T N D w' u`", where `w'` is an upper bound on the
+number `w` of wanted positions and `u` one on the bound `U`. -/
+def ThinSolvedIn (T : ℕ → ℕ → ℕ → ℝ → ℝ) : Prop :=
+  ∃ (P : Program) (p : ℕ) (Tn : List ℕ → ℕ) (need : List ℕ → Need), PolyNeedN need ∧
+    SolvesN thinTask P p Tn need ∧
+    ∀ (N D w w' U : ℕ) (u : ℝ), 1 ≤ N → 1 ≤ D → 1 ≤ U → w ≤ w' → (U : ℝ) ≤ u →
+      (Tn [N, D, w, U] : ℝ) ≤ T N D w' u
+
+/-- "The task (one of the two lopsided triangle problems) is solved in time `T n D w'`", where `w'`
+is an upper bound on the number `w` of query pairs. -/
+def LopSolvedIn (task : TaskN) (T : ℕ → ℕ → ℕ → ℝ) : Prop :=
+  ∃ (P : Program) (p : ℕ) (Tn : List ℕ → ℕ) (need : List ℕ → Need), PolyNeedN need ∧
+    SolvesN task P p Tn need ∧
+    ∀ (n D w w' : ℕ), 1 ≤ n → 1 ≤ D → w ≤ w' → (Tn [n, D, w] : ℝ) ≤ T n D w'
+
+end Light
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Sec3.Parameters` -/
+
+section
+
+/-!
+# The parameters and model running times of Sections 3.1 to 3.4
+
+Numbers and functions that the running-time claims of Section 3 and the programs of Section 3 share.
+None of them mentions a claim or a machine.
+
+* `TriangleInstance.totalChunks`, the number of chunks in the proof of Theorem 17, and the three
+  terms of the additional time of Theorem 17: `termScans`, `termPrime`, `termBuild`.
+* The parameters of the proof of Theorem 19: `paramD₅`, `paramG₅` on the route through
+  Theorem 5 and `paramD₂₆`, `paramG₂₆` on the route through Corollary 26; `strassen`, the number of
+  ring operations of Strassen's algorithm.
+* `splitCap`, the size of the pieces into which Corollary 15 splits the query pairs.
+* `DivNondecreasing` and `GoodTime`, the condition of Theorem 21(b) on a running time, and
+  `uniformTime`, the running time of Theorem 19 as a function of the size and of the bound on the
+  weights.  (The number of vertices `n^{1/3}` of Theorem 21(b) is `cbrtCeil n`.)
+-/
+
+@[expose] public section
+
+namespace ThreeSumApsp
+
+/-- Proof of Theorem 17: the number of chunks "in all", summed over the residues `ϱ`. -/
+noncomputable def TriangleInstance.totalChunks {n : ℕ} (T : TriangleInstance ℤ n) (D p : ℕ) : ℕ :=
+  ∑ ϱ : Fin p, numChunks (T.residueClass p ϱ) (queryCap n D)
+
+/-- Theorem 21(b): "with T(s)/s nondecreasing". -/
+def DivNondecreasing (T : ℕ → ℝ) : Prop :=
+  ∀ s₁ s₂ : ℕ, 1 ≤ s₁ → s₁ ≤ s₂ → T s₁ / s₁ ≤ T s₂ / s₂
+
+/-- Theorem 21(b): a running time "T(s) with T(s)/s nondecreasing", for every fixed bound
+`u` on the numbers.
+
+NOTE.  We also ask that `T(s) ≥ s² (1 + log u)`, which is an upper bound for the time to write down
+the `3s²` weights of an instance. The paper does not say this, but its bound
+`O(n² T(n^{1/3}) log² U)` leaves no room for writing down the instances otherwise.  The condition is
+a hypothesis on the running times that are fed into Theorem 21(b), so it makes the claims that use
+it weaker, not stronger. -/
+def GoodTime (T : ℕ → ℝ → ℝ) : Prop :=
+  (∀ (s : ℕ) (u : ℝ), 1 ≤ s → (s : ℝ) ^ 2 * (1 + logU u) ≤ T s u) ∧
+    ∀ u : ℝ, DivNondecreasing fun s => T s u
+
+/-- The running time `K s^{3−δ} (log s + 1)^e (1 + log u)²` for Exact Triangle on `s` vertices per
+part with weights of absolute value at most `u`, as a function of both arguments. -/
+noncomputable def uniformTime (K δ : ℝ) (e : ℕ) (s : ℕ) (u : ℝ) : ℝ :=
+  K * ((s : ℝ) ^ (3 - δ) * (Real.log s + 1) ^ e * (1 + logU u) ^ 2)
+
+/-- **Theorem 17**, the first term of the additional time, "ν n³ log n/g".  It pays for the scans.
+`κ` is the paper's ν. -/
+noncomputable def termScans (n g : ℕ) (κ : ℝ) : ℝ := κ * (n : ℝ) ^ 3 * Real.log n / (g : ℝ)
+
+/-- **Theorem 17**, the second term of the additional time, "n^{ω+o(1)} D^{3/2}".  It pays for the
+choice of the prime.  `MM n` stands for the number of ring operations of the matrix multiplication,
+the paper's `n^{ω+o(1)}`. -/
+noncomputable def termPrime (MM : ℕ → ℝ) (n D : ℕ) : ℝ := MM n * (D : ℝ) ^ (3 / 2 : ℝ)
+
+/-- **Theorem 17**, the third term of the additional time, "n² D g".  It pays for building the
+instances. -/
+noncomputable def termBuild (n D g : ℕ) : ℝ := (n : ℝ) ^ 2 * (D : ℝ) * (g : ℝ)
+
+/-- Strassen's number of ring operations, up to a constant: `n^{log₂ 7}`. -/
+noncomputable def strassen (n : ℕ) : ℝ := (n : ℝ) ^ Real.logb 2 7
+
+/-- Strassen's number of ring operations is not negative. -/
+theorem strassen_nonneg (n : ℕ) : 0 ≤ strassen n := Real.rpow_nonneg n.cast_nonneg _
+
+/-- Proof of Theorem 19, by Theorem 5: "Let D be the largest power of four with D ≤
+n^{1/18}". -/
+noncomputable def paramD₅ (n : ℕ) : ℕ := 4 ^ Nat.log 4 ⌊(n : ℝ) ^ (1 / 18 : ℝ)⌋₊
+
+/-- Proof of Theorem 19, by Theorem 5: "and let g := ⌈D^{1/36}⌉". -/
+noncomputable def paramG₅ (n : ℕ) : ℕ := ⌈(paramD₅ n : ℝ) ^ (1 / 36 : ℝ)⌉₊
+
+/-- Proof of Theorem 19, by Corollary 26: "Let D := ⌊n^{1/18}⌋". -/
+noncomputable def paramD₂₆ (n : ℕ) : ℕ := ⌊(n : ℝ) ^ (1 / 18 : ℝ)⌋₊
+
+/-- Proof of Theorem 19, by Corollary 26: "and g := ⌈D^{0.0315}⌉". -/
+noncomputable def paramG₂₆ (n : ℕ) : ℕ := ⌈(paramD₂₆ n : ℝ) ^ (0.0315 : ℝ)⌉₊
+
+/-- Corollary 15: the size `⌊n²/√D⌋` of the sets into which `W` is split (at least 1, so
+that the split makes sense for all values of the parameters). -/
+noncomputable def splitCap (n D : ℕ) : ℕ := max 1 (queryCap n D)
+
+end ThreeSumApsp
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.PowPolylog` -/
+
+section
+
+/-!
+# Calculating with `O(n^a)` and `Õ(n^a)`
+
+Closure properties of the two classes `IsBigOPow f a`, that is `f(n) = O(n^a)`, and
+`IsPowPolylog f a`, that is `f(n) = O(n^a (log n)^{O(1)})`, which the paper writes `Õ(n^a)`.
+
+A bound enters by `of_abs_le`, by `of_isBigO`, or from the model functions (`isBigOPow_rpow`,
+`isBigOPow_natCast_pow`, `isBigOPow_const`, `isPowPolylog_rpow_mul_log_pow`, `isPowPolylog_log_pow`,
+and for rounded powers `isBigOPow_ceil_rpow`, `isBigOPow_floor_rpow` and their inverses;
+`IsBigOPow.natCeil` for rounding in general). Both classes are closed under sums, constant factors
+and passing to a smaller function (`mono_left`). A product has the exponent `a + b` and a power the
+exponent `a * k` (`pow`, `rpow`), to be brought to the wanted form by `mono`, which asks only for an
+inequality between exponents. Substituting `n ↦ size n` multiplies nonnegative exponents
+(`IsBigOPow.comp`, `IsPowPolylog.comp`), for `size n = O(n^μ)`, and then `log (size n) = Õ(1)`
+(`IsBigOPow.isPowPolylog_log_natCast`). The classes are related by `IsBigOPow.isPowPolylog` and,
+with a loss in the exponent, `IsPowPolylog.isBigOPow`; `eventually_abs_le` absorbs the constant as
+well.
+-/
+
+public section
+
+open Filter Asymptotics
+
+namespace ThreeSumApsp
+
+variable {f g : ℕ → ℝ} {a b : ℝ}
+
+/-! ### `O(n^a)` -/
+
+/-- `n ^ a = O(n^a)`. -/
+theorem isBigOPow_rpow (a : ℝ) : IsBigOPow (fun n : ℕ => (n : ℝ) ^ a) a :=
+  isBigO_refl _ _
+
+/-- `n ^ k = O(n^k)` for a natural number `k`. -/
+theorem isBigOPow_natCast_pow (k : ℕ) : IsBigOPow (fun n : ℕ => (n : ℝ) ^ k) k := by
+  simpa only [Real.rpow_natCast] using isBigOPow_rpow (k : ℝ)
+
+/-- `n = O(n^1)`. -/
+theorem isBigOPow_natCast : IsBigOPow (fun n : ℕ => (n : ℝ)) 1 := by
+  simpa only [Real.rpow_one] using isBigOPow_rpow 1
+
+/-- A constant is `O(n^0)`. -/
+theorem isBigOPow_const (c : ℝ) : IsBigOPow (fun _ => c) 0 :=
+  isBigO_of_abs_le |c| 0 fun n _ => by rw [Real.rpow_zero, mul_one]
+
+namespace IsBigOPow
+
+/-- A bound `|f n| ≤ C * n ^ a` from some `n₀` on gives `f = O(n^a)`. -/
+theorem of_abs_le (C : ℝ) (n₀ : ℕ) (h : ∀ n, n₀ ≤ n → |f n| ≤ C * (n : ℝ) ^ a) : IsBigOPow f a :=
+  isBigO_of_abs_le C n₀ h
+
+/-- If `g = O(n^a)` and `f = O(g)`, then `f = O(n^a)`. -/
+theorem of_isBigO (hg : IsBigOPow g a) (hfg : f =O[atTop] g) : IsBigOPow f a :=
+  hfg.trans hg
+
+/-- If `|f n| ≤ |g n|` for all large `n` and `g = O(n^a)`, then `f = O(n^a)`. -/
+theorem mono_left (hg : IsBigOPow g a) (h : ∀ᶠ n in atTop, |f n| ≤ |g n|) : IsBigOPow f a :=
+  hg.of_isBigO (IsBigO.of_bound' h)
+
+/-- If `0 ≤ f n ≤ g n` for all large `n` and `g = O(n^a)`, then `f = O(n^a)`. -/
+theorem mono_left_of_nonneg (hg : IsBigOPow g a) (h0 : ∀ᶠ n in atTop, 0 ≤ f n)
+    (h : ∀ᶠ n in atTop, f n ≤ g n) : IsBigOPow f a :=
+  hg.mono_left ((h0.and h).mono fun _ hn => abs_le_abs_of_nonneg hn.1 hn.2)
+
+/-- The exponent may be raised. -/
+protected theorem mono (hf : IsBigOPow f a) (hab : a ≤ b) : IsBigOPow f b :=
+  hf.trans (isBigO_rpow_rpow_of_le hab)
+
+/-- `O(n^a) + O(n^a) = O(n^a)`. -/
+protected theorem add (hf : IsBigOPow f a) (hg : IsBigOPow g a) :
+    IsBigOPow (fun n => f n + g n) a :=
+  IsBigO.add hf hg
+
+/-- `O(n^a) · O(n^b) = O(n^(a+b))`. -/
+protected theorem mul (hf : IsBigOPow f a) (hg : IsBigOPow g b) :
+    IsBigOPow (fun n => f n * g n) (a + b) :=
+  (IsBigO.mul hf hg).congr' EventuallyEq.rfl (rpow_mul_rpow_eventuallyEq a b)
+
+/-- `O(n^a) ^ r = O(n^(a r))` for a real exponent `r ≥ 0`. -/
+protected theorem rpow (hf : IsBigOPow f a) {r : ℝ} (hr : 0 ≤ r) :
+    IsBigOPow (fun n => f n ^ r) (a * r) := by
+  have h := IsBigO.rpow hr (Eventually.of_forall fun n : ℕ => Real.rpow_nonneg n.cast_nonneg a) hf
+  exact h.congr_right fun n => (Real.rpow_mul n.cast_nonneg a r).symm
+
+/-- `O(n^a) ^ k = O(n^(a k))` for a natural number `k`. -/
+protected theorem pow (hf : IsBigOPow f a) (k : ℕ) : IsBigOPow (fun n => f n ^ k) (a * k) := by
+  simpa only [Real.rpow_natCast] using hf.rpow k.cast_nonneg
+
+/-- Constant factors are absorbed. -/
+theorem const_mul (hf : IsBigOPow f a) (c : ℝ) : IsBigOPow (fun n => c * f n) a :=
+  IsBigO.const_mul_left hf c
+
+/-- If `f = O(n^a)` then `|f| = O(n^a)`. -/
+protected theorem abs (hf : IsBigOPow f a) : IsBigOPow (fun n => |f n|) a :=
+  IsBigO.norm_left hf
+
+/-- The constant is absorbed: if `f = O(n^a)` and `a < b`, then `|f n| ≤ n ^ b` for all large `n`.
+-/
+theorem eventually_abs_le (hf : IsBigOPow f a) (hab : a < b) :
+    ∀ᶠ n : ℕ in atTop, |f n| ≤ (n : ℝ) ^ b := by
+  obtain ⟨C, hC⟩ := IsBigO.bound hf
+  filter_upwards [hC, eventually_mul_rpow_le C hab] with n hn hCn
+  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Real.rpow_nonneg n.cast_nonneg a)] at hn
+  exact hn.trans hCn
+
+/-- `O(n^a) ⊆ Õ(n^a)`. -/
+theorem isPowPolylog (hf : IsBigOPow f a) : IsPowPolylog f a :=
+  ⟨0, by simpa only [pow_zero, mul_one, IsBigOPow] using hf⟩
+
+end IsBigOPow
+
+/-- Rounding up keeps the class: if `f = O(n^a)` with `a ≥ 0`, then `⌈f n⌉ = O(n^a)`. -/
+theorem IsBigOPow.natCeil (hf : IsBigOPow f a) (ha : 0 ≤ a) :
+    IsBigOPow (fun n => (⌈f n⌉₊ : ℝ)) a := by
+  refine (hf.abs.add ((isBigOPow_const 1).mono ha)).mono_left_of_nonneg
+    (Eventually.of_forall fun n => Nat.cast_nonneg _) (Eventually.of_forall fun n => ?_)
+  obtain hneg | hpos := le_or_gt (f n) 0
+  · rw [Nat.ceil_eq_zero.2 hneg, Nat.cast_zero]
+    positivity
+  · exact (Nat.ceil_lt_add_one hpos.le).le.trans (add_le_add_left (le_abs_self _) 1)
+
+/-- `⌈n ^ μ⌉ = O(n^μ)` for `μ ≥ 0`. -/
+theorem isBigOPow_ceil_rpow {μ : ℝ} (hμ : 0 ≤ μ) :
+    IsBigOPow (fun n : ℕ => (⌈(n : ℝ) ^ μ⌉₊ : ℝ)) μ :=
+  (isBigOPow_rpow μ).natCeil hμ
+
+/-- `⌊n ^ μ⌋ = O(n^μ)`. -/
+theorem isBigOPow_floor_rpow (μ : ℝ) : IsBigOPow (fun n : ℕ => (⌊(n : ℝ) ^ μ⌋₊ : ℝ)) μ := by
+  refine .of_abs_le 1 0 fun n _ => ?_
+  rw [abs_of_nonneg (Nat.cast_nonneg _), one_mul]
+  exact Nat.floor_le (Real.rpow_nonneg n.cast_nonneg μ)
+
+/-- `⌈n ^ μ⌉⁻¹ = O(n^(-μ))`. -/
+theorem isBigOPow_inv_ceil_rpow (μ : ℝ) : IsBigOPow (fun n : ℕ => (⌈(n : ℝ) ^ μ⌉₊ : ℝ)⁻¹) (-μ) := by
+  refine .of_abs_le 1 1 fun n hn => ?_
+  have hpos : 0 < (n : ℝ) ^ μ := Real.rpow_pos_of_pos (Nat.cast_pos.2 hn) μ
+  rw [abs_of_nonneg (inv_nonneg.2 (Nat.cast_nonneg _)), one_mul, Real.rpow_neg n.cast_nonneg]
+  exact inv_anti₀ hpos (Nat.le_ceil _)
+
+/-- `⌊n ^ μ⌋⁻¹ = O(n^(-μ))` for `μ ≥ 0`. -/
+theorem isBigOPow_inv_floor_rpow {μ : ℝ} (hμ : 0 ≤ μ) :
+    IsBigOPow (fun n : ℕ => (⌊(n : ℝ) ^ μ⌋₊ : ℝ)⁻¹) (-μ) := by
+  refine .of_abs_le 2 1 fun n hn => ?_
+  have hone : 1 ≤ (n : ℝ) ^ μ := Real.one_le_rpow (Nat.one_le_cast.2 hn) hμ
+  have hfloor : (1 : ℝ) ≤ ⌊(n : ℝ) ^ μ⌋₊ := Nat.one_le_cast.2 (Nat.floor_pos.2 hone)
+  have hlt : (n : ℝ) ^ μ < ⌊(n : ℝ) ^ μ⌋₊ + 1 := Nat.lt_floor_add_one _
+  rw [abs_of_nonneg (inv_nonneg.2 (Nat.cast_nonneg _)), Real.rpow_neg n.cast_nonneg,
+    ← div_eq_mul_inv, inv_eq_one_div, div_le_div_iff₀ (by linarith) (by linarith)]
+  linarith
+
+/-! ### `Õ(n^a)` -/
+
+/-- `n ^ a * (log n) ^ e = Õ(n^a)`. -/
+theorem isPowPolylog_rpow_mul_log_pow (a : ℝ) (e : ℕ) :
+    IsPowPolylog (fun n : ℕ => (n : ℝ) ^ a * Real.log n ^ e) a :=
+  ⟨e, isBigO_refl _ _⟩
+
+/-- `n ^ a * log n = Õ(n^a)`. -/
+theorem isPowPolylog_rpow_mul_log (a : ℝ) :
+    IsPowPolylog (fun n : ℕ => (n : ℝ) ^ a * Real.log n) a := by
+  simpa only [pow_one] using isPowPolylog_rpow_mul_log_pow a 1
+
+/-- `n ^ a = Õ(n^a)`. -/
+theorem isPowPolylog_rpow (a : ℝ) : IsPowPolylog (fun n : ℕ => (n : ℝ) ^ a) a :=
+  (isBigOPow_rpow a).isPowPolylog
+
+/-- `(log n) ^ e = Õ(1)`. -/
+theorem isPowPolylog_log_pow (e : ℕ) : IsPowPolylog (fun n : ℕ => Real.log n ^ e) 0 :=
+  ⟨e, by simpa only [Real.rpow_zero, one_mul] using isBigO_refl (fun n : ℕ => Real.log n ^ e) atTop⟩
+
+/-- `log n = Õ(1)`. -/
+theorem isPowPolylog_log : IsPowPolylog (fun n : ℕ => Real.log n) 0 := by
+  simpa only [pow_one] using isPowPolylog_log_pow 1
+
+/-- A constant is `Õ(1)`. -/
+theorem isPowPolylog_const (c : ℝ) : IsPowPolylog (fun _ => c) 0 :=
+  (isBigOPow_const c).isPowPolylog
+
+namespace IsPowPolylog
+
+/-- A bound `|f n| ≤ C * (n ^ a * (log n) ^ e)` from some `n₀` on gives `f = Õ(n^a)`. -/
+theorem of_abs_le (C : ℝ) (e n₀ : ℕ)
+    (h : ∀ n, n₀ ≤ n → |f n| ≤ C * ((n : ℝ) ^ a * Real.log n ^ e)) : IsPowPolylog f a :=
+  ⟨e, isBigO_of_abs_le C n₀ h⟩
+
+/-- If `g = Õ(n^a)` and `f = O(g)`, then `f = Õ(n^a)`. -/
+theorem of_isBigO (hg : IsPowPolylog g a) (hfg : f =O[atTop] g) : IsPowPolylog f a := by
+  obtain ⟨e, hg⟩ := hg
+  exact ⟨e, hfg.trans hg⟩
+
+/-- If `|f n| ≤ |g n|` for all large `n` and `g = Õ(n^a)`, then `f = Õ(n^a)`. -/
+theorem mono_left (hg : IsPowPolylog g a) (h : ∀ᶠ n in atTop, |f n| ≤ |g n|) : IsPowPolylog f a :=
+  hg.of_isBigO (IsBigO.of_bound' h)
+
+/-- If `0 ≤ f n ≤ g n` for all large `n` and `g = Õ(n^a)`, then `f = Õ(n^a)`. -/
+theorem mono_left_of_nonneg (hg : IsPowPolylog g a) (h0 : ∀ᶠ n in atTop, 0 ≤ f n)
+    (h : ∀ᶠ n in atTop, f n ≤ g n) : IsPowPolylog f a :=
+  hg.mono_left ((h0.and h).mono fun _ hn => abs_le_abs_of_nonneg hn.1 hn.2)
+
+/-- The exponent may be raised. -/
+protected theorem mono (hf : IsPowPolylog f a) (hab : a ≤ b) : IsPowPolylog f b := by
+  obtain ⟨e, hf⟩ := hf
+  exact ⟨e, hf.trans (isBigO_rpow_mul_log_pow_of_le hab le_rfl)⟩
+
+/-- `Õ(n^a) + Õ(n^a) = Õ(n^a)`. -/
+protected theorem add (hf : IsPowPolylog f a) (hg : IsPowPolylog g a) :
+    IsPowPolylog (fun n => f n + g n) a := by
+  obtain ⟨e₁, hf⟩ := hf
+  obtain ⟨e₂, hg⟩ := hg
+  exact ⟨max e₁ e₂, (hf.trans (isBigO_rpow_mul_log_pow_of_le le_rfl (le_max_left _ _))).add
+    (hg.trans (isBigO_rpow_mul_log_pow_of_le le_rfl (le_max_right _ _)))⟩
+
+/-- Constant factors are absorbed. -/
+theorem const_mul (hf : IsPowPolylog f a) (c : ℝ) : IsPowPolylog (fun n => c * f n) a := by
+  obtain ⟨e, hf⟩ := hf
+  exact ⟨e, hf.const_mul_left c⟩
+
+/-- Constant factors are absorbed. -/
+theorem mul_const (hf : IsPowPolylog f a) (c : ℝ) : IsPowPolylog (fun n => f n * c) a := by
+  simpa only [mul_comm] using hf.const_mul c
+
+/-- `Õ(n^a) · Õ(n^b) = Õ(n^(a+b))`. -/
+protected theorem mul (hf : IsPowPolylog f a) (hg : IsPowPolylog g b) :
+    IsPowPolylog (fun n => f n * g n) (a + b) := by
+  obtain ⟨e₁, hf⟩ := hf
+  obtain ⟨e₂, hg⟩ := hg
+  refine ⟨e₁ + e₂, (hf.mul hg).congr' EventuallyEq.rfl ?_⟩
+  filter_upwards [rpow_mul_rpow_eventuallyEq a b] with n hn
+  rw [← hn, pow_add, mul_mul_mul_comm]
+
+/-- `Õ(n^a) ^ k = Õ(n^(a k))` for a natural number `k`. -/
+protected theorem pow (hf : IsPowPolylog f a) (k : ℕ) :
+    IsPowPolylog (fun n => f n ^ k) (a * k) := by
+  obtain ⟨e, hf⟩ := hf
+  refine ⟨e * k, (hf.pow k).congr_right fun n => ?_⟩
+  rw [mul_pow, ← pow_mul, ← Real.rpow_natCast, ← Real.rpow_mul n.cast_nonneg]
+
+/-- `Õ(n^a) ^ r = Õ(n^(a r))` for a real exponent `r ≥ 0`. -/
+protected theorem rpow (hf : IsPowPolylog f a) {r : ℝ} (hr : 0 ≤ r) :
+    IsPowPolylog (fun n => f n ^ r) (a * r) := by
+  obtain ⟨e, hf⟩ := hf
+  obtain ⟨E, hE⟩ := exists_nat_ge ((e : ℝ) * r)
+  have hpow : ∀ n : ℕ, 0 ≤ (n : ℝ) ^ a := fun n => Real.rpow_nonneg n.cast_nonneg a
+  have hlogpow : ∀ n : ℕ, 0 ≤ Real.log n ^ e := fun n => pow_nonneg (Real.log_natCast_nonneg n) e
+  refine ⟨E, (hf.rpow hr (Eventually.of_forall fun n => mul_nonneg (hpow n) (hlogpow n))).trans ?_⟩
+  -- `(n^a (log n)^e)^r = n^(a r) (log n)^(e r) ≤ n^(a r) (log n)^E` as soon as `log n ≥ 1`
+  refine isBigO_of_abs_le 1 3 fun n hn => ?_
+  have hlog : 1 ≤ Real.log n := Real.one_le_log_natCast_of_three_le hn
+  rw [one_mul, abs_of_nonneg (Real.rpow_nonneg (mul_nonneg (hpow n) (hlogpow n)) r),
+    Real.mul_rpow (hpow n) (hlogpow n), ← Real.rpow_mul n.cast_nonneg,
+    ← Real.rpow_natCast (Real.log n) e, ← Real.rpow_mul (zero_le_one.trans hlog),
+    ← Real.rpow_natCast (Real.log n) E]
+  exact mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le hlog hE)
+    (Real.rpow_nonneg n.cast_nonneg _)
+
+/-- If `f = Õ(n^a)` then `|f| = Õ(n^a)`. -/
+protected theorem abs (hf : IsPowPolylog f a) : IsPowPolylog (fun n => |f n|) a := by
+  obtain ⟨e, hf⟩ := hf
+  exact ⟨e, hf.norm_left⟩
+
+/-- If `f = Õ(n^a)` and `g n = f n` for all large `n`, then `g = Õ(n^a)`. -/
+protected theorem congr (hf : IsPowPolylog f a) (h : f =ᶠ[atTop] g) : IsPowPolylog g a := by
+  obtain ⟨e, hf⟩ := hf
+  exact ⟨e, hf.congr' h EventuallyEq.rfl⟩
+
+/-- Logarithms are absorbed: `Õ(n^a) ⊆ O(n^b)` for `a < b`. -/
+theorem isBigOPow (hf : IsPowPolylog f a) (hab : a < b) : IsBigOPow f b := by
+  obtain ⟨e, hf⟩ := hf
+  exact hf.trans (isBigO_rpow_mul_log_pow_rpow hab e)
+
+/-- The constant and the logarithms are absorbed: if `f = Õ(n^a)` and `a < b`, then `|f n| ≤ n ^ b`
+for all large `n`. -/
+theorem eventually_abs_le (hf : IsPowPolylog f a) (hab : a < b) :
+    ∀ᶠ n : ℕ in atTop, |f n| ≤ (n : ℝ) ^ b :=
+  (hf.isBigOPow (left_lt_add_div_two.2 hab)).eventually_abs_le (add_div_two_lt_right.2 hab)
+
+end IsPowPolylog
+
+/-- If `size n = O(n^μ)` for some `μ`, then `log (size n) = Õ(1)`. -/
+theorem IsBigOPow.isPowPolylog_log_natCast {size : ℕ → ℕ} {μ : ℝ}
+    (hsize : IsBigOPow (fun n => (size n : ℝ)) μ) :
+    IsPowPolylog (fun n => Real.log (size n)) 0 := by
+  refine (isPowPolylog_log.const_mul (max μ 0 + 1)).mono_left_of_nonneg
+    (Eventually.of_forall fun n => Real.log_natCast_nonneg _) ?_
+  filter_upwards [(hsize.mono (le_max_left μ 0)).eventually_abs_le (lt_add_one _),
+    eventually_gt_atTop 0] with n hle hn
+  obtain hzero | hpos := (size n).eq_zero_or_pos
+  · rw [hzero, Nat.cast_zero, Real.log_zero]
+    exact mul_nonneg (add_nonneg (le_max_right μ 0) zero_le_one) (Real.log_natCast_nonneg n)
+  · rw [abs_of_nonneg (Nat.cast_nonneg _)] at hle
+    rw [← Real.log_rpow (Nat.cast_pos.2 hn)]
+    exact Real.log_le_log (Nat.cast_pos.2 hpos) hle
+
+/-- Substituting a size: if `G(s) = O(s^a)` and `size n = O(n^μ)` with `a, μ ≥ 0`, then
+`G(size n) = O(n^(a μ))`. The sizes need not tend to infinity. -/
+protected theorem IsBigOPow.comp {G : ℕ → ℝ} {size : ℕ → ℕ} {μ : ℝ} (hG : IsBigOPow G a)
+    (hsize : IsBigOPow (fun n => (size n : ℝ)) μ) (ha : 0 ≤ a) (hμ : 0 ≤ μ) :
+    IsBigOPow (fun n => G (size n)) (a * μ) := by
+  have hmodel : IsBigOPow (fun n => (size n : ℝ) ^ a + 1) (a * μ) :=
+    ((hsize.rpow ha).mono (mul_comm μ a).le).add ((isBigOPow_const 1).mono (mul_nonneg ha hμ))
+  exact hmodel.of_isBigO
+    (isBigO_comp_add_one hG (fun s => Real.rpow_nonneg s.cast_nonneg a) size)
+
+/-- Substituting a size: if `G(s) = Õ(s^a)` and `size n = O(n^μ)` with `a, μ ≥ 0`, then
+`G(size n) = Õ(n^(a μ))`. The sizes need not tend to infinity. -/
+protected theorem IsPowPolylog.comp {G : ℕ → ℝ} {size : ℕ → ℕ} {μ : ℝ} (hG : IsPowPolylog G a)
+    (hsize : IsBigOPow (fun n => (size n : ℝ)) μ) (ha : 0 ≤ a) (hμ : 0 ≤ μ) :
+    IsPowPolylog (fun n => G (size n)) (a * μ) := by
+  obtain ⟨e, hG⟩ := hG
+  have hmain := (hsize.rpow ha).isPowPolylog.mul (hsize.isPowPolylog_log_natCast.pow e)
+  rw [zero_mul, add_zero, mul_comm μ a] at hmain
+  exact (hmain.add ((isPowPolylog_const 1).mono (mul_nonneg ha hμ))).of_isBigO
+    (isBigO_comp_add_one hG (fun s => mul_nonneg (Real.rpow_nonneg s.cast_nonneg a)
+      (pow_nonneg (Real.log_natCast_nonneg s) e)) size)
+
+/-- `n ^ a * (log n + 1) ^ e = Õ(n^a)`. -/
+theorem isPowPolylog_rpow_mul_log_add_one_pow (a : ℝ) (e : ℕ) :
+    IsPowPolylog (fun n : ℕ => (n : ℝ) ^ a * (Real.log n + 1) ^ e) a := by
+  have h := (isPowPolylog_rpow a).mul ((isPowPolylog_log.add (isPowPolylog_const 1)).pow e)
+  rwa [zero_mul, add_zero] at h
+
+/-- `log (c * n ^ κ) = Õ(1)`. -/
+theorem isPowPolylog_log_mul_rpow (c κ : ℝ) :
+    IsPowPolylog (fun n : ℕ => Real.log (c * (n : ℝ) ^ κ)) 0 := by
+  obtain rfl | hc := eq_or_ne c 0
+  · simpa only [zero_mul, Real.log_zero] using isPowPolylog_const 0
+  · refine ((isPowPolylog_const (Real.log c)).add (isPowPolylog_log.const_mul κ)).congr ?_
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    have hpos : (0 : ℝ) < n := Nat.cast_pos.2 hn
+    rw [Real.log_mul hc (Real.rpow_pos_of_pos hpos κ).ne', Real.log_rpow hpos]
+
+end ThreeSumApsp
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.PowLittleO` -/
+
+section
+
+/-!
+# Calculating with `n^{a+o(1)}`
+
+`IsPowLittleO f a` reads `f(n) = n^{a+o(1)}` as an upper bound on `|f(n)|`: there is a sequence
+`ε(n) → 0` with `|f(n)| ≤ n^{a+ε(n)}` for all large `n`. This says the same as `f(n) = O(n^{a+η})`
+for every `η > 0` (`isPowLittleO_iff`). In the second form the rules of the notation follow from the
+rules for `O`:
+
+* the exponent may grow (`IsPowLittleO.mono`), and a strictly larger exponent absorbs the `o(1)`
+  (`IsPowLittleO.isBigOPow`);
+* sums, products and constant factors (`IsPowLittleO.add`, `IsPowLittleO.mul`,
+  `IsPowLittleO.const_mul`);
+* `(n^{d+o(1)})^{c+o(1)} = n^{cd+o(1)}` for `c, d ≥ 0` (`IsPowLittleO.comp`);
+* `O(n^a)` and `O(n^a (log n)^{O(1)})` are `n^{a+o(1)}` (`IsBigOPow.isPowLittleO`,
+  `IsPowPolylog.isPowLittleO`).
+-/
+
+public section
+
+open Filter Asymptotics
+
+namespace ThreeSumApsp
+
+variable {f g T : ℕ → ℝ} {size : ℕ → ℕ} {a b c d η : ℝ}
+
+/-! ### The two readings of the notation -/
+
+/-- The `o(1)` is absorbed: if `f = n^{a+o(1)}` and `a < b`, then `|f n| ≤ n ^ b` for all large `n`.
+-/
+theorem IsPowLittleO.eventually_abs_le (h : IsPowLittleO f a) (hab : a < b) :
+    ∀ᶠ n : ℕ in atTop, |f n| ≤ (n : ℝ) ^ b := by
+  obtain ⟨ε, hε, hf⟩ := h
+  filter_upwards [hf, hε.eventually_lt_const (sub_pos.2 hab), eventually_ge_atTop 1]
+    with n hfn hεn hn
+  exact hfn.trans (Real.rpow_le_rpow_of_exponent_le (Nat.one_le_cast.2 hn) (by linarith))
+
+/-- If for every `η > 0`, `|f(n)| ≤ n^{a+η}` for all large `n`, then `f(n) = n^{a+o(1)}`. For
+`ε(n)` take the excess of the exponent that is needed at `n`: the number with
+`n^{a+ε(n)} = max(|f(n)|, n^a)`. -/
+theorem IsPowLittleO.of_eventually_abs_le
+    (h : ∀ η : ℝ, 0 < η → ∀ᶠ n : ℕ in atTop, |f n| ≤ (n : ℝ) ^ (a + η)) : IsPowLittleO f a := by
+  -- All three claims are about `n ≥ 2`, where `n > 1` and the maximum is positive.
+  have hbase : ∀ n : ℕ, 2 ≤ n → (1 : ℝ) < n ∧ 0 < max |f n| ((n : ℝ) ^ a) := fun n hn =>
+    ⟨by exact_mod_cast hn, lt_max_of_lt_right (Real.rpow_pos_of_pos (by positivity) a)⟩
+  refine ⟨fun n => Real.logb n (max |f n| ((n : ℝ) ^ a)) - a,
+    tendsto_order.2 ⟨fun δ hδ => ?_, fun δ hδ => ?_⟩, ?_⟩
+  · -- `ε(n) ≥ 0`, because the maximum is at least `n^a`.
+    filter_upwards [eventually_ge_atTop 2] with n hn
+    obtain ⟨hn1, hpos⟩ := hbase n hn
+    have hge : a ≤ Real.logb n (max |f n| ((n : ℝ) ^ a)) :=
+      (Real.le_logb_iff_rpow_le hn1 hpos).2 (le_max_right _ _)
+    linarith [hδ, hge]
+  · -- `ε(n) ≤ δ/2` as soon as `|f(n)| ≤ n^{a+δ/2}`.
+    filter_upwards [h (δ / 2) (half_pos hδ), eventually_ge_atTop 2] with n hfn hn
+    obtain ⟨hn1, hpos⟩ := hbase n hn
+    have hle : Real.logb n (max |f n| ((n : ℝ) ^ a)) ≤ a + δ / 2 :=
+      (Real.logb_le_iff_le_rpow hn1 hpos).2
+        (max_le hfn (Real.rpow_le_rpow_of_exponent_le hn1.le (by linarith)))
+    linarith [hδ, hle]
+  · -- `n^{a+ε(n)}` is the maximum.
+    filter_upwards [eventually_ge_atTop 2] with n hn
+    obtain ⟨hn1, hpos⟩ := hbase n hn
+    rw [add_sub_cancel, Real.rpow_logb (zero_lt_one.trans hn1) hn1.ne' hpos]
+    exact le_max_left _ _
+
+/-- `f(n) = n^{a+o(1)}` if and only if `f(n) = O(n^{a+η})` for every `η > 0`. -/
+theorem isPowLittleO_iff : IsPowLittleO f a ↔ ∀ η : ℝ, 0 < η → IsBigOPow f (a + η) :=
+  ⟨fun h η hη => (isBigOPow_rpow (a + η)).mono_left
+      ((h.eventually_abs_le (lt_add_of_pos_right a hη)).mono
+        fun _ hfn => hfn.trans (le_abs_self _)),
+    fun h => .of_eventually_abs_le fun η hη =>
+      (h (η / 2) (half_pos hη)).eventually_abs_le (by linarith)⟩
+
+/-! ### The rules -/
+
+/-- `n^{a+o(1)} ⊆ n^{b+o(1)}` for `a ≤ b`. -/
+protected theorem IsPowLittleO.mono (h : IsPowLittleO f a) (hab : a ≤ b) : IsPowLittleO f b :=
+  isPowLittleO_iff.2 fun η hη => (isPowLittleO_iff.1 h η hη).mono (by linarith)
+
+/-- `n^{a+o(1)} ⊆ O(n^b)` for `a < b`. -/
+theorem IsPowLittleO.isBigOPow (h : IsPowLittleO f a) (hab : a < b) : IsBigOPow f b :=
+  (isPowLittleO_iff.1 h (b - a) (sub_pos.2 hab)).mono (by linarith)
+
+/-- `O(n^a) ⊆ n^{a+o(1)}`. -/
+theorem IsBigOPow.isPowLittleO (h : IsBigOPow f a) : IsPowLittleO f a :=
+  isPowLittleO_iff.2 fun _ hη => h.mono (by linarith)
+
+/-- `O(n^a (log n)^{O(1)}) ⊆ n^{a+o(1)}`. -/
+theorem IsPowPolylog.isPowLittleO (h : IsPowPolylog f a) : IsPowLittleO f a :=
+  isPowLittleO_iff.2 fun _ hη => h.isBigOPow (by linarith)
+
+/-- `n^{a+o(1)} + n^{a+o(1)} = n^{a+o(1)}`. -/
+protected theorem IsPowLittleO.add (hf : IsPowLittleO f a) (hg : IsPowLittleO g a) :
+    IsPowLittleO (fun n => f n + g n) a :=
+  isPowLittleO_iff.2 fun η hη => (isPowLittleO_iff.1 hf η hη).add (isPowLittleO_iff.1 hg η hη)
+
+/-- `n^{a+o(1)} · n^{b+o(1)} = n^{a+b+o(1)}`. -/
+protected theorem IsPowLittleO.mul (hf : IsPowLittleO f a) (hg : IsPowLittleO g b) :
+    IsPowLittleO (fun n => f n * g n) (a + b) :=
+  isPowLittleO_iff.2 fun η hη => ((isPowLittleO_iff.1 hf _ (half_pos hη)).mul
+    (isPowLittleO_iff.1 hg _ (half_pos hη))).mono (by linarith)
+
+/-- Constant factors are absorbed. -/
+theorem IsPowLittleO.const_mul (hf : IsPowLittleO f a) (c : ℝ) :
+    IsPowLittleO (fun n => c * f n) a :=
+  isPowLittleO_iff.2 fun η hη => (isPowLittleO_iff.1 hf η hη).const_mul c
+
+/-! ### Composition -/
+
+/-- For `c, d ≥ 0` and `η > 0` there is `t > 0` with `(c + t)(d + t) ≤ cd + η`. -/
+private theorem exists_pos_add_mul_add_le (hc : 0 ≤ c) (hd : 0 ≤ d) (hη : 0 < η) :
+    ∃ t : ℝ, 0 < t ∧ (c + t) * (d + t) ≤ c * d + η := by
+  have hcd : 0 < c + d + 1 := by linarith
+  have ht : 0 < min 1 (η / (c + d + 1)) := lt_min one_pos (div_pos hη hcd)
+  refine ⟨min 1 (η / (c + d + 1)), ht, ?_⟩
+  set t := min 1 (η / (c + d + 1))
+  have hsq : t * t ≤ t * 1 := mul_le_mul_of_nonneg_left (min_le_left _ _) ht.le
+  have hlin : t * (c + d + 1) ≤ η := (le_div_iff₀ hcd).1 (min_le_right _ _)
+  -- `(c + t)(d + t) = cd + t(c + d) + t² ≤ cd + t(c + d + 1) ≤ cd + η`
+  linarith [hsq, hlin]
+
+/-- `(n^{d+o(1)})^{c+o(1)} = n^{cd+o(1)}`: if `T(s) = s^{c+o(1)}` and `size(n) = n^{d+o(1)}` then
+`T(size(n)) = n^{cd+o(1)}`, for `c, d ≥ 0`. The sizes need not tend to infinity. -/
+protected theorem IsPowLittleO.comp (hT : IsPowLittleO T c)
+    (hs : IsPowLittleO (fun n => (size n : ℝ)) d) (hc : 0 ≤ c) (hd : 0 ≤ d) :
+    IsPowLittleO (fun n => T (size n)) (c * d) := by
+  refine isPowLittleO_iff.2 fun η hη => ?_
+  obtain ⟨t, ht, hexp⟩ := exists_pos_add_mul_add_le hc hd hη
+  exact ((isPowLittleO_iff.1 hT t ht).comp (isPowLittleO_iff.1 hs t ht) (by linarith)
+    (by linarith)).mono hexp
+
+end ThreeSumApsp
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.UpperBounds` -/
+
+section
+
+/-!
+# One-sided bounds `O(n^a)`, `Õ(n^a)` and `n^{a+o(1)}`
+
+A running time is bounded from above only. `UpperBigOPow f a`, `UpperPowPolylog f a` and
+`UpperPowLittleO f a` say that `f(n)` is eventually at most `C n^a`, at most `C n^a (log n)^e`, and
+at most `n^{a+ε(n)}` with `ε(n) → 0`, where `IsBigOPow`, `IsPowPolylog` and `IsPowLittleO` say this
+of `|f(n)|`.
+
+A bound on `|f|` is a bound on `f` (`IsBigOPow.upperBigOPow`), and the function may be replaced by a
+smaller one (`mono_left`); these two lemmas have the same names for the three classes. For `Õ(n^a)`
+and `n^{a+o(1)}` a bound on `f` is a bound by a nonnegative function of the class that bounds `|f|`
+(`UpperPowPolylog.exists_isPowPolylog`). For `Õ(n^a)` the closure properties follow: a bound on `f`
+is a bound on `|f|` if `f` is eventually nonnegative (`UpperPowPolylog.isPowPolylog`), sums,
+nonnegative constant factors, products with a nonnegative factor, a larger exponent (`mono`).
+Logarithms and the `o(1)` are absorbed by a strictly larger exponent
+(`UpperPowPolylog.upperBigOPow`, `UpperPowLittleO.upperBigOPow`).
+-/
+
+@[expose] public section
+
+open Filter Asymptotics
+
+namespace ThreeSumApsp
+
+/-- `f(n) = O(n^a)`, as an upper bound. -/
+def UpperBigOPow (f : ℕ → ℝ) (a : ℝ) : Prop :=
+  ∃ C : ℝ, ∀ᶠ n : ℕ in Filter.atTop, f n ≤ C * (n : ℝ) ^ a
+
+/-- `f(n) = O(n^a (log n)^{O(1)})`, as an upper bound. -/
+def UpperPowPolylog (f : ℕ → ℝ) (a : ℝ) : Prop :=
+  ∃ (C : ℝ) (e : ℕ), ∀ᶠ n : ℕ in Filter.atTop, f n ≤ C * ((n : ℝ) ^ a * Real.log n ^ e)
+
+/-- There is a sequence `ε(n) → 0` with `f(n) ≤ n^{a+ε(n)}` for all large `n`: a bound on `f` and
+not on `|f|` (that is `IsPowLittleO`). -/
+def UpperPowLittleO (f : ℕ → ℝ) (a : ℝ) : Prop :=
+  ∃ ε : ℕ → ℝ, Filter.Tendsto ε Filter.atTop (nhds 0) ∧
+    ∀ᶠ n : ℕ in Filter.atTop, f n ≤ (n : ℝ) ^ (a + ε n)
+
+variable {f f' g : ℕ → ℝ} {a b : ℝ}
+
+/-! ### `O(n^a)` from above -/
+
+/-- `f = O(n^a)` is in particular an upper bound on `f`. -/
+theorem IsBigOPow.upperBigOPow (hf : IsBigOPow f a) : UpperBigOPow f a := by
+  obtain ⟨C, hC⟩ := IsBigO.bound hf
+  refine ⟨C, hC.mono fun n hn => ?_⟩
+  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Real.rpow_nonneg n.cast_nonneg a)] at hn
+  exact (le_abs_self _).trans hn
+
+namespace UpperBigOPow
+
+/-- The function may be replaced by one that is eventually at most as large. -/
+theorem mono_left (h : UpperBigOPow f a) (hle : ∀ᶠ n in atTop, f' n ≤ f n) : UpperBigOPow f' a := by
+  obtain ⟨C, hC⟩ := h
+  exact ⟨C, (hle.and hC).mono fun n hn => hn.1.trans hn.2⟩
+
+end UpperBigOPow
+
+/-! ### `Õ(n^a)` from above -/
+
+/-- `f = Õ(n^a)` is in particular an upper bound on `f`. -/
+theorem IsPowPolylog.upperPowPolylog (hf : IsPowPolylog f a) : UpperPowPolylog f a := by
+  obtain ⟨e, hf⟩ := hf
+  obtain ⟨C, hC⟩ := hf.bound
+  refine ⟨C, e, hC.mono fun n hn => ?_⟩
+  have hnonneg : 0 ≤ (n : ℝ) ^ a * Real.log n ^ e :=
+    mul_nonneg (Real.rpow_nonneg n.cast_nonneg a) (pow_nonneg (Real.log_natCast_nonneg n) e)
+  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg hnonneg] at hn
+  exact (le_abs_self _).trans hn
+
+namespace UpperPowPolylog
+
+/-- The function may be replaced by one that is eventually at most as large. -/
+theorem mono_left (h : UpperPowPolylog f a) (hle : ∀ᶠ n in atTop, f' n ≤ f n) :
+    UpperPowPolylog f' a := by
+  obtain ⟨C, e, hC⟩ := h
+  exact ⟨C, e, (hle.and hC).mono fun n hn => hn.1.trans hn.2⟩
+
+/-- An upper bound `Õ(n^a)` is a bound by a nonnegative function of the class `Õ(n^a)`. -/
+theorem exists_isPowPolylog (h : UpperPowPolylog f a) :
+    ∃ g : ℕ → ℝ, (∀ n, 0 ≤ g n) ∧ IsPowPolylog g a ∧ ∀ᶠ n in atTop, f n ≤ g n := by
+  obtain ⟨C, e, hC⟩ := h
+  exact ⟨fun n => |C * ((n : ℝ) ^ a * Real.log n ^ e)|, fun n => abs_nonneg _,
+    ((isPowPolylog_rpow_mul_log_pow a e).const_mul C).abs,
+    hC.mono fun n hn => hn.trans (le_abs_self _)⟩
+
+/-- For a function that is eventually nonnegative, the bound on `f` is a bound on `|f|`. -/
+theorem isPowPolylog (h : UpperPowPolylog f a) (h0 : ∀ᶠ n in atTop, 0 ≤ f n) :
+    IsPowPolylog f a := by
+  obtain ⟨g, -, hg, hfg⟩ := h.exists_isPowPolylog
+  exact hg.mono_left_of_nonneg h0 hfg
+
+/-- The exponent may be raised. -/
+protected theorem mono (h : UpperPowPolylog f a) (hab : a ≤ b) : UpperPowPolylog f b := by
+  obtain ⟨g, -, hg, hfg⟩ := h.exists_isPowPolylog
+  exact (hg.mono hab).upperPowPolylog.mono_left hfg
+
+/-- `Õ(n^a) + Õ(n^a) = Õ(n^a)`, from above. -/
+protected theorem add (hf : UpperPowPolylog f a) (hg : UpperPowPolylog g a) :
+    UpperPowPolylog (fun n => f n + g n) a := by
+  obtain ⟨F, -, hF, hfF⟩ := hf.exists_isPowPolylog
+  obtain ⟨G, -, hG, hgG⟩ := hg.exists_isPowPolylog
+  exact (hF.add hG).upperPowPolylog.mono_left
+    ((hfF.and hgG).mono fun n hn => add_le_add hn.1 hn.2)
+
+/-- Nonnegative constant factors are absorbed. -/
+theorem const_mul (hf : UpperPowPolylog f a) {c : ℝ} (hc : 0 ≤ c) :
+    UpperPowPolylog (fun n => c * f n) a := by
+  obtain ⟨F, -, hF, hfF⟩ := hf.exists_isPowPolylog
+  exact (hF.const_mul c).upperPowPolylog.mono_left
+    (hfF.mono fun n hn => mul_le_mul_of_nonneg_left hn hc)
+
+/-- `Õ(n^a) · Õ(n^b) = Õ(n^(a+b))`, from above, if the second factor is eventually nonnegative. -/
+protected theorem mul (hf : UpperPowPolylog f a) (hg : UpperPowPolylog g b)
+    (hg0 : ∀ᶠ n in atTop, 0 ≤ g n) :
+    UpperPowPolylog (fun n => f n * g n) (a + b) := by
+  obtain ⟨F, -, hF, hfF⟩ := hf.exists_isPowPolylog
+  exact (hF.mul (hg.isPowPolylog hg0)).upperPowPolylog.mono_left
+    ((hfF.and hg0).mono fun n hn => mul_le_mul_of_nonneg_right hn.1 hn.2)
+
+/-- Logarithms are absorbed: `Õ(n^a) ⊆ O(n^b)` for `a < b`, from above. -/
+theorem upperBigOPow (h : UpperPowPolylog f a) (hab : a < b) : UpperBigOPow f b := by
+  obtain ⟨g, -, hg, hfg⟩ := h.exists_isPowPolylog
+  exact (hg.isBigOPow hab).upperBigOPow.mono_left hfg
+
+end UpperPowPolylog
+
+/-! ### `n^{a+o(1)}` from above -/
+
+/-- `f = n^{a+o(1)}` is in particular an upper bound on `f`. -/
+theorem IsPowLittleO.upperPowLittleO (hf : IsPowLittleO f a) : UpperPowLittleO f a := by
+  obtain ⟨ε, hε, hf⟩ := hf
+  exact ⟨ε, hε, hf.mono fun n hn => (le_abs_self _).trans hn⟩
+
+namespace UpperPowLittleO
+
+/-- The function may be replaced by one that is eventually at most as large. -/
+theorem mono_left (h : UpperPowLittleO f a) (hle : ∀ᶠ n in atTop, f' n ≤ f n) :
+    UpperPowLittleO f' a := by
+  obtain ⟨ε, hε, hf⟩ := h
+  exact ⟨ε, hε, (hle.and hf).mono fun n hn => hn.1.trans hn.2⟩
+
+/-- An upper bound `n^{a+o(1)}` is a bound by a nonnegative function of the class `n^{a+o(1)}`. -/
+theorem exists_isPowLittleO (h : UpperPowLittleO f a) :
+    ∃ g : ℕ → ℝ, (∀ n, 0 ≤ g n) ∧ IsPowLittleO g a ∧ ∀ᶠ n in atTop, f n ≤ g n := by
+  obtain ⟨ε, hε, hf⟩ := h
+  exact ⟨fun n => (n : ℝ) ^ (a + ε n), fun n => Real.rpow_nonneg n.cast_nonneg _,
+    ⟨ε, hε, Eventually.of_forall fun n => (abs_of_nonneg (Real.rpow_nonneg n.cast_nonneg _)).le⟩,
+    hf⟩
+
+/-- The `o(1)` is absorbed: `n^{a+o(1)} ⊆ O(n^b)` for `a < b`, from above. -/
+theorem upperBigOPow (h : UpperPowLittleO f a) (hab : a < b) : UpperBigOPow f b := by
+  obtain ⟨g, -, hg, hfg⟩ := h.exists_isPowLittleO
+  exact (hg.isBigOPow hab).upperBigOPow.mono_left hfg
+
+end UpperPowLittleO
+
+end ThreeSumApsp
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.TimeClaims.Sec3.Definitions` -/
+
+section
+
+/-!
+# Running-time claims of Sections 2 to 4, for an abstract notion of "solved in time T"
+
+The paper derives many of its running times from others: "Plug Theorem 19 into Theorem 21", "This is
+Corollary 26 with N = n". To check such deductions on their own, this file introduces
+
+* the record `DetTimeModel`: for each problem of Sections 2 to 4 a predicate on running times `T`,
+  read as "a deterministic algorithm solves the problem in time `T`", about which nothing is
+  assumed (the record `ConditionalTimes.TimeModel` of the three conditional lemmas is another
+  one, and nothing links the two);
+* two closure properties of the set of running times (namespace `Closure`), which are hypotheses
+  like the claims;
+* the claims, each as a proposition about `M : DetTimeModel` (namespace `Claim`): time sentences of
+  the paper, transfer claims ("if B is solved in time T then A is solved in time extra + calls · T")
+  that the paper proves or calls straightforward, and the results it cites from the literature
+  (docstrings marked CITED, names starting with an author key, such as `Claim.CH20_Theorem_5_1`).
+
+The lemmas of the files beside this one, such as `Corollary16.of_corollary_26`, are implications
+between claims, valid for every `M`. No machine is defined here and no running time is proved here.
+They are applied to the interpretation `Light.lightModel`, in which `M.problem T` says that a
+procedure of a program of the light language solves the problem within `T` steps; there the lemmas
+carry the running times of the programs to the theorems of the paper, and the compiler carries these
+to the word RAM.  For that interpretation both closure properties and every claim, at the parameters
+of the paper, are proved, the cited results included: the reductions are written as programs
+(theorems named `claim_…` and `closure_…`), and the derived claims follow by the lemmas.  So no
+statement about the word RAM has a claim as a hypothesis.
+
+Conventions.
+
+* The parameters of a running time.  Sizes (`n`, `N`, `s`) are exact.  `D` is exact for the matrix
+  problems (the matrices are `N × D` and `D × N`); for the two triangle problems of Section 3.1 it
+  is a declared parameter, given with the input: a graph whose middle part has at most `D` vertices.
+  Only `w` and `u` are upper bounds: "at most `w` query pairs (or positions)", "numbers of absolute
+  value at most `u`".
+* Sizes are at least 1 and bounds `u` on numbers are at least 1.  The value of a running time at
+  size 0 or at a bound below 1 has no meaning: `M.problem T` says nothing about it.
+* Word length.  The intended machine is the paper's word RAM (Section 2); its words are taken to
+  have `Θ(log(size))` bits, and `Θ(log(n + D))` bits for the four problems that have the parameter
+  `D`.  Numbers need not fit into one word, since `u` is not bounded in terms of the size: a number
+  of absolute value at most `u` takes at most about `1 + log u` words, whatever the size (sizes go
+  down to 1), and about `κ` words if `u = n^κ`.  This is why factors `1 + log u` appear in
+  overheads.  For `u = n^{O(1)}`, the case of the paper's theorems, these factors are constants or
+  logarithms.
+* Calls.  As in Section 3 of the paper ("the extra time plus the total time to solve B on each
+  instance created"), a transfer claim charges a call of an algorithm exactly its running time, and
+  everything else to the extra time.  An algorithm that is called runs on the caller's machine,
+  whose words may be longer than its own input would require. Proving the claims for an
+  interpretation `M` requires that this is legitimate for `M`.
+* The bound `u` on the numbers is an argument of its own, not a function of the size, because
+  Theorem 21(b) fixes the bound and lets the size vary.
+* `O(·)` with several parameters is written with an explicit constant.  `O(·)` in `n` alone, along
+  `u = n^κ`, is `UpperBigOPow`, `UpperPowPolylog` or `UpperPowLittleO`: a running time is only ever
+  bounded from above.
+-/
+
+@[expose] public section
+
+namespace ThreeSumApsp
+
+/-- An interpretation of "a deterministic algorithm solves the problem in time T", for each problem
+of Sections 2 to 4. Each field is a predicate on running times.  The intended meaning of
+`M.problem T`: there is a deterministic algorithm that gives a correct answer on every input, and
+that takes time at most `T(parameters)` on every input with these parameters (sizes and `D` as
+given, at most `w` pairs, numbers at most `u`; sizes and `u` at least 1). -/
+structure DetTimeModel where
+  /-- Theorem 5: given `X ∈ ℤ^{N×D}`, `Y ∈ ℤ^{D×N}` with entries of absolute value at most
+  `u` and a set of at most `w` positions, compute the wanted entries of `XY` (`IsWantedEntries`).
+  The arguments of the time are `N D w u`. -/
+  thinProduct : (ℕ → ℕ → ℕ → ℝ → ℝ) → Prop
+  /-- #Lop-AE-SparseTri(n, D), Definition 14, with at most `w` query pairs
+  (`LopInstance.IsCountingAnswer`).  The arguments of the time are `n D w`. -/
+  lopCount : (ℕ → ℕ → ℕ → ℝ) → Prop
+  /-- Lop-AE-SparseTri(n, D), Definition 13, with at most `w` query pairs
+  (`LopInstance.IsDetectionAnswer`).  The arguments of the time are `n D w`. -/
+  lopDetect : (ℕ → ℕ → ℕ → ℝ) → Prop
+  /-- Exact Triangle on `n` vertices per part with integer weights of absolute value at most `u`
+  (`TriangleInstance.HasZeroTriangle`).  The arguments of the time are `n u`. -/
+  exactTriangle : (ℕ → ℝ → ℝ) → Prop
+  /-- Negative Triangle, decision (`TriangleInstance.HasNegativeTriangle`).  Arguments `n u`. -/
+  negativeTriangle : (ℕ → ℝ → ℝ) → Prop
+  /-- Convolution-3SUM on `N` integers of absolute value at most `u` (`Convolution3SUM`).  Arguments
+  `N u`. -/
+  convolution3SUM : (ℕ → ℝ → ℝ) → Prop
+  /-- 3SUM on `n` integers of absolute value at most `u` (`ThreeSum`).  Arguments `n u`. -/
+  threeSum : (ℕ → ℝ → ℝ) → Prop
+  /-- The (min,+)-product of two `n × n` integer matrices with entries of absolute value at most `u`
+  (`IsMinPlusProduct`). Arguments `n u`. -/
+  minPlusProduct : (ℕ → ℝ → ℝ) → Prop
+  /-- APSP on directed `n`-vertex graphs with integer weights of absolute value at most `u` and no
+  negative cycles (`IsDistanceMatrix`, `NoNegativeCycle`).  Arguments `n u`. -/
+  apsp : (ℕ → ℝ → ℝ) → Prop
+
+/-! ## The bounds in `n`, `D` and the number `w` of positions or query pairs -/
+
+/-- The bound of Theorem 5 and of the first case of Corollary 15: `n² log² D / D^{1/18}`. -/
+noncomputable abbrev thinBound (n D : ℕ) : ℝ :=
+  (n : ℝ) ^ 2 * Real.log D ^ 2 / (D : ℝ) ^ (1 / 18 : ℝ)
+
+/-- The bound of the general case of Corollary 15: `(n² + w √D) log² D / D^{1/18}`. -/
+noncomputable abbrev splitBound (n D w : ℕ) : ℝ :=
+  ((n : ℝ) ^ 2 + (w : ℝ) * Real.sqrt D) * Real.log D ^ 2 / (D : ℝ) ^ (1 / 18 : ℝ)
+
+/-- The bound of Corollaries 16 and 26: `w D^{0.437} + n² / D^{0.063}`. -/
+noncomputable abbrev wantedBound (n D w : ℕ) : ℝ :=
+  (w : ℝ) * (D : ℝ) ^ (0.437 : ℝ) + (n : ℝ) ^ 2 / (D : ℝ) ^ (0.063 : ℝ)
+
+namespace Closure
+
+/-- A larger bound on the running time is still a bound on the running time (for Exact Triangle). -/
+def MonoExactTriangle (M : DetTimeModel) : Prop :=
+  ∀ T T' : ℕ → ℝ → ℝ, (∀ (s : ℕ) (u : ℝ), 1 ≤ s → 1 ≤ u → T s u ≤ T' s u) →
+    M.exactTriangle T → M.exactTriangle T'
+
+/-- Two algorithms for Exact Triangle can be combined into one that looks at the number of vertices
+and runs the first one below a fixed threshold `n₀` and the second one from the threshold on, at a
+constant extra cost. -/
+def ChooseBySize (M : DetTimeModel) : Prop :=
+  ∀ n₀ : ℕ, ∃ C₀ : ℝ, ∀ T₁ T₂ : ℕ → ℝ → ℝ, M.exactTriangle T₁ → M.exactTriangle T₂ →
+    M.exactTriangle fun n u => (if n < n₀ then T₁ n u else T₂ n u) + C₀
+
+end Closure
+
+namespace Claim
+
+/-! ## Time sentences -/
+
+/-- **Theorem 5**, the time sentence: "Let D ≥ 4 be a power of four and N ≥ D^18.  Given as
+input matrices X ∈ ℤ^{N×D} and Y ∈ ℤ^{D×N}, whose entries are integers of absolute value at most
+N^{O(1)}, as well as a set W of at most N²/√D positions of an N × N matrix, the entries (XY)[I,J],
+(I,J) ∈ W, can be computed deterministically in time O(N² log² D/D^{1/18})."  `c` is the exponent
+hidden in `N^{O(1)}`; the constant may depend on it. -/
+def Theorem_5 (M : DetTimeModel) : Prop :=
+  ∀ c : ℝ, ∃ (C : ℝ) (T : ℕ → ℕ → ℕ → ℝ → ℝ), M.thinProduct T ∧
+    ∀ (N D w : ℕ) (u : ℝ), (∃ k : ℕ, D = 4 ^ k) → 4 ≤ D → D ^ 18 ≤ N →
+      (w : ℝ) ≤ (N : ℝ) ^ 2 / Real.sqrt D →
+      u ≤ (N : ℝ) ^ c → T N D w u ≤ C * thinBound N D
+
+/-- Proof of Theorem 19: "smaller instances are solved by brute force".  Trying all `n³`
+triples; the factor `1 + log u` allows for weights that do not fit into one machine word. -/
+def BruteForce (M : DetTimeModel) : Prop :=
+  ∃ C : ℝ, M.exactTriangle fun n u => C * ((n : ℝ) ^ 3 * (1 + logU u))
+
+/-! ## Transfer claims that the paper proves or calls straightforward -/
+
+/-- Proof of Corollary 15: "Apply Theorem 5 with N = n to the two biadjacency matrices".
+Writing down the two matrices and copying the answers costs `O(nD + w + 1)`; their entries are 0
+and 1. -/
+def LopCountFromThinProduct (M : DetTimeModel) : Prop :=
+  ∃ C₀ : ℝ, ∀ T : ℕ → ℕ → ℕ → ℝ → ℝ, M.thinProduct T →
+    M.lopCount fun n D w => T n D w 1 + C₀ * ((n : ℝ) * (D : ℝ) + (w : ℝ) + 1)
+
+/-- Proof of Corollary 15: the counts "are nonzero exactly for the query pairs that lie in
+a triangle". -/
+def LopDetectFromCount (M : DetTimeModel) : Prop :=
+  ∃ C₀ : ℝ, ∀ T : ℕ → ℕ → ℕ → ℝ, M.lopCount T →
+    M.lopDetect fun n D w => T n D w + C₀ * ((w : ℝ) + 1)
+
+/-- **Corollary 15**: "splitting W into sets of at most n²/√D query pairs":
+`⌈w / splitCap n D⌉` sets of at most `splitCap n D` query pairs.  The overhead allows for handing
+the graph to every call. -/
+def LopSplit (M : DetTimeModel) : Prop :=
+  ∃ C₀ : ℝ, ∀ T : ℕ → ℕ → ℕ → ℝ, M.lopCount T →
+    M.lopCount fun n D w =>
+      (⌈(w : ℝ) / (splitCap n D : ℝ)⌉₊ : ℝ) *
+          (T n D (splitCap n D) + C₀ * ((n : ℝ) * (D : ℝ) + 1)) +
+        C₀ * ((w : ℝ) + 1)
+
+/-- **Theorem 17**, as a transfer claim: "Let 16 ≤ D ≤ n, and let 1 ≤ g ≤ √D be an integer.
+Exact Triangle on n vertices per part with weights of absolute value at most n^ν reduces
+deterministically to at most 4ng instances of Lop-AE-SparseTri(n, D), each with at most n²/√D query
+pairs, plus O(ν n³ log n/g + n^{ω+o(1)} D^{3/2} + n² D g) additional time", and the sentence after
+the theorem: "The oracle returns at most n²/√D answers per instance, and the time to read them is
+counted as part of the oracle calls, rather than as additional time."
+
+`D` and `g` are given functions of `n`, as in Section 3.3; they are parameters of the claim, not
+quantified inside it, because the algorithm has to compute them.  `MM n` stands for the number of
+ring operations of the matrix multiplication algorithm used, the paper's `n^{ω+o(1)}`, "or O(n^{log₂
+7}) with Strassen's algorithm".  The term `C n²/√D` next to `T` is the reading of the answers.
+Where the hypotheses on `D n` and `g n` fail, nothing is claimed about the time.
+
+`κ` is the paper's ν.  The constant `C` does not depend on it. -/
+def Theorem_17 (M : DetTimeModel) (MM : ℕ → ℝ) (D g : ℕ → ℕ) : Prop :=
+  ∃ C : ℝ, 0 ≤ C ∧ ∀ T : ℕ → ℕ → ℕ → ℝ, M.lopDetect T →
+    ∃ T' : ℕ → ℝ → ℝ, M.exactTriangle T' ∧
+      ∀ (n : ℕ) (κ u : ℝ), 16 ≤ D n → D n ≤ n → 1 ≤ g n → (g n : ℝ) ≤ Real.sqrt (D n) → 1 ≤ κ →
+        u ≤ (n : ℝ) ^ κ →
+        T' n u ≤ 4 * (n : ℝ) * (g n : ℝ) *
+            (T n (D n) (queryCap n (D n)) + C * ((n : ℝ) ^ 2 / Real.sqrt (D n))) +
+          C * (termScans n (g n) κ + termPrime MM n (D n) + termBuild n (D n) (g n))
+
+/-- For Theorem 21(b): if no closed walk has negative weight, then squaring the weight matrix
+`⌈log₂ n⌉` times in the (min,+)-product yields the distance matrix, and all finite entries that
+occur have absolute value at most `nU`, where `U` bounds the edge weights.  The constant `c` allows
+for a finite stand-in for the entries `+∞` of the matrices, the term with `C₀` for writing a matrix,
+and the `+ 1` for the work that remains when `n = 1`. -/
+def ApspFromMinPlus (M : DetTimeModel) : Prop :=
+  ∃ c C₀ : ℝ, 1 ≤ c ∧ ∀ T : ℕ → ℝ → ℝ, M.minPlusProduct T →
+    M.apsp fun n u =>
+      ((Nat.clog 2 n : ℝ) + 1) *
+        (T n (c * ((n : ℝ) * u)) + C₀ * ((n : ℝ) ^ 2 * (1 + logU (c * ((n : ℝ) * u)))))
+
+/-! ## Results cited from the literature, in the form needed for Theorem 21 -/
+
+/-- CITED.  After the proof of [CH20, Theorem 5.1]: from n integers bounded by a power of n, a
+deterministic reduction computes polylogarithmically many arrays of length Õ(n), whose entries are
+again bounded by a power of n, in Õ(n^{3/2}) time; three of the integers sum to 0 exactly if one of
+the arrays is a yes-instance of Convolution-3SUM.  `E` is the extra time, `Num` the number of
+instances, `N` their size, `mag` the bound on their numbers. -/
+def CH20_Theorem_5_1 (M : DetTimeModel) : Prop :=
+  ∀ κ : ℝ, 0 ≤ κ → ∃ (E Num mag : ℕ → ℝ) (N : ℕ → ℕ) (c' κ' : ℝ),
+    IsPowPolylog E (3 / 2) ∧ IsPowPolylog Num 0 ∧ IsPowPolylog (fun n => (N n : ℝ)) 1 ∧
+    (∀ n : ℕ, 1 ≤ n → 1 ≤ N n ∧ 1 ≤ mag n ∧ mag n ≤ c' * (n : ℝ) ^ κ') ∧
+    ∀ T : ℕ → ℝ → ℝ, M.convolution3SUM T →
+      ∃ T' : ℕ → ℝ → ℝ, M.threeSum T' ∧
+        ∀ n : ℕ, 1 ≤ n → T' n ((n : ℝ) ^ κ) ≤ E n + Num n * T (N n) (mag n)
+
+/-- CITED.  After the proof of [VW13, Theorem 4.3]: whether an array of `N` integers is a
+yes-instance of Convolution-3SUM is decided by asking `O(√N)` times whether there is a zero
+triangle, each time in an instance with `O(√N)` vertices in each part whose weights are entries of
+the array, up to sign, or a filler, so that all weights are at most a constant times the bound on
+the entries.
+
+NOTE.  The time `E` of this reduction is part of the claim, because the time of Theorem 21(a) needs
+`E(N) = N^{3/2+o(1)}`. -/
+def VW13_Theorem_4_3 (M : DetTimeModel) : Prop :=
+  ∃ (c : ℝ) (E Num : ℕ → ℝ) (size : ℕ → ℕ), 1 ≤ c ∧
+    IsPowLittleO E (3 / 2) ∧ IsBigOPow Num (1 / 2) ∧ IsBigOPow (fun N => (size N : ℝ)) (1 / 2) ∧
+    (∀ N : ℕ, 1 ≤ N → 1 ≤ size N) ∧
+    ∀ T : ℕ → ℝ → ℝ, M.exactTriangle T →
+      M.convolution3SUM fun N u => E N * (1 + logU u) + Num N * T (size N) (c * u)
+
+/-- CITED.  [VW13, Theorem 3.3]: whether an instance with weights in `[−U, U]` has a negative
+triangle is decided by asking `O(log U)` times whether there is a zero triangle, each time after
+changing the weights, edge by edge, to numbers of absolute value `O(U)`; so a time `T(s)` for Exact
+Triangle gives the time `O(T(s) log U)`.  (The constant is taken at least 2 so that the new running
+time again satisfies `GoodTime`.) -/
+def VW13_Theorem_3_3 (M : DetTimeModel) : Prop :=
+  ∃ c C : ℝ, 1 ≤ c ∧ 2 ≤ C ∧ ∀ T : ℕ → ℝ → ℝ, GoodTime T → M.exactTriangle T →
+    M.negativeTriangle fun s U => C * (T s (c * U) * logU U)
+
+/-- CITED.  [VW18, Theorem 4.2]: from a running time for Negative Triangle that, divided by the
+number of vertices, is nondecreasing (`GoodTime`), one gets a running time for the (min,+)-product
+of two n × n matrices with entries in [−U, U], namely O(n² log U) times the time of Negative
+Triangle on n^{1/3} vertices per part with weights O(U). -/
+def VW18_Theorem_4_2 (M : DetTimeModel) : Prop :=
+  ∃ c C : ℝ, 1 ≤ c ∧ 0 ≤ C ∧ ∀ T' : ℕ → ℝ → ℝ, GoodTime T' → M.negativeTriangle T' →
+    ∃ T'' : ℕ → ℝ → ℝ, M.minPlusProduct T'' ∧
+      ∀ (n : ℕ) (U : ℝ), 1 ≤ n → 1 ≤ U →
+        T'' n U ≤ C * ((n : ℝ) ^ 2 * T' (cbrtCeil n) (c * U) * logU U)
+
+/-! ## Claims that are derived from the ones above -/
+
+/-- **Corollary 26**, last sentence: "Hence, for every set W of positions of an N × N
+matrix, the entries (XY)[I,J], (I,J) ∈ W, can be computed deterministically in O(|W| D^{0.437} +
+N²/D^{0.063}) time".
+
+NOTE.  The paper states no lower bound on `D`; `D ≥ 1` is assumed. -/
+def Corollary_26_wanted (M : DetTimeModel) : Prop :=
+  ∀ c : ℝ, ∃ (C : ℝ) (T : ℕ → ℕ → ℕ → ℝ → ℝ), M.thinProduct T ∧
+    ∀ (N D w : ℕ) (u : ℝ), 1 ≤ D → D ^ 18 ≤ N → u ≤ (N : ℝ) ^ c →
+      T N D w u ≤ C * wantedBound N D w
+
+/-- **Corollary 15**, the first case: "Let D ≥ 4 be a power of four with n ≥ D^18, and
+consider an instance of #Lop-AE-SparseTri(n,D) or of Lop-AE-SparseTri(n,D) with |W| query pairs.
+If |W| ≤ n²/√D, then the instance can be solved deterministically in O(n² log² D/D^{1/18}) time."
+`Tc` is the time for the counting problem, `Td` for the detection problem. -/
+def Corollary_15_first (M : DetTimeModel) : Prop :=
+  ∃ (C : ℝ) (Tc Td : ℕ → ℕ → ℕ → ℝ), 0 ≤ C ∧ M.lopCount Tc ∧ M.lopDetect Td ∧
+    ∀ n D w : ℕ, (∃ k : ℕ, D = 4 ^ k) → 4 ≤ D → D ^ 18 ≤ n → (w : ℝ) ≤ (n : ℝ) ^ 2 / Real.sqrt D →
+      Tc n D w ≤ C * thinBound n D ∧ Td n D w ≤ C * thinBound n D
+
+/-- **Corollary 15**, the general case: "In general, splitting W into sets of at most n²/√D
+query pairs solves it deterministically in time O((n² + |W|√D) log² D/D^{1/18})." -/
+def Corollary_15_general (M : DetTimeModel) : Prop :=
+  ∃ (C : ℝ) (Tc Td : ℕ → ℕ → ℕ → ℝ), 0 ≤ C ∧ M.lopCount Tc ∧ M.lopDetect Td ∧
+    ∀ n D w : ℕ, (∃ k : ℕ, D = 4 ^ k) → 4 ≤ D → D ^ 18 ≤ n →
+      Tc n D w ≤ C * splitBound n D w ∧ Td n D w ≤ C * splitBound n D w
+
+/-- **Corollary 16**: "Let n ≥ D^18, and consider an instance of #Lop-AE-SparseTri(n,D) or
+of Lop-AE-SparseTri(n,D) with |W| query pairs.  It can be solved deterministically in O(|W|
+D^{0.437} + n²/D^{0.063}) time."
+
+NOTE.  The paper states no lower bound on `D`; `D ≥ 1` is assumed, as in
+`Claim.Corollary_26_wanted`. -/
+def Corollary_16 (M : DetTimeModel) : Prop :=
+  ∃ (C : ℝ) (Tc Td : ℕ → ℕ → ℕ → ℝ), 0 ≤ C ∧ M.lopCount Tc ∧ M.lopDetect Td ∧
+    ∀ n D w : ℕ, 1 ≤ D → D ^ 18 ≤ n →
+      Tc n D w ≤ C * wantedBound n D w ∧ Td n D w ≤ C * wantedBound n D w
+
+/-- The bound that the deduction in the proof of **Theorem 19** yields from
+`Claim.Theorem_17` and Corollary 15 or 16 when the dependence on `κ` is kept: one algorithm for
+Exact Triangle that, for every `n ≥ 16^18` and every `κ ≥ 1`, takes time at most
+`K κ n^{3−δ} (log n)^e` on weights of absolute value at most `n^κ`.  The paper has
+`(δ, e) = (1/648, 2)` using Theorem 5 and `(δ, e) = (0.00175, 1)` using Corollary 26. -/
+def Theorem_19_explicit (M : DetTimeModel) (δ : ℝ) (e : ℕ) : Prop :=
+  ∃ (K : ℝ) (T : ℕ → ℝ → ℝ), M.exactTriangle T ∧
+    ∀ (n : ℕ) (κ u : ℝ), 16 ^ 18 ≤ n → 1 ≤ κ → u ≤ (n : ℝ) ^ κ →
+      T n u ≤ K * (κ * ((n : ℝ) ^ (3 - δ) * Real.log n ^ e))
+
+/-- **Theorem 19**: "For every constant ν ≥ 1, Exact Triangle on n vertices per part with
+integer weights of absolute value at most n^ν can be solved by a deterministic algorithm in
+O(n^{3−1/648} log² n) time using Theorem 5 (via Corollary 15), and in O(n^{3−ε'} log n) ≤
+O(n^{3−ε_T}) time using Corollary 26 (via Corollary 16)."  This is the first bound. -/
+def Theorem_19_first (M : DetTimeModel) : Prop :=
+  ∀ κ : ℝ, 1 ≤ κ → ∃ (C : ℝ) (T : ℕ → ℝ → ℝ), M.exactTriangle T ∧
+    ∀ᶠ n : ℕ in Filter.atTop, T n ((n : ℝ) ^ κ) ≤ C * ((n : ℝ) ^ (3 - 1 / 648 : ℝ) * Real.log n ^ 2)
+
+/-- **Theorem 19**, the second bound, with `ε' = 0.00175` and `ε_T = 0.0017`. -/
+def Theorem_19_second (M : DetTimeModel) : Prop :=
+  ∀ κ : ℝ, 1 ≤ κ → ∃ (C : ℝ) (T : ℕ → ℝ → ℝ), M.exactTriangle T ∧
+    (∀ᶠ n : ℕ in Filter.atTop, T n ((n : ℝ) ^ κ) ≤ C * ((n : ℝ) ^ (3 - 0.00175 : ℝ) * Real.log n)) ∧
+    UpperBigOPow (fun n => T n ((n : ℝ) ^ κ)) (3 - 0.0017)
+
+/-- Exact Triangle is solved in time `K s^{3−δ} (log s + 1)^e (1 + log u)²` for ALL numbers `s ≥ 1`
+of vertices per part and ALL bounds `u ≥ 1` on the weights.
+
+NOTE.  This claim is not in the paper.  It is what our rendering of "Plug Theorem 19 into
+Theorem 21" needs: Theorem 21(b) asks for a running time `T(s)`, with `T(s)/s` nondecreasing, at a
+fixed bound on the weights and for all `s`, and Theorem 21(a) produces instances whose weights are
+bounded in terms of `n`, not of their own size; Theorem 19 bounds the time only for weights at most
+`s^κ` and for large `s`.  `exactTriangleUniform_of_explicit` derives it from
+`Claim.Theorem_19_explicit`, brute force and the two closure properties; this works because the
+bound in `Claim.Theorem_17` is polynomial in `κ` with a constant that does not depend on `κ`. -/
+def ExactTriangleUniform (M : DetTimeModel) (δ : ℝ) (e : ℕ) : Prop :=
+  ∃ K : ℝ, 1 ≤ K ∧ M.exactTriangle (uniformTime K δ e)
+
+/-- **Theorem 21(a)**: "3SUM on n integers of absolute value at most n^ν reduces
+deterministically, in n^{3/2+o(1)} time, to n^{1/2+o(1)} instances of Exact Triangle on n^{1/2+o(1)}
+vertices per part with weights of absolute value n^{O(1)} [CH20, VW13]."  `E` is the time of the
+reduction, `Num` the number of instances, `size` their number of vertices per part, `mag` the bound
+on their weights. -/
+def Theorem_21a (M : DetTimeModel) : Prop :=
+  ∀ κ : ℝ, 0 ≤ κ → ∃ (E Num mag : ℕ → ℝ) (size : ℕ → ℕ) (c' κ' : ℝ),
+    IsPowLittleO E (3 / 2) ∧ IsPowLittleO Num (1 / 2) ∧
+    IsPowLittleO (fun n => (size n : ℝ)) (1 / 2) ∧
+    (∀ n : ℕ, 1 ≤ n → 1 ≤ size n ∧ 1 ≤ mag n ∧ mag n ≤ c' * (n : ℝ) ^ κ') ∧
+    ∀ T : ℕ → ℝ → ℝ, M.exactTriangle T →
+      ∃ T' : ℕ → ℝ → ℝ, M.threeSum T' ∧
+        ∀ n : ℕ, 1 ≤ n → T' n ((n : ℝ) ^ κ) ≤ E n + Num n * T (size n) (mag n)
+
+/-- **Theorem 21(b)**, first half: "If a deterministic algorithm solves Exact
+Triangle on s vertices per part with weights of absolute value at most cU, for a suitable constant
+c, in time T(s) with T(s)/s nondecreasing, then the (min,+)-product of two n × n integer matrices
+with entries of absolute value at most U can be computed deterministically in O(n² T(n^{1/3}) log²
+U) time".  The paper's `T(s)` is `T s (c * U)`. -/
+def Theorem_21b_minPlus (M : DetTimeModel) : Prop :=
+  ∃ c C : ℝ, 1 ≤ c ∧ ∀ T : ℕ → ℝ → ℝ, GoodTime T → M.exactTriangle T →
+    ∃ T' : ℕ → ℝ → ℝ, M.minPlusProduct T' ∧
+      ∀ (n : ℕ) (U : ℝ), 1 ≤ n → 1 ≤ U →
+        T' n U ≤ C * ((n : ℝ) ^ 2 * T (cbrtCeil n) (c * U) * logU U ^ 2)
+
+/-- **Theorem 21(b)**, second half: "and APSP on directed n-vertex graphs with integer
+weights of absolute value at most n^ν and no negative cycles in O(n² T(n^{1/3}) log³ n) time".
+
+NOTE.  The printed hypothesis speaks of weights "at most cU" without saying what `U` is for APSP;
+here it is `U = n^{κ+1}`, with `κ` for ν, which bounds the entries during the repeated squaring. -/
+def Theorem_21b_apsp (M : DetTimeModel) : Prop :=
+  ∀ κ : ℝ, 0 ≤ κ → ∃ c C : ℝ, 1 ≤ c ∧ ∀ T : ℕ → ℝ → ℝ, GoodTime T → M.exactTriangle T →
+    ∃ T' : ℕ → ℝ → ℝ, M.apsp T' ∧
+      ∀ n : ℕ, 2 ≤ n →
+        T' n ((n : ℝ) ^ κ)
+          ≤ C * ((n : ℝ) ^ 2 * T (cbrtCeil n) (c * (n : ℝ) ^ (κ + 1)) * Real.log n ^ 3)
+
+/-! ## Bounds in `n` alone, along `u = n^κ` -/
+
+/-- On numbers of absolute value at most `n^κ` the problem is solved deterministically in a time of
+the class `Cls a`, for every constant `κ ≥ 0`.  Here `S` is the field of a `DetTimeModel` that
+belongs to the problem, and `Cls` is `UpperBigOPow` for `O(n^a)`, `UpperPowPolylog` for
+`O(n^a (log n)^{O(1)})` or `UpperPowLittleO` for `n^{a+o(1)}`. -/
+def SolvedAlongPow (S : (ℕ → ℝ → ℝ) → Prop) (Cls : (ℕ → ℝ) → ℝ → Prop) (a : ℝ) : Prop :=
+  ∀ κ : ℝ, 0 ≤ κ → ∃ T : ℕ → ℝ → ℝ, S T ∧ Cls (fun n => T n ((n : ℝ) ^ κ)) a
+
+/-- Exact Triangle on `n` vertices per part with integer weights of absolute value at most `n^κ` is
+solved deterministically in `O(n^a)` time, for every constant `κ ≥ 0`. -/
+abbrev ExactTriangleIn (M : DetTimeModel) (a : ℝ) : Prop :=
+  SolvedAlongPow M.exactTriangle UpperBigOPow a
+
+/-- 3SUM on `n` integers of absolute value at most `n^κ` is solved deterministically in
+`n^{a+o(1)}` time, for every constant `κ ≥ 0`. -/
+abbrev ThreeSumInLittleO (M : DetTimeModel) (a : ℝ) : Prop :=
+  SolvedAlongPow M.threeSum UpperPowLittleO a
+
+/-- The (min,+)-product of two `n × n` integer matrices with entries of absolute value at most `n^κ`
+is computed deterministically in `O(n^a (log n)^{O(1)})` time, for every constant `κ ≥ 0`. -/
+abbrev MinPlusInPolylog (M : DetTimeModel) (a : ℝ) : Prop :=
+  SolvedAlongPow M.minPlusProduct UpperPowPolylog a
+
+/-- APSP on directed `n`-vertex graphs with integer weights of absolute value at most `n^κ` and no
+negative cycles is solved deterministically in `O(n^a (log n)^{O(1)})` time, for every constant
+`κ ≥ 0`. -/
+abbrev ApspInPolylog (M : DetTimeModel) (a : ℝ) : Prop :=
+  SolvedAlongPow M.apsp UpperPowPolylog a
+
+end Claim
+
+end ThreeSumApsp
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Programs.LightModel` -/
+
+section
+
+/-!
+# "Is solved in time T", read as a statement about programs of the light language
+
+The light language (`Light.Stmt`, `Light.Program`) is a small language with assignments to numbered
+locals, loads and stores, `if`, `while` and calls of numbered procedures; a compiler turns its
+programs into programs of the word RAM.
+
+The deductions between running-time claims are made for an arbitrary reading `M : DetTimeModel` of
+the sentence "is solved by a deterministic algorithm in time T".  Here the sentence is read as: some
+procedure of some program of the light language solves the task within that many steps, and its need
+(`Light.Need`: the largest number that it forms, the cells that it uses, the depth of its calls) is
+polynomially bounded.
+-/
+
+@[expose] public section
+
+namespace Light
+
+open ThreeSumApsp ThreeSumApsp.WordRam
+
+/-- The reading of "is solved in time T" by programs of the light language. -/
+noncomputable def lightModel : DetTimeModel where
+  thinProduct := ThinSolvedIn
+  lopCount := LopSolvedIn lopCountTask
+  lopDetect := LopSolvedIn lopDetectTask
+  exactTriangle := SolvedIn etTask
+  negativeTriangle := SolvedIn ntTask
+  convolution3SUM := SolvedIn c3Task
+  threeSum := SolvedIn s3Task
+  minPlusProduct := SolvedIn mpTask
+  apsp := SolvedIn apTask
+
+end Light
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Witnesses.Scan` -/
+
+section
+
+/-!
+# Scanning a piece (the proof of Theorem 17)
+
+"For every query pair that the oracle accepts, scan the piece C_k of its instance for a c with
+S(a,b,c) = 0".  The procedure scan (`scanBody`) goes through an interval of vertices `c` for a fixed
+pair `(a, b)` (`scan_spec`, `scan_meets`).
+-/
+
+@[expose] public section
+
+open ThreeSumApsp
+
+namespace Light.Sec3
+
+open ThreeSumApsp.Spec
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+/-- A truth value as a number: 1 for true, 0 for false. -/
+def bit (b : Bool) : ℤ := if b then 1 else 0
+
+theorem flag_eq_bit (b : Bool) : flag (b = true) = bit b := by
+  cases b
+  · simp [bit, flag_of_not]
+  · simp [bit, flag_of]
+
+/-! ## The three arrays of weights -/
+
+/-- What `scan` assumes: the three arrays of `n²` weights of absolute value at most `U` lie in the
+memory, an address fits in a word, and so does a sum of three weights. -/
+structure Weights (lim : Limits) (μ : ℕ → ℤ) (ab bc ac n U : ℕ) (AB BC AC : List ℤ) : Prop where
+  hw : (lim.space : ℤ) ≤ lim.word
+  hU : 3 * (U : ℤ) + 1 ≤ lim.word
+  arrAB : ArrayAt μ ab AB (n * n) U lim.space
+  arrBC : ArrayAt μ bc BC (n * n) U lim.space
+  arrAC : ArrayAt μ ac AC (n * n) U lim.space
+
+/-! ## Scanning an interval of vertices -/
+
+namespace Scan
+
+/-- The locals of `scan`.  The arguments: the addresses of the three arrays, `n`, the pair `(a, b)`,
+the first vertex `c0` and the number `len` of vertices of the interval.  Then the counter `c`, the
+result so far, the weight `w(a,b)`, and the addresses of `w(b, c0)` and of `w(a, c0)`. -/
+abbrev AdrAB : ℕ := 0
+@[inherit_doc AdrAB] abbrev AdrBC : ℕ := 1
+@[inherit_doc AdrAB] abbrev AdrAC : ℕ := 2
+@[inherit_doc AdrAB] abbrev Size : ℕ := 3
+@[inherit_doc AdrAB] abbrev VtxA : ℕ := 4
+@[inherit_doc AdrAB] abbrev VtxB : ℕ := 5
+@[inherit_doc AdrAB] abbrev First : ℕ := 6
+@[inherit_doc AdrAB] abbrev Len : ℕ := 7
+@[inherit_doc AdrAB] abbrev Cnt : ℕ := 8
+@[inherit_doc AdrAB] abbrev Hit : ℕ := 9
+@[inherit_doc AdrAB] abbrev Wab : ℕ := 10
+@[inherit_doc AdrAB] abbrev RowB : ℕ := 11
+@[inherit_doc AdrAB] abbrev RowA : ℕ := 12
+
+end Scan
+
+open Scan in
+/-- One round of `scan`: if `w(a,b) + w(b, c0 + c) + w(a, c0 + c) = 0` then hit := 1; c := c + 1. -/
+def scanRound : Stmt :=
+  .ite (v Wab +' M (v RowB +' v Cnt) +' M (v RowA +' v Cnt) =' k 0) (.set Hit (k 1)) .skip ;;
+  .set Cnt (v Cnt +' k 1)
+
+open Scan in
+/-- scan(ab, bc, ac, n, a, b, c0, len). -/
+def scanBody : Stmt :=
+  .set Hit (k 0) ;;
+  .set Wab (M (v AdrAB +' v VtxA *' v Size +' v VtxB)) ;;
+  .set RowB (v AdrBC +' v VtxB *' v Size +' v First) ;;
+  .set RowA (v AdrAC +' v VtxA *' v Size +' v First) ;;
+  .set Cnt (k 0) ;;
+  .while (v Cnt <' v Len) scanRound ;;
+  .set 0 (v Hit)
+
+/-- The time of scan. -/
+def tScan (len : ℕ) : ℕ := 24 * len + 35
+
+/-- One more vertex in a scan. -/
+theorem scanHit_succ (n : ℕ) (AB BC AC : List ℤ) (a b c0 c : ℕ) :
+    scanHit n AB BC AC a b c0 (c + 1) = (scanHit n AB BC AC a b c0 c || decide
+      (AB.getD (a * n + b) 0 + BC.getD (b * n + c0 + c) 0 + AC.getD (a * n + c0 + c) 0 = 0)) := by
+  simp [scanHit, List.range_succ, List.any_append]
+
+/-- One round of `scan`, for the weights `wbc` and `wac` that it reads. -/
+theorem scanRound_runs {μ : ℕ → ℤ} {ab bc ac n a b c0 len c rowB rowA U : ℕ} {wab wbc wac : ℤ}
+    {hit : Bool} (hw : (lim.space : ℤ) ≤ lim.word) (hU : 3 * (U : ℤ) + 1 ≤ lim.word)
+    (hreadB : μ (rowB + c) = wbc) (hreadA : μ (rowA + c) = wac) (hB : rowB + c < lim.space)
+    (hA : rowA + c < lim.space) (leAB : |wab| ≤ U) (leBC : |wbc| ≤ U) (leAC : |wac| ≤ U) :
+    scanRound.Runs lim ⟨frame [ab, bc, ac, n, a, b, c0, len, c, bit hit, wab, rowB, rowA], μ⟩
+      (· = ⟨frame [ab, bc, ac, n, a, b, c0, len, (c + 1 : ℕ),
+        bit (hit || decide (wab + wbc + wac = 0)), wab, rowB, rowA], μ⟩) := by
+  rw [abs_le] at leAB leBC leAC
+  by_cases hz : wab + wbc + wac = 0 <;>
+    exact ⟨by
+      simp [scanRound, Limits.Addr, abs_le, update_frame_setLocal, hreadB, hreadA, hz]; omega,
+      by simp [scanRound, update_frame_setLocal, hreadB, hreadA, hz, bit]⟩
+
+/-- **scan** returns 1 if some `c` in the interval has `S(a,b,c) = 0`, and 0 if not; it changes no
+cell. -/
+theorem scan_spec {μ : ℕ → ℤ} {ab bc ac n a b c0 len U : ℕ} {AB BC AC : List ℤ}
+    (C : Weights lim μ ab bc ac n U AB BC AC) (ha : a < n) (hb : b < n) (hc : c0 + len ≤ n) :
+    Ends lim P d scanBody ⟨frame [ab, bc, ac, n, a, b, c0, len], μ⟩ (tScan len) fun σ' =>
+      σ'.loc 0 = flag (scanHit n AB BC AC a b c0 len = true) ∧ σ'.mem = μ := by
+  light_facts C C.arrAB C.arrBC C.arrAC
+  have iab : a * n + b < n * n := Nat.mul_add_lt_mul ha hb
+  have ibc : b * n + (c0 + len) ≤ n * n := Nat.mul_add_le_mul hb hc
+  have iac : a * n + (c0 + len) ≤ n * n := Nat.mul_add_le_mul ha hc
+  -- The weight `w(a,b)` and the addresses of `w(b,c0)` and `w(a,c0)`.
+  obtain ⟨wab, hwab⟩ : ∃ z, z = AB.getD (a * n + b) 0 := ⟨_, rfl⟩
+  obtain ⟨rowB, hrowB⟩ : ∃ r, r = bc + b * n + c0 := ⟨_, rfl⟩
+  obtain ⟨rowA, hrowA⟩ : ∃ r, r = ac + a * n + c0 := ⟨_, rfl⟩
+  have hreadAB : μ (ab + (a * n + b)) = wab := (C.arrAB.read iab).trans hwab.symm
+  have haddrAB : ((ab : ℤ) + (a : ℤ) * (n : ℤ) + (b : ℤ)).toNat = ab + (a * n + b) := by
+    rw [show (ab : ℤ) + (a : ℤ) * (n : ℤ) + (b : ℤ) = ((ab + (a * n + b) : ℕ) : ℤ) by
+      push_cast; ring, Int.toNat_natCast]
+  have leAB : |wab| ≤ U := hwab ▸ AbsLe.abs_getD_le (Int.natCast_nonneg U) C.arrAB.bound _
+  unfold scanBody tScan
+  -- hit := 0; wab := ab[a n + b]; rowB := bc + b n + c0; rowA := ac + a n + c0; c := 0
+  light_set (0 : ℕ)
+  light_set wab using haddrAB, hreadAB
+  light_set rowB
+  light_set rowA
+  light_set (0 : ℕ)
+  -- while c < len
+  refine Ends.next _ (Ends.whileBlock (fun c σ => σ = ⟨frame [ab, bc, ac, n, a, b, c0, len, c,
+    bit (scanHit n AB BC AC a b c0 c), wab, rowB, rowA], μ⟩) len ?start ?round ?done le_rfl)
+    (by simp [scanRound]; omega)
+  case start => simp [scanHit, bit]
+  case round =>
+    rintro c _ hcl rfl
+    have hreadBC : μ (rowB + c) = BC.getD (b * n + c0 + c) 0 := by
+      rw [← C.arrBC.read (by omega), hrowB, Nat.add_assoc bc, Nat.add_assoc bc]
+    have hreadAC : μ (rowA + c) = AC.getD (a * n + c0 + c) 0 := by
+      rw [← C.arrAC.read (by omega), hrowA, Nat.add_assoc ac, Nat.add_assoc ac]
+    refine ⟨by light_side, by light_side, ?_⟩
+    rw [scanHit_succ, ← hwab]
+    exact scanRound_runs C.hw C.hU hreadBC hreadAC (by omega) (by omega) leAB
+      (AbsLe.abs_getD_le (Int.natCast_nonneg U) C.arrBC.bound _)
+      (AbsLe.abs_getD_le (Int.natCast_nonneg U) C.arrAC.bound _)
+  case done =>
+    rintro _ rfl
+    -- return hit
+    exact ⟨by light_side, by light_side, Ends.setTo (bit (scanHit n AB BC AC a b c0 len))
+      ⟨(flag_eq_bit _).symm, rfl⟩ (hT := by simp [scanRound]; omega)⟩
+
+/-- The specification of `scan`, for its callers. -/
+theorem scan_meets {p : ℕ} {μ : ℕ → ℤ} {ab bc ac n a b c0 len U : ℕ} {AB BC AC : List ℤ}
+    (hP : P[p]? = some scanBody) (C : Weights lim μ ab bc ac n U AB BC AC) (ha : a < n) (hb : b < n)
+    (hc : c0 + len ≤ n) :
+    Meets lim P p d [ab, bc, ac, n, a, b, c0, len] μ (tScan len) fun r μ' =>
+      r = flag (scanHit n AB BC AC a b c0 len = true) ∧ μ' = μ :=
+  Meets.of_body hP (scan_spec C ha hb hc)
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Witnesses.BruteForce` -/
+
+section
+
+/-!
+# Brute force (the proof of Theorem 19)
+
+In the proof of Theorem 19, "smaller instances are solved by brute force": the procedure brute
+(`bruteBody`) scans all of `C` for every pair `(a, b)` (`brute_spec`, `brute_meets`).  It takes at
+most `100 n³ + 100` steps (`brute_solves`).
+-/
+
+@[expose] public section
+
+open ThreeSumApsp
+
+namespace Light.Sec3
+
+open ThreeSumApsp.Spec
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+/-- Brute force finds a zero triangle if and only if there is one. -/
+theorem hasZero_iff (n : ℕ) (AB BC AC : List ℤ) :
+    hasZero n AB BC AC = true ↔ (triOf n AB BC AC).HasZeroTriangle := by
+  unfold hasZero TriangleInstance.HasZeroTriangle TriangleInstance.IsZeroTriangle TriangleInstance.S
+  simp only [List.any_eq_true, List.mem_range, scanHit, decide_eq_true_eq]
+  constructor
+  · rintro ⟨a, ha, b, hb, c, hc, h⟩
+    exact ⟨⟨a, ha⟩, ⟨b, hb⟩, ⟨c, hc⟩, by simpa [triOf] using h⟩
+  · rintro ⟨a, b, c, h⟩
+    exact ⟨a, a.2, b, b.2, c, c.2, by simpa [triOf] using h⟩
+
+/-- Some `b` below `b'` gives a zero triangle with `a`. -/
+def bruteRow (n : ℕ) (AB BC AC : List ℤ) (a b' : ℕ) : Bool :=
+  (List.range b').any fun b => scanHit n AB BC AC a b 0 n
+
+/-- Some `a` below `a'` is in a zero triangle. -/
+def bruteAll (n : ℕ) (AB BC AC : List ℤ) (a' : ℕ) : Bool :=
+  (List.range a').any fun a => bruteRow n AB BC AC a n
+
+theorem bruteRow_succ (n : ℕ) (AB BC AC : List ℤ) (a b : ℕ) :
+    bruteRow n AB BC AC a (b + 1) = (bruteRow n AB BC AC a b || scanHit n AB BC AC a b 0 n) := by
+  simp [bruteRow, List.range_succ, List.any_append]
+
+theorem bruteAll_succ (n : ℕ) (AB BC AC : List ℤ) (a : ℕ) :
+    bruteAll n AB BC AC (a + 1) = (bruteAll n AB BC AC a || bruteRow n AB BC AC a n) := by
+  simp [bruteAll, List.range_succ, List.any_append]
+
+namespace Brute
+
+/-- The locals of `brute`.  The arguments: `n`, `U`, the addresses of the three arrays, and the free
+pointer.  Then the vertices `a` and `b`, the result so far, and the result of a scan. -/
+abbrev Size : ℕ := 0
+@[inherit_doc Size] abbrev Bound : ℕ := 1
+@[inherit_doc Size] abbrev AdrAB : ℕ := 2
+@[inherit_doc Size] abbrev AdrBC : ℕ := 3
+@[inherit_doc Size] abbrev AdrAC : ℕ := 4
+@[inherit_doc Size] abbrev Free : ℕ := 5
+@[inherit_doc Size] abbrev VtxA : ℕ := 6
+@[inherit_doc Size] abbrev VtxB : ℕ := 7
+@[inherit_doc Size] abbrev Hit : ℕ := 8
+@[inherit_doc Size] abbrev Res : ℕ := 9
+
+end Brute
+
+open Brute in
+/-- One pair `(a, b)`: res := scan(ab, bc, ac, n, a, b, 0, n); if res = 1 then hit := 1. -/
+def brutePair (pScan : ℕ) : Stmt :=
+  .call pScan [v AdrAB, v AdrBC, v AdrAC, v Size, v VtxA, v VtxB, k 0, v Size] Res ;;
+  .ite (v Res =' k 1) (.set Hit (k 1)) .skip
+
+open Brute in
+/-- The inner loop of brute: all `b` for one `a`. -/
+def bruteInner (pScan : ℕ) : Stmt := Stmt.for VtxB (v Size) (brutePair pScan)
+
+open Brute in
+/-- brute(n, U, ab, bc, ac, fr); the parameter is the procedure number of `scan`. -/
+def bruteBody (pScan : ℕ) : Stmt :=
+  .set Hit (k 0) ;; Stmt.for VtxA (v Size) (bruteInner pScan) ;; .set 0 (v Hit)
+
+/-- The time of brute. -/
+def tBrute (n : ℕ) : ℕ := 100 * n ^ 3 + 100
+
+/-- What brute needs: sums of three weights, no cells, one call. -/
+def bruteNeed (_n U : ℕ) : Need := ⟨3 * U + 1, 0, 1⟩
+
+/-- An instance of Exact Triangle gives `scan` what it assumes. -/
+theorem _root_.Light.TriInst.Pre.weights {x : TriInst} {μ : ℕ → ℤ} {fr : ℕ} (hpre : x.Pre μ fr)
+    (hok : (bruteNeed x.n x.U).Ok lim fr d) :
+    Weights lim μ x.ab x.bc x.ac x.n x.U x.AB x.BC x.AC where
+  hw := hok.space
+  hU := by exact_mod_cast hok.word
+  arrAB := ⟨hpre.lenAB, hpre.segAB, hpre.leAB, hpre.belowAB.trans hok.cells⟩
+  arrBC := ⟨hpre.lenBC, hpre.segBC, hpre.leBC, hpre.belowBC.trans hok.cells⟩
+  arrAC := ⟨hpre.lenAC, hpre.segAC, hpre.leAC, hpre.belowAC.trans hok.cells⟩
+
+section
+
+variable {pScan : ℕ} {μ : ℕ → ℤ} {ab bc ac n a U fr : ℕ} {AB BC AC : List ℤ}
+
+/-- One pair: the result so far takes the scan for `(a, b)` in. -/
+theorem brutePair_spec {b : ℕ} {hit : Bool} {r : ℤ} (hP : P[pScan]? = some scanBody)
+    (C : Weights lim μ ab bc ac n U AB BC AC) (hd : d < lim.depth) (ha : a < n) (hb : b < n) :
+    Ends lim P d (brutePair pScan) ⟨frame [n, U, ab, bc, ac, fr, a, b, bit hit, r], μ⟩
+      (tScan n + 16) fun σ' => ∃ r', σ' = ⟨frame [n, U, ab, bc, ac, fr, a, b,
+        bit (hit || scanHit n AB BC AC a b 0 n), r'], μ⟩ := by
+  light_facts C C.arrAB C.arrBC C.arrAC
+  -- res := scan(ab, bc, ac, n, a, b, 0, n)
+  light_call (scan_meets hP C ha hb (c0 := 0) (Nat.zero_add n).le) with _ _ ⟨rfl, rfl⟩
+  rw [flag_eq_bit]
+  -- if res = 1 then hit := 1
+  cases hscan : scanHit n AB BC AC a b 0 n
+  · exact Ends.iteLast (fun h => absurd h (by simp [bit])) fun _ => Ends.skip ⟨bit false, by simp⟩
+  · exact Ends.iteLast (fun _ => Ends.setTo 1 ⟨bit true, by simp [bit]⟩)
+      fun h => absurd h (by simp [bit])
+
+/-- The inner loop: all `b` for one `a`. -/
+theorem bruteInner_spec {b₀ r₀ : ℤ} (hP : P[pScan]? = some scanBody)
+    (C : Weights lim μ ab bc ac n U AB BC AC) (hd : d < lim.depth) (hn : n ≤ lim.space)
+    (ha : a < n) :
+    Ends lim P d (bruteInner pScan)
+      ⟨frame [n, U, ab, bc, ac, fr, a, b₀, bit (bruteAll n AB BC AC a), r₀], μ⟩
+      (n * (24 * n + 59) + 6) fun σ' => ∃ r, σ' = ⟨frame [n, U, ab, bc, ac, fr, a, n,
+        bit (bruteAll n AB BC AC (a + 1)), r], μ⟩ := by
+  have hw := C.hw
+  -- for b < n
+  refine Ends.for (fun b σ => ∃ r, σ = ⟨frame [n, U, ab, bc, ac, fr, a, b,
+    bit (bruteAll n AB BC AC a || bruteRow n AB BC AC a b), r], μ⟩) n (tScan n + 16)
+    ?start ?round ?done ?bound (hT := by simp [tScan]; ring_nf; omega)
+  case start => exact ⟨r₀, by simp [update_frame_setLocal, bruteRow]⟩
+  case bound =>
+    rintro b _ - - ⟨r, rfl⟩
+    simp
+  case round =>
+    rintro b _ hb - ⟨r, rfl⟩
+    refine (brutePair_spec hP C hd ha hb).mono le_rfl ?_
+    rintro _ ⟨r', rfl⟩
+    exact ⟨by simp, r', by simp [update_frame_setLocal, bruteRow_succ, Bool.or_assoc]⟩
+  case done =>
+    rintro _ - ⟨r, rfl⟩
+    exact ⟨r, by rw [bruteAll_succ]⟩
+
+end
+
+/-- The steps of the two loops of brute are within its time. -/
+theorem tBrute_ge (n : ℕ) : n * (1 + (n * (24 * n + 59) + 6) + 7) + 10 ≤ tBrute n := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp [tBrute]
+  · have hsq : n ^ 2 ≤ n ^ 3 := Nat.pow_le_pow_right hn (by omega)
+    have hlin : n ≤ n ^ 3 := Nat.le_self_pow (by omega) n
+    rw [show n * (1 + (n * (24 * n + 59) + 6) + 7) = 24 * n ^ 3 + 59 * n ^ 2 + 14 * n by ring,
+      tBrute]
+    omega
+
+/-- **The brute force.**  In any program that holds `scanBody` as its procedure number `pScan`,
+`bruteBody pScan` ends within `tBrute n` steps, decides whether the instance has a zero triangle,
+and changes no cell. -/
+theorem brute_spec {pScan : ℕ} (hP : P[pScan]? = some scanBody) (x : TriInst) (μ : ℕ → ℤ) (fr : ℕ)
+    (hpre : x.Pre μ fr) (hok : (bruteNeed x.n x.U).Ok lim fr d) :
+    Ends lim P d (bruteBody pScan) ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, fr], μ⟩ (tBrute x.n)
+      fun σ' => σ'.loc 0 = flag (triOf x.n x.AB x.BC x.AC).HasZeroTriangle ∧ σ'.mem = μ := by
+  have C := hpre.weights hok
+  have hw := C.hw
+  have hd : d < lim.depth := hok.depth
+  have hn : x.n ≤ lim.space :=
+    (Nat.le_mul_of_pos_left _ hpre.n_pos).trans ((Nat.le_add_left _ _).trans C.arrAB.below)
+  have htime := tBrute_ge x.n
+  -- hit := 0
+  light_set (0 : ℕ)
+  -- for a < n
+  refine Ends.next _ (Ends.for (fun a σ => ∃ b r, σ = ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, fr, a, b,
+    bit (bruteAll x.n x.AB x.BC x.AC a), r], μ⟩) x.n (x.n * (24 * x.n + 59) + 6)
+    ?start ?round ?done ?bound (hT := le_rfl)) (by simp; omega)
+  case start =>
+    exact ⟨0, 0, by simpa [update_frame_setLocal, bruteAll, bit] using
+      (frame_append_zeros [(x.n : ℤ), x.U, x.ab, x.bc, x.ac, fr, 0, 0, 0] 1).symm⟩
+  case bound =>
+    rintro a _ - - ⟨b, r, rfl⟩
+    simp
+  case round =>
+    rintro a _ ha - ⟨b, r, rfl⟩
+    refine (bruteInner_spec hP C hd hn ha).mono le_rfl ?_
+    rintro _ ⟨r', rfl⟩
+    exact ⟨by simp, x.n, r', by simp [update_frame_setLocal]⟩
+  case done =>
+    rintro _ - ⟨b, r, rfl⟩
+    -- return hit
+    refine Ends.setTo (bit (hasZero x.n x.AB x.BC x.AC)) ⟨?_, rfl⟩
+      (by simp [bruteAll, hasZero, bruteRow]) (by simp; omega)
+    exact (flag_eq_bit _).symm.trans (flag_congr (hasZero_iff x.n x.AB x.BC x.AC))
+
+/-- The specification of `brute`, for its callers. -/
+theorem brute_meets {p pScan : ℕ} (hB : P[p]? = some (bruteBody pScan))
+    (hP : P[pScan]? = some scanBody) (x : TriInst) (μ : ℕ → ℤ) (fr : ℕ) (hpre : x.Pre μ fr)
+    (hok : (bruteNeed x.n x.U).Ok lim fr d) :
+    Meets lim P p d [x.n, x.U, x.ab, x.bc, x.ac, fr] μ (tBrute x.n) fun r μ' =>
+      r = flag (triOf x.n x.AB x.BC x.AC).HasZeroTriangle ∧ μ' = μ :=
+  Meets.of_body hB (brute_spec hP x μ fr hpre hok)
+
+/-- **brute** solves Exact Triangle. -/
+theorem brute_solves : Solves etTask [bruteBody 1, scanBody] 0 (fun n _ => tBrute n) bruteNeed :=
+  ⟨bruteBody 1, rfl, fun _ _ _ x μ fr hpre hok =>
+    (brute_spec rfl x μ fr hpre hok).mono le_rfl fun _ h => ⟨h.1, fun y _ => by rw [h.2]⟩⟩
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Task` -/
+
+section
+
+/-!
+# All-edges Exact Triangle as a task
+
+All-edges Exact Triangle: for every pair `(a, b)`, whether some `c` has
+`w(a,b) + w(b,c) + w(a,c) = 0`.  The answers are `n²` flags, cell `a n + b` for the pair `(a, b)`.
+
+`aeModel` is the reading of "solved in time T" of `lightModel` with Exact Triangle replaced by its
+all-edges form, so that the deductions of the paper between running times (Theorems 17 and 19)
+apply to it unchanged.
+
+The brute force (`aeBruteBody`) scans all of `C` for every pair.
+-/
+
+@[expose] public section
+
+open ThreeSumApsp
+
+namespace Light.Sec3
+
+open ThreeSumApsp.Spec
+
+/-! ## The task -/
+
+/-- Three `n × n` matrices of weights, and the place for `n²` flags. -/
+structure AEInst : Type extends TriInst where
+  out : ℕ
+
+/-- The matrices and the place for the flags lie below the free pointer; the flags do not meet the
+matrices. -/
+structure AEInst.Pre (x : AEInst) (μ : ℕ → ℤ) (fr : ℕ) : Prop
+    extends TriInst.Pre x.toTriInst μ fr where
+  belowOut : x.out + x.n * x.n ≤ fr
+  apartAB : Apart x.ab (x.n * x.n) x.out (x.n * x.n)
+  apartBC : Apart x.bc (x.n * x.n) x.out (x.n * x.n)
+  apartAC : Apart x.ac (x.n * x.n) x.out (x.n * x.n)
+
+/-- The flags: cell `q = a n + b` holds 1 if some `c < n` has `w(a,b) + w(b,c) + w(a,c) = 0`, and 0
+if not. -/
+noncomputable def aeFlags (n : ℕ) (AB BC AC : List ℤ) : List ℤ :=
+  (List.range (n * n)).map fun q =>
+    flag (∃ c < n, AB.getD q 0 + BC.getD (q % n * n + c) 0 + AC.getD (q / n * n + c) 0 = 0)
+
+/-- **All-edges Exact Triangle**: ae(n, U, ab, bc, ac, out, fr) writes the `n²` flags to out. -/
+noncomputable def aeTask : Task where
+  Inst := AEInst
+  size x := x.n
+  bound x := x.U
+  args x := [x.n, x.U, x.ab, x.bc, x.ac, x.out]
+  Pre := AEInst.Pre
+  Post x μ fr _ μ' := Seg μ' x.out (aeFlags x.n x.AB x.BC x.AC) ∧
+    KeptBut μ μ' fr x.out (x.n * x.n)
+
+end Light.Sec3
+
+namespace Light
+
+/-- The reading of `lightModel`, with all-edges Exact Triangle in the place of Exact Triangle. -/
+noncomputable def aeModel : DetTimeModel :=
+  { lightModel with exactTriangle := SolvedIn Sec3.aeTask }
+
+end Light
+
+namespace Light.Sec3
+
+open ThreeSumApsp.Spec
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+/-! ## The flags as scans -/
+
+/-- The flag of the place `q`, as a scan of all of `C`. -/
+def aeHit (n : ℕ) (AB BC AC : List ℤ) (q : ℕ) : Bool := scanHit n AB BC AC (q / n) (q % n) 0 n
+
+theorem aeHit_iff {n : ℕ} {AB BC AC : List ℤ} {q : ℕ} (hq : q < n * n) :
+    aeHit n AB BC AC q = true ↔
+      ∃ c < n, AB.getD q 0 + BC.getD (q % n * n + c) 0 + AC.getD (q / n * n + c) 0 = 0 := by
+  have hq' : q / n * n + q % n = q := Nat.div_add_mod' q n
+  simp [aeHit, scanHit, hq']
+
+/-- The flags, from the scans. -/
+theorem getElem_aeFlags {n : ℕ} {AB BC AC : List ℤ} {q : ℕ} (hq : q < (aeFlags n AB BC AC).length) :
+    (aeFlags n AB BC AC)[q] = bit (aeHit n AB BC AC q) := by
+  have hq' : q < n * n := by simpa [aeFlags] using hq
+  rw [← flag_eq_bit]
+  simp only [aeFlags, List.getElem_map, List.getElem_range]
+  exact flag_congr (aeHit_iff hq').symm
+
+theorem length_aeFlags (n : ℕ) (AB BC AC : List ℤ) : (aeFlags n AB BC AC).length = n * n := by
+  simp [aeFlags]
+
+/-! ## The brute force -/
+
+namespace AEBrute
+
+/-- The locals of `aeBrute`.  The arguments: `n`, `U`, the addresses of the three arrays and of the
+flags, and the free pointer.  Then the vertices `a` and `b`, and the result of a scan. -/
+abbrev Size : ℕ := 0
+@[inherit_doc Size] abbrev Bound : ℕ := 1
+@[inherit_doc Size] abbrev AdrAB : ℕ := 2
+@[inherit_doc Size] abbrev AdrBC : ℕ := 3
+@[inherit_doc Size] abbrev AdrAC : ℕ := 4
+@[inherit_doc Size] abbrev Out : ℕ := 5
+@[inherit_doc Size] abbrev Free : ℕ := 6
+@[inherit_doc Size] abbrev VtxA : ℕ := 7
+@[inherit_doc Size] abbrev VtxB : ℕ := 8
+@[inherit_doc Size] abbrev Res : ℕ := 9
+
+end AEBrute
+
+open AEBrute in
+/-- One pair `(a, b)`: out[a n + b] := scan(ab, bc, ac, n, a, b, 0, n). -/
+def aeBrutePair (pScan : ℕ) : Stmt :=
+  .call pScan [v AdrAB, v AdrBC, v AdrAC, v Size, v VtxA, v VtxB, k 0, v Size] Res ;;
+  .store ((v Out +' (v VtxA *' v Size)) +' v VtxB) (v Res)
+
+open AEBrute in
+/-- The inner loop: all `b` for one `a`. -/
+def aeBruteInner (pScan : ℕ) : Stmt := Stmt.for VtxB (v Size) (aeBrutePair pScan)
+
+open AEBrute in
+/-- aeBrute(n, U, ab, bc, ac, out, fr); the parameter is the procedure number of `scan`. -/
+def aeBruteBody (pScan : ℕ) : Stmt :=
+  Stmt.for VtxA (v Size) (aeBruteInner pScan) ;; .set 0 (k 0)
+
+/-- The time of aeBrute. -/
+def tAEBrute (n : ℕ) : ℕ := 200 * n ^ 3 + 200
+
+/-- What aeBrute needs: sums of three weights and the places of the flags, no cells, one call. -/
+def aeBruteNeed (_n U : ℕ) : Need := ⟨3 * U + 1, 0, 1⟩
+
+/-- The flags of the first `j` places, written. -/
+abbrev aeWrote (μ : ℕ → ℤ) (out n : ℕ) (AB BC AC : List ℤ) (j : ℕ) : ℕ → ℤ :=
+  wrote μ out (fun q => bit (aeHit n AB BC AC q)) j
+
+/-- The weights are where the scans read them, while flags are written. -/
+theorem AEInst.Pre.weights {x : AEInst} {μ : ℕ → ℤ} {fr : ℕ} (hpre : x.Pre μ fr)
+    (hok : (aeBruteNeed x.n x.U).Ok lim fr d) {j : ℕ} (hj : j ≤ x.n * x.n) :
+    Weights lim (aeWrote μ x.out x.n x.AB x.BC x.AC j) x.ab x.bc x.ac x.n x.U x.AB x.BC x.AC := by
+  have hAB := hpre.apartAB
+  have hBC := hpre.apartBC
+  have hAC := hpre.apartAC
+  have lAB := hpre.lenAB
+  have lBC := hpre.lenBC
+  have lAC := hpre.lenAC
+  have sAB : Seg (aeWrote μ x.out x.n x.AB x.BC x.AC j) x.ab x.AB := fun i hi => by
+    unfold aeWrote; rw [wrote_rest (by omega)]; exact hpre.segAB i hi
+  have sBC : Seg (aeWrote μ x.out x.n x.AB x.BC x.AC j) x.bc x.BC := fun i hi => by
+    unfold aeWrote; rw [wrote_rest (by omega)]; exact hpre.segBC i hi
+  have sAC : Seg (aeWrote μ x.out x.n x.AB x.BC x.AC j) x.ac x.AC := fun i hi => by
+    unfold aeWrote; rw [wrote_rest (by omega)]; exact hpre.segAC i hi
+  exact
+    { hw := hok.space
+      hU := by exact_mod_cast hok.word
+      arrAB := ⟨hpre.lenAB, sAB, hpre.leAB, hpre.belowAB.trans hok.cells⟩
+      arrBC := ⟨hpre.lenBC, sBC, hpre.leBC, hpre.belowBC.trans hok.cells⟩
+      arrAC := ⟨hpre.lenAC, sAC, hpre.leAC, hpre.belowAC.trans hok.cells⟩ }
+
+section
+
+variable {pScan : ℕ} {x : AEInst} {μ : ℕ → ℤ} {fr : ℕ}
+
+/-- One pair: its flag is written. -/
+theorem aeBrutePair_spec (hP : P[pScan]? = some scanBody) (hpre : x.Pre μ fr)
+    (hok : (aeBruteNeed x.n x.U).Ok lim fr d) {a b : ℕ} (ha : a < x.n) (hb : b < x.n) (r : ℤ) :
+    Ends lim P d (aeBrutePair pScan)
+      ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, x.out, fr, a, b, r],
+        aeWrote μ x.out x.n x.AB x.BC x.AC (a * x.n + b)⟩
+      (tScan x.n + 30) fun σ' => ∃ r', σ' = ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, x.out, fr, a, b, r'],
+        aeWrote μ x.out x.n x.AB x.BC x.AC (a * x.n + b + 1)⟩ := by
+  have hab : a * x.n + b < x.n * x.n := by nlinarith
+  have C := hpre.weights hok hab.le
+  light_facts C C.arrAB C.arrBC C.arrAC
+  have hbo := hpre.belowOut
+  have hcells := hok.cells
+  have hd : d < lim.depth := hok.depth
+  have han : a * x.n ≤ x.n * x.n := by nlinarith
+  unfold aeBrutePair
+  -- res := scan(ab, bc, ac, n, a, b, 0, n)
+  light_call (scan_meets hP C ha hb (c0 := 0) (Nat.zero_add x.n).le) with _ _ ⟨rfl, rfl⟩
+  have hval : flag (scanHit x.n x.AB x.BC x.AC a b 0 x.n = true) =
+      bit (aeHit x.n x.AB x.BC x.AC (a * x.n + b)) := by
+    have hdiv : (a * x.n + b) / x.n = a := by
+      rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hb, Nat.zero_add]
+    have hmod : (a * x.n + b) % x.n = b := by
+      rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hb]
+    rw [flag_eq_bit, aeHit, hdiv, hmod]
+  rw [hval]
+  -- out[a n + b] := res
+  refine Ends.storeTo (x.out + (a * x.n + b)) (bit (aeHit x.n x.AB x.BC x.AC (a * x.n + b)))
+    ⟨bit (aeHit x.n x.AB x.BC x.AC (a * x.n + b)), ?_⟩ (by light_side) (by light_time)
+  have hw := wrote_succ (μ := μ) (dst := x.out) (f := fun q => bit (aeHit x.n x.AB x.BC x.AC q))
+    (j := a * x.n + b)
+  simp only [aeWrote] at hw ⊢
+  rw [hw]
+  simp [setLocal]
+
+
+/-- The inner loop: the flags of all pairs `(a, b)` for one `a`. -/
+theorem aeBruteInner_spec (hP : P[pScan]? = some scanBody) (hpre : x.Pre μ fr)
+    (hok : (aeBruteNeed x.n x.U).Ok lim fr d) {a : ℕ} (ha : a < x.n) (b₀ r₀ : ℤ) :
+    Ends lim P d (aeBruteInner pScan)
+      ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, x.out, fr, a, b₀, r₀],
+        aeWrote μ x.out x.n x.AB x.BC x.AC (a * x.n)⟩
+      (x.n * (24 * x.n + 110) + 10) fun σ' => ∃ r, σ' =
+        ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, x.out, fr, a, x.n, r],
+          aeWrote μ x.out x.n x.AB x.BC x.AC ((a + 1) * x.n)⟩ := by
+  have hw := hok.space
+  have hbo := hpre.belowOut
+  have hcells := hok.cells
+  have hn1 := hpre.n_pos
+  have hnn : x.n ≤ x.n * x.n := Nat.le_mul_of_pos_left _ hn1
+  refine Ends.for (fun b σ => ∃ r, σ = ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, x.out, fr, a, b, r],
+    aeWrote μ x.out x.n x.AB x.BC x.AC (a * x.n + b)⟩) x.n (tScan x.n + 30)
+    ?start ?round ?done ?bound (hT := by simp [tScan]; ring_nf; omega)
+  case start => exact ⟨r₀, by simp [update_frame_setLocal]⟩
+  case bound =>
+    rintro b _ - - ⟨r, rfl⟩
+    simp
+  case round =>
+    rintro b _ hb - ⟨r, rfl⟩
+    refine (aeBrutePair_spec hP hpre hok ha hb r).mono le_rfl ?_
+    rintro _ ⟨r', rfl⟩
+    exact ⟨by simp, r', by simp [update_frame_setLocal, Nat.add_assoc]⟩
+  case done =>
+    rintro _ - ⟨r, rfl⟩
+    exact ⟨r, by rw [Nat.succ_mul]⟩
+
+/-- The steps of the two loops of aeBrute are within its time. -/
+theorem tAEBrute_ge (n : ℕ) : n * (1 + (n * (24 * n + 110) + 10) + 7) + 1 + 5 + 10 ≤ tAEBrute n := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp [tAEBrute]
+  · have hsq : n ^ 2 ≤ n ^ 3 := Nat.pow_le_pow_right hn (by omega)
+    have hlin : n ≤ n ^ 3 := Nat.le_self_pow (by omega) n
+    rw [show n * (1 + (n * (24 * n + 110) + 10) + 7) = 24 * n ^ 3 + 110 * n ^ 2 + 18 * n by ring,
+      tAEBrute]
+    omega
+
+/-- **The all-edges brute force.**  In any program that holds `scanBody` as its procedure number
+`pScan`, `aeBruteBody pScan` writes the flags of all pairs and changes no other cell. -/
+theorem aeBrute_spec (hP : P[pScan]? = some scanBody) (x : AEInst) (μ : ℕ → ℤ) (fr : ℕ)
+    (hpre : x.Pre μ fr) (hok : (aeBruteNeed x.n x.U).Ok lim fr d) :
+    Ends lim P d (aeBruteBody pScan) ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, x.out, fr], μ⟩
+      (tAEBrute x.n) fun σ' => aeTask.Post x μ fr (σ'.loc 0) σ'.mem := by
+  have hw := hok.space
+  have hbo := hpre.belowOut
+  have hcells := hok.cells
+  have hn1 := hpre.n_pos
+  have hnn : x.n ≤ x.n * x.n := Nat.le_mul_of_pos_left _ hn1
+  have htime := tAEBrute_ge x.n
+  unfold aeBruteBody
+  -- for a < n
+  refine Ends.next _ (Ends.for (fun a σ => ∃ b r, σ = ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, x.out, fr,
+    a, b, r], aeWrote μ x.out x.n x.AB x.BC x.AC (a * x.n)⟩) x.n (x.n * (24 * x.n + 110) + 10)
+    ?start ?round ?done ?bound (hT := le_rfl)) (by simp; omega)
+  case start =>
+    refine ⟨0, 0, ?_⟩
+    simp only [Nat.zero_mul, aeWrote, wrote_zero]
+    simpa [update_frame_setLocal] using
+      (frame_append_zeros [(x.n : ℤ), x.U, x.ab, x.bc, x.ac, x.out, fr, 0] 2).symm
+  case bound =>
+    rintro a _ - - ⟨b, r, rfl⟩
+    simp
+  case round =>
+    rintro a _ ha - ⟨b, r, rfl⟩
+    refine (aeBruteInner_spec hP hpre hok ha b r).mono le_rfl ?_
+    rintro _ ⟨r', rfl⟩
+    exact ⟨by simp, x.n, r', by simp [update_frame_setLocal]⟩
+  case done =>
+    rintro _ - ⟨b, r, rfl⟩
+    -- return 0
+    refine Ends.setTo 0 ⟨?_, ?_⟩ (by simp; omega) (by simp; omega)
+    · intro q hq
+      rw [length_aeFlags] at hq
+      simp only [aeWrote]
+      rw [wrote_done hq, getElem_aeFlags]
+    · exact SameOn.mono (sameOutside_wrote (μ := μ) (dst := x.out) (f := fun q => bit (aeHit x.n x.AB x.BC x.AC q)) le_rfl) fun _ h => h.2
+
+/-- The specification of `aeBrute`, for its callers. -/
+theorem aeBrute_meets {p : ℕ} (hB : P[p]? = some (aeBruteBody pScan))
+    (hP : P[pScan]? = some scanBody) (x : AEInst) (μ : ℕ → ℤ) (fr : ℕ) (hpre : x.Pre μ fr)
+    (hok : (aeBruteNeed x.n x.U).Ok lim fr d) :
+    Meets lim P p d [x.n, x.U, x.ab, x.bc, x.ac, x.out, fr] μ (tAEBrute x.n)
+      (aeTask.Post x μ fr) :=
+  Meets.of_body hB (aeBrute_spec hP x μ fr hpre hok)
+
+end
+
+/-- **aeBrute** solves all-edges Exact Triangle. -/
+theorem aeBrute_solves :
+    Solves aeTask [aeBruteBody 1, scanBody] 0 (fun n _ => tAEBrute n) aeBruteNeed :=
+  ⟨aeBruteBody 1, rfl, fun _ _ _ x μ fr hpre hok => aeBrute_spec rfl x μ fr hpre hok⟩
+
+/-- "Smaller instances are solved by brute force", all-edges form. -/
+theorem claim_aeBruteForce : Claim.BruteForce aeModel := by
+  refine ⟨400, [aeBruteBody 1, scanBody], 0, fun n _ => tAEBrute n, aeBruteNeed,
+    ⟨2, 1, fun n U => ?_⟩, aeBrute_solves, fun n U u hn _ _ => ?_⟩
+  · have hbound : polyBound 2 1 [n, U] = 4 * ((n + 1) * (U + 1)) := by simp [polyBound]
+    have hU : U + 1 ≤ (n + 1) * (U + 1) := Nat.le_mul_of_pos_left _ (by omega)
+    rw [hbound]
+    simp only [aeBruteNeed]
+    exact ⟨by omega, by omega, by omega⟩
+  · have hlog : 0 ≤ logU u := Real.log_nonneg (le_trans (by norm_num) (le_max_right u 2))
+    have hn1 : (1 : ℝ) ≤ (n : ℝ) ^ 3 := one_le_pow₀ (by exact_mod_cast hn)
+    calc ((tAEBrute n : ℕ) : ℝ) = 200 * (n : ℝ) ^ 3 + 200 := by rw [tAEBrute]; push_cast; rfl
+      _ ≤ 400 * ((n : ℝ) ^ 3 * 1) := by linarith
+      _ ≤ 400 * ((n : ℝ) ^ 3 * (1 + logU u)) := by gcongr; linarith
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Filter2.Defs` -/
+
+section
+
+/-!
+# Deterministic filtering: parameters and the counting oracle
+
+The filtering reduction of the 2.996001 note (Lemma 3.1, Lemma 4.1).  A candidate is a triple
+`(a, b, j)`: the pair `(a, b)` and the block `C_j = [j s, min((j+1) s, n))` of third vertices.  It
+lies at index `i = j n² + a n + b`; its group is the pair, `i % (n n) = a n + b`.  For a modulus
+`p ≥ 1` its count is the number of `c ∈ C_j` with `p ∣ w(a,b) + w(b,c) + w(a,c)`.
+
+* The parameters, as functions of `n` and `U` (§3, (3.5)): `kOf`, `ellOf`, `RR`, `bOf`, `dOf`,
+  `roundsOf`, `sOf`, `mOf`, `cKOf`, `rOf`, `BOf`, `hOf`, `pool`, `QOf`, `Guard`, `PmaxOf`.
+* The counts (`cntList`) and the task of the counting oracle (`oracleTask`).
+-/
+
+@[expose] public section
+
+open ThreeSumApsp
+
+namespace Light.Filter2
+
+open ThreeSumApsp.Spec Light.Sec3
+
+/-! ## Parameters -/
+
+/-- `k`, the bit length of `n`: `n < 2^k`. -/
+def kOf (n : ℕ) : ℕ := Nat.size n
+
+/-- `ℓ = ⌊√k⌋ + 1`. -/
+def ellOf (n : ℕ) : ℕ := Nat.sqrt (kOf n) + 1
+
+/-- `R = 2^ℓ`; the pool is the primes in `[R, 2R)`. -/
+def RR (n : ℕ) : ℕ := 2 ^ ellOf n
+
+/-- `b = ℓ (⌊√ℓ⌋ + 1)`, about `k^{3/4}`. -/
+def bOf (n : ℕ) : ℕ := ellOf n * (Nat.sqrt (ellOf n) + 1)
+
+/-- `d = ⌊b/2⌋`: a round with the guard shrinks the active set by `2^d`. -/
+def dOf (n : ℕ) : ℕ := bOf n / 2
+
+/-- The number of rounds, `⌊3k/d⌋ + 1`, so that `d · rounds > 3k`. -/
+def roundsOf (n : ℕ) : ℕ := 3 * kOf n / dOf n + 1
+
+/-- The block size `s = 2^{⌊σ k⌋}`, `σ = 576969 / 17234159`. -/
+def sOf (n : ℕ) : ℕ := 2 ^ (576969 * kOf n / 17234159)
+
+/-- The number of blocks, `⌈n/s⌉`. -/
+def mOf (n : ℕ) : ℕ := (n + sOf n - 1) / sOf n
+
+/-- `c_K`, the bit length of the largest witness count `s`. -/
+def cKOf (n : ℕ) : ℕ := Nat.size (sOf n)
+
+/-- The number of prime factors per round, `⌊(c_K + b)/ℓ⌋ + 1`. -/
+def rOf (n : ℕ) : ℕ := (cKOf n + bOf n) / ellOf n + 1
+
+/-- `B`, the bit length of `3U`: every triangle sum has absolute value below `2^B`. -/
+def BOf (U : ℕ) : ℕ := Nat.size (3 * U)
+
+/-- `h = ⌊(B − 1)/ℓ⌋`: a nonzero integer below `2^B` in absolute value has at most `h` prime
+divisors in the pool. -/
+def hOf (n U : ℕ) : ℕ := (BOf U - 1) / ellOf n
+
+/-- The pool: the primes in `[R, 2R)`. -/
+def pool (n : ℕ) : Finset ℕ := (Finset.range (2 * RR n)).filter fun q => RR n ≤ q ∧ q.Prime
+
+/-- `Q`, the size of the pool. -/
+def QOf (n : ℕ) : ℕ := (pool n).card
+
+/-- The guard (3.6), `K (2h)^r 2^d ≤ Q^r` with `K = s`.  Not tested by the program on the main
+path; it holds for all large `n` along polynomially bounded `U`. -/
+def Guard (n U : ℕ) : Prop := sOf n * (2 * hOf n U) ^ rOf n * 2 ^ dOf n ≤ QOf n ^ rOf n
+
+instance (n U : ℕ) : Decidable (Guard n U) := by unfold Guard; infer_instance
+
+/-- The largest modulus, `(2R)^r`. -/
+def PmaxOf (n : ℕ) : ℕ := (2 * RR n) ^ rOf n
+
+/-! ## The counts -/
+
+/-- The block `j` of third vertices: `c` with `j s ≤ c < (j + 1) s` and `c < n`. -/
+def InBlock (n s j c : ℕ) : Prop := j * s ≤ c ∧ c < (j + 1) * s ∧ c < n
+
+instance (n s j c : ℕ) : Decidable (InBlock n s j c) := by unfold InBlock; infer_instance
+
+/-- The triangle sum `w(a,b) + w(b,c) + w(a,c)` of the pair `q = a n + b` and the vertex `c`, as in
+`aeFlags`. -/
+def triSum (n : ℕ) (AB BC AC : List ℤ) (q c : ℕ) : ℤ :=
+  AB.getD q 0 + BC.getD (q % n * n + c) 0 + AC.getD (q / n * n + c) 0
+
+/-- The count of the candidate `i = j n² + q` at the modulus `p`: the `c` in block `j` with
+`p ∣ triSum q c`. -/
+def cntOf (n s p : ℕ) (AB BC AC : List ℤ) (i : ℕ) : ℕ :=
+  ((Finset.range n).filter fun c =>
+    InBlock n s (i / (n * n)) c ∧ (p : ℤ) ∣ triSum n AB BC AC (i % (n * n)) c).card
+
+/-- All `m n²` counts at the modulus `p`, candidate `i` in cell `i`. -/
+def cntList (n s p : ℕ) (AB BC AC : List ℤ) : List ℤ :=
+  (List.range ((n + s - 1) / s * (n * n))).map fun i => (cntOf n s p AB BC AC i : ℤ)
+
+/-! ## The counting oracle as a task -/
+
+/-- An instance of the oracle: an all-edges instance (without the place of the flags), a block size
+`s`, a modulus `p`, and the place `cnt` of the `m n²` counts. -/
+structure OracleInst : Type extends TriInst where
+  s : ℕ
+  p : ℕ
+  cnt : ℕ
+
+/-- The number of counts, `⌈n/s⌉ n²`. -/
+def OracleInst.len (x : OracleInst) : ℕ := (x.n + x.s - 1) / x.s * (x.n * x.n)
+
+/-- The matrices and the place of the counts lie below the free pointer and do not meet;
+`1 ≤ s ≤ n`, `1 ≤ p`. -/
+structure OracleInst.Pre (x : OracleInst) (μ : ℕ → ℤ) (fr : ℕ) : Prop
+    extends TriInst.Pre x.toTriInst μ fr where
+  s_pos : 1 ≤ x.s
+  s_le : x.s ≤ x.n
+  p_pos : 1 ≤ x.p
+  belowCnt : x.cnt + x.len ≤ fr
+  apartAB : Apart x.ab (x.n * x.n) x.cnt x.len
+  apartBC : Apart x.bc (x.n * x.n) x.cnt x.len
+  apartAC : Apart x.ac (x.n * x.n) x.cnt x.len
+
+/-- **The counting oracle** (Lemma 4.1): `oracle(n, U, ab, bc, ac, s, p, cnt, fr)` writes the counts
+of all candidates at the modulus `p` to `cnt`, and changes no other cell below `fr`. -/
+def oracleTask : TaskN where
+  Inst := OracleInst
+  pars x := [x.n, x.U, x.s, x.p]
+  args x := [x.n, x.U, x.ab, x.bc, x.ac, x.s, x.p, x.cnt]
+  Pre := OracleInst.Pre
+  Post x μ fr _ μ' := Seg μ' x.cnt (cntList x.n x.s x.p x.AB x.BC x.AC) ∧
+    KeptBut μ μ' fr x.cnt x.len
+
+end Light.Filter2
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Filter2.Mass` -/
+
+section
+
+/-!
+# The arithmetic of the filtering (Lemma 3.1)
+
+For an active set `A` (a predicate on candidates `i < L`, `L = m n²`) and a modulus `M`, the mass of
+the group `g` is `mass A M g = Σ_{i < L, A i, i % n² = g} cnt_M(i)`.  The count at modulus `0` is the
+number of exact witnesses (`(0 : ℤ) ∣ v ↔ v = 0`).
+
+* `sum_pool_cntOf_le` (3.2): summed over the pool, the counts at `M q` are at most `Q` times the
+  exact witnesses plus `h` times the count at `M`.
+* `exists_witness_of_certified` (3.3): a certified group has an exact witness.
+* `contract` : with one prime `q*` minimizing the remaining mass, the remaining mass shrinks by
+  `2h/Q`.
+* `cntOf_pos_of_zero_pos`: an exact witness is counted at every modulus.
+-/
+
+@[expose] public section
+
+open ThreeSumApsp
+
+namespace Light.Filter2
+
+open ThreeSumApsp.Spec
+
+variable {n s U : ℕ} {AB BC AC : List ℤ}
+
+/-- The mass of the group `g` over the active candidates `A` at the modulus `M`. -/
+def mass (n s : ℕ) (AB BC AC : List ℤ) (A : ℕ → Bool) (M g : ℕ) : ℕ :=
+  ∑ i ∈ (Finset.range ((n + s - 1) / s * (n * n))).filter (fun i => A i = true ∧ i % (n * n) = g),
+    cntOf n s M AB BC AC i
+
+/-- The triangle sums are below `2^B` in absolute value. -/
+theorem natAbs_triSum_lt (hAB : AbsLe AB U) (hBC : AbsLe BC U) (hAC : AbsLe AC U) (q c : ℕ) :
+    (triSum n AB BC AC q c).natAbs < 2 ^ BOf U := by
+  have hg : ∀ {l : List ℤ}, AbsLe l (U : ℤ) → ∀ k, |l.getD k 0| ≤ (U : ℤ) := by
+    intro l hl k
+    rw [List.getD_eq_getElem?_getD]
+    rcases h : l[k]? with _ | x
+    · simp
+    · exact hl x (List.mem_of_getElem? h)
+  have h1 := hg hAB q
+  have h2 := hg hBC (q % n * n + c)
+  have h3 := hg hAC (q / n * n + c)
+  have habs : |triSum n AB BC AC q c| ≤ 3 * (U : ℤ) := by
+    unfold triSum
+    calc _ ≤ |AB.getD q 0 + BC.getD (q % n * n + c) 0| + |AC.getD (q / n * n + c) 0| :=
+          abs_add_le _ _
+      _ ≤ |AB.getD q 0| + |BC.getD (q % n * n + c) 0| + |AC.getD (q / n * n + c) 0| := by
+          gcongr; exact abs_add_le _ _
+      _ ≤ _ := by linarith
+  have h3U : (triSum n AB BC AC q c).natAbs ≤ 3 * U := by
+    have : ((triSum n AB BC AC q c).natAbs : ℤ) ≤ ((3 * U : ℕ) : ℤ) := by
+      rw [Int.natCast_natAbs]; push_cast; exact habs
+    exact_mod_cast this
+  exact lt_of_le_of_lt h3U (Nat.lt_size_self _)
+
+/-- An exact witness is counted at every modulus. -/
+theorem cntOf_pos_of_zero_pos {M i : ℕ} (h : 0 < cntOf n s 0 AB BC AC i) :
+    0 < cntOf n s M AB BC AC i := by
+  unfold cntOf at h ⊢
+  refine lt_of_lt_of_le h (Finset.card_le_card fun c hc => ?_)
+  simp only [Finset.mem_filter] at hc ⊢
+  refine ⟨hc.1, hc.2.1, ?_⟩
+  have := hc.2.2
+  rw [Nat.cast_zero, zero_dvd_iff] at this
+  rw [this]; exact dvd_zero _
+
+/-- A nonzero integer below `2^B` has at most `h` prime divisors in the pool. -/
+theorem card_pool_dvd_le {v : ℤ} (hv : v ≠ 0) (hB : v.natAbs < 2 ^ BOf U) :
+    ((pool n).filter fun q : ℕ => (q : ℤ) ∣ v).card ≤ hOf n U := by
+  set S := (pool n).filter fun q : ℕ => (q : ℤ) ∣ v
+  have hmem : ∀ q ∈ S, q.Prime ∧ RR n ≤ q ∧ q ∣ v.natAbs := by
+    intro q hq
+    simp only [S, pool, Finset.mem_filter, Finset.mem_range] at hq
+    exact ⟨hq.1.2.2, hq.1.2.1, Int.natCast_dvd.1 hq.2⟩
+  have hdvd : ∏ q ∈ S, q ∣ v.natAbs :=
+    Finset.prod_primes_dvd _ (fun q hq => (hmem q hq).1.prime) fun q hq => (hmem q hq).2.2
+  have hpos : 0 < v.natAbs := Int.natAbs_pos.2 hv
+  have hle : RR n ^ S.card ≤ ∏ q ∈ S, q := by
+    rw [← Finset.prod_const]
+    exact Finset.prod_le_prod' fun q hq => (hmem q hq).2.1
+  have hlt : 2 ^ (ellOf n * S.card) < 2 ^ BOf U := by
+    rw [pow_mul]
+    exact lt_of_le_of_lt (hle.trans (Nat.le_of_dvd hpos hdvd)) hB
+  have hexp := (Nat.pow_lt_pow_iff_right (by norm_num)).1 hlt
+  have hell : 0 < ellOf n := Nat.succ_pos _
+  unfold hOf
+  rw [Nat.le_div_iff_mul_le hell]
+  rw [mul_comm] at hexp
+  omega
+
+/-- A count as a sum of indicators over the block. -/
+theorem cntOf_eq_sum (P i : ℕ) :
+    cntOf n s P AB BC AC i = ∑ c ∈ (Finset.range n).filter (fun c => InBlock n s (i / (n * n)) c),
+      if (P : ℤ) ∣ triSum n AB BC AC (i % (n * n)) c then 1 else 0 := by
+  unfold cntOf
+  rw [← Finset.card_filter, Finset.filter_filter]
+
+/-- The count at `0` is at most the count at any modulus. -/
+theorem cntOf_zero_le (M i : ℕ) : cntOf n s 0 AB BC AC i ≤ cntOf n s M AB BC AC i := by
+  rw [cntOf_eq_sum, cntOf_eq_sum]
+  refine Finset.sum_le_sum fun c _ => ?_
+  split_ifs with h1 h2 <;> try omega
+  rw [Nat.cast_zero, zero_dvd_iff] at h1
+  exact absurd (h1 ▸ dvd_zero _) h2
+
+/-- The mass at `0` is at most the mass at any modulus. -/
+theorem mass_zero_le (A : ℕ → Bool) (M g : ℕ) :
+    mass n s AB BC AC A 0 g ≤ mass n s AB BC AC A M g :=
+  Finset.sum_le_sum fun i _ => cntOf_zero_le M i
+
+/-- The pool primes `q` with `M q ∣ v`, for a `v` below `2^B`. -/
+theorem card_pool_mul_dvd_le {v : ℤ} (hB : v.natAbs < 2 ^ BOf U) (M : ℕ) :
+    ((pool n).filter fun q : ℕ => ((M * q : ℕ) : ℤ) ∣ v).card ≤
+      QOf n * (if (0 : ℤ) ∣ v then 1 else 0) + hOf n U * (if (M : ℤ) ∣ v then 1 else 0) := by
+  by_cases hv : v = 0
+  · subst hv
+    rw [if_pos (dvd_zero _), if_pos (dvd_zero _)]
+    exact le_trans (Finset.card_filter_le _ _) (by unfold QOf; omega)
+  have h0 : ¬ (0 : ℤ) ∣ v := by rwa [zero_dvd_iff]
+  rw [if_neg h0]
+  by_cases hM : (M : ℤ) ∣ v
+  · rw [if_pos hM]
+    obtain ⟨w, hw⟩ := hM
+    have hM0 : M ≠ 0 := by rintro rfl; simp at hw; exact hv hw
+    have hw0 : w ≠ 0 := by rintro rfl; simp at hw; exact hv hw
+    have hwB : w.natAbs < 2 ^ BOf U := by
+      refine lt_of_le_of_lt ?_ hB
+      rw [hw, Int.natAbs_mul]
+      exact Nat.le_mul_of_pos_left _ (by simp; omega)
+    refine le_trans (Finset.card_le_card fun q hq => ?_) (le_trans (card_pool_dvd_le (n := n) hw0 hwB) ?_)
+    · simp only [Finset.mem_filter] at hq ⊢
+      refine ⟨hq.1, ?_⟩
+      rw [hw, Nat.cast_mul] at hq
+      exact (Int.dvd_of_mul_dvd_mul_left (by exact_mod_cast hM0) hq.2)
+    · omega
+  · rw [if_neg hM]
+    simp only [mul_zero, add_zero, Nat.le_zero, Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+    intro q _ hq
+    exact hM (dvd_trans (by push_cast; exact dvd_mul_right _ _) hq)
+
+/-- **(3.2)**, for one candidate: `Σ_{q ∈ P} cnt_{Mq}(i) ≤ Q · cnt_0(i) + h · cnt_M(i)`. -/
+theorem sum_pool_cntOf_le (hAB : AbsLe AB U) (hBC : AbsLe BC U) (hAC : AbsLe AC U) (M i : ℕ) :
+    ∑ q ∈ pool n, cntOf n s (M * q) AB BC AC i ≤
+      QOf n * cntOf n s 0 AB BC AC i + hOf n U * cntOf n s M AB BC AC i := by
+  simp_rw [cntOf_eq_sum]
+  rw [Finset.sum_comm, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+  refine Finset.sum_le_sum fun c _ => ?_
+  rw [Finset.sum_boole]
+  exact card_pool_mul_dvd_le (natAbs_triSum_lt hAB hBC hAC _ _) M
+
+/-- **(3.2)**, for a group. -/
+theorem sum_pool_mass_le (hAB : AbsLe AB U) (hBC : AbsLe BC U) (hAC : AbsLe AC U)
+    (A : ℕ → Bool) (M g : ℕ) :
+    ∑ q ∈ pool n, mass n s AB BC AC A (M * q) g ≤
+      QOf n * mass n s AB BC AC A 0 g + hOf n U * mass n s AB BC AC A M g := by
+  unfold mass
+  rw [Finset.sum_comm, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+  exact Finset.sum_le_sum fun i _ => sum_pool_cntOf_le hAB hBC hAC M i
+
+/-- **Soundness of the certificate (3.3)**: if `h · U_g < Q · G_g(q)` for every `q` in a nonempty
+pool, the group has an active candidate with an exact witness. -/
+theorem exists_witness_of_certified (hAB : AbsLe AB U) (hBC : AbsLe BC U) (hAC : AbsLe AC U)
+    {A : ℕ → Bool} {M g : ℕ} (hQ : 0 < QOf n)
+    (hcert : ∀ q ∈ pool n, hOf n U * mass n s AB BC AC A M g < QOf n * mass n s AB BC AC A (M * q) g) :
+    0 < mass n s AB BC AC A 0 g := by
+  by_contra h0
+  have h0 : mass n s AB BC AC A 0 g = 0 := by omega
+  have hsum := sum_pool_mass_le (s := s) hAB hBC hAC A M g (n := n)
+  rw [h0, mul_zero, zero_add] at hsum
+  have hne : (pool n).Nonempty := Finset.card_pos.1 hQ
+  have hlt := Finset.sum_lt_sum_of_nonempty hne hcert
+  rw [Finset.sum_const, smul_eq_mul, ← Finset.mul_sum] at hlt
+  unfold QOf at hlt
+  have := Nat.mul_le_mul_left (pool n).card hsum
+  omega
+
+/-- **The contraction**: let every group in `Rem` fail the certificate, and let `q* ∈ P` minimize the
+mass of `Rem` at `M q`.  Then `Q · Σ_{Rem} mass(M q*) ≤ 2h · Σ_{Rem} mass(M)`. -/
+theorem contract (hAB : AbsLe AB U) (hBC : AbsLe BC U) (hAC : AbsLe AC U)
+    {A : ℕ → Bool} {M : ℕ} {Rem : Finset ℕ}
+    (hfail : ∀ g ∈ Rem, ∃ q ∈ pool n,
+      QOf n * mass n s AB BC AC A (M * q) g ≤ hOf n U * mass n s AB BC AC A M g)
+    {qs : ℕ} (hqs : qs ∈ pool n)
+    (hmin : ∀ q ∈ pool n, ∑ g ∈ Rem, mass n s AB BC AC A (M * qs) g ≤
+      ∑ g ∈ Rem, mass n s AB BC AC A (M * q) g) :
+    QOf n * ∑ g ∈ Rem, mass n s AB BC AC A (M * qs) g ≤
+      2 * hOf n U * ∑ g ∈ Rem, mass n s AB BC AC A M g := by
+  have hg : ∀ g ∈ Rem, ∑ q ∈ pool n, mass n s AB BC AC A (M * q) g ≤
+      2 * hOf n U * mass n s AB BC AC A M g := by
+    intro g hgR
+    obtain ⟨q, hq, hle⟩ := hfail g hgR
+    have h1 := sum_pool_mass_le (s := s) hAB hBC hAC A M g (n := n)
+    have h2 : QOf n * mass n s AB BC AC A 0 g ≤ QOf n * mass n s AB BC AC A (M * q) g :=
+      Nat.mul_le_mul_left _ (mass_zero_le A _ g)
+    nlinarith
+  calc QOf n * ∑ g ∈ Rem, mass n s AB BC AC A (M * qs) g
+      = ∑ q ∈ pool n, ∑ g ∈ Rem, mass n s AB BC AC A (M * qs) g := by
+        rw [Finset.sum_const, smul_eq_mul]; rfl
+    _ ≤ ∑ q ∈ pool n, ∑ g ∈ Rem, mass n s AB BC AC A (M * q) g := Finset.sum_le_sum hmin
+    _ = ∑ g ∈ Rem, ∑ q ∈ pool n, mass n s AB BC AC A (M * q) g := Finset.sum_comm
+    _ ≤ ∑ g ∈ Rem, 2 * hOf n U * mass n s AB BC AC A M g := Finset.sum_le_sum hg
+    _ = _ := by rw [Finset.mul_sum]
+
+/-- A count is at most the block size. -/
+theorem cntOf_le_s (M i : ℕ) : cntOf n s M AB BC AC i ≤ s := by
+  unfold cntOf
+  calc _ ≤ (Finset.Ico (i / (n * n) * s) ((i / (n * n) + 1) * s)).card := by
+        refine Finset.card_le_card fun c hc => ?_
+        obtain ⟨-, ⟨h1, h2, -⟩, -⟩ := Finset.mem_filter.1 hc
+        exact Finset.mem_Ico.2 ⟨h1, h2⟩
+    _ = s := by rw [Nat.card_Ico, add_mul, one_mul, Nat.add_sub_cancel_left]
+
+end Light.Filter2
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Filter2.HostMath` -/
+
+section
+
+/-!
+# The filtering host: the pure arithmetic
+
+* `Arr`: an array of the memory, given by a function.
+* `poolL`: the pool as a list (the primes of `[R, 2R)` in ascending order); it is never empty
+  (Bertrand's postulate).
+* The mass of a group as a sum over the blocks (`mass_eq_sum`); the total mass `tot` and the number
+  `cardA` of active candidates.
+* The step of a round (`step_contract`), the end of a round (`card_filter_le_tot`), and the count
+  of the candidates (`card_lt_two_pow`).
+-/
+
+@[expose] public section
+
+open ThreeSumApsp
+
+namespace Light.Filter2
+
+open ThreeSumApsp.Spec
+
+/-! ## Arrays -/
+
+/-- The `L` cells from `a` hold `f 0, …, f (L - 1)`. -/
+def Arr (μ : ℕ → ℤ) (a L : ℕ) (f : ℕ → ℤ) : Prop := ∀ i < L, μ (a + i) = f i
+
+theorem Arr.congr {μ μ' : ℕ → ℤ} {a L : ℕ} {f : ℕ → ℤ} (h : Arr μ a L f)
+    (he : ∀ i < L, μ' (a + i) = μ (a + i)) : Arr μ' a L f := fun i hi => (he i hi).trans (h i hi)
+
+theorem Arr.ext {μ : ℕ → ℤ} {a L : ℕ} {f f' : ℕ → ℤ} (h : Arr μ a L f)
+    (he : ∀ i < L, f i = f' i) : Arr μ a L f' := fun i hi => (h i hi).trans (he i hi)
+
+/-- A truth value as a number. -/
+def bitB (b : Bool) : ℤ := if b then 1 else 0
+
+@[simp] theorem bitB_true : bitB true = 1 := rfl
+@[simp] theorem bitB_false : bitB false = 0 := rfl
+
+theorem bitB_nonneg (b : Bool) : 0 ≤ bitB b := by cases b <;> simp
+theorem bitB_le_one (b : Bool) : bitB b ≤ 1 := by cases b <;> simp
+theorem bitB_eq_zero {b : Bool} : bitB b = 0 ↔ b = false := by cases b <;> simp
+theorem bitB_eq_one {b : Bool} : bitB b = 1 ↔ b = true := by cases b <;> simp
+
+/-! ## Parameters -/
+
+theorem ellOf_pos (n : ℕ) : 1 ≤ ellOf n := by unfold ellOf; omega
+
+theorem RR_two_le (n : ℕ) : 2 ≤ RR n := by
+  unfold RR
+  calc 2 = 2 ^ 1 := rfl
+    _ ≤ 2 ^ ellOf n := Nat.pow_le_pow_right (by norm_num) (ellOf_pos n)
+
+theorem dOf_pos (n : ℕ) : 1 ≤ dOf n := by
+  unfold dOf bOf
+  have h1 := ellOf_pos n
+  have h2 : ellOf n * (Nat.sqrt (ellOf n) + 1) ≥ 1 * 2 :=
+    Nat.mul_le_mul h1 (by have := Nat.sqrt_pos.2 h1; omega)
+  omega
+
+theorem sOf_pos (n : ℕ) : 1 ≤ sOf n := Nat.one_le_two_pow
+
+theorem sOf_le {n : ℕ} (hn : 1 ≤ n) : sOf n ≤ n := by
+  have hk : 1 ≤ kOf n := Nat.size_pos.2 hn
+  have he : 576969 * kOf n / 17234159 < kOf n := by
+    rw [Nat.div_lt_iff_lt_mul (by norm_num)]
+    omega
+  unfold sOf
+  calc 2 ^ (576969 * kOf n / 17234159) ≤ 2 ^ (kOf n - 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
+    _ ≤ n := by
+      have := Nat.lt_size.1 (show kOf n - 1 < Nat.size n from by unfold kOf at hk ⊢; omega)
+      exact this
+
+theorem mOf_le (n : ℕ) : mOf n ≤ n := by
+  unfold mOf
+  have hs := sOf_pos n
+  have : (n + sOf n - 1) / sOf n < n + 1 := by
+    rw [Nat.div_lt_iff_lt_mul (by omega)]
+    have : n ≤ n * sOf n := Nat.le_mul_of_pos_right n hs
+    rw [Nat.add_mul, Nat.one_mul]
+    omega
+  omega
+
+theorem mOf_mul_le (n : ℕ) : mOf n * (n * n) ≤ n * (n * n) := Nat.mul_le_mul_right _ (mOf_le n)
+
+/-- A block below `m = ⌈n/s⌉` starts below `n`. -/
+theorem mul_sOf_lt {n j : ℕ} (hj : j < mOf n) : j * sOf n < n := by
+  have hs := sOf_pos n
+  unfold mOf at hj
+  have h1 : (j + 1) * sOf n ≤ n + sOf n - 1 := by
+    have := (Nat.le_div_iff_mul_le hs).1 (show j + 1 ≤ (n + sOf n - 1) / sOf n by omega)
+    exact this
+  rw [Nat.add_mul, Nat.one_mul] at h1
+  omega
+
+/-- The block of a vertex `c < n` is below `m`. -/
+theorem div_sOf_lt {n c : ℕ} (hc : c < n) : c / sOf n < mOf n := by
+  have hs := sOf_pos n
+  unfold mOf
+  rw [← Nat.add_one_le_iff, Nat.le_div_iff_mul_le hs, Nat.add_mul, Nat.one_mul]
+  have := Nat.div_mul_le_self c (sOf n)
+  omega
+
+/-! ## The pool as a list -/
+
+/-- The pool: the primes of `[R, 2R)` in ascending order. -/
+def poolL (n : ℕ) : List ℕ := (Sieve.primesBelow (2 * RR n)).filter fun q => decide (RR n ≤ q)
+
+theorem mem_poolL {n q : ℕ} : q ∈ poolL n ↔ q ∈ pool n := by
+  simp only [poolL, Sieve.primesBelow, List.mem_filter, List.mem_range, decide_eq_true_eq, pool,
+    Finset.mem_filter, Finset.mem_range]
+  tauto
+
+theorem nodup_poolL (n : ℕ) : (poolL n).Nodup :=
+  (List.nodup_range.filter _).filter _
+
+theorem length_poolL (n : ℕ) : (poolL n).length = QOf n := by
+  rw [QOf, ← List.toFinset_card_of_nodup (nodup_poolL n)]
+  congr 1
+  ext q
+  simp [mem_poolL]
+
+theorem QOf_pos (n : ℕ) : 0 < QOf n := by
+  have hR := RR_two_le n
+  obtain ⟨p, hp, h1, h2⟩ := Nat.exists_prime_lt_and_le_two_mul (RR n) (by omega)
+  have hne : p ≠ 2 * RR n := by
+    rintro rfl
+    exact Nat.not_prime_mul (by norm_num) (by omega) hp
+  exact Finset.card_pos.2 ⟨p, Finset.mem_filter.2 ⟨Finset.mem_range.2 (by omega), by omega, hp⟩⟩
+
+theorem poolL_get_mem {n t : ℕ} (ht : t < QOf n) :
+    (poolL n)[t]'(by rw [length_poolL]; exact ht) ∈ pool n :=
+  mem_poolL.1 (List.getElem_mem _)
+
+theorem pool_bounds {n q : ℕ} (hq : q ∈ pool n) : RR n ≤ q ∧ q < 2 * RR n ∧ q.Prime := by
+  simp only [pool, Finset.mem_filter, Finset.mem_range] at hq
+  exact ⟨hq.2.1, hq.1, hq.2.2⟩
+
+/-- The pool, read with a default. -/
+def poolAt (n t : ℕ) : ℕ := (poolL n).getD t 0
+
+theorem poolAt_mem {n t : ℕ} (ht : t < QOf n) : poolAt n t ∈ pool n := by
+  unfold poolAt
+  rw [List.getD_eq_getElem _ _ (by rw [length_poolL]; exact ht)]
+  exact poolL_get_mem ht
+
+theorem exists_poolAt {n q : ℕ} (hq : q ∈ pool n) : ∃ t < QOf n, poolAt n t = q := by
+  obtain ⟨t, ht, he⟩ := List.getElem_of_mem (mem_poolL.2 hq)
+  refine ⟨t, by rw [← length_poolL]; exact ht, ?_⟩
+  unfold poolAt
+  rw [List.getD_eq_getElem _ _ ht, he]
+
+theorem QOf_lt (n : ℕ) : QOf n ≤ 2 * RR n := by
+  unfold QOf pool
+  exact (Finset.card_filter_le _ _).trans (by simp)
+
+/-! ## Masses as sums over the blocks -/
+
+theorem sum_filter_mod_eq (m N g : ℕ) (hg : g < N) (P : ℕ → Bool) (f : ℕ → ℕ) :
+    ∑ i ∈ (Finset.range (m * N)).filter (fun i => P i = true ∧ i % N = g), f i =
+      ∑ j ∈ Finset.range m, if P (j * N + g) then f (j * N + g) else 0 := by
+  rw [Finset.sum_filter]
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Nat.succ_mul, Finset.sum_range_add, ih, Finset.sum_range_succ]
+    congr 1
+    rw [Finset.sum_eq_single g]
+    · have : (m * N + g) % N = g := by
+        rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hg]
+      by_cases hP : P (m * N + g) <;> simp [this, hP]
+    · intro x hx hxg
+      have : (m * N + x) % N = x := by
+        rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (Finset.mem_range.1 hx)]
+      simp [this, hxg]
+    · intro h
+      exact absurd (Finset.mem_range.2 hg) h
+
+variable {n s U : ℕ} {AB BC AC : List ℤ}
+
+/-- The mass of a group, block by block. -/
+theorem mass_eq_sum (A : ℕ → Bool) (M : ℕ) {g : ℕ} (hg : g < n * n) :
+    mass n s AB BC AC A M g = ∑ j ∈ Finset.range ((n + s - 1) / s),
+      if A (j * (n * n) + g) then cntOf n s M AB BC AC (j * (n * n) + g) else 0 :=
+  sum_filter_mod_eq _ _ g hg A _
+
+theorem mod_block {N j g : ℕ} (hg : g < N) : (j * N + g) % N = g := by
+  rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hg]
+
+theorem div_block {N j g : ℕ} (hg : g < N) : (j * N + g) / N = j := by
+  rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hg, Nat.zero_add]
+
+/-- The total mass of the active candidates. -/
+def tot (n s : ℕ) (AB BC AC : List ℤ) (A : ℕ → Bool) (M : ℕ) : ℕ :=
+  ∑ g ∈ Finset.range (n * n), mass n s AB BC AC A M g
+
+/-- The number of active candidates. -/
+def cardA (n s : ℕ) (A : ℕ → Bool) : ℕ :=
+  ∑ g ∈ Finset.range (n * n), ∑ j ∈ Finset.range ((n + s - 1) / s),
+    if A (j * (n * n) + g) then 1 else 0
+
+/-- The candidates of the groups that are not done, among those that are marked active. -/
+def eff (N : ℕ) (act D : ℕ → Bool) : ℕ → Bool := fun i => act i && !D (i % N)
+
+theorem mass_eff {act D : ℕ → Bool} (M : ℕ) {g : ℕ} (hg : g < n * n) :
+    mass n s AB BC AC (eff (n * n) act D) M g =
+      if D g then 0 else mass n s AB BC AC act M g := by
+  rw [mass_eq_sum _ _ hg, mass_eq_sum _ _ hg]
+  by_cases hD : D g
+  · simp [eff, mod_block hg, hD]
+  · simp [eff, mod_block hg, hD]
+
+theorem tot_le_s (A : ℕ → Bool) (M : ℕ) : tot n s AB BC AC A M ≤ s * cardA n s A := by
+  unfold tot cardA
+  rw [Finset.mul_sum]
+  refine Finset.sum_le_sum fun g hg => ?_
+  rw [mass_eq_sum _ _ (Finset.mem_range.1 hg), Finset.mul_sum]
+  refine Finset.sum_le_sum fun j _ => ?_
+  split_ifs
+  · simpa using cntOf_le_s M _
+  · simp
+
+theorem card_filter_le_tot (A : ℕ → Bool) (M : ℕ) :
+    cardA n s (fun i => A i && decide (0 < cntOf n s M AB BC AC i)) ≤ tot n s AB BC AC A M := by
+  unfold tot cardA
+  refine Finset.sum_le_sum fun g hg => ?_
+  rw [mass_eq_sum _ _ (Finset.mem_range.1 hg)]
+  refine Finset.sum_le_sum fun j _ => ?_
+  by_cases hA : A (j * (n * n) + g) <;> by_cases hc : 0 < cntOf n s M AB BC AC (j * (n * n) + g) <;>
+    simp [hA, hc] <;> omega
+
+theorem cardA_true : cardA n s (fun _ => true) = n * n * ((n + s - 1) / s) := by
+  simp [cardA]
+
+theorem cardA_eq_zero {A : ℕ → Bool} (h : cardA n s A = 0) {g j : ℕ} (hg : g < n * n)
+    (hj : j < (n + s - 1) / s) : A (j * (n * n) + g) = false := by
+  unfold cardA at h
+  have h1 := (Finset.sum_eq_zero_iff.1 h) g (Finset.mem_range.2 hg)
+  have h2 := (Finset.sum_eq_zero_iff.1 h1) j (Finset.mem_range.2 hj)
+  by_contra hA
+  simp [hA] at h2
+
+theorem cardA_mono {A A' : ℕ → Bool} (h : ∀ i, A i = true → A' i = true) :
+    cardA n s A ≤ cardA n s A' := by
+  unfold cardA
+  refine Finset.sum_le_sum fun g _ => Finset.sum_le_sum fun j _ => ?_
+  by_cases hA : A (j * (n * n) + g)
+  · simp [hA, h _ hA]
+  · simp [hA]
+
+/-! ## Witnesses -/
+
+theorem witness_of_cnt0 {i : ℕ} (h : 0 < cntOf n s 0 AB BC AC i) :
+    ∃ c < n, triSum n AB BC AC (i % (n * n)) c = 0 := by
+  unfold cntOf at h
+  obtain ⟨c, hc⟩ := Finset.card_pos.1 h
+  simp only [Finset.mem_filter, Finset.mem_range, Nat.cast_zero, zero_dvd_iff] at hc
+  exact ⟨c, hc.1, hc.2.2⟩
+
+theorem witness_of_mass0 {A : ℕ → Bool} {g : ℕ} (h : 0 < mass n s AB BC AC A 0 g) :
+    ∃ c < n, triSum n AB BC AC g c = 0 := by
+  unfold mass at h
+  obtain ⟨i, hi, hpos⟩ := Finset.exists_ne_zero_of_sum_ne_zero h.ne'
+  simp only [Finset.mem_filter] at hi
+  obtain ⟨c, hc, he⟩ := witness_of_cnt0 (Nat.pos_of_ne_zero hpos)
+  rw [hi.2.2] at he
+  exact ⟨c, hc, he⟩
+
+theorem cnt0_of_witness {g c : ℕ} (hs : 1 ≤ s) (hg : g < n * n) (hc : c < n)
+    (h : triSum n AB BC AC g c = 0) :
+    0 < cntOf n s 0 AB BC AC ((c / s) * (n * n) + g) := by
+  unfold cntOf
+  refine Finset.card_pos.2 ⟨c, ?_⟩
+  simp only [Finset.mem_filter, Finset.mem_range, Nat.cast_zero, zero_dvd_iff, div_block hg,
+    mod_block hg]
+  refine ⟨hc, ⟨Nat.div_mul_le_self c s, ?_, hc⟩, h⟩
+  rw [Nat.add_mul, Nat.one_mul]
+  have := Nat.lt_div_mul_add (a := c) hs
+  omega
+
+/-! ## The step of a round -/
+
+/-- The certificate of the group `g`, from the counts `act` at the moduli `M` and `M q`. -/
+def certOf (n s U : ℕ) (AB BC AC : List ℤ) (act : ℕ → Bool) (M g : ℕ) : Prop :=
+  ∀ t < QOf n, hOf n U * mass n s AB BC AC act M g < QOf n * mass n s AB BC AC act (M * poolAt n t) g
+
+/-- **Soundness of the certificate**: a certified group has an exact witness. -/
+theorem witness_of_certOf (hAB : AbsLe AB U) (hBC : AbsLe BC U) (hAC : AbsLe AC U)
+    {act : ℕ → Bool} {M g : ℕ} (h : certOf n s U AB BC AC act M g) :
+    ∃ c < n, triSum n AB BC AC g c = 0 := by
+  refine witness_of_mass0 (s := s) (A := act)
+    (exists_witness_of_certified (s := s) (M := M) hAB hBC hAC (QOf_pos n) ?_)
+  intro q hq
+  obtain ⟨t, ht, rfl⟩ := exists_poolAt hq
+  exact h t ht
+
+/-- **The contraction of a step**: after the certification (`D'`) and the choice of the prime
+`poolAt n ts`, which minimizes the remaining mass, the total mass shrinks by `2h/Q`. -/
+theorem step_contract (hAB : AbsLe AB U) (hBC : AbsLe BC U) (hAC : AbsLe AC U)
+    {act D D' : ℕ → Bool} {M ts : ℕ}
+    (hD' : ∀ g < n * n, D' g = true ↔ (D g = true ∨ certOf n s U AB BC AC act M g))
+    (hts : ts < QOf n)
+    (hmin : ∀ t < QOf n,
+      (∑ g ∈ Finset.range (n * n), if D' g then 0 else mass n s AB BC AC act (M * poolAt n ts) g) ≤
+        ∑ g ∈ Finset.range (n * n), if D' g then 0 else mass n s AB BC AC act (M * poolAt n t) g) :
+    QOf n * tot n s AB BC AC (eff (n * n) act D') (M * poolAt n ts) ≤
+      2 * hOf n U * tot n s AB BC AC (eff (n * n) act D) M := by
+  set Rem := (Finset.range (n * n)).filter fun g => D' g = false with hRem
+  have hsum : ∀ (X : ℕ) (f : ℕ → ℕ), (∑ g ∈ Finset.range (n * n), if D' g then 0 else f g) =
+      ∑ g ∈ Rem, f g := by
+    intro X f
+    rw [hRem, Finset.sum_filter]
+    refine Finset.sum_congr rfl fun g _ => ?_
+    cases D' g <;> simp
+  have htot : ∀ (E : ℕ → Bool) (X : ℕ), tot n s AB BC AC (eff (n * n) act E) X =
+      ∑ g ∈ Finset.range (n * n), if E g then 0 else mass n s AB BC AC act X g := by
+    intro E X
+    unfold tot
+    exact Finset.sum_congr rfl fun g hg => mass_eff X (Finset.mem_range.1 hg)
+  have hcon := contract (A := act) (M := M) (Rem := Rem) (qs := poolAt n ts) hAB hBC hAC
+    (fun g hg => by
+      simp only [hRem, Finset.mem_filter, Finset.mem_range] at hg
+      have hnot : ¬ certOf n s U AB BC AC act M g := fun hc => by
+        have := (hD' g hg.1).2 (Or.inr hc)
+        rw [hg.2] at this
+        exact Bool.false_ne_true this
+      unfold certOf at hnot
+      push Not at hnot
+      obtain ⟨t, ht, hle⟩ := hnot
+      exact ⟨poolAt n t, poolAt_mem ht, hle⟩)
+    (poolAt_mem hts)
+    (fun q hq => by
+      obtain ⟨t, ht, rfl⟩ := exists_poolAt hq
+      have := hmin t ht
+      rwa [hsum 0, hsum 0] at this)
+  rw [htot, htot, hsum 0]
+  refine hcon.trans (Nat.mul_le_mul_left _ ?_)
+  rw [hRem, Finset.sum_filter]
+  refine Finset.sum_le_sum fun g hg => ?_
+  have hg' := Finset.mem_range.1 hg
+  by_cases hD : D g
+  · have : D' g = true := (hD' g hg').2 (Or.inl hD)
+    simp [hD, this]
+  · cases D' g <;> simp [hD]
+
+/-! ## Rounds -/
+
+theorem pow_step {Q h t a b c : ℕ} (h1 : Q * b ≤ 2 * h * a) (h2 : Q ^ t * a ≤ (2 * h) ^ t * c) :
+    Q ^ (t + 1) * b ≤ (2 * h) ^ (t + 1) * c :=
+  calc Q ^ (t + 1) * b = Q ^ t * (Q * b) := by ring
+    _ ≤ Q ^ t * (2 * h * a) := Nat.mul_le_mul_left _ h1
+    _ = 2 * h * (Q ^ t * a) := by ring
+    _ ≤ 2 * h * ((2 * h) ^ t * c) := Nat.mul_le_mul_left _ h2
+    _ = (2 * h) ^ (t + 1) * c := by ring
+
+/-- With the guard, a round shrinks the number of active candidates by `2^d`. -/
+theorem guard_step {Q h s r d a0 a1 : ℕ} (hQ : 0 < Q) (hG : s * (2 * h) ^ r * 2 ^ d ≤ Q ^ r)
+    (ha : Q ^ r * a1 ≤ (2 * h) ^ r * (s * a0)) : 2 ^ d * a1 ≤ a0 := by
+  have hpos : 0 < Q ^ r := Nat.pow_pos hQ
+  refine Nat.le_of_mul_le_mul_left ?_ hpos
+  calc Q ^ r * (2 ^ d * a1) = 2 ^ d * (Q ^ r * a1) := by ring
+    _ ≤ 2 ^ d * ((2 * h) ^ r * (s * a0)) := Nat.mul_le_mul_left _ ha
+    _ = s * (2 * h) ^ r * 2 ^ d * a0 := by ring
+    _ ≤ Q ^ r * a0 := Nat.mul_le_mul_right _ hG
+
+/-- There are fewer candidates than `2^{d · rounds}`. -/
+theorem card_lt_two_pow (n : ℕ) : n * n * mOf n < 2 ^ (dOf n * roundsOf n) := by
+  have hd := dOf_pos n
+  have hn : n < 2 ^ kOf n := Nat.lt_size_self n
+  have h3 : n * n * mOf n ≤ n * n * n := Nat.mul_le_mul_left _ (mOf_le n)
+  have hcube : n * n * n < 2 ^ kOf n * 2 ^ kOf n * 2 ^ kOf n := by
+    have h1 : n * n < 2 ^ kOf n * 2 ^ kOf n := Nat.mul_lt_mul'' hn hn
+    exact Nat.mul_lt_mul'' h1 hn
+  have hpow : 2 ^ kOf n * 2 ^ kOf n * 2 ^ kOf n ≤ 2 ^ (dOf n * roundsOf n) := by
+    rw [← pow_add, ← pow_add]
+    refine Nat.pow_le_pow_right (by norm_num) ?_
+    have := Nat.lt_mul_div_succ (3 * kOf n) (show 0 < dOf n by omega)
+    unfold roundsOf
+    omega
+  omega
+
+end Light.Filter2
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21` -/
+
+section
+
+/-!
+# Theorem 21: 3SUM, the (min,+)-product and APSP reduce to Exact Triangle
+
+Theorem 21 collects known reductions; the paper cites them and gives no proof.
+
+Part (a), 3SUM.
+* [CH20, Theorem 5.1], from 3SUM to Convolution-3SUM: `theorem_21a_threeSum_to_convolution`.
+* [VW13, Theorem 4.3], from Convolution-3SUM to Exact Triangle: `theorem_21a_convolution_to_exact`.
+* The arithmetic of composing the two: `n^{1/2+o(1)}` instances, each on `n^{1/2+o(1)}` vertices per
+  part, in `n^{3/2+o(1)}` time (`theorem_21a_compose`, in this file).
+
+Part (b), the (min,+)-product and APSP.
+* Repeated squaring computes the distances, and the finite entries are bounded:
+  `theorem_21b_repeated_squaring`, `theorem_21b_entries_bounded`.
+* [VW13, Theorem 3.3], from Negative Triangle to Exact Triangle: `theorem_21b_negative_to_exact`.
+* [VW18, Theorem 4.2 and Lemma 4.1] have no statement in this folder; the reductions are written as
+  programs, with proofs (`claim_VW18_Theorem_4_2`).
+* The logarithmic factors of the two running times (`theorem_21b_log_factors`, in this file).
+-/
+
+public section
+
+namespace ThreeSumApsp
+
+/-! ## Part (a): the two reductions composed -/
 
 /-- For **Theorem 21(a)**: the arithmetic of the composition of the two reductions.  The first
 reduction [CH20] takes time `E₁ = Õ(n^{3/2})` and produces `Num₁` arrays, polylogarithmically many,
@@ -1733,6400 +3477,4791 @@ applied to the bounds of the two reductions.
 
 NOTE.  The hypothesis on `E₂` is what the time `n^{3/2+o(1)}` of Theorem 21(a) asks of the second
 reduction. -/
-def Theorem_21a_compose : Prop :=
-  ∀ {E₁ Num₁ E₂ Num₂ : ℕ → ℝ} {N size₂ : ℕ → ℕ}, IsPowPolylog E₁ (3 / 2) → IsPowPolylog Num₁ 0 →
-  IsPowPolylog (fun n => (N n : ℝ)) 1 → IsPowLittleO E₂ (3 / 2) → IsBigOPow Num₂ (1 / 2) →
-  IsBigOPow (fun m => (size₂ m : ℝ)) (1 / 2) →
+theorem theorem_21a_compose {E₁ Num₁ E₂ Num₂ : ℕ → ℝ} {N size₂ : ℕ → ℕ}
+    (hE₁ : IsPowPolylog E₁ (3 / 2)) (hNum₁ : IsPowPolylog Num₁ 0)
+    (hN : IsPowPolylog (fun n => (N n : ℝ)) 1)
+    (hE₂ : IsPowLittleO E₂ (3 / 2)) (hNum₂ : IsBigOPow Num₂ (1 / 2))
+    (hsize₂ : IsBigOPow (fun m => (size₂ m : ℝ)) (1 / 2)) :
     IsPowLittleO (fun n => Num₁ n * Num₂ (N n)) (1 / 2) ∧
     IsPowLittleO (fun n => (size₂ (N n) : ℝ)) (1 / 2) ∧
-    IsPowLittleO (fun n => E₁ n + Num₁ n * E₂ (N n)) (3 / 2)
+    IsPowLittleO (fun n => E₁ n + Num₁ n * E₂ (N n)) (3 / 2) := by
+  -- A quantity `g(N) = N^{a+o(1)}` of the second reduction is `n^{a+o(1)}`, because
+  -- `N = n^{1+o(1)}`, and the factor `Num₁ = n^{o(1)}` does not change the exponent.
+  have hcomp {g : ℕ → ℝ} {a : ℝ} (ha : 0 ≤ a) (hg : IsPowLittleO g a) :
+      IsPowLittleO (fun n => g (N n)) a := by
+    simpa only [mul_one] using hg.comp hN.isPowLittleO ha zero_le_one
+  have hmul {g : ℕ → ℝ} {a : ℝ} (ha : 0 ≤ a) (hg : IsPowLittleO g a) :
+      IsPowLittleO (fun n => Num₁ n * g (N n)) a := by
+    simpa only [zero_add] using hNum₁.isPowLittleO.mul (hcomp ha hg)
+  exact ⟨hmul (by norm_num) hNum₂.isPowLittleO, hcomp (by norm_num) hsize₂.isPowLittleO,
+    hE₁.isPowLittleO.add (hmul (by norm_num) hE₂)⟩
 
-/-! #### Theorem 21(a): the reduction from 3SUM to Convolution-3SUM, after Chan and He
+/-! ## Part (b): the logarithmic factors -/
 
-The first step towards Theorem 21(a), after [CH20, Theorem 5.1]: from n integers bounded by a power
-of n, a deterministic reduction computes polylogarithmically many arrays of length Õ(n), whose
-entries are again bounded by a power of n, in Õ(n^{3/2}) time; three of the integers sum to 0
-exactly if one of the arrays is a yes-instance of Convolution-3SUM.
+/-- `⌈log₂ n⌉ ≤ 3 ln n` for `n ≥ 2`, because `⌈log₂ n⌉ < log₂ n + 1 ≤ 2 log₂ n` and `ln 2 > 2/3`. -/
+private theorem clog_two_le {n : ℕ} (hn : 2 ≤ n) : (Nat.clog 2 n : ℝ) ≤ 3 * Real.log n := by
+  have hlog2 : 2 / 3 < Real.log 2 := lt_trans (by norm_num) Real.log_two_gt_d9
+  have hlogn : Real.log 2 ≤ Real.log n := Real.log_le_log two_pos (by exact_mod_cast hn)
+  have hlt : (Nat.clog 2 n : ℝ) < Real.log n / Real.log 2 + 1 := by
+    exact_mod_cast Real.natCast_clog_lt_logb_add_one 2 n
+  have hone : 1 ≤ Real.log n / Real.log 2 := (one_le_div (by linarith)).2 hlogn
+  have hdiv : Real.log n / Real.log 2 ≤ 3 / 2 * Real.log n := by
+    rw [div_le_iff₀ (by linarith)]
+    have hmul := mul_le_mul_of_nonneg_left hlog2.le (by linarith : 0 ≤ 3 / 2 * Real.log n)
+    linarith [hmul]
+  linarith [hlt, hone, hdiv]
 
-The namespace `ChanHe` defines a reduction of this kind, as a function from inputs to lists of
-instances, in two versions: `ChanHe.reduction` for three sets and three arrays, and
-`ChanHe.instances` for n numbers and one array.  Nothing is stated here about `ChanHe.reduction`.
-
-Nothing here is about a machine. That the functions can be evaluated deterministically in n^(3/2)
-polylog n time on a word RAM is not stated. Theorem 5.1 of [CH20] as printed is a statement about
-running times, so it is not stated here. The easy converse reduction, from Convolution-3SUM to
-3SUM, is not treated. -/
-
-section ChanHe
-
-open Finset
-
-/-- The reduction from 3SUM to Convolution-3SUM in the form needed for **Theorem 21(a)**.  The list
-of instances may depend on the input, so a statement that such a list exists would be true for
-trivial reasons.  The statement is therefore about the explicitly defined function
-`ChanHe.instances`, and it is to be read together with the definitions of the namespace `ChanHe`.
-
-What is stated: the input (`n ≥ 2` integers of absolute value at most `n^κ`, for a natural number
-`κ`, the ν of Theorem 21, to which a real exponent can be rounded up; 3SUM asks for three numbers at
-different positions), the number of instances, `(log n)^{O(1)}` (at most `ChanHe.numBound κ n`),
-their length, `Õ(n)` (`ChanHe.lenOf κ n`, the common length), the absolute value of their numbers,
-`n^{O(1)}` (at most `120 n^κ + 40`), and the one-array problem.
-
-What is not stated: that the reduction is deterministic and takes `Õ(n^{3/2})` time.  This is about
-a machine, and nothing here is about a machine.  In its place stands `ChanHe.scanPairs`, the number
-of pairs (candidate prime, element) that the searches for the moduli go through.  It is a count that
-we define, not a running time that we derive. It is at most `ChanHe.workBound κ n`, which is
-`n^{3/2}` times a polylogarithm.
+/-- For **Theorem 21(b)**: the logarithmic factors.  Let `τ` be the time of Exact Triangle and `τ'`
+that of Negative Triangle, both on `n^{1/3}` vertices per part.  With `τ' = O(τ log U)`, the bound
+`O(n² τ' log U)` of [VW18, Theorem 4.2] becomes `O(n² τ log² U)`, and `⌈log₂ n⌉` products with
+`U = n^{κ+1}` cost `O(n² τ log³ n)`.  Here `κ` is the paper's ν, and `τ` stands for the `T(n^{1/3})`
+of Theorem 21(b); `τ` and `τ'` are arbitrary numbers, so the statement is arithmetic only.
 
 NOTE.
-* `κ` is a natural number.
-* Theorem 5.1 of [CH20] is a statement about running times, for 3SUM on three sets and
-  Convolution-3SUM on three arrays.  The reduction stated here, with its count of instances, their
-  length and the Õ(n^{3/2}), follows the proof of that theorem, and passes to `n` numbers and to one
-  array by elementary devices; see `docs/REMARKS.md`, "Section 3: cited results". -/
-def Theorem_21a_threeSum_to_convolution : Prop :=
-  ∀ (κ : ℕ),
-    IsPowPolylog (fun n => (ChanHe.numBound κ n : ℝ)) 0 ∧
-    IsPowPolylog (fun n => (ChanHe.lenOf κ n : ℝ)) 1 ∧
-    IsPowPolylog (fun n => (ChanHe.workBound κ n : ℝ)) (3 / 2) ∧
-    ∀ (n : ℕ) (x : Fin n → ℤ), 2 ≤ n → (∀ i, |x i| ≤ (n : ℤ) ^ κ) →
-      (ChanHe.instances n (n ^ κ) x).length ≤ ChanHe.numBound κ n ∧
-      ChanHe.scanPairs n (n ^ κ) x ≤ ChanHe.workBound κ n ∧
-      (∀ y ∈ ChanHe.instances n (n ^ κ) x, ∀ u < ChanHe.lenOf κ n,
-        |y u| ≤ 120 * (n : ℤ) ^ κ + 40) ∧
-      (ThreeSum x ↔
-        ∃ y ∈ ChanHe.instances n (n ^ κ) x,
-          Convolution3SUM fun i : Fin (ChanHe.lenOf κ n) => y i)
-
-/-- The two reductions of **Theorem 21(a)** composed.  For `n ≥ 2` put
-`N = ChanHe.lenOf κ n`. There are `t ≤ √N + 1` and at most `2t` templates such that, for every input
-`x` of `n` integers of absolute value at most `n^κ`: the list `ChanHe.instances n (n^κ) x` has at
-most `ChanHe.numBound κ n` arrays; each template turns each array into an instance of Exact Triangle
-on `t` vertices per part, with the filler weight `240 n^κ + 81` and all weights of absolute value at
-most that; and three entries of `x` at different positions sum to 0 iff one of these instances has a
-zero triangle.
-
-So there are at most `2t · ChanHe.numBound κ n` triangle instances.  As above, `κ` is a natural
-number; it is the paper's ν.
-
-What is not stated.  The words "deterministically, in n^{3/2+o(1)} time" are about a machine, and
-nothing here is about a machine. The forms `n^{1/2+o(1)}` of Theorem 21(a) for the number of
-instances and for `t` are not part of this statement: they follow from the bounds on `numBound` and
-`lenOf` in `theorem_21a_threeSum_to_convolution` by the arithmetic of `theorem_21a_compose`, but
-this last step is not carried out here.  No lower bound on `t` is stated, so the weights are not
-bounded by a power of the number of vertices, which is the form in which Theorem 19 takes them. -/
-def Theorem_21a_threeSum_to_exact : Prop :=
-  ∀ κ n : ℕ, 2 ≤ n →
-    ∃ (t : ℕ) (L : List (TriangleTemplate t (ChanHe.lenOf κ n))),
-      (t : ℝ) ≤ Real.sqrt (ChanHe.lenOf κ n) + 1 ∧
-      L.length ≤ 2 * t ∧
-      ∀ x : Fin n → ℤ, (∀ i, |x i| ≤ (n : ℤ) ^ κ) →
-        (ChanHe.instances n (n ^ κ) x).length ≤ ChanHe.numBound κ n ∧
-        (∀ y ∈ ChanHe.instances n (n ^ κ) x, ∀ τ ∈ L,
-          (τ.instantiate (fun i : Fin (ChanHe.lenOf κ n) => y i)
-            (240 * (n : ℤ) ^ κ + 81)).WeightsBoundedBy (240 * (n : ℤ) ^ κ + 81)) ∧
-        (ThreeSum x ↔ ∃ y ∈ ChanHe.instances n (n ^ κ) x, ∃ τ ∈ L,
-          (τ.instantiate (fun i : Fin (ChanHe.lenOf κ n) => y i)
-            (240 * (n : ℤ) ^ κ + 81)).HasZeroTriangle)
-
-end ChanHe
-
-end PaperStatements
-
-end Sec3Statements
-
-/-!
-## Section 4: definitions
-
-Definitions used by the statements of Section 4, "The matrix theorem in general: a data structure".
-They follow the paper's order and names, with three exceptions: `Cube.starsToP0`, from the proof of
-Lemma 29, stands with the cubes of Section 4.2; `epsStar`, from Section 4.1, stands with `Rc`; and
-the definitions for Table 2, which is printed in Section 4.1, come last. Every notion of Section 2
-(terms, leaves, output strings, inner sets, private leaf, order, `α_d`, `β_d`, `Φ_τ`, `Ψ_τ`) is the
-one defined for Section 2 and is not redefined.
-
-Conventions, in addition to those of the definitions of Section 2.
-
-* Table 1: `m` and `L` are natural-number variables, and `D = 4^m`, `N₀ = 3^{L-m}`,
-  `K = binom(L, m)`, `M = K N₀²`, `α_d`, `β_d` are `D m`, `N0 L m`, `K L m`, `M L m`, `alpha m d`,
-  `beta L m d` of Section 2. The remaining rows of Table 1: `ρ` is `rho L m`, and `γ`, `q`, `R_c(γ)`
-  are `gammaOf c θ`, `qOf θ`, `Rc c γ`, all defined below; the switching order is a natural number
-  `t`, and the ratio `c`, `ε` and `κ` are real numbers.
-* "we say that level ℓ is lower than level ℓ' if ℓ < ℓ'" (Section 4): levels are compared in the
-  order of `Fin L`.
-* An output string is `η` in the Lean text; the paper writes w.
-* The paper fixes `0 ≤ t ≤ m` (Section 4.2) and `L ≥ 10m` (Section 4). The definitions below make
-  sense for all natural numbers; the statements carry `t ≤ m` and `10 * m ≤ L` as explicit
-  hypotheses where they are needed. `m - t` is subtraction of natural numbers, which is the ordinary
-  difference because `t ≤ m`.
--/
-
-section Sec4Definitions
-
-open Finset
-
-namespace ThreeSumApsp
-
-/-! ### Notions from Section 2 -/
-
-/-- Section 4: "For a leaf τ of a tile with input arrays a and b, we call Φ_τ(a) Ψ_τ(b) the product
-at τ." -/
-def productAt {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (τ : Leaf L) : ℤ := Phi τ a * Psi τ b
-
-/-! ### 4.2 Boxes -/
-
-/-- Section 4.2: the symbols of a cube, "each of which is one of the ten terms of Schönhage's
-identity or a star ∗". -/
-inductive CubeSymbol : Type
-  | term (lam : Term)
-  | star
-  deriving DecidableEq, Fintype
-
-/-- Section 4.2: "A cube is a string π = π₁ ⋯ π_L of L symbols, each of which is one of the ten
-terms of Schönhage's identity or a star ∗." -/
-abbrev Cube (L : ℕ) : Type := Fin L → CubeSymbol
-
-/-- Section 4.2: "Its leaves are the leaves obtained by replacing each star by any of the ten
-terms". So `τ` is a leaf of `π` if at every level `π` has a star or has the term of `τ`. -/
-def Cube.HasLeaf {L : ℕ} (π : Cube L) (τ : Leaf L) : Prop :=
-  ∀ ℓ, π ℓ = CubeSymbol.star ∨ π ℓ = CubeSymbol.term (τ ℓ)
-
-instance Cube.instDecidableHasLeaf {L : ℕ} (π : Cube L) (τ : Leaf L) :
-    Decidable (Cube.HasLeaf π τ) :=
-  inferInstanceAs (Decidable (∀ ℓ, π ℓ = CubeSymbol.star ∨ π ℓ = CubeSymbol.term (τ ℓ)))
-
-/-- Section 4.2: the set of the leaves of a cube. -/
-def Cube.leaves {L : ℕ} (π : Cube L) : Finset (Leaf L) := univ.filter fun τ => Cube.HasLeaf π τ
-
-/-- The set of levels at which a cube has a star. -/
-def Cube.starLevels {L : ℕ} (π : Cube L) : Finset (Fin L) :=
-  univ.filter fun ℓ => π ℓ = CubeSymbol.star
-
-/-- The set of levels at which a cube has the symbol `P₀`. -/
-def Cube.P0Levels {L : ℕ} (π : Cube L) : Finset (Fin L) :=
-  univ.filter fun ℓ => π ℓ = CubeSymbol.term Term.P0
-
-/-- Section 4.2: "The value of a cube π is the sum of the products at its leaves,
-val(π) := ∑_{τ a leaf of π} Φ_τ(a) Ψ_τ(b)." -/
-def Cube.val {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (π : Cube L) : ℤ :=
-  ∑ τ ∈ Cube.leaves π, productAt a b τ
-
-/-- Section 4.2: "A box is a cube π = π₁ ⋯ π_L such that (i) at most m - t of its symbols are P₀ or
-stars, and (ii) every star is at a lower level than every P₀." -/
-def IsBox {L : ℕ} (m t : ℕ) (π : Cube L) : Prop :=
-  (Cube.starLevels π).card + (Cube.P0Levels π).card ≤ m - t ∧
-    ∀ ℓ ∈ Cube.starLevels π, ∀ ℓ' ∈ Cube.P0Levels π, ℓ < ℓ'
-
-instance IsBox.instDecidable {L : ℕ} (m t : ℕ) (π : Cube L) : Decidable (IsBox m t π) :=
-  inferInstanceAs (Decidable ((Cube.starLevels π).card + (Cube.P0Levels π).card ≤ m - t ∧
-    ∀ ℓ ∈ Cube.starLevels π, ∀ ℓ' ∈ Cube.P0Levels π, ℓ < ℓ'))
-
-/-- The `k` lowest levels of `S` (Section 4.2 and Lemma 27: "the m - t - |Z| lowest levels of Q ∖
-Z"): the levels of `S` with fewer than `k` levels of `S` below them. (All of `S` if `S` has at most
-`k` levels.) -/
-def lowest {L : ℕ} (k : ℕ) (S : Finset (Fin L)) : Finset (Fin L) :=
-  S.filter fun ℓ => (S.filter fun ℓ' => ℓ' < ℓ).card < k
-
-/-- Proof of Lemma 29: "the leaf we get by replacing its stars with P₀". -/
-def Cube.starsToP0 {L : ℕ} (π : Cube L) : Leaf L :=
-  fun ℓ =>
-    match π ℓ with
-    | .term lam => lam
-    | .star => Term.P0
-
-/-- Section 4.2: "V := Z ∪ {the m - t - |Z| lowest levels of Q ∖ Z} (Z padded from the bottom)". -/
-def Vof {L : ℕ} (m t : ℕ) (Q Z : Finset (Fin L)) : Finset (Fin L) :=
-  Z ∪ lowest (m - t - Z.card) (Q \ Z)
-
-/-- Section 4.2: "F_V := {ℓ ∈ Q : ℓ < min(Q ∖ V)} (the levels that we have not reached)", and "We
-define F_V by the same formula for every V ⊆ Q, with F_V := Q if V = Q." The condition "ℓ < min(Q ∖
-V)" is written as "ℓ is below every level of Q ∖ V", which also gives the convention `F_V = Q` when
-`Q ∖ V` is empty. (That this agrees with the paper's formula in both cases is the library's lemma
-`FV_eq`.) -/
-def FV {L : ℕ} (Q V : Finset (Fin L)) : Finset (Fin L) := Q.filter fun ℓ => ∀ ℓ' ∈ Q \ V, ℓ < ℓ'
-
-/-- Section 4.2: "For V ⊆ Q with |V| = m - t, let 𝓑_V be the set of the 9^t cubes π with π_ℓ = ∗ if
-ℓ ∈ F_V, P₀ if ℓ ∈ V ∖ F_V, one of the nine terms P_ij if ℓ ∈ Q ∖ V, the term P_ij with w_ℓ = z_ij
-if ℓ ∉ Q", where `Q` is the inner set of the output string w, here `η`. The term of the last case is
-the term of the private leaf of `η` (so the caption of Figure 10: "at every other level, they have
-the term of the private leaf of w"). The boxes in these sets are "the boxes of w". -/
-def BV {L : ℕ} (η : OutStr L) (V : Finset (Fin L)) : Finset (Cube L) :=
-  univ.filter fun π => ∀ ℓ,
-    (ℓ ∈ FV (innerSetO η) V → π ℓ = CubeSymbol.star) ∧
-    (ℓ ∈ V \ FV (innerSetO η) V → π ℓ = CubeSymbol.term Term.P0) ∧
-    (ℓ ∈ innerSetO η \ V → ∃ i j, π ℓ = CubeSymbol.term (Term.P i j)) ∧
-    (ℓ ∉ innerSetO η → π ℓ = CubeSymbol.term (privateLeaf η ℓ))
-
-/-- Lemma 28: the index set of the union and of the sum, "all V ⊆ Q with |V| = m - t". -/
-def Vsets {L : ℕ} (m t : ℕ) (η : OutStr L) : Finset (Finset (Fin L)) :=
-  (innerSetO η).powersetCard (m - t)
-
-/-- Lemma 28: the leaves "τ contributing to w of order < t". -/
-def lowLeaves {L : ℕ} (m t : ℕ) (η : OutStr L) : Finset (Leaf L) :=
-  univ.filter fun τ => Leaf.Contributes τ η ∧ order m τ < (t : ℤ)
-
-/-- The right-hand side of the equation of Lemma 28: "∑_{τ contributing to w, of order < t} Φ_τ(a)
-Ψ_τ(b) + ∑_{V ⊆ Q, |V| = m - t} ∑_{π ∈ 𝓑_V} val(π)". It is what a query computes in its steps (2)
-and (3) (Section 4.3): "Add up the products at the leaves of order below t contributing to w", "Add
-to this the values of the α_t boxes of w". -/
-def querySum {L : ℕ} (m t : ℕ) (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (η : OutStr L) : ℤ :=
-  ∑ τ ∈ lowLeaves m t η, productAt a b τ + ∑ V ∈ Vsets m t η, ∑ π ∈ BV η V, Cube.val a b π
-
-/-! ### 4.3 The data structure, in terms of the parameters -/
-
-/-- The set of all boxes (of a tile), for the parameters `L`, `m`, `t`. -/
-def boxes (L m t : ℕ) : Finset (Cube L) := univ.filter fun π => IsBox m t π
-
-/-- "the boxes with e stars" (proof of Lemma 29, which computes "the values of the boxes in
-increasing order of their number of stars"). -/
-def boxesWithStars (L m t e : ℕ) : Finset (Cube L) :=
-  (boxes L m t).filter fun π => (Cube.starLevels π).card = e
-
-/-- Proof of Lemma 29: "the ten strings π[ℓ ← λ] obtained by replacing that star by a term λ". -/
-def Cube.replace {L : ℕ} (π : Cube L) (ℓ : Fin L) (lam : Term) : Cube L :=
-  Function.update π ℓ (CubeSymbol.term lam)
-
-/-- The dynamic program of Lemma 29 (proof, "The values"), which computes the value of a box with
-`e` stars from the two encodings of the tile, `encA τ = Φ_τ(a)` and `encB τ = Ψ_τ(b)`: "The boxes
-without stars are the leaves with at most m - t symbols P₀, and the value of each of them is the
-product of its two numbers in the encodings. For a box π with e ≥ 1 stars, let ℓ be the highest
-level at which π has a star. […] Hence we compute val(π) = ∑_λ val(π[ℓ ← λ]) with ten lookups in the
-trie". A cube without stars is the leaf `Cube.starsToP0 π`. (The last case, a cube without stars
-when `e ≥ 1`, does not occur for a box with `e` stars.) `dpValue` is the recurrence of this dynamic
-program, not a program with a trie: where the paper looks a value up, `dpValue` computes it
-again. -/
-def dpValue {L : ℕ} (encA encB : Leaf L → ℤ) : ℕ → Cube L → ℤ
-  | 0, π => encA (Cube.starsToP0 π) * encB (Cube.starsToP0 π)
-  | e + 1, π =>
-    if h : (Cube.starLevels π).Nonempty then
-      ∑ lam : Term, dpValue encA encB e (Cube.replace π ((Cube.starLevels π).max' h) lam)
-    else 0
-
-/-- The decay rate of the `β_d` (Table 1, and Section 4.3): "ρ := 9m / (L - m + 1)". -/
-noncomputable def rho (L m : ℕ) : ℝ := 9 * (m : ℝ) / ((L : ℝ) - (m : ℝ) + 1)
-
-/-- The expression inside the `O(·)` of (8) (preprocessing time and space of Theorem 30):
-"L m ρ^t/(1 - ρ) N² + N · 10^L / (√K N₀)". -/
-noncomputable def cost8 (L m t N : ℕ) : ℝ :=
-  (L : ℝ) * (m : ℝ) * (rho L m ^ t / (1 - rho L m)) * (N : ℝ) ^ 2
-    + (N : ℝ) * (10 : ℝ) ^ L / (Real.sqrt (K L m : ℝ) * (N0 L m : ℝ))
-
-/-- The expression inside the `O(·)` of the query time of Theorem 30:
-"L ∑_{d=0}^{t} α_d". -/
-noncomputable def costQuery (L m t : ℕ) : ℝ := (L : ℝ) * ∑ d ∈ range (t + 1), (alpha m d : ℝ)
-
-/-- The expression inside the `O(·)` of (9), Theorem 30, for a set of `W` positions:
-"L |W| ∑_{d=0}^{t} α_d + L m ρ^t/(1 - ρ) N² + N · 10^L / (√K N₀)". The paper labels the three terms
-"queries", "boxes" and "encodings". -/
-noncomputable def cost9 (L m t N W : ℕ) : ℝ :=
-  (L : ℝ) * (W : ℝ) * ∑ d ∈ range (t + 1), (alpha m d : ℝ) + cost8 L m t N
-
-/-! ### 4.4 Choosing the parameters -/
-
-/-- Proof of Corollary 26: "pad the inner dimension to 4^m < 4D with zero columns of X". The padded
-matrix has `D'` columns. This is a padding if `D₀ ≤ D'`; for `D' < D₀` the function drops the last
-columns. -/
-def padInnerCols {N D₀ : ℕ} (D' : ℕ) (X : Matrix (Fin N) (Fin D₀) ℤ) : Matrix (Fin N) (Fin D') ℤ :=
-  fun I k => if h : (k : ℕ) < D₀ then X I ⟨k, h⟩ else 0
-
-/-- Proof of Corollary 26: "and zero rows of Y".  The padded matrix has `D'` rows.  This is a
-padding if `D₀ ≤ D'`; for `D' < D₀` the function drops the last rows. -/
-def padInnerRows {N D₀ : ℕ} (D' : ℕ) (Y : Matrix (Fin D₀) (Fin N) ℤ) : Matrix (Fin D') (Fin N) ℤ :=
-  fun k J => if h : (k : ℕ) < D₀ then Y ⟨k, h⟩ J else 0
-
-/-- Section 4.4: "let H(x) := -x ln x - (1 - x) ln(1 - x) be the entropy function (with natural
-logarithms)". (Lean's `Real.log 0 = 0` gives `H(0) = H(1) = 0`, the usual convention.) -/
-noncomputable def entropy (θ : ℝ) : ℝ := -θ * Real.log θ - (1 - θ) * Real.log (1 - θ)
-
-/-- The denominator of equation (11), which the paper calls `ln Λ`:
-`c ln 10 - (1/2) c H(1/c) - (c - 1) ln 3 + γ ln 4`, where "Λ := 10^c e^{-(1/2) c H(1/c)} 3^{-(c-1)}
-4^γ" (Section 4.4). -/
-noncomputable def lnΛ (c γ : ℝ) : ℝ :=
-  c * Real.log 10 - (1 / 2) * c * entropy (1 / c) - (c - 1) * Real.log 3 + γ * Real.log 4
-
-/-- Equation (11): "R_c(γ) := ln 4 / ln Λ". -/
-noncomputable def Rc (c γ : ℝ) : ℝ := Real.log 4 / lnΛ c γ
-
-/-- Section 4.1: "Let ε* := ln 4 / (5 ln 10)". -/
-noncomputable def epsStar : ℝ := Real.log 4 / (5 * Real.log 10)
-
-/-- Corollary 31: "ρ_c := 9/(c - 1)". -/
-noncomputable def rhoC (c : ℝ) : ℝ := 9 / (c - 1)
-
-/-- Corollary 31: "γ := θ ln(1/ρ_c) / ln 4". -/
-noncomputable def gammaOf (c θ : ℝ) : ℝ := θ * Real.log (1 / rhoC c) / Real.log 4
-
-/-- Corollary 31: "q := (H(θ) + θ ln 9) / ln 4". -/
-noncomputable def qOf (θ : ℝ) : ℝ := (entropy θ + θ * Real.log 9) / Real.log 4
-
-/-- Table 1: "L and t are cm and θm rounded up to integers"; the proof of Corollary 31: "L := ⌈cm⌉".
-(Only `L` gets a name here.) -/
-noncomputable def levelsOf (c : ℝ) (m : ℕ) : ℕ := ⌈c * (m : ℝ)⌉₊
-
-/-! #### Table 2 -/
-
-/-- What the caption of Table 2 claims for a number `γ₀` of the left half, in the row of `c` and `ε`
-and the column of `q` ("a value γ for which Theorem 24 holds, meaning that after O(N² log² D/D^γ)
-preprocessing, a query takes O(D^q log D) time", "whenever D ≤ N^ε"), as a consequence of Corollary
-31: the corollary applies to `c`, some `θ ∈ (0, 0.9)` and `ε`, its `q` is at most the `q` of the
-column, and its `γ` is at least `γ₀`. -/
-def ValidQueryEntry (c ε q γ₀ : ℝ) : Prop :=
-  10 < c ∧ ∃ θ : ℝ, 0 < θ ∧ θ < 0.9 ∧ ε < Rc c (gammaOf c θ) ∧ qOf θ ≤ q ∧ γ₀ ≤ gammaOf c θ
-
-/-- What the caption of Table 2 claims for a number `γ₀` of the right half, in the row of `c` and
-`ε` and the column of `κ` ("a value γ for which Theorem 25 holds, meaning that any |W| ≤ N²/D^κ
-wanted entries take O(N² log² D/D^γ) time"), as a consequence of Corollary 32: the corollary applies
-to `c`, some `θ ∈ (0, 0.9)`, `ε` and `κ`, and its exponent `min{γ, κ - q}` is at least `γ₀`. -/
-def ValidDensityEntry (c ε κ γ₀ : ℝ) : Prop :=
-  10 < c ∧ 0 < κ ∧ ∃ θ : ℝ, 0 < θ ∧ θ < 0.9 ∧ ε < Rc c (gammaOf c θ) ∧
-    γ₀ ≤ min (gammaOf c θ) (κ - qOf θ)
-
-/-- How the left half of Table 2 is computed. Section 4.4, on Corollary 31: "which we use for the
-left half of Table 2, with the c of the row and the θ that gives the q of the column"; the caption:
-"We round all values down" (to four decimals); and the `ε` of the row is below `R_c(γ)`. -/
-def Table2Query (c ε q γ₀ : ℝ) : Prop :=
-  10 < c ∧ ∃ θ : ℝ, 0 < θ ∧ θ < 0.9 ∧ qOf θ = q ∧
-    γ₀ ≤ gammaOf c θ ∧ gammaOf c θ < γ₀ + 0.0001 ∧ ε < Rc c (gammaOf c θ)
-
-/-- How the column `q = 0.43` of Table 2 is computed: "(θ = 1/9 for q = 0.43)" (Section 4.4). As in
-the other columns, the entry is rounded down to four decimals, and the `ε` of the row is below
-`R_c(γ)`. -/
-def Table2Ninth (c ε γ₀ : ℝ) : Prop :=
-  10 < c ∧ γ₀ ≤ gammaOf c (1 / 9) ∧ gammaOf c (1 / 9) < γ₀ + 0.0001 ∧ ε < Rc c (gammaOf c (1 / 9))
-
-/-- How the right half of Table 2 is computed. Section 4.4, on the exponents of Corollary 32: "which
-we use for the right half of Table 2, with the θ at which γ = κ - q". The entry is this `γ`, rounded
-down to four decimals, and the `ε` of the row is below `R_c(γ)`. -/
-def Table2Density (c ε κ γ₀ : ℝ) : Prop :=
-  10 < c ∧ 0 < κ ∧ ∃ θ : ℝ, 0 < θ ∧ θ < 0.9 ∧ gammaOf c θ = κ - qOf θ ∧
-    γ₀ ≤ gammaOf c θ ∧ gammaOf c θ < γ₀ + 0.0001 ∧ ε < Rc c (gammaOf c θ)
-
-/-- A row of Table 2.  The arguments stand in the order in which the row is printed: the
-ratio `c`, the exponent `ε`, the six values of `γ` in the columns
-`q = 0.10, 0.25, 0.43, 0.50, 0.75, 0.90` and the five values of `γ` in the columns
-`κ = 0.10, 0.25, 0.50, 0.75, 1.00`.  Each entry is computed as Section 4.4 prescribes, is rounded
-down to four decimals, and has `ε < R_c(γ)`. -/
-structure Table2Row (c ε γq010 γq025 γq043 γq050 γq075 γq090 γk010 γk025 γk050 γk075 γk100 : ℝ) :
-    Prop where
-  q010 : Table2Query c ε 0.10 γq010
-  q025 : Table2Query c ε 0.25 γq025
-  /-- The entry of the column `q = 0.43`, which uses `θ = 1/9`. -/
-  q043 : Table2Ninth c ε γq043
-  q050 : Table2Query c ε 0.50 γq050
-  q075 : Table2Query c ε 0.75 γq075
-  q090 : Table2Query c ε 0.90 γq090
-  k010 : Table2Density c ε 0.10 γk010
-  k025 : Table2Density c ε 0.25 γk025
-  k050 : Table2Density c ε 0.50 γk050
-  k075 : Table2Density c ε 0.75 γk075
-  k100 : Table2Density c ε 1.00 γk100
-  /-- Section 4.4: "The ε of a row of the table is the smallest R_c(γ) over its entries." The
-  caption: "We round all values down". The fields above give `ε < R_c(γ)` at every entry; this field
-  gives the other half, that the smallest `R_c(γ)` of the row is below `ε + 0.001`, by exhibiting
-  the entry of the column `q = 0.90` (which need not be the smallest: in the rows `c = 15, 12, 10.5`
-  the smallest is in the column `κ = 1.00`). -/
-  eps : ∃ θ : ℝ, 0 < θ ∧ θ < 0.9 ∧ qOf θ = 0.90 ∧ Rc c (gammaOf c θ) < ε + 0.001
+* Both halves are stated for `U = n^{κ+1}`, the first one too.
+* The condition that T(s)/s is nondecreasing, and the like condition of [VW18, Theorem 4.2], do not
+  occur. -/
+theorem theorem_21b_log_factors {n : ℕ} {κ c τ τ' : ℝ} (hn : 2 ≤ n) (hκ : 0 ≤ κ) (hτ : 0 ≤ τ)
+    (hτ' : τ' ≤ c * (τ * Real.log ((n : ℝ) ^ (κ + 1)))) :
+    (n : ℝ) ^ 2 * τ' * Real.log ((n : ℝ) ^ (κ + 1))
+      ≤ c * ((n : ℝ) ^ 2 * τ * Real.log ((n : ℝ) ^ (κ + 1)) ^ 2) ∧
+    (Nat.clog 2 n : ℝ) * ((n : ℝ) ^ 2 * τ * Real.log ((n : ℝ) ^ (κ + 1)) ^ 2)
+      ≤ 3 * (κ + 1) ^ 2 * ((n : ℝ) ^ 2 * τ * Real.log n ^ 3) := by
+  have hlogn : 0 ≤ Real.log n := Real.log_natCast_nonneg n
+  rw [Real.log_rpow (Nat.cast_pos.mpr (by omega))] at hτ' ⊢
+  set Λ := (κ + 1) * Real.log n with hΛ
+  have hΛ0 : 0 ≤ Λ := by positivity
+  constructor
+  · calc (n : ℝ) ^ 2 * τ' * Λ ≤ (n : ℝ) ^ 2 * (c * (τ * Λ)) * Λ := by gcongr
+      _ = c * ((n : ℝ) ^ 2 * τ * Λ ^ 2) := by ring
+  · calc (Nat.clog 2 n : ℝ) * ((n : ℝ) ^ 2 * τ * Λ ^ 2)
+        ≤ 3 * Real.log n * ((n : ℝ) ^ 2 * τ * Λ ^ 2) := by
+          gcongr
+          exact clog_two_le hn
+      _ = 3 * (κ + 1) ^ 2 * ((n : ℝ) ^ 2 * τ * Real.log n ^ 3) := by
+          rw [hΛ]
+          ring
 
 end ThreeSumApsp
-
-end Sec4Definitions
-
-/-!
-## Section 4: statements
-
-The claims of Section 4 of the paper, "The matrix theorem in general: a data structure", that are
-mathematics and not sentences about a machine. `docs/INDEX.md` says for each item of the paper what
-is stated and what is not. The places where the Lean text differs from the wording of the paper are
-collected in `docs/REMARKS.md`, "Section 4: differences".
-
-The order is the paper's, with these exceptions. Figure 10 and `Lemma_28_boxes` come after Lemma 28.
-`Eq_10`, from the proof of Corollary 31, stands with equation (10). `Sec4_epsStar_numeric` (Section
-4.1) and `Sec4_Rc_lt_epsStar` (Table 1) stand with the clauses of Corollary 31 on ε*. The statements
-on Table 2, `Table_1_section_2_column` and `Corollary_26_W` come at the end.
-
-* Sentences about running time and space are sentences about a machine. Those of Theorems 24, 25 and
-  30 and of Corollaries 26, 31 and 32 are stated about programs: `Items.Theorem_24` to
-  `Items.Corollary_32`. The bound of the second sentence of Lemma 29 ("in O(L) time and space per
-  box") has no statement; Theorem 30 about programs has its consequence, the first term of (8).
-* Expressions (8) and (9) are the definitions `cost8` and `cost9`. Equation (11) is the definition
-  `Rc`.
-* Figure 9 draws the cube and the boxes of one output string in a small example (L = 3, t = 1).
-  Nothing is stated for it.
-* No statement says that q increases with θ on (0, 0.9), or that there is only one θ with
-  γ = κ - q. So "the θ that gives the q of the column" and "the θ at which γ = κ - q" (Section 4.4)
-  are rendered by "some θ with ..." in `Table2Query`, `Table2Density` and the field `eps` of
-  `Table2Row`.
-* The standing assumptions of the section, `0 ≤ t ≤ m` (Section 4.2) and `L ≥ 10m` (Section 4),
-  appear as the explicit hypotheses `t ≤ m` and `10 * m ≤ L` in the statements that need them. "As
-  in Section 2.4.3, all output strings in this section have inner sets of exactly m elements"
-  (Section 4) is the hypothesis `(innerSetO η).card = m`.
-* An output string is `η` in the Lean text; the paper writes w.
-* `D m = 4 ^ m` is the paper's `D` after "from now on D = 4^m" (the proof of Corollary 26). The
-  inner dimension of the given matrices, before it is padded to a power of four, is written `D₀`.
-* Where a statement renders an `O(·)`, it has an explicit constant and an explicit order of
-  quantifiers, and the docstring says how the sentence was read.
--/
-
-section Sec4Statements
-
-open Finset
-
-namespace PaperStatements
-
-open ThreeSumApsp
-
-/-! ### 4.2 Boxes -/
-
-/-- **Lemma 27**. "Let Q be a set of m levels, and let 0 ≤ t ≤ m. For every Z ⊆ Q
-with |Z| ≤ m - t, there is exactly one set V ⊆ Q with |V| = m - t and V ∖ F_V ⊆ Z ⊆ V, namely Z
-together with the m - t - |Z| lowest levels of Q ∖ Z." This set is `Vof m t Q Z`. -/
-def Lemma_27 : Prop :=
-  ∀ {L : ℕ} (m t : ℕ), t ≤ m →
-  ∀ Q Z : Finset (Fin L), Q.card = m → Z ⊆ Q → Z.card ≤ m - t →
-  ∀ V : Finset (Fin L),
-    (V ⊆ Q ∧ V.card = m - t ∧ V \ FV Q V ⊆ Z ∧ Z ⊆ V) ↔ V = Vof m t Q Z
-
-/-- **Lemma 28**, first sentence, first half. "Let w be an output string, with inner set
-Q. The leaves of order at least t contributing to w are exactly the leaves of the boxes in ⋃_V 𝓑_V,
-the union over all V ⊆ Q with |V| = m - t". -/
-def Lemma_28_leaves : Prop :=
-  ∀ {L : ℕ} (m t : ℕ), t ≤ m →
-  ∀ η : OutStr L, (innerSetO η).card = m →
-  ∀ τ : Leaf L,
-    (Leaf.Contributes τ η ∧ (t : ℤ) ≤ order m τ) ↔
-      ∃ π ∈ (Vsets m t η).biUnion (BV η), τ ∈ Cube.leaves π
-
-/-- **Lemma 28**, first sentence, second half: "and each of them is a leaf of exactly one
-of these boxes." -/
-def Lemma_28_unique : Prop :=
-  ∀ {L : ℕ} (m t : ℕ), t ≤ m →
-  ∀ η : OutStr L, (innerSetO η).card = m →
-  ∀ τ : Leaf L, Leaf.Contributes τ η → (t : ℤ) ≤ order m τ →
-    ∃! π : Cube L, π ∈ (Vsets m t η).biUnion (BV η) ∧ τ ∈ Cube.leaves π
-
-/-- **Lemma 28**, the displayed equation. "Hence (X_Q Y_Q)[w] = ∑_{τ contributing to w, of
-order < t} Φ_τ(a) Ψ_τ(b) + ∑_{V ⊆ Q, |V| = m - t} ∑_{π ∈ 𝓑_V} val(π)", for the input arrays `a`, `b`
-built from the matrices `X_Q`, `Y_Q` as in Section 2.3.3. The right-hand side is `querySum`. -/
-def Lemma_28 : Prop :=
-  ∀ {L : ℕ} (m t : ℕ), t ≤ m →
-  ∀ (X : Finset (Fin L) → LeftMat L m) (Y : Finset (Fin L) → RightMat L m) (η : OutStr L)
-    (hη : (innerSetO η).card = m),
-    (X (innerSetO η) * Y (innerSetO η)) (rowO η hη) (colO η hη) =
-      querySum m t (arrayL m X) (arrayR m Y) η
-
-/-- **Lemma 28**, last line: "a sum of ∑_{d=0}^{t-1} α_d products and α_t values of
-boxes."  The third clause says that these α_t cubes are different, that is, that the sets 𝓑_V are
-disjoint; Section 4.2 has it in the words "w has exactly α_t boxes". -/
-def Lemma_28_counts : Prop :=
-  ∀ {L : ℕ} (m t : ℕ), t ≤ m →
-  ∀ η : OutStr L, (innerSetO η).card = m →
-    (lowLeaves m t η).card = ∑ d ∈ range t, alpha m d ∧
-      ∑ V ∈ Vsets m t η, (BV η V).card = alpha m t ∧
-      ((Vsets m t η).biUnion (BV η)).card = alpha m t
-
-/-- Section 4.2, on the cubes of 𝓑_V, which Lemma 28 calls "the boxes in ⋃_V 𝓑_V": "Every cube in
-𝓑_V is a box: it satisfies condition (i) of the definition because it has |V| = m - t symbols P₀ or
-stars, and condition (ii) because its stars are below its symbols P₀, since F_V is an initial
-segment of Q."  Moreover "a box of 𝓑_V has stars at the levels of F_V", so it is one of the boxes
-with |F_V| stars (`boxesWithStars`). -/
-def Lemma_28_boxes : Prop :=
-  ∀ {L : ℕ} (m t : ℕ) (η : OutStr L) (V : Finset (Fin L)), V ∈ Vsets m t η →
-  ∀ π : Cube L, π ∈ BV η V →
-    π ∈ boxesWithStars L m t (FV (innerSetO η) V).card
-
-/-- Figure 10, for `m = 4` and `t = 2`: "these 6 · 81 = 486 = α₂ boxes contain each of the
-α₂ + α₃ + α₄ = 9963 leaves of order at least 2". -/
-def Figure_10_counts : Prop :=
-  6 * 81 = 486 ∧ alpha 4 2 = 486 ∧ alpha 4 2 + alpha 4 3 + alpha 4 4 = 9963
-
-/-- Figure 10, the six rows, with the four levels `ℓ₁ < ℓ₂ < ℓ₃ < ℓ₄` of `Q` taken as
-`0, 1, 2, 3`: the levels of `F_V`, which carry the stars; and the column "leaves per box" adds up,
-over the 81 boxes of each row, to `81 · (10² + 10 + 10 + 1 + 1 + 1) = 9963`. (Here 81 and the powers
-of ten are numerals.) -/
-def Figure_10_rows : Prop :=
-  FV (univ : Finset (Fin 4)) {0, 1} = {0, 1} ∧
-    FV (univ : Finset (Fin 4)) {0, 2} = {0} ∧
-    FV (univ : Finset (Fin 4)) {0, 3} = {0} ∧
-    FV (univ : Finset (Fin 4)) {1, 2} = ∅ ∧
-    FV (univ : Finset (Fin 4)) {1, 3} = ∅ ∧
-    FV (univ : Finset (Fin 4)) {2, 3} = ∅ ∧
-    81 * (10 ^ 2 + 10 + 10 + 1 + 1 + 1) = 9963
-
-/-- Figure 10, column "sets Z of its leaves": the row `V` in which each set `Z` of at most
-one level appears. (A set `Z` of two levels appears in the row `V = Z`; these six cases are not
-written out.) -/
-def Figure_10_Vof : Prop :=
-  Vof 4 2 (univ : Finset (Fin 4)) ∅ = {0, 1} ∧
-    Vof 4 2 (univ : Finset (Fin 4)) {0} = {0, 1} ∧
-    Vof 4 2 (univ : Finset (Fin 4)) {1} = {0, 1} ∧
-    Vof 4 2 (univ : Finset (Fin 4)) {2} = {0, 2} ∧
-    Vof 4 2 (univ : Finset (Fin 4)) {3} = {0, 3}
-
-/-! ### 4.3 The data structure, in terms of the parameters -/
-
-/-- **Lemma 29**, first sentence.  "There are at most (m+1) ∑_{d=t}^{m} β_d boxes." -/
-def Lemma_29_count : Prop :=
-  ∀ L m t : ℕ, 10 * m ≤ L → t ≤ m →
-    (boxes L m t).card ≤ (m + 1) * ∑ d ∈ Finset.Icc t m, beta L m d
-
-/-- **Lemma 29**, second sentence, correctness: "Given the two encodings of a tile, we can compute
-the values of all these boxes". The recurrence of the dynamic program of the proof (`dpValue`), run
-on the two encodings, returns `val(π)` for every box `π` with `e` stars. That the ten strings π[ℓ ←
-λ] are boxes with `e - 1` stars, so that their values can be looked up, is `lemma_29_split`. (For
-the time and space bound see `docs/REMARKS.md`, "Section 4: running times".) -/
-def Lemma_29_values : Prop :=
-  ∀ (L m t e : ℕ) (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (π : Cube L),
-  π ∈ boxesWithStars L m t e →
-    dpValue (encodingL a) (encodingR b) e π = Cube.val a b π
-
-/-- Proof of **Lemma 29**, "The values": "For a box π with e ≥ 1 stars, let ℓ be the highest
-level at which π has a star. [...] each of these strings is again a box, with e - 1 stars."  The
-strings are the `π[ℓ ← λ]`, and `e + 1` stands for the paper's `e`. -/
-def Lemma_29_split : Prop :=
-  ∀ {L m t e : ℕ} {π : Cube L}, π ∈ boxesWithStars L m t (e + 1) →
-  ∀ (hne : (Cube.starLevels π).Nonempty) (lam : Term),
-    Cube.replace π ((Cube.starLevels π).max' hne) lam ∈ boxesWithStars L m t e
-
-/-! #### The decay rate ρ and equation (7) -/
-
-/-- Section 4.3: `ρ = 9m/(L-m+1)` "is less than 1 since L ≥ 10m". -/
-def Sec4_rho_lt_one : Prop :=
-  ∀ L m : ℕ, 10 * m ≤ L → rho L m < 1
-
-/-- Equation (7), first half: for `1 ≤ d ≤ m`,
-`β_d / β_{d-1} = 9(m-d+1)/(L-m+d) ≤ 9m/(L-m+1) = ρ`. -/
-def Eq_7_ratio : Prop :=
-  ∀ L m d : ℕ, 10 * m ≤ L → 1 ≤ d → d ≤ m →
-    (beta L m d : ℝ) / (beta L m (d - 1) : ℝ)
-        = 9 * ((m : ℝ) - (d : ℝ) + 1) / ((L : ℝ) - (m : ℝ) + (d : ℝ)) ∧
-      9 * ((m : ℝ) - (d : ℝ) + 1) / ((L : ℝ) - (m : ℝ) + (d : ℝ)) ≤ rho L m
-
-/-- Equation (7), second half: "so β_d ≤ ρ^d M" (for `0 ≤ d ≤ m`). -/
-def Eq_7 : Prop :=
-  ∀ L m d : ℕ, 10 * m ≤ L → d ≤ m →
-    (beta L m d : ℝ) ≤ rho L m ^ d * (M L m : ℝ)
-
-/-! ### 4.4 Choosing the parameters -/
-
-/-- Equation (10), `D^γ · 10^L / (√K N₀) ≤ N`, where it is printed, in the proof of Corollary 26.
-There `D = 4^m`, "L := 21m", "γ := ln(20/9)/(9 ln 4)", "K = binom(21m, m)", "N₀ = 3^{20m}", and "the
-assumption N ≥ D^18 now reads N ≥ 4^{18(m-1)}". The inequality "holds whenever
-1.63^m ≥ 4^18 √(21m+1), which is the case for all m ≥ 60". -/
-def Eq_10_corollary_26 : Prop :=
-  ∀ m N : ℕ, 60 ≤ m → 4 ^ (18 * (m - 1)) ≤ N →
-    (D m : ℝ) ^ (Real.log (20 / 9) / (9 * Real.log 4)) * (10 : ℝ) ^ (21 * m)
-        / (Real.sqrt (K (21 * m) m) * (N0 (21 * m) m : ℝ))
-      ≤ (N : ℝ)
-
-/-- Equation (10), `D^γ · 10^L / (√K N₀) ≤ N`, with the parameters of Corollary 31, whose proof
-says: "the inequality (10) thus holds once m exceeds a constant depending on c, θ, and ε". Here `D₀`
-is the original inner dimension, `m = ⌈log_4 D₀⌉` (that is, `4^{m-1} < D₀ ≤ 4^m`), the `D` of (10)
-is the padded `4^m`, `L = ⌈cm⌉`, `γ = θ ln(1/ρ_c)/ln 4`, and `D₀ ≤ N^ε` with `ε < R_c(γ)`. The
-threshold `m₀` depends only on `c`, `θ`, `ε`. No hypothesis `ε > 0` is needed: for `ε ≤ 0` no
-natural number `N` satisfies `2 ≤ D₀ ≤ N^ε`. -/
-def Eq_10 : Prop :=
-  ∀ c θ ε : ℝ, 10 < c → 0 < θ → θ < 0.9 → ε < Rc c (gammaOf c θ) →
-    ∃ m₀ : ℕ, ∀ m : ℕ, m₀ ≤ m →
-      ∀ D₀ N : ℕ, 4 ^ (m - 1) < D₀ → D₀ ≤ D m → (D₀ : ℝ) ≤ (N : ℝ) ^ ε →
-        (D m : ℝ) ^ gammaOf c θ * (10 : ℝ) ^ levelsOf c m
-            / (Real.sqrt (K (levelsOf c m) m) * (N0 (levelsOf c m) m : ℝ))
-          ≤ (N : ℝ)
-
-/-- Equation (11) defines `R_c(γ) := ln 4/ln Λ` (the definition `Rc`, where `lnΛ c γ` is `ln Λ`).
-The proof of Corollary 31 uses it in this form: "ε < R_c(γ) says that Λ < 4^{1/ε}".  Here `c ≥ 10`,
-`γ ≥ 0`, and `ε > 0`, which the hypothesis 2 ≤ D ≤ N^ε of the corollary implies; for `ε ≤ 0`,
-ε < R_c(γ) holds and Λ < 4^{1/ε} does not. -/
-def Eq_11_iff : Prop :=
-  ∀ c γ ε : ℝ, 10 ≤ c → 0 ≤ γ → 0 < ε →
-    (Real.exp (lnΛ c γ) < (4 : ℝ) ^ (1 / ε) ↔ ε < Rc c γ)
-
-/-! #### Corollary 31: the clauses that are not about time -/
-
-/-- Corollary 31: "γ := θ ln(1/ρ_c)/ln 4 > 0". -/
-def Corollary_31_gamma_pos : Prop :=
-  ∀ c θ : ℝ, 10 < c → 0 < θ → 0 < gammaOf c θ
-
-/-- Corollary 31: "R_c(0) increases [...] as c decreases to 10": the monotonicity.  It holds for
-every fixed `γ ≥ 0`; the paper says it for `γ = 0` ("for γ = 0, ln Λ increases with c", proof of
-Corollary 31). -/
-def Sec4_Rc_strictAntiOn : Prop :=
-  ∀ γ : ℝ, 0 ≤ γ →
-    StrictAntiOn (fun c : ℝ => Rc c γ) (Set.Ici 10)
-
-/-- Corollary 31: "Moreover, R_c(0) increases to ε* = ln 4/(5 ln 10) = 0.1204… as c decreases to
-10": the limit. (The monotonicity is `sec4_Rc_strictAntiOn` at `γ = 0`.) -/
-def Sec4_Rc_zero_tendsto : Prop :=
-  Filter.Tendsto (fun c : ℝ => Rc c 0) (nhdsWithin 10 (Set.Ioi 10)) (nhds epsStar)
-
-/-- Section 4.1: "Let ε* := ln 4/(5 ln 10) = 0.1204…". -/
-def Sec4_epsStar_numeric : Prop :=
-  0.1204 < epsStar ∧ epsStar < 0.1205
-
-/-- Table 1, row `ε`: "R_c(γ) < 0.1204…", that is `R_c(γ) < ε*`, for `c > 10` and
-`γ ≥ 0`. -/
-def Sec4_Rc_lt_epsStar : Prop :=
-  ∀ c γ : ℝ, 10 < c → 0 ≤ γ → Rc c γ < epsStar
-
-/-! #### Corollary 32 -/
-
-/-- Corollary 32: `N² log² D (D^{-γ} + D^{q-κ})` is "a saving of D^{min{γ, κ-q}}, up to logarithmic
-factors, over the size N² of the product":
-`D^{-min{γ,κ-q}} ≤ D^{-γ} + D^{q-κ} ≤ 2 D^{-min{γ,κ-q}}`. -/
-def Corollary_32_saving : Prop :=
-  ∀ (D₀ : ℕ) (γ q κ : ℝ), 2 ≤ D₀ →
-    (D₀ : ℝ) ^ (-(min γ (κ - q))) ≤ (D₀ : ℝ) ^ (-γ) + (D₀ : ℝ) ^ (q - κ) ∧
-      (D₀ : ℝ) ^ (-γ) + (D₀ : ℝ) ^ (q - κ) ≤ 2 * (D₀ : ℝ) ^ (-(min γ (κ - q)))
-
-/-! #### Table 2, and the column of Table 1 on Section 2 -/
-
-/-- Caption of Table 2, left half: "the numerical entry is a value γ for which Theorem 24 holds,
-meaning that after O(N² log² D/D^γ) preprocessing, a query takes O(D^q log D) time", "whenever
-D ≤ N^ε". For an entry computed as Section 4.4 prescribes (`Table2Query`), Corollary 31 gives these
-bounds (`ValidQueryEntry`). -/
-def Table_2_query_valid : Prop :=
-  ∀ c ε q γ₀ : ℝ, Table2Query c ε q γ₀ →
-    ValidQueryEntry c ε q γ₀
-
-/-- Caption of Table 2: "the column q = 0.43 uses the switching order t = m/9 of Section 2 (more
-precisely, q = 0.4277…)". For an entry of this column, computed at `θ = 1/9` (`Table2Ninth`),
-Corollary 31 gives the bounds of the caption with `q = 0.43`. -/
-def Table_2_ninth_valid : Prop :=
-  ∀ c ε γ₀ : ℝ, Table2Ninth c ε γ₀ →
-    ValidQueryEntry c ε 0.43 γ₀
-
-/-- Caption of Table 2, right half: "the numerical entry is a value γ for which Theorem 25 holds,
-meaning that any |W| ≤ N²/D^κ wanted entries take O(N² log² D/D^γ) time". For an entry computed as
-Section 4.4 prescribes (`Table2Density`), Corollary 32 gives this bound (`ValidDensityEntry`). -/
-def Table_2_density_valid : Prop :=
-  ∀ c ε κ γ₀ : ℝ, Table2Density c ε κ γ₀ →
-    ValidDensityEntry c ε κ γ₀
-
-/-! ##### The six rows of Table 2
-
-Each statement has the numbers of a row in the order in which the paper prints them: the first line
-has `c`, `ε` and the left half, the second line the right half. It says that every entry is computed
-as Section 4.4 prescribes and is rounded down to four decimals, and that the `ε` of the row is below
-`R_c(γ)` at every entry and is rounded down to three decimals. By `Table_2_query_valid`,
-`Table_2_ninth_valid` and `Table_2_density_valid`, Corollary 31 or 32 then gives what the caption
-claims for the entry. -/
-
-/-- Table 2, the row `c = 40`. -/
-def Table_2_c40 : Prop :=
-  Table2Row 40 0.029 0.0205 0.0608 0.1175 0.1429 0.2417 0.3095
-    0.0166 0.0473 0.1060 0.1720 0.2442
-
-/-- Table 2, the row `c = 21`. -/
-def Table_2_c21 : Prop :=
-  Table2Row 21 0.056 0.0112 0.0331 0.0640 0.0778 0.1316 0.1685
-    0.0099 0.0286 0.0653 0.1074 0.1546
-
-/-- Table 2, the row `c = 19`. -/
-def Table_2_c19 : Prop :=
-  Table2Row 19 0.062 0.0097 0.0287 0.0555 0.0675 0.1142 0.1463
-    0.0087 0.0253 0.0578 0.0954 0.1379
-
-/-- Table 2, the row `c = 15`. -/
-def Table_2_c15 : Prop :=
-  Table2Row 15 0.079 0.0061 0.0183 0.0354 0.0430 0.0728 0.0932
-    0.0057 0.0168 0.0389 0.0646 0.0941
-
-/-- Table 2, the row `c = 12`. -/
-def Table_2_c12 : Prop :=
-  Table2Row 12 0.099 0.0028 0.0083 0.0160 0.0195 0.0330 0.0423
-    0.0027 0.0080 0.0186 0.0312 0.0459
-
-/-- Table 2, the row `c = 10.5`. -/
-def Table_2_c10_5 : Prop :=
-  Table2Row 10.5 0.114 0.0007 0.0022 0.0043 0.0052 0.0089 0.0114
-    0.0007 0.0022 0.0052 0.0087 0.0129
-
-/-- Caption of Table 2: "A larger c gives a larger γ but a smaller ε" (at a fixed `θ > 0`). A fixed
-`θ` is a fixed column of the left half of the table: there `γ` increases with `c` and `R_c(γ)`
-decreases. In the right half `θ` changes with `c`; for it the sentence is not stated. Nor is it
-stated for the `ε` of a row, which is the smallest `R_c(γ)` over all entries of the row. -/
-def Table_2_larger_c : Prop :=
-  ∀ θ : ℝ, 0 < θ →
-    StrictMonoOn (fun c : ℝ => gammaOf c θ) (Set.Ioi 10) ∧
-      StrictAntiOn (fun c : ℝ => Rc c (gammaOf c θ)) (Set.Ioi 10)
-
-/-- Table 1 (column "in Section 2"), Table 2's caption and Section 4.1: at `L = 19m` one has
-"ρ < 1/2"; the bold entry `c = 19`, `θ = 1/9` is Theorem 5, "where γ = 1/18 = 0.0555…"; Theorem 5's
-`ε = 1/18` is below `R_19(1/18)`; and "Theorem 5 is the entry c = 19, q = 0.43, applied to a set W
-of N²/√D wanted entries (that is, κ = 1/2)", where the exponent `min{γ, κ - q}` of Corollary 32 is
-still `1/18`. -/
-def Table_1_section_2_column : Prop :=
-  (∀ m : ℕ, rho (19 * m) m < 1 / 2) ∧
-    gammaOf 19 (1 / 9) = 1 / 18 ∧
-    1 / 18 < Rc 19 (1 / 18) ∧
-    min (gammaOf 19 (1 / 9)) (1 / 2 - qOf (1 / 9)) = 1 / 18
-
-/-! #### Corollary 26 -/
-
-/-- Corollary 26: `|W| D^{0.437} + N²/D^{0.063}` "is O(N²/D^{0.063}) whenever |W| ≤ N²/√D"
-(with constant 2).
-
-NOTE.  The paper states no lower bound on `D`; `D ≥ 1` is assumed, as in `Items.Corollary_26`. -/
-def Corollary_26_W : Prop :=
-  ∀ N D₀ W : ℕ, 1 ≤ D₀ → (W : ℝ) ≤ (N : ℝ) ^ 2 / Real.sqrt (D₀ : ℝ) →
-    (W : ℝ) * (D₀ : ℝ) ^ (0.437 : ℝ) + (N : ℝ) ^ 2 / (D₀ : ℝ) ^ (0.063 : ℝ)
-      ≤ 2 * ((N : ℝ) ^ 2 / (D₀ : ℝ) ^ (0.063 : ℝ))
-
-end PaperStatements
-
-end Sec4Statements
-
-/-!
-## Section 5: definitions
-
-Definitions used by the statements about Section 5, in the paper's order. Only what the statements
-need is defined: blocks of matrices (5.1, 5.2, 5.4), comparison counts, the two counting
-problems, and the construction of Lemma 37 (5.2), and the three hinted matrix-vector problems with
-the conjectures about them (5.4). The definitions of 5.4 are used by the statements about programs.
-The weighted `k`-Clique problems of 5.3 are `EndStatement.ZeroWeightKClique`,
-`WordRam.MinKClique` and `WordRam.MaxKClique`.
-
-Conventions.
-
-* The paper numbers indices from 1; Lean's `Fin n` starts at 0.
-* The paper treats n^μ, n/d, n/t₂ as integers.  Here a matrix that is cut into `b` blocks of `m`
-  consecutive rows has `b * m` rows, and row `i` of block `p` is row `p * m + i`, which is
-  `finProdFinEquiv (p, i)`.  The arithmetic of Theorem 35 has `d = ⌊n^{1/40}⌋` and the real quotient
-  `n/d`; nothing is stated about cutting into blocks of `d` when `d` does not divide `n`.
-* Definitions shared with Section 3 (`TriangleInstance`, `IsMinPlusProduct`, ...) and Section 4
-  (`epsStar`, `padInnerCols`, `padInnerRows`) stand with the definitions of these sections.
--/
-
-section Sec5Definitions
-
-open Finset
-
-namespace ThreeSumApsp
-
-/-! ### Blocks of consecutive rows and columns (used in 5.1, 5.2 and 5.4) -/
-
-/-- Proof of Theorem 34: "Cut the n × n^μ matrix into n^{1-μ} blocks of n^μ consecutive
-rows". Also the proof of Lemma 36 ("blocks B' ... of d consecutive rows") and the proof of Corollary
-40 ("Cut the n rows of U into n/t₂ blocks of t₂ rows"). `blockOfRows A p` is block number `p`: its
-row `i` is row `p * m + i` of `A`. -/
-def blockOfRows {R : Type} {b m l : ℕ} (A : Matrix (Fin (b * m)) (Fin l) R) (p : Fin b) :
-    Matrix (Fin m) (Fin l) R :=
-  fun i k => A (finProdFinEquiv (p, i)) k
-
-/-- Proof of Theorem 34: "and the n^μ × n matrix into n^{1-μ} blocks of n^μ consecutive
-columns". Also the proof of Lemma 36 ("cut A into n/d blocks A' ... of d consecutive columns").
-`blockOfCols B q` is block number `q`: its column `j` is column `q * m + j` of `B`. -/
-def blockOfCols {R : Type} {b m l : ℕ} (B : Matrix (Fin l) (Fin (b * m)) R) (q : Fin b) :
-    Matrix (Fin l) (Fin m) R :=
-  fun k j => B k (finProdFinEquiv (q, j))
-
-/-! ### 5.2 Comparison counts -/
-
-namespace ComparisonCounts
-
-/-- Lemma 36: "A comparison count may have ≤ in place of <."  `Cmp.lt` is the version with `<`,
-`Cmp.le` the version with `≤`. -/
-inductive Cmp : Type
-  | lt
-  | le
-
-/-- Lemma 36.  The comparison itself: `x < y`, or `x ≤ y`. -/
-def Cmp.Holds : Cmp → ℝ → ℝ → Prop
-  | .lt, x, y => x < y
-  | .le, x, y => x ≤ y
-
-/-- Section 5.2, "Comparison counts": "We are given n row lists: for every r ∈ [n], a list R_r of at
-most d real numbers x, where each x ∈ R_r has a color χ(x) ∈ [d] associated with it.  Similarly, we
-are given n column lists: for every c ∈ [n], a list C_c of at most d real numbers y, each y ∈ C_c
-again with a color χ(y) ∈ [d]". An entry of a list is the pair (number, color).  The bound "at most
-d" is the separate predicate `Lists.Valid`.
-
-NOTE.  The color belongs to the entry (the place in the list), not to the real number: the same
-number may occur twice in a list, and the two occurrences are counted separately. -/
-structure Lists (n d : ℕ) : Type where
-  /-- the row lists R_r -/
-  row : Fin n → List (ℝ × Fin d)
-  /-- the column lists C_c -/
-  col : Fin n → List (ℝ × Fin d)
-
-/-- Section 5.2: every list has "at most d" numbers. -/
-def Lists.Valid {n d : ℕ} (Ls : Lists n d) : Prop :=
-  (∀ r, (Ls.row r).length ≤ d) ∧ (∀ c, (Ls.col c).length ≤ d)
-
-/-- Section 5.2.  A number of a row list: the row `r` and a place in the list R_r. -/
-abbrev RowItem {n d : ℕ} (Ls : Lists n d) : Type := Σ r : Fin n, Fin (Ls.row r).length
-
-/-- Section 5.2.  A number of a column list: the column `c` and a place in the list C_c. -/
-abbrev ColItem {n d : ℕ} (Ls : Lists n d) : Type := Σ c : Fin n, Fin (Ls.col c).length
-
-/-- Section 5.2.  A number of any of the lists. -/
-abbrev Item {n d : ℕ} (Ls : Lists n d) : Type := RowItem Ls ⊕ ColItem Ls
-
-/-- Section 5.2.  The real number at an item. -/
-def Item.val {n d : ℕ} {Ls : Lists n d} : Item Ls → ℝ
-  | .inl x => ((Ls.row x.1).get x.2).1
-  | .inr y => ((Ls.col y.1).get y.2).1
-
-/-- Section 5.2.  The color χ of an item. -/
-def Item.color {n d : ℕ} {Ls : Lists n d} : Item Ls → Fin d
-  | .inl x => ((Ls.row x.1).get x.2).2
-  | .inr y => ((Ls.col y.1).get y.2).2
-
-/-- Section 5.2.  A number of a row list, as a number of one of the lists. -/
-def Item.ofRow {n d : ℕ} {Ls : Lists n d} (x : RowItem Ls) : Item Ls := .inl x
-
-/-- Section 5.2.  A number of a column list, as a number of one of the lists. -/
-def Item.ofCol {n d : ℕ} {Ls : Lists n d} (y : ColItem Ls) : Item Ls := .inr y
-
-/-- Section 5.2.  The number at place `i` of the row list R_r. -/
-def rowItem {n d : ℕ} {Ls : Lists n d} (r : Fin n) (i : Fin (Ls.row r).length) : Item Ls :=
-  Item.ofRow ⟨r, i⟩
-
-/-- Section 5.2.  The number at place `i` of the column list C_c. -/
-def colItem {n d : ℕ} {Ls : Lists n d} (c : Fin n) (i : Fin (Ls.col c).length) : Item Ls :=
-  Item.ofCol ⟨c, i⟩
-
-open Classical in
-/-- Section 5.2: "γ(r,c) := |{(x,y) : x ∈ R_r, y ∈ C_c, χ(x) = χ(y), x < y}|" (with `≤` for
-`Cmp.le`). The pairs are pairs of places in the two lists. -/
-noncomputable def comparisonCount {n d : ℕ} (cmp : Cmp) (Ls : Lists n d) (r c : Fin n) : ℕ :=
-  (univ.filter fun p : Fin (Ls.row r).length × Fin (Ls.col c).length =>
-    (rowItem r p.1).color = (colItem c p.2).color ∧
-      cmp.Holds ((rowItem r p.1).val) ((colItem c p.2).val)).card
-
-/-! #### The objects in the proof of Lemma 36 -/
-
-/-- Proof of Lemma 36, [CVX22, Problem 3.2]: "find, for every (i,j), the predecessor and the
-successor of C[i,j] among the d sums A'[i,k] + B'[k,j], where a sum equal to C[i,j] counts as its
-predecessor". `IsPredecessor sums c v`: the value `v` is the predecessor of `c` among the numbers
-`sums k`, that is, the largest of them that is at most `c`. -/
-def IsPredecessor {d : ℕ} (sums : Fin d → ℝ) (c v : ℝ) : Prop :=
-  (∃ k, sums k = v) ∧ v ≤ c ∧ ∀ k, sums k ≤ c → sums k ≤ v
-
-/-- Proof of Lemma 36, [CVX22, Problem 3.2], see `IsPredecessor`.  `IsSuccessor sums c v`: the value
-`v` is the successor of `c` among the numbers `sums k`, that is, the smallest of them that is larger
-than `c`. -/
-def IsSuccessor {d : ℕ} (sums : Fin d → ℝ) (c v : ℝ) : Prop :=
-  (∃ k, sums k = v) ∧ c < v ∧ ∀ k, c < sums k → v ≤ sums k
-
-/-- Proof of Lemma 36.  The elements of a subset `S ⊆ [d]`, listed in increasing order. -/
-def listOf {d : ℕ} (S : Finset (Fin d)) : List (Fin d) :=
-  (List.finRange d).filter fun k => k ∈ S
-
-open Classical in
-/-- Proof of Lemma 36, the counting problem [CVX22, Problem 4.1]: "we are given a pivot k_ij ∈ [d]
-for every (i,j) ∈ [n]² and a subset S ⊆ [d], and we must count, for every (i,j), the indices k' ∈ S
-with A'[i,k'] + B'[k',j] < A'[i,k_ij] + B'[k_ij,j]; a call of the problem may also have ≤ in place
-of <." -/
-noncomputable def count41 {n d : ℕ} (cmp : Cmp) (A' : Matrix (Fin n) (Fin d) ℝ)
-    (B' : Matrix (Fin d) (Fin n) ℝ) (pivot : Fin n → Fin n → Fin d) (S : Finset (Fin d))
-    (i j : Fin n) : ℕ :=
-  (S.filter fun k' => cmp.Holds (A' i k' + B' k' j) (A' i (pivot i j) + B' (pivot i j) j)).card
-
-/-- Proof of Lemma 36: "we group the pairs by their pivot, P_k := {(i,j) : k_ij = k}". -/
-def pairs41 {n d : ℕ} (pivot : Fin n → Fin n → Fin d) (k : Fin d) : Finset (Fin n × Fin n) :=
-  univ.filter fun ij => pivot ij.1 ij.2 = k
-
-/-- Proof of Lemma 36: "For k ∈ [d], let the row list R_i consist of the numbers A'[i,k'] - A'[i,k],
-k' ∈ S, each with color k', and let the column list C_j consist of the numbers B'[k,j] - B'[k',j],
-k' ∈ S, again with color k'." -/
-def lists41 {n d : ℕ} (A' : Matrix (Fin n) (Fin d) ℝ) (B' : Matrix (Fin d) (Fin n) ℝ)
-    (S : Finset (Fin d)) (k : Fin d) : Lists n d where
-  row i := (listOf S).map fun k' => (A' i k' - A' i k, k')
-  col j := (listOf S).map fun k' => (B' k j - B' k' j, k')
-
-open Classical in
-/-- Proof of Lemma 36, the counting problem [CVX22, Problem 4.5]: "we must count, for every
-(i,j,k,ℓ) ∈ Q, the pairs (k',ℓ') ∈ [d]² with A_i[k'] + B_j[ℓ'] < A_i[k] + B_j[ℓ]; again, a call may
-have ≤ in place of <, and it may restrict k' and ℓ' to subsets of [d]."  Here `A i k` is A_i[k], the
-k-th number of block A_i, and `K'`, `L'` are the subsets to which k' and ℓ' are restricted
-(`Finset.univ` for no restriction), one pair of subsets for the whole call. -/
-noncomputable def count45 {b d : ℕ} (cmp : Cmp) (A B : Fin b → Fin d → ℝ) (K' L' : Finset (Fin d))
-    (i j : Fin b) (k l : Fin d) : ℕ :=
-  ((K' ×ˢ L').filter fun kl => cmp.Holds (A i kl.1 + B j kl.2) (A i k + B j l)).card
-
-/-- Proof of Lemma 36: "the rows are the n pairs (i,k) and the columns are the n pairs (j,ℓ), the
-row list R_(i,k) consists of the d numbers A_i[k'] - A_i[k], k' ∈ [d], the column list C_(j,ℓ) of
-the d numbers B_j[ℓ] - B_j[ℓ'], ℓ' ∈ [d], all numbers have the same color ...  A restriction of k'
-or of ℓ' deletes numbers from the lists." Here n = b * d, the pair (i,k) is row number
-`finProdFinEquiv (i, k)`, and `χ₀` is the common color. -/
-def lists45 {b d : ℕ} (A B : Fin b → Fin d → ℝ) (K' L' : Finset (Fin d)) (χ₀ : Fin d) :
-    Lists (b * d) d where
-  row r := (listOf K').map fun k' =>
-    (A (finProdFinEquiv.symm r).1 k' - A (finProdFinEquiv.symm r).1 (finProdFinEquiv.symm r).2, χ₀)
-  col c := (listOf L').map fun l' =>
-    (B (finProdFinEquiv.symm c).1 (finProdFinEquiv.symm c).2 - B (finProdFinEquiv.symm c).1 l', χ₀)
-
-/-! #### The construction of Lemma 37 -/
-
-/-- Lemma 37: "D'' := ⌈2nd/s⌉ + d". -/
-def D'' (n d s : ℕ) : ℕ := ⌈(2 * n * d : ℚ) / s⌉₊ + d
-
-/-- Proof of Lemma 37.  The number of numbers of color `k` in all the lists. -/
-def numOfColor {n d : ℕ} (Ls : Lists n d) (k : Fin d) : ℕ :=
-  (univ.filter fun x : Item Ls => x.color = k).card
-
-/-- Proof of Lemma 37: "For each color k, sort the numbers of color k of all the lists, and
-break ties so that, among equal numbers, those from column lists precede those from row lists.  Let
-pos(x) be the position of x in this order. ... (For ≤, we reverse the tie-breaking rule.)" The paper
-does not say how the remaining ties (equal numbers from two row lists, or from two column lists) are
-broken, so a `SortedOrder` is any outcome of such a sort.
-
-NOTE.  Positions are counted from 0 within each color, so that "blk(x) := ⌊pos(x)/s⌋" gives "blocks
-of s consecutive positions". -/
-structure SortedOrder {n d : ℕ} (cmp : Cmp) (Ls : Lists n d) : Type where
-  /-- pos(x), the position of x among the numbers of its color -/
-  pos : Item Ls → ℕ
-  /-- two numbers of the same color have different positions -/
-  pos_injective : ∀ x y : Item Ls, x.color = y.color → pos x = pos y → x = y
-  /-- the positions of the numbers of color k are 0, 1, ..., (number of numbers of color k) - 1 -/
-  pos_lt : ∀ x : Item Ls, pos x < numOfColor Ls x.color
-  /-- the order is sorted -/
-  sorted : ∀ x y : Item Ls, x.color = y.color → x.val < y.val → pos x < pos y
-  /-- the tie-breaking rule for `<`: a number y of a column list precedes an equal number x of a row
-  list -/
-  ties_lt : cmp = Cmp.lt → ∀ (x : RowItem Ls) (y : ColItem Ls),
-    (Item.ofRow x).color = (Item.ofCol y).color →
-    (Item.ofRow x).val = (Item.ofCol y).val → pos (Item.ofCol y) < pos (Item.ofRow x)
-  /-- the reversed tie-breaking rule for `≤`: a number x of a row list precedes an equal number y of
-  a column list -/
-  ties_le : cmp = Cmp.le → ∀ (x : RowItem Ls) (y : ColItem Ls),
-    (Item.ofRow x).color = (Item.ofCol y).color →
-    (Item.ofRow x).val = (Item.ofCol y).val → pos (Item.ofRow x) < pos (Item.ofCol y)
-
-/-- Proof of Lemma 37: "Cut the order into blocks of s consecutive positions, and let blk(x) :=
-⌊pos(x)/s⌋." -/
-def blk {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ) (x : Item Ls) : ℕ :=
-  o.pos x / s
-
-/-- Proof of Lemma 37: the "pairs (color, block)": all pairs (χ(x), blk(x)), x a number of one of
-the lists. -/
-def blockPairs {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ) :
-    Finset (Fin d × ℕ) :=
-  univ.image fun x : Item Ls => (x.color, blk o s x)
-
-/-- Proof of Lemma 37: "Let X[r,(k,β)] be the number of numbers of color k in R_r that lie in block
-β". -/
-def xCount {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ)
-    (r : Fin n) (k : Fin d) (β : ℕ) : ℕ :=
-  (univ.filter fun i : Fin (Ls.row r).length =>
-    (rowItem r i).color = k ∧ blk o s (rowItem r i) = β).card
-
-/-- Proof of Lemma 37: "let Y[(k,β),c] be the number of numbers of color k in C_c that lie in a
-block after β". -/
-def yCount {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ)
-    (k : Fin d) (β : ℕ) (c : Fin n) : ℕ :=
-  (univ.filter fun i : Fin (Ls.col c).length =>
-    (colItem c i).color = k ∧ β < blk o s (colItem c i)).card
-
-/-- Proof of Lemma 37: "there are at most 2nd/s + d ≤ D'' pairs (color, block), and we index the
-columns of X and the rows of Y by the pairs, padding with zeros if needed."  `idx` is the indexing;
-the statements assume that it is injective on `blockPairs`. Column `j` of `X` is the column of the
-pair (k,β) with `idx (k,β) = j`, and it is zero if there is no such pair. -/
-def matX {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ)
-    (idx : Fin d × ℕ → Fin (D'' n d s)) :
-    Matrix (Fin n) (Fin (D'' n d s)) ℤ :=
-  fun r j => ∑ kβ ∈ (blockPairs o s).filter (fun kβ => idx kβ = j), (xCount o s r kβ.1 kβ.2 : ℤ)
-
-/-- Proof of Lemma 37.  The matrix `Y`, indexed like `matX`: row `j` of `Y` is the row of the pair
-(k,β) with `idx (k,β) = j`, and it is zero if there is no such pair. -/
-def matY {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ)
-    (idx : Fin d × ℕ → Fin (D'' n d s)) :
-    Matrix (Fin (D'' n d s)) (Fin n) ℤ :=
-  fun j c => ∑ kβ ∈ (blockPairs o s).filter (fun kβ => idx kβ = j), (yCount o s kβ.1 kβ.2 c : ℤ)
-
-/-- Proof of Lemma 37, "Same block": "For every color k and block β, let I be the numbers x of row
-lists in the block, each with its row". -/
-def blockRowItems {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ)
-    (kβ : Fin d × ℕ) : Finset (RowItem Ls) :=
-  univ.filter fun x => (Item.ofRow x).color = kβ.1 ∧ blk o s (Item.ofRow x) = kβ.2
-
-/-- Proof of Lemma 37: "and let J be the numbers y of column lists in the block, each with its
-column". -/
-def blockColItems {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ)
-    (kβ : Fin d × ℕ) : Finset (ColItem Ls) :=
-  univ.filter fun y => (Item.ofCol y).color = kβ.1 ∧ blk o s (Item.ofCol y) = kβ.2
-
-/-- Proof of Lemma 37: "For every (x,y) ∈ I × J with pos(x) < pos(y) whose row and column form a
-pair (r,c) ∈ P ... we add 1 to γ₂(r,c)."  The sum is over the pairs (color, block). -/
-def sameBlockCount {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ)
-    (P : Finset (Fin n × Fin n)) (r c : Fin n) : ℤ :=
-  ∑ kβ ∈ blockPairs o s,
-    (((blockRowItems o s kβ ×ˢ blockColItems o s kβ).filter fun xy =>
-      o.pos (Item.ofRow xy.1) < o.pos (Item.ofCol xy.2) ∧ (xy.1.1, xy.2.1) ∈ P ∧ xy.1.1 = r ∧
-        xy.2.1 = c).card : ℤ)
-
-/-- Proof of Lemma 37: the number of pairs (x,y) ∈ I × J that are enumerated, over all colors and
-blocks. -/
-def enumeratedPairs {n d : ℕ} {cmp : Cmp} {Ls : Lists n d} (o : SortedOrder cmp Ls) (s : ℕ) : ℕ :=
-  ∑ kβ ∈ blockPairs o s, (blockRowItems o s kβ).card * (blockColItems o s kβ).card
-
-/-! #### The parameters of Corollary 38 and of the proof of Theorem 35 -/
-
-/-- Proof of Corollary 38: "s := ⌈n^{1-1/440}/d⌉". -/
-noncomputable def blockLen (n d : ℕ) : ℕ := ⌈(n : ℝ) ^ (1 - 1 / 440 : ℝ) / d⌉₊
-
-/-- Proof of Corollary 38: "D* := ⌈3d²n^{1/440}⌉". -/
-noncomputable def Dstar (n d : ℕ) : ℕ := ⌈3 * (d : ℝ) ^ 2 * (n : ℝ) ^ (1 / 440 : ℝ)⌉₊
-
-/-- Proof of Theorem 35: "Let d := ⌊n^{1/40}⌋". -/
-noncomputable def listLen (n : ℕ) : ℕ := ⌊(n : ℝ) ^ (1 / 40 : ℝ)⌋₊
-
-end ComparisonCounts
-
-/-! ### 5.4 Three conjectures of van den Brand, Nanongkai, and Saranurak -/
-
-namespace HintedMv
-
-/-- Section 5.4: "All three are over the Boolean semiring".  The product of two Boolean matrices. -/
-def boolMul {l m r : ℕ} (M : Matrix (Fin l) (Fin m) Bool) (V : Matrix (Fin m) (Fin r) Bool) :
-    Matrix (Fin l) (Fin r) Bool :=
-  fun i j => decide (∃ k, M i k = true ∧ V k j = true)
-
-/-- Proof of Corollary 40: "We compute over ℤ with 0/1 matrices".  The 0/1 integer matrix
-of a Boolean matrix. -/
-def toInt {l m : ℕ} (M : Matrix (Fin l) (Fin m) Bool) : Matrix (Fin l) (Fin m) ℤ :=
-  fun i j => if M i j = true then 1 else 0
-
-/-- Section 5.4, v-hinted Mv (Definition 5.1 of [vdBNS19]): "Phase 1: an n × t matrix M.  Phase 2: a
-t × n matrix V. Phase 3: an index i, after which the algorithm outputs MV_{[n],i}, the product of M
-and column i of V." -/
-def vHintedOutput {n t : ℕ} (M : Matrix (Fin n) (Fin t) Bool) (V : Matrix (Fin t) (Fin n) Bool)
-    (i : Fin n) : Fin n → Bool :=
-  fun r => boolMul M V r i
-
-/-- Section 5.4, Mv-hinted Mv (Definition 5.6 of [vdBNS19]): "Phase 1: N ∈ {0,1}^{n×n} and V ∈
-{0,1}^{t×n}.  Phase 2: a vector I ∈ [n]^t of column indices.  Phase 3: an index j, after which the
-algorithm outputs N_{[n],I} V_{[t],j}, where N_{[n],I} is the n × t matrix whose k-th column is
-column I_k of N." -/
-def MvHintedOutput {n t : ℕ} (N : Matrix (Fin n) (Fin n) Bool) (V : Matrix (Fin t) (Fin n) Bool)
-    (I : Fin t → Fin n) (j : Fin n) : Fin n → Bool :=
-  fun r => boolMul (N.submatrix id I) V r j
-
-/-- Section 5.4, uMv-hinted uMv (Definition 5.11 of [vdBNS19]): "Phase 1: U ∈ {0,1}^{n×t₁}, N ∈
-{0,1}^{n×n}, and V ∈ {0,1}^{t₂×n}.  Phase 2: I ∈ [n]^{t₁}.  Phase 3: J ∈ [n]^{t₂}.  Phase 4: indices
-i and j, after which the algorithm outputs (U N_{I,J} V)_{i,j}, where N_{I,J} is the t₁ × t₂
-submatrix of N with the rows I and the columns J." -/
-def uMvHintedOutput {n t₁ t₂ : ℕ} (U : Matrix (Fin n) (Fin t₁) Bool)
-    (N : Matrix (Fin n) (Fin n) Bool) (V : Matrix (Fin t₂) (Fin n) Bool) (I : Fin t₁ → Fin n)
-    (J : Fin t₂ → Fin n) (i j : Fin n) : Bool :=
-  boolMul (boolMul U (N.submatrix I J)) V i j
-
-/-- Section 5.4: "Each conjecture asserts that no algorithm simultaneously beats all of its listed
-bounds, for any ε > 0." v-hinted Mv (Conjecture 5.2 of [vdBNS19]): "Bounds conjectured to be
-impossible to achieve simultaneously: n^{ω(1,1,τ)-ε} for Phase 2 and n^{1+τ-ε} for Phase 3."
-
-Running times are not defined here, so the conjecture is stated relative to a parameter:
-`Achieves a₂ a₃` stands for "some algorithm solves the problem with t = n^τ, with polynomial time in
-Phase 1, O(n^{a₂}) time in Phase 2 and O(n^{a₃}) time in Phase 3".  `ω` stands for the number
-ω(1,1,τ).  For programs of the word RAM the parameter is `AchievesVHinted τ`.  The exponents of
-rectangular matrix multiplication are not defined in Lean: `ω` is an arbitrary real number here, and
-the definition says something only together with a condition on it. The statement that the
-conjecture fails (`Items.Corollary_40_fail`) is made for every `ω ≥ 2`.
-
-[vdBNS19] words the bounds as lower bounds Ω(n^{x-ε}) on the time of a phase.  That wording implies
-the one used here, "not O(n^{x-ε})" (apply it with ε/2), so a refutation of the conjecture in this
-form refutes it as worded there.  The same holds for `Conjecture57` and `Conjecture512`. -/
-def Conjecture52 (Achieves : ℝ → ℝ → Prop) (ω τ : ℝ) : Prop :=
-  ∀ ε > 0, ¬ Achieves (ω - ε) (1 + τ - ε)
-
-/-- Section 5.4, Mv-hinted Mv (Conjecture 5.7 of [vdBNS19]): "n^{ω(1,τ,1)-ε} for Phase 2 and
-n^{1+τ-ε} for Phase 3." `Achieves` is as in `Conjecture52`, for the Mv-hinted Mv problem
-(`AchievesMvHinted τ`); `ω` stands for ω(1,τ,1). -/
-def Conjecture57 (Achieves : ℝ → ℝ → Prop) (ω τ : ℝ) : Prop :=
-  ∀ ε > 0, ¬ Achieves (ω - ε) (1 + τ - ε)
-
-/-- Section 5.4, uMv-hinted uMv (Conjecture 5.12 of [vdBNS19]): "n^{ω(1,τ₁,1)-ε} for Phase 2,
-n^{ω(τ₂,τ₁,1)-ε} for Phase 3, and n^{τ₁+τ₂-ε} for Phase 4."  `Achieves a₂ a₃ a₄` stands for "some
-algorithm solves the problem with t₁ = n^{τ₁} and t₂ = n^{τ₂}, with polynomial time in Phase 1 and
-O(n^{a₂}), O(n^{a₃}), O(n^{a₄}) time in Phases 2, 3, 4"; `ω₂` stands for ω(1,τ₁,1) and `ω₃` for
-ω(τ₂,τ₁,1).  For programs of the word RAM the parameter is `AchievesUMvHinted τ₁ τ₂`. -/
-def Conjecture512 (Achieves : ℝ → ℝ → ℝ → Prop) (ω₂ ω₃ τ₁ τ₂ : ℝ) : Prop :=
-  ∀ ε > 0, ¬ Achieves (ω₂ - ε) (ω₃ - ε) (τ₁ + τ₂ - ε)
-
-end HintedMv
-
-end ThreeSumApsp
-
-end Sec5Definitions
-
-/-!
-## Section 5: statements
-
-The pieces of Sections 5.1 and 5.2 that the paper itself argues and that are mathematics:
-correctness of the constructions, counts, and the arithmetic of the exponents, with the paper's
-constants. `docs/INDEX.md` says for each item of the paper what is stated and what is not. Where a
-statement differs from the printed sentence, `docs/REMARKS.md`, "Section 5 and the introduction:
-differences", says why.
-
-* The sentences of the form "can be solved in O(...) time" are not stated here. Those of Corollaries
-  39 and 40 are stated about programs of the word RAM (`Items.Corollary_39_zero` to
-  `Items.Corollary_40_fail`), and nothing else of Sections 5.3 and 5.4 is stated. Those of Theorem
-  35 and of Corollary 38 are about randomized algorithms or real numbers, and the machine has
-  neither random bits nor real numbers. That of Theorem 34 rests on Theorem 33, which the paper
-  proves and which is not proved here, and on μ, which is defined through ω(1, μ, 1). Three lemmas
-  of the library (the files that hold the proofs), `conditional_theorem_34`,
-  `conditional_corollary_38` and `conditional_theorem_35`, say how each follows from the results
-  that its proof uses, which are taken as hypotheses. The running time of Lemma 37 and Lemma 36 as a
-  whole occur only as hypotheses of these lemmas. The list is in `docs/REMARKS.md`, "Section 5 and
-  the introduction: running times".
-* The theorems of other papers that Section 5 uses as black boxes are not stated (`docs/REMARKS.md`,
-  "Section 5: cited results"). In particular the randomized reductions behind Lemma 36 are cited.
-  Nothing of Theorem 33 and of its proof is stated.
-* Of Lemma 36, the size O(n²/d) of the pair set of part (b) is not stated;
-  `Theorem_35_three_sum_count` puts n²/d in its place. The last sentence of the lemma, on the
-  operations applied to real numbers, is not stated.
-* The other sentences inside proofs are lemmas of the library or are not formalized.
-* The statements on blocks have n = b * d; the paper's proof treats n/d as an integer.
-* "Õ(f)" is read as "O(f · (log n)^c) for some constant c".
--/
-
-section Sec5Statements
-
-open Finset Asymptotics Filter
-
-namespace PaperStatements
-
-open ThreeSumApsp
-
-/-! ### 5.1 Directed APSP with small integer weights -/
-
-/-- Proof of Theorem 34: "Cut the n × n^μ matrix into n^{1-μ} blocks of n^μ
-consecutive rows, and the n^μ × n matrix into n^{1-μ} blocks of n^μ consecutive columns.  The
-(min,+)-product then consists of n^{2-2μ} products of two n^μ × n^μ matrices, one for each pair of
-blocks."  Here m = n^μ and b = n^{1-μ}, so that n = b * m. -/
-def Theorem_34_blocks : Prop :=
-  ∀ {b m : ℕ} (A : Matrix (Fin (b * m)) (Fin m) ℤ)
-    (B : Matrix (Fin m) (Fin (b * m)) ℤ) (C : Matrix (Fin (b * m)) (Fin (b * m)) ℤ),
-    IsMinPlusProduct A B C ↔
-      ∀ p q : Fin b,
-        IsMinPlusProduct (blockOfRows A p) (blockOfCols B q)
-          (fun i j => C (finProdFinEquiv (p, i)) (finProdFinEquiv (q, j)))
-
-/-- Proof of Theorem 34: "Their entries have absolute value Õ(n^{1-μ}) ≤ Õ(n^μ), because μ ≥ 1/2".
-Stated is the inequality between the two powers, which is what `μ ≥ 1/2` gives; the logarithmic
-factors are the same on both sides.  How Theorem 22 is applied to entries of this size is said at
-the library's lemma `conditional_theorem_34`. -/
-def Theorem_34_entries : Prop :=
-  ∀ n μ : ℝ, 1 ≤ n → 1 / 2 ≤ μ → n ^ (1 - μ) ≤ n ^ μ
-
-/-- Proof of Theorem 34: "Theorem 22 computes each of them in Õ((n^μ)^{3-ε'/3}) time, and
-all of them in Õ(n^{2+μ-με'/3}) time", with ε' = 0.00175. -/
-def Theorem_34_total : Prop :=
-  ∀ n μ : ℝ, 0 < n →
-    n ^ (2 - 2 * μ) * (n ^ μ) ^ (3 - 0.00175 / 3 : ℝ) = n ^ (2 + μ - μ * 0.00175 / 3)
-
-/-- Proof of Theorem 34: "This is O(n^{2+μ-ε₁}) for any constant ε₁ < με'/3". -/
-def Theorem_34_absorb : Prop :=
-  ∀ μ ε₁ : ℝ, ε₁ < μ * 0.00175 / 3 →
-  ∀ c : ℕ,
-    (fun n : ℕ => (n : ℝ) ^ (2 + μ - μ * 0.00175 / 3) * Real.log n ^ c) =O[atTop]
-      (fun n : ℕ => (n : ℝ) ^ (2 + μ - ε₁))
-
-/-! ### 5.2 3SUM, APSP, and Exact Triangle with real inputs -/
-
-section ComparisonCounts
-
-open ComparisonCounts
-
-/-! #### Lemma 36(a): the parts argued in the paper -/
-
-/-- Proof of Lemma 36(a): "For Exact Triangle, A[i,k] := w(i,k), B[k,j] := w(k,j), and
-C[i,j] := -w(i,j), and there is a triangle of weight zero if and only if, in some block, some C[i,j]
-is its own predecessor." The instance has n = b * d vertices per part; A is cut into b blocks of d
-consecutive columns and B into the corresponding blocks of d consecutive rows.  In the notation of
-Section 3.2, i, k, j run over the parts A, B, C of the instance. -/
-def Lemma_36a_exact_triangle : Prop :=
-  ∀ {b d : ℕ} (T : TriangleInstance ℝ (b * d)),
-    T.HasZeroTriangle ↔
-      ∃ (p : Fin b) (i j : Fin (b * d)),
-        IsPredecessor
-          (fun k : Fin d =>
-            blockOfCols (fun i k => T.wAB i k) p i k + blockOfRows (fun k j => T.wBC k j) p k j)
-          (-T.wAC i j) (-T.wAC i j)
-
-/-- Proof of Lemma 36(a): "For the (min,+)-product of A and B, we take every C[i,j] smaller
-than all the sums, for instance C[i,j] := min_k A[i,k] + min_k B[k,j] - 1."  `rowMin i` is min_k
-A[i,k] and `colMin j` is min_k B[k,j]. -/
-def Lemma_36a_min_plus_below : Prop :=
-  ∀ {n : ℕ} (A B : Matrix (Fin n) (Fin n) ℝ) (rowMin colMin : Fin n → ℝ),
-  (∀ i, IsLeast (Set.range fun k => A i k) (rowMin i)) →
-  (∀ j, IsLeast (Set.range fun k => B k j) (colMin j)) →
-  ∀ i j k : Fin n,
-    rowMin i + colMin j - 1 < A i k + B k j
-
-/-- Proof of Lemma 36(a): "Then the successor of C[i,j] in a block is the smallest sum of
-the block". `sums` are the d sums of the block and `c` is a number smaller than all of them. -/
-def Lemma_36a_min_plus_successor : Prop :=
-  ∀ {d : ℕ} (sums : Fin d → ℝ) (c : ℝ), (∀ k, c < sums k) →
-  ∀ v : ℝ,
-    IsSuccessor sums c v ↔ IsLeast (Set.range sums) v
-
-/-- Proof of Lemma 36(a): "and the product is the entrywise minimum over the n/d blocks".
-`M p` is the matrix of the smallest sums of block `p`, that is, the (min,+)-product of the p-th
-blocks. -/
-def Lemma_36a_min_plus_blocks : Prop :=
-  ∀ {b d : ℕ} (A B C : Matrix (Fin (b * d)) (Fin (b * d)) ℝ)
-    (M : Fin b → Matrix (Fin (b * d)) (Fin (b * d)) ℝ),
-  (∀ p, IsMinPlusProduct (blockOfCols A p) (blockOfRows B p) (M p)) →
-    (IsMinPlusProduct A B C ↔ ∀ i j, IsLeast (Set.range fun p => M p i j) (C i j))
-
-/-! Proof of Lemma 36(a): "APSP with real weights and no negative cycles can be computed by
-successive squaring of the weight matrix, performing ⌈log₂ n⌉ such products." This is
-`Theorem_21b_repeated_squaring` (Theorem 21(b)), which is stated for weights in any linearly ordered
-commutative group, in particular for real weights. -/
-
-/-- Proof of Lemma 36(a): "By Fredman's trick, A'[i,k'] + B'[k',j] < A'[i,k] + B'[k,j] if
-and only if A'[i,k'] - A'[i,k] < B'[k,j] - B'[k',j] ...  Thus the count of a pair (i,j) ∈ P_k is the
-comparison count γ(i,j) of these lists with P := P_k."  Also with ≤. -/
-def Lemma_36a_count : Prop :=
-  ∀ {n d : ℕ} (cmp : Cmp) (A' : Matrix (Fin n) (Fin d) ℝ) (B' : Matrix (Fin d) (Fin n) ℝ)
-    (pivot : Fin n → Fin n → Fin d) (S : Finset (Fin d)) (k : Fin d) (i j : Fin n),
-  (i, j) ∈ pairs41 pivot k →
-    count41 cmp A' B' pivot S i j = comparisonCount cmp (lists41 A' B' S k) i j
-
-/-- Lemma 36(a): the comparison counts of a counting call have "n row lists and n column
-lists of at most d numbers". -/
-def Lemma_36a_valid : Prop :=
-  ∀ {n d : ℕ} (A' : Matrix (Fin n) (Fin d) ℝ) (B' : Matrix (Fin d) (Fin n) ℝ)
-    (S : Finset (Fin d)) (k : Fin d), (lists41 A' B' S k).Valid
-
-/-- Lemma 36(a): "with at most one number of each color in a list". -/
-def Lemma_36a_colors : Prop :=
-  ∀ {n d : ℕ} (A' : Matrix (Fin n) (Fin d) ℝ) (B' : Matrix (Fin d) (Fin n) ℝ)
-    (S : Finset (Fin d)) (k : Fin d),
-    (∀ i, (((lists41 A' B' S k).row i).map Prod.snd).Nodup) ∧
-      (∀ j, (((lists41 A' B' S k).col j).map Prod.snd).Nodup)
-
-/-- Lemma 36(a): "with pair sets P_1, …, P_d satisfying ∑_k |P_k| = n²". -/
-def Lemma_36a_pairs : Prop :=
-  ∀ {n d : ℕ} (pivot : Fin n → Fin n → Fin d),
-    ∑ k : Fin d, (pairs41 pivot k).card = n ^ 2
-
-/-- Lemma 36(a): "forming its lists costs O(nd²) subtractions" (the proof of Lemma 36: "O(nd)
-subtractions for each k").  Every number in a list is formed by one subtraction, so the number of
-subtractions is the total length of the lists. -/
-def Lemma_36a_subtractions : Prop :=
-  ∀ {n d : ℕ} (A' : Matrix (Fin n) (Fin d) ℝ)
-    (B' : Matrix (Fin d) (Fin n) ℝ) (S : Finset (Fin d)),
-    (∀ k,
-        ∑ i, ((lists41 A' B' S k).row i).length + ∑ j, ((lists41 A' B' S k).col j).length
-          ≤ 2 * n * d) ∧
-      ∑ k : Fin d,
-          (∑ i, ((lists41 A' B' S k).row i).length + ∑ j, ((lists41 A' B' S k).col j).length)
-        ≤ 2 * n * d ^ 2
-
-/-! #### Lemma 36(b): the parts argued in the paper -/
-
-/-- Proof of Lemma 36(b): "By Fredman's trick, the condition is A_i[k'] - A_i[k] < B_j[ℓ] -
-B_j[ℓ'].  So a call is one comparison count: the rows are the n pairs (i,k) and the columns are the
-n pairs (j,ℓ) ... and P := Q."  Also with ≤, and with k' and ℓ' restricted to subsets K' and L' of
-[d]. -/
-def Lemma_36b_count : Prop :=
-  ∀ {b d : ℕ} (cmp : Cmp) (A B : Fin b → Fin d → ℝ) (K' L' : Finset (Fin d))
-    (χ₀ : Fin d) (i j : Fin b) (k l : Fin d),
-    count45 cmp A B K' L' i j k l =
-      comparisonCount cmp (lists45 A B K' L' χ₀)
-        (finProdFinEquiv (i, k)) (finProdFinEquiv (j, l))
-
-/-- Lemma 36(b): the comparison counts have "n row lists and n column lists of at most d numbers,
-all of the same color"; the proof of Lemma 36: "A restriction of k' or of ℓ' deletes numbers from
-the lists." -/
-def Lemma_36b_lists : Prop :=
-  ∀ {b d : ℕ} (A B : Fin b → Fin d → ℝ) (K' L' : Finset (Fin d)) (χ₀ : Fin d),
-    (lists45 A B K' L' χ₀).Valid ∧
-      (∀ r, ((lists45 A B K' L' χ₀).row r).length = K'.card) ∧
-      (∀ c, ((lists45 A B K' L' χ₀).col c).length = L'.card) ∧
-      (∀ r, ∀ x ∈ (lists45 A B K' L' χ₀).row r, x.2 = χ₀) ∧
-      (∀ c, ∀ y ∈ (lists45 A B K' L' χ₀).col c, y.2 = χ₀)
-
-/-- Lemma 36(b): "forming the lists of a comparison count costs O(nd) subtractions", with
-n = b * d. -/
-def Lemma_36b_subtractions : Prop :=
-  ∀ {b d : ℕ} (A B : Fin b → Fin d → ℝ) (K' L' : Finset (Fin d))
-    (χ₀ : Fin d),
-    ∑ r, ((lists45 A B K' L' χ₀).row r).length + ∑ c, ((lists45 A B K' L' χ₀).col c).length
-      ≤ 2 * (b * d) * d
-
-/-! #### Lemma 37
-
-The lemma says "we can build matrices X [...] and Y [...] and compute integers γ₂(r,c), (r,c) ∈ P,
-with" γ(r,c) = (XY)[r,c] + γ₂(r,c). Read as a bare existence statement this would be trivial (take
-X = Y = 0), so the statements below are about the matrices and the integers that the proof
-constructs: `matX`, `matY`, `sameBlockCount`, for an arbitrary outcome `o` of the sort and an
-arbitrary indexing `idx` of the pairs (color, block). The running time of the lemma is a hypothesis
-of the library's lemma `conditional_corollary_38`. -/
-
-/-- Proof of Lemma 37: the sort can be carried out, that is, an order as described
-exists. -/
-def Lemma_37_order_exists : Prop :=
-  ∀ {n d : ℕ} (cmp : Cmp) (Ls : Lists n d),
-    Nonempty (SortedOrder cmp Ls)
-
-/-- Proof of Lemma 37: "and we index the columns of X and the rows of Y by the pairs": an indexing
-exists. -/
-def Lemma_37_index_exists : Prop :=
-  ∀ {n d : ℕ} {cmp : Cmp} {Ls : Lists n d}, Ls.Valid →
-  ∀ (o : SortedOrder cmp Ls) (s : ℕ), 1 ≤ s →
-    ∃ idx : Fin d × ℕ → Fin (D'' n d s), Set.InjOn idx (blockPairs o s)
-
-/-- **Lemma 37** (after Matoušek), the part that is not a running time.  "Let s ≥ 1 be an
-integer and D'' := ⌈2nd/s⌉ + d.  Given row lists R_r and column lists C_c as above and a set P ⊆
-[n]², we can build matrices X ∈ {0,…,d}^{n×D''} and Y ∈ {0,…,d}^{D''×n} and compute integers
-γ₂(r,c), (r,c) ∈ P, with γ(r,c) = (XY)[r,c] + γ₂(r,c) for every (r,c) ∈ P ...  The same holds with ≤
-in place of < in the definition of γ." The matrices and the integers γ₂ depend on the real numbers
-only through the positions `o.pos`, in accordance with "The only operations on real numbers are the
-comparisons made when sorting the numbers of each color." -/
-def Lemma_37 : Prop :=
-  ∀ {n d : ℕ} (cmp : Cmp) (Ls : Lists n d), Ls.Valid →
-  ∀ s : ℕ, 1 ≤ s →
-  ∀ (P : Finset (Fin n × Fin n)) (o : SortedOrder cmp Ls) (idx : Fin d × ℕ → Fin (D'' n d s)),
-  Set.InjOn idx (blockPairs o s) →
-    (∀ r j, 0 ≤ matX o s idx r j ∧ matX o s idx r j ≤ d) ∧
-      (∀ j c, 0 ≤ matY o s idx j c ∧ matY o s idx j c ≤ d) ∧
-      ∀ r c, (r, c) ∈ P →
-        (comparisonCount cmp Ls r c : ℤ) =
-          (matX o s idx * matY o s idx) r c + sameBlockCount o s P r c
-
-/-- Proof of Lemma 37: "Since |I||J| ≤ s²/4 and there are at most 2nd/s + d blocks, we
-enumerate at most (2nd/s + d)s²/4 ≤ nds + ds² pairs (x,y)". -/
-def Lemma_37_enumerated : Prop :=
-  ∀ {n d : ℕ} {cmp : Cmp} {Ls : Lists n d}, Ls.Valid →
-  ∀ (o : SortedOrder cmp Ls) (s : ℕ), 1 ≤ s →
-    (∀ kβ, ((blockRowItems o s kβ).card * (blockColItems o s kβ).card : ℚ) ≤ (s : ℚ) ^ 2 / 4) ∧
-      (enumeratedPairs o s : ℚ) ≤ ((2 * n * d : ℚ) / s + d) * (s : ℚ) ^ 2 / 4 ∧
-      ((2 * n * d : ℚ) / s + d) * (s : ℚ) ^ 2 / 4 ≤ (n * d * s + d * s ^ 2 : ℚ)
-
-/-! #### Corollary 38: correctness and parameter arithmetic -/
-
-/-- Proof of Corollary 38: "Corollary 26 ... computes (XY)[r,c] for all (r,c) ∈ P
-deterministically in O(|P|(D*)^{0.437} + n²/(D*)^{0.063}) time" and "the time of Lemma 37 itself is
-O(nD* + (|P| + nds + ds²) log n) = O(|P| n^{0.0229} + n^{2-1/440} log n)"; together these are at
-most a constant times the bound |P| n^{0.0229} + n²/d^{0.126} + n^{2-1/440} log n of the corollary.
-`p` is |P|.  The hypothesis 1 ≤ d is the standing assumption of Section 5.2: "Throughout, d ∈ [n] is
-a parameter".
-
-NOTE. The time of Lemma 37 is taken as in the library's `Claim.Lemma_37`, so that this is the
-arithmetic of `conditional_corollary_38`: it has `log n + 1` in place of `log n`, which makes the
-statement stronger. -/
-def Corollary_38_bound : Prop :=
-  ∃ (K : ℝ) (n₀ : ℕ), ∀ n d p : ℕ, n₀ ≤ n → 1 ≤ d → (d : ℝ) ≤ (n : ℝ) ^ (1 / 40 : ℝ) →
-    ((p : ℝ) * (Dstar n d : ℝ) ^ (0.437 : ℝ) + (n : ℝ) ^ 2 / (Dstar n d : ℝ) ^ (0.063 : ℝ)) +
-        ((n : ℝ) * Dstar n d +
-          ((n : ℝ) * d * blockLen n d + (d : ℝ) * (blockLen n d : ℝ) ^ 2 + (p : ℝ)) *
-            (Real.log n + 1))
-      ≤ K * ((p : ℝ) * (n : ℝ) ^ (0.0229 : ℝ) + (n : ℝ) ^ 2 / (d : ℝ) ^ (0.126 : ℝ) +
-        (n : ℝ) ^ (2 - 1 / 440 : ℝ) * Real.log n)
-
-/-- Corollary 38, the part that is not a running time: the counts γ(r,c), (r,c) ∈ P, "with < or with
-≤", are the wanted entries of a product with inner dimension D*, which satisfies the hypotheses of
-Corollary 26 with N = n (second to fourth conjunct: (D*)^18 ≤ n, and entries of absolute value at
-most n), plus the integers γ₂(r,c) of Lemma 37. The first conjunct, D'' ≤ D* (proof of Corollary 38:
-"D'' ≤ 2d²n^{1/440} + d + 1 ≤ 3d²n^{1/440}"), says that "pad the product to the inner dimension D*"
-only adds zero columns and zero rows: `padInnerCols` and `padInnerRows` would cut off a larger
-matrix. `n₀` is the "suitable constant" of the corollary.  The hypothesis 1 ≤ d is the standing
-assumption of Section 5.2: "Throughout, d ∈ [n] is a parameter". -/
-def Corollary_38_correct : Prop :=
-  ∃ n₀ : ℕ, ∀ n d : ℕ, n₀ ≤ n → 1 ≤ d → (d : ℝ) ≤ (n : ℝ) ^ (1 / 40 : ℝ) →
-    ∀ (cmp : Cmp) (Ls : Lists n d), Ls.Valid →
-    ∀ (P : Finset (Fin n × Fin n)) (o : SortedOrder cmp Ls)
-      (idx : Fin d × ℕ → Fin (D'' n d (blockLen n d))),
-    Set.InjOn idx (blockPairs o (blockLen n d)) →
-      D'' n d (blockLen n d) ≤ Dstar n d ∧
-      (Dstar n d) ^ 18 ≤ n ∧
-      (∀ r j, |(padInnerCols (Dstar n d) (matX o (blockLen n d) idx)) r j| ≤ n) ∧
-      (∀ j c, |(padInnerRows (Dstar n d) (matY o (blockLen n d) idx)) j c| ≤ n) ∧
-      ∀ r c, (r, c) ∈ P →
-        (comparisonCount cmp Ls r c : ℤ) =
-          ((padInnerCols (Dstar n d) (matX o (blockLen n d) idx)) *
-            (padInnerRows (Dstar n d) (matY o (blockLen n d) idx))) r c
-          + sameBlockCount o (blockLen n d) P r c
-
-/-! #### Proof of Theorem 35: the arithmetic, with d := ⌊n^{1/40}⌋ -/
-
-/-- Proof of Theorem 35: "Let d := ⌊n^{1/40}⌋, apply Lemma 36 with this d, and answer every
-comparison count by Corollary 38." This d satisfies the hypotheses 1 ≤ d ≤ n of Lemma 36 and d ≤
-n^{1/40} of Corollary 38. -/
-def Theorem_35_d : Prop :=
-  ∀ n : ℕ, 1 ≤ n →
-    1 ≤ listLen n ∧ listLen n ≤ n ∧ (listLen n : ℝ) ≤ (n : ℝ) ^ (1 / 40 : ℝ)
-
-/-- Proof of Theorem 35: "the d comparison counts of a counting call cost ∑_{k ∈ [d]} O(|P_k|
-n^{0.0229} + n²/d^{0.126} + n^{2-1/440} log n) = O(n^{2.0229} log n), since ∑_k |P_k| = n²". `p k`
-is |P_k|. -/
-def Theorem_35_counting_call : Prop :=
-  ∃ (K : ℝ) (n₀ : ℕ), ∀ n : ℕ, n₀ ≤ n → ∀ p : Fin (listLen n) → ℕ, ∑ k, p k = n ^ 2 →
-    ∑ k, ((p k : ℝ) * (n : ℝ) ^ (0.0229 : ℝ) + (n : ℝ) ^ 2 / (listLen n : ℝ) ^ (0.126 : ℝ)
-        + (n : ℝ) ^ (2 - 1 / 440 : ℝ) * Real.log n)
-      ≤ K * ((n : ℝ) ^ (2.0229 : ℝ) * Real.log n)
-
-/-- Proof of Theorem 35: "forming the lists costs O(nd²) = O(n^{1.05})". -/
-def Theorem_35_forming_lists : Prop :=
-  ∀ n : ℕ, 1 ≤ n →
-    (n : ℝ) * (listLen n : ℝ) ^ 2 ≤ (n : ℝ) ^ (1.05 : ℝ)
-
-/-- Proof of Theorem 35: "So the Õ(n/d) counting calls of Lemma 36(a) cost Õ((n/d) n^{2.0229}) =
-Õ(n^{3-1/40+0.0229}) ≤ O(n^{2.998})". -/
-def Theorem_35_min_plus_total : Prop :=
-  ∀ (c : ℕ),
-    ((fun n : ℕ => (n : ℝ) / listLen n * (n : ℝ) ^ (2.0229 : ℝ) * Real.log n ^ c) =O[atTop]
-        (fun n : ℕ => (n : ℝ) ^ (3 - 1 / 40 + 0.0229 : ℝ) * Real.log n ^ c)) ∧
-      ((fun n : ℕ => (n : ℝ) ^ (3 - 1 / 40 + 0.0229 : ℝ) * Real.log n ^ c) =O[atTop]
-        (fun n : ℕ => (n : ℝ) ^ (2.998 : ℝ)))
-
-/-- Proof of Theorem 35: "and its additional time is Õ(n³/d) = Õ(n^{2.975})" (which is
-O(n^{2.998})). -/
-def Theorem_35_further_time : Prop :=
-  ∀ (c : ℕ),
-    ((fun n : ℕ => (n : ℝ) ^ 3 / listLen n * Real.log n ^ c) =O[atTop]
-        (fun n : ℕ => (n : ℝ) ^ (2.975 : ℝ) * Real.log n ^ c)) ∧
-      ((fun n : ℕ => (n : ℝ) ^ (2.975 : ℝ) * Real.log n ^ c) =O[atTop]
-        (fun n : ℕ => (n : ℝ) ^ (2.998 : ℝ)))
-
-/-- Proof of Theorem 35, 3SUM: "a comparison count of Lemma 36(b) costs O((n²/d) n^{0.0229} +
-n²/d^{0.126} + n^{2-1/440} log n) = O(n^{2-1/40+0.0229} log n) = O(n^{1.9979} log n)". -/
-def Theorem_35_three_sum_count : Prop :=
-  ((fun n : ℕ => (n : ℝ) ^ 2 / listLen n * (n : ℝ) ^ (0.0229 : ℝ) +
-        (n : ℝ) ^ 2 / (listLen n : ℝ) ^ (0.126 : ℝ) + (n : ℝ) ^ (2 - 1 / 440 : ℝ) * Real.log n)
-      =O[atTop] (fun n : ℕ => (n : ℝ) ^ (2 - 1 / 40 + 0.0229 : ℝ) * Real.log n)) ∧
-    (2 - 1 / 40 + 0.0229 : ℝ) = 1.9979
-
-/-- Proof of Theorem 35, 3SUM: "so 3SUM can also be solved in Õ(n^{1.9979}) ≤ O(n^{1.998}) expected
-time"; the further time Õ(n²/d) of Lemma 36(b) is within the same bound. -/
-def Theorem_35_three_sum_total : Prop :=
-  ∀ (c : ℕ),
-    ((fun n : ℕ => (n : ℝ) ^ (1.9979 : ℝ) * Real.log n ^ c) =O[atTop]
-        (fun n : ℕ => (n : ℝ) ^ (1.998 : ℝ))) ∧
-      ((fun n : ℕ => (n : ℝ) ^ 2 / listLen n * Real.log n ^ c) =O[atTop]
-        (fun n : ℕ => (n : ℝ) ^ (1.998 : ℝ)))
-
-/-- Proof of Theorem 35, "Las Vegas, and high probability": "we stop a run that exceeds twice the
-bound on its expected time".  By Markov's inequality such a run is stopped with probability at most
-1/2.  `T` is the running time of a run and `B` the bound on its expectation. -/
-def Theorem_35_one_run : Prop :=
-  ∀ {Ω : Type} [MeasurableSpace Ω] (Pr : MeasureTheory.Measure Ω)
-    [MeasureTheory.IsProbabilityMeasure Pr] (T : Ω → ℝ),
-  MeasureTheory.Integrable T Pr → (∀ ω, 0 ≤ T ω) →
-  ∀ B : ℝ, 0 < B → (∫ ω, T ω ∂Pr ≤ B) →
-    Pr {ω | 2 * B < T ω} ≤ 1 / 2
-
-/-- Proof of Theorem 35: "and start again, and c log₂ n runs all fail with probability at most
-n^{-c}".  `T i` is the running time of the i-th run; the runs are independent, and there are m ≥ c
-log₂ n of them. (The m runs take 2Bm time in all, a factor O(log n) more than B; the bounds of
-Theorem 35 still hold because `theorem_35_min_plus_total` and `theorem_35_three_sum_total` hold for
-every power of the logarithm.) -/
-def Theorem_35_restarts : Prop :=
-  ∀ {Ω : Type} [MeasurableSpace Ω] (Pr : MeasureTheory.Measure Ω)
-    [MeasureTheory.IsProbabilityMeasure Pr] (m : ℕ) (T : Fin m → Ω → ℝ),
-  ProbabilityTheory.iIndepFun T Pr →
-  ∀ B : ℝ, (∀ i, Pr {ω | 2 * B < T i ω} ≤ 1 / 2) →
-  ∀ n : ℕ, 2 ≤ n →
-  ∀ c : ℝ, c * Real.logb 2 n ≤ m →
-    Pr {ω | ∀ i, 2 * B < T i ω} ≤ ENNReal.ofReal ((n : ℝ) ^ (-c))
-
-end ComparisonCounts
-
-end PaperStatements
-
-end Sec5Statements
-
-/-!
-## The word RAM: problems
-
-First comes what it means that a program of the machine of `EndStatement.lean` solves a problem
-within a time bound.  Then come the problems: which number lies in which cell at the start, and
-what a right answer is.  No sentence of the paper is stated here; the sentences are the item
-statements `Items.Theorem_5`, …, in the terms that are defined here.  `docs/MACHINE.md`, Part 1,
-goes through the definitions at length and compares the machine with the standard word RAM point by
-point.
-
-**What a reader of the statements about programs can skip.**  Of the definitions of Sections 2 to 5
-the statements `wordRam_theorem_5`, … use only these 28:
-* Section 2: `N0`, `K`, `alpha`;
-* Section 3: `LopInstance`, `LopInstance.commonNeighbors`, `LopInstance.InTriangle`,
-  `LopInstance.numTriangles`, `LopInstance.ofMatrices`, `GraphHasZeroTriangle`;
-* Section 4: `rho`, `cost8`, `costQuery`, `cost9`, `entropy`, `rhoC`, `gammaOf`, `qOf`, `lnΛ`, `Rc`,
-  `epsStar`;
-* Section 5, namespace `HintedMv`: `boolMul`, `toInt`, `vHintedOutput`, `MvHintedOutput`,
-  `uMvHintedOutput`, `Conjecture52`, `Conjecture57`, `Conjecture512`.
-
-NOTE.  Eight notions are defined twice: in `EndStatement.lean`, and with Mathlib for the statements
-on the reductions and about programs.  For each of them a statement, named in brackets, says that
-the two definitions agree (a further form of `O(n^a)`, the bound `Within` on the steps of a phase,
-is not compared):
-* "a program solves a problem": there `Problem`, `Problem.SolvedBy` and the word sizes of
-  `Problem.SolvedInTime`, for one size `n`; here `Problem`, `Admissible`, `output` and `Solves`, for
-  several sizes (`Agreement_solves`);
-* `O(n^r)`: there `BigO`, for a rational exponent and from `n = 2` on; in Section 3 `IsBigOPow`, for
-  a real exponent and all large `n` (`Agreement_bigO`, for `r ≥ 0`);
-* "solved in time": there `Problem.SolvedInTime` and `BigO`, with a rational exponent and a bound
-  `T(n)` that is `O(n^r)` from `n = 2` on; here `SolvesWithin`, `SolvedInTimeAt` and `SolvedInTime`,
-  with a real exponent and the bound `C (n^a (log n)^e + 1)` at every size
-  (`Agreement_solvedInTime`, for a rational exponent `r ≥ 0` and `e = 0`); both are stated through
-  `Problem.SolvedBy`;
-* Exact Triangle: `EndStatement.ExactTriangle` and `TriangleInstance.HasZeroTriangle`
-  (`Agreement_exactTriangle`);
-* the (min,+)-product: `EndStatement.MinPlusProduct` and `IsMinPlusProduct`
-  (`Agreement_minPlusProduct`);
-* APSP: `EndStatement.Path` and `EndStatement.APSP`, where a missing edge is `none`, and
-  `walkWeight`, `NoNegativeCycle` and `IsDistanceMatrix`, where it is `⊤`
-  (`Agreement_apsp_noNegativeCycle`, `Agreement_apsp_output`);
-* a matrix written row by row: `EndStatement.rowByRow` and `rowMajor` (`Agreement_rowByRow`);
-* the weight of a `k`-clique: the sum in `EndStatement.ZeroWeightKClique` and `cliqueWeight`
-  (`Agreement_cliqueWeight`).
-
-**The machine** is defined in `EndStatement.lean` and nowhere else: `Instr`, `exec` and
-`loadWords`.  The paper works "in the standard word RAM model with O(log N)-bit words", and so
-counts "operations on O(log N)-bit integers" (Section 2).  There is no division, no shift, no
-bitwise operation and no constant but 1: in its instructions the machine is weaker than the standard
-word RAM.
-
-NOTE.  On four points the machine is generous; none of them changes an exponent:
-* Every cell outside the input, with a positive or a negative name, holds 0 at the start, and
-  `Solves`, `SolvesWithin` and `RunsPhases` charge no space, so a table that is addressed directly
-  by a number costs nothing to set up (on a machine without this, lazy initialisation costs a
-  constant factor).
-* The finitely many cells that a program names in its text need not be addressable by a word.
-* The slope `b` of the word size is chosen after the exponent `κ` of the magnitude of the numbers.
-* The inputs of phases and the queries arrive at no cost. -/
-
-section WordRamProblems
-
-namespace ThreeSumApsp.WordRam
-
-open EndStatement (Instr exec loadWords)
-
-/-! ### What it means to solve a problem
-
-**The order of the choices.**  In every statement the order is: the constants of the problem (the
-exponent `κ` of the magnitude of the numbers, the `k` of `k`-Clique); then the program, the slope
-`b` of the word size and the constant `C` of the time bound; then the instance; then the word size,
-any number of bits that is admissible for the slope.  So the program cannot depend on the instance
-or on its size, and it cannot rely on long words. -/
-
-/-! #### The word size and the output cells -/
-
-/-- The word size `W` is admissible against the slope `b` for an input with the parameters `params`
-(its sizes): `W` is at least `b · (⌊log₂ p₁⌋ + ⌊log₂ p₂⌋ + … + 1)`.  If every parameter is at most a
-fixed power of the size `n`, the smallest admissible word size is a constant times `log n`: "O(log
-n)-bit words".  A statement fixes only the slope `b`, together with the program, and the program has
-to work, within the same bound on the number of steps, at every admissible word size. -/
-def Admissible (b : Nat) (params : List Nat) (W : Nat) : Prop :=
-  b * ((params.map Nat.log2).sum + 1) ≤ W
-
-/-- The output of a function problem: the cells right after the input, read as signed words.
-`output c len i` is the number in the `i`-th cell of the memory `c` after an input of `len`
-cells. -/
-def output {W : Nat} (c : Int → BitVec W) (len : Nat) (i : Nat) : Int :=
-  (c ((len : Int) + (i : Int))).toInt
-
-/-! #### Problems, and solving a problem within a time bound -/
-
-/-- A computational problem on the word RAM. -/
-structure Problem where
-  /-- The instances. -/
-  Inst : Type
-  /-- The parameters of an instance on which the word size depends: its sizes. -/
-  params : Inst → List ℕ
-  /-- The input: the numbers written into the cells 0, 1, 2, … -/
-  input : Inst → List ℤ
-  /-- `IsAnswer x verdict out`: the verdict, and the numbers `out 0, out 1, …` in the cells right
-  after the input, are a correct answer to the instance `x`. -/
-  IsAnswer : Inst → Bool → (ℕ → ℤ) → Prop
-
-/-- **Solving a problem within a time bound.**  The program `P` with slope `b` solves the problem on
-the instances in `dom` within time `T`: on every such instance `x` and at every admissible word size
-`bits`, the run from the first instruction on the starting memory (input in the cells 0, 1, 2, …,
-zeros elsewhere) gives a verdict after at most `T x` steps, and the verdict and the output are a
-correct answer. -/
-def Solves (prob : Problem) (P : List Instr) (b : ℕ) (dom : prob.Inst → Prop) (T : prob.Inst → ℝ) :
-    Prop :=
-  ∀ x : prob.Inst, dom x → ∀ bits : ℕ, Admissible b (prob.params x) bits →
-    ∃ (t : ℕ) (verdict : Bool) (c : ℤ → BitVec bits), (t : ℝ) ≤ T x ∧
-      exec P t 0 (loadWords bits (prob.input x)) = some (verdict, c) ∧
-      prob.IsAnswer x verdict (output c (prob.input x).length)
-
-/-! #### Time bounds in one size `n`, for the problems of `EndStatement.lean` -/
-
-/-- The program `P` with slope `b` solves the problem `Q` within `T(n)` steps when all numbers are
-integers of absolute value at most `n^κ`.  This is what `EndStatement.Problem.SolvedInTime` asks of
-the runs of `P`, for a real bound `T`: on every such instance, of any size `n`, and at every word
-size of at least `b (⌊log₂ n⌋ + 1)` bits, `P` halts within `T(n)` steps with the right verdict and
-output (`EndStatement.Problem.SolvedBy`).
-
-NOTE.  As in `EndStatement.Problem.SolvedInTime`, the bound speaks of every number of the input
-list.  Where the input contains an adjacency matrix, its entries 1 count too; `n^κ` is at least 1 as
-soon as there is a vertex. -/
-def SolvesWithin (Q : EndStatement.Problem) (κ : ℕ) (P : List Instr) (b : ℕ) (T : ℕ → ℝ) : Prop :=
-  ∀ (n : ℕ) (x : Q.Instance n), (∀ a ∈ Q.input x, a.natAbs ≤ n ^ κ) → ∀ W ≥ b * (Nat.log2 n + 1),
-    ∃ t : ℕ, (t : ℝ) ≤ T n ∧ Q.SolvedBy x P W t
-
-/-- The problem `Q`, a value of `EndStatement.Problem`, is solved by a deterministic algorithm in
-`O(n^a (log n)^e)` time when all numbers are integers of absolute value at most `n^κ`: there are a
-program, a slope and a constant `C` such that the program solves `Q` within `C (n^a (log n)^e + 1)`
-steps.  (For `a ≥ 0` the `+ 1` matters only at `n ≤ 1`, where `n^a (log n)^e` may be 0.) -/
-def SolvedInTimeAt (Q : EndStatement.Problem) (κ : ℕ) (a : ℝ) (e : ℕ) : Prop :=
-  ∃ (P : List Instr) (b : ℕ) (C : ℝ),
-    SolvesWithin Q κ P b fun n => C * ((n : ℝ) ^ a * Real.log n ^ e + 1)
-
-/-- The same for every constant `κ`: "all numbers in the input are integers of absolute value
-n^{O(1)}" (Theorem 2).  The program, the slope and the constant may depend on `κ`.
-
-NOTE.  `κ` is the paper's ν.  Where the paper has ν ≥ 1 (Theorem 19, Corollary 39), `κ = 0` is
-included here. -/
-def SolvedInTime (Q : EndStatement.Problem) (a : ℝ) (e : ℕ) : Prop :=
-  ∀ κ : ℕ, SolvedInTimeAt Q κ a e
-
-/-- The same in `O(n^a (log n)^{O(1)})` time, which Theorem 22 writes Õ(n^a).
-
-NOTE.  The exponent of the logarithm may depend on `κ` too: this is the weaker reading of the
-Õ of Theorem 22. -/
-def SolvedInPolylogTime (Q : EndStatement.Problem) (a : ℝ) : Prop :=
-  ∀ κ : ℕ, ∃ e : ℕ, SolvedInTimeAt Q κ a e
-
-/-- The problem `Q` is solved by a deterministic algorithm in `n^{a+o(1)}` time when all numbers are
-integers of absolute value at most `n^κ`, for every constant `κ`: as `SolvedInTime`, with the bound
-`C (n^{a+o(n)} + 1)` for a function `o` that tends to 0.  The program, the slope, the constant and
-the function may depend on `κ`.  (The constant is needed at `n ≤ 1`, where `n^{a+o(n)}` is 0 or 1;
-the `+ 1` keeps the form of `SolvedInTimeAt`.  For `a < 0` the bound means `O(1)`.) -/
-def SolvedInLittleOTime (Q : EndStatement.Problem) (a : ℝ) : Prop :=
-  ∀ κ : ℕ, ∃ (P : List Instr) (b : ℕ) (C : ℝ) (o : ℕ → ℝ), Filter.Tendsto o Filter.atTop (nhds 0) ∧
-    SolvesWithin Q κ P b fun n => C * ((n : ℝ) ^ (a + o n) + 1)
-
-/-! #### A query program that serves one query after the other -/
-
-/-- The memory on which a query starts: the memory `c`, left behind by the preprocessing or by the
-previous query, with the row `I` and the column `J` written into the two query cells `qI` and
-`qJ`. -/
-def withQuery {bits : ℕ} (c : ℤ → BitVec bits) (qI qJ : ℤ) (I J : ℕ) : ℤ → BitVec bits :=
-  fun a => if a = qI then BitVec.ofInt bits I else if a = qJ then BitVec.ofInt bits J else c a
-
-/-- The query program `Q` serves the queries of the list one after the other, starting from the
-memory `c`: each run starts at the first instruction, accepts within `tq` steps and leaves the right
-entry in the cell `qOut`; the next query starts from the memory that this run leaves. -/
-def Serves {bits : ℕ} (Q : List Instr) (qI qJ qOut : ℤ) (tq : ℕ) (entry : ℕ → ℕ → ℤ) :
-    (ℤ → BitVec bits) → List (ℕ × ℕ) → Prop
-  | _, [] => True
-  | c, q :: rest =>
-    ∃ c' : ℤ → BitVec bits, exec Q tq 0 (withQuery c qI qJ q.1 q.2) = some (true, c') ∧
-      (c' qOut).toInt = entry q.1 q.2 ∧ Serves Q qI qJ qOut tq entry c' rest
-
-/-! #### Programs that receive their input in phases
-
-A problem in phases has one program for each phase.  The inputs of the phases are laid
-out one after the other in the cells 0, 1, 2, …, but the input of a phase is written into its cells
-only when the phase starts.  Each program starts at its first instruction on the memory that the
-previous phase has left; the first one starts on a memory of zeros.  So a phase cannot see the input
-of a later phase, and nothing is reset between phases.  The output is read from the cells after the
-last input.  Receiving an input takes no steps, and the inputs of earlier phases stay in memory
-unless a program overwrites them.  What an earlier phase has left in the cells of a later input is
-lost; the earlier phase knows which cells these are, since all sizes are given in Phase 1.  (In the
-running times of Corollary 40 the bound of a phase is at least the length of its input, if the
-exponent `γ` of `Items.Corollary_40_general_times` is at most 1; so they do not depend on inputs
-being free.) -/
-
-/-- The memory on which a phase starts: the memory `c` with the list `ws` written into the cells
-`off, off + 1, …`. -/
-def withInput {bits : ℕ} (c : ℤ → BitVec bits) (off : ℕ) (ws : List ℤ) : ℤ → BitVec bits :=
-  fun a =>
-    if (off : ℤ) ≤ a ∧ a < (off : ℤ) + (ws.length : ℤ) then
-      BitVec.ofInt bits (ws.getD (a - (off : ℤ)).toNat 0)
-    else c a
-
-/-- The phases of the list, each given by its program, its input and a number of steps, run one
-after the other from the memory `c`: every phase starts at its first instruction and accepts within
-its number of steps, the inputs are written one after the other from the cell `off` on, and the last
-memory, with the address of the first cell after the last input, satisfies `good`.
--/
-def RunsPhases {bits : ℕ} (good : (ℤ → BitVec bits) → ℕ → Prop) :
-    (ℤ → BitVec bits) → ℕ → List (List Instr × List ℤ × ℕ) → Prop
-  | c, off, [] => good c off
-  | c, off, (P, ws, s) :: rest =>
-    ∃ c' : ℤ → BitVec bits, exec P s 0 (withInput c off ws) = some (true, c') ∧
-      RunsPhases good c' (off + ws.length) rest
-
-/-- A number `s` of steps is `O(n^a)` with the constant `C`: `s ≤ C (n^a + 1)`.  For `n ≥ 1` and
-`a ≥ 0` the `+ 1` only changes the constant; for `a < 0` the bound means `O(1)`. -/
-def Within (s : ℕ) (C : ℝ) (n : ℕ) (a : ℝ) : Prop := (s : ℝ) ≤ C * ((n : ℝ) ^ a + 1)
-
-/-! ### The problems of the paper, their inputs and their answers
-
-**Layout.**  Matrices are written row by row, one number per cell, as signed words.  Booleans are
-written as 0 and 1, and indices and vertices count from 0.  The first cells hold the sizes.  The
-bound on the absolute values of the numbers is not written into memory.  For the matrix problems it
-is a number `U` that is part of the instance as a mathematical object (`ThinPair`); for the problems
-in the form of `EndStatement.Problem` it is a hypothesis of `SolvesWithin`.  In the statements it is
-a fixed power of the size, with an exponent that is fixed before the program (and 1 for the 0/1
-matrices of the lopsided triangle problems).  A program for a problem with an output has to accept,
-and to leave the output in the cells right after the input. -/
-
-/-! #### How matrices and Booleans are written -/
-
-/-- A matrix written row by row. -/
-def rowMajor {n m : ℕ} (A : Fin n → Fin m → ℤ) : List ℤ :=
-  (List.finRange n).flatMap fun i => (List.finRange m).map fun j => A i j
-
-/-- A Boolean as a number. -/
-def bit (p : Bool) : ℤ := if p then 1 else 0
-
-/-! #### The wanted entries of a thin matrix product (Theorems 1, 5, 25 and 30, Corollaries 26 and
-32) -/
-
-/-- Two matrices `X ∈ ℤ^{N×D}` and `Y ∈ ℤ^{D×N}` with entries of absolute value at most `U`. -/
-structure ThinPair where
-  /-- The long side. -/
-  N : ℕ
-  /-- The short side. -/
-  D : ℕ
-  /-- The bound on the absolute values of the entries. -/
-  U : ℕ
-  /-- The first matrix. -/
-  X : Matrix (Fin N) (Fin D) ℤ
-  /-- The second matrix. -/
-  Y : Matrix (Fin D) (Fin N) ℤ
-  /-- The entries of `X` are bounded. -/
-  boundX : ∀ i j, |X i j| ≤ (U : ℤ)
-  /-- The entries of `Y` are bounded. -/
-  boundY : ∀ i j, |Y i j| ≤ (U : ℤ)
-
-/-- Theorem 5: two such matrices and "a set W of [...] positions of an N × N matrix".
-
-NOTE.  The paper does not say how a set is given.  Here it is a list without repetitions, in any
-order. -/
-structure ThinInstance extends ThinPair where
-  /-- The wanted positions. -/
-  W : List (Fin N × Fin N)
-  /-- No position is listed twice. -/
-  nodup : W.Nodup
-
-/-- The input of the matrix problems: `N`, `D`, `|W|`, then further parameters `extra` (none, except
-in Theorem 30), then `X`, then `Y`, then the rows `I` of the wanted positions, then their columns
-`J`. -/
-def ThinInstance.input (x : ThinInstance) (extra : List ℤ) : List ℤ :=
-  [(x.N : ℤ), (x.D : ℤ), (x.W.length : ℤ)] ++ extra ++ rowMajor x.X ++ rowMajor x.Y ++
-    x.W.map (fun q => (q.1.val : ℤ)) ++ x.W.map (fun q => (q.2.val : ℤ))
-
-/-- **The wanted entries of a thin matrix product** (Theorem 5): accept, and leave `(XY)[I,J]` for
-the `i`-th wanted position `(I,J)` in the `i`-th output cell. -/
-def thinProduct (extra : List ℤ) : Problem where
-  Inst := ThinInstance
-  params x := [x.N, x.D]
-  input x := x.input extra
-  IsAnswer x verdict out :=
-    verdict = true ∧ ∀ (i : ℕ) (h : i < x.W.length), out i = (x.X * x.Y) x.W[i].1 x.W[i].2
-
-/-! #### The two-stage data structure for a thin matrix product (Section 4) -/
-
-/-- The input of the preprocessing: `N`, `D`, further parameters `extra` (none, except in
-Theorem 30), then `X`, then `Y`.  The list `extra` is fixed before the instance. -/
-def ThinPair.input (x : ThinPair) (extra : List ℤ) : List ℤ :=
-  [(x.N : ℤ), (x.D : ℤ)] ++ extra ++ rowMajor x.X ++ rowMajor x.Y
-
-/-- **A data structure for the entries of a thin matrix product** (Theorem 30, Corollary 26): "After
-preprocessing X and Y [...], the data structure answers a query for any single entry of XY, not
-known in advance" (Section 4).
-
-`P` is the preprocessing program, `Q` the query program, `qI`, `qJ`, `qOut` the three cells through
-which queries are put and answered; all of them, and the slope `b`, are fixed before the instance.
-On every instance in `dom` and at every admissible word size:
-
-* time: the preprocessing accepts within `Tp x` steps;
-* space: it leaves unchanged every cell `a` with `a < -Sp x` or `a > len + Sp x`, where the input
-  occupies the cells 0 to `len - 1` (so the cells of the input are not counted);
-* queries: then every sequence of queries `(I, J)` with `I, J < N` is served, each query within
-  `Tq x` steps.  A query starts on the memory left behind; nothing is reset for it.
-
-NOTE.  The paper says "time and space" and does not define space.  Here space is the extent of the
-memory in which the preprocessing leaves the data structure, not the number of cells written, which
-is at most the time anyway; a structure that is scattered over a large range of addresses does not
-count as small.  Cells that the preprocessing restores, and cells that the queries write, are not
-constrained. -/
-def IsDataStructure (P Q : List Instr) (qI qJ qOut : ℤ) (b : ℕ) (extra : List ℤ)
-    (dom : ThinPair → Prop) (Tp Sp Tq : ThinPair → ℝ) : Prop :=
-  ∀ x : ThinPair, dom x → ∀ bits : ℕ, Admissible b [x.N, x.D] bits →
-    ∃ (tp tq : ℕ) (c : ℤ → BitVec bits), (tp : ℝ) ≤ Tp x ∧ (tq : ℝ) ≤ Tq x ∧
-      exec P tp 0 (loadWords bits (x.input extra)) = some (true, c) ∧
-      (∀ a : ℤ, ((a : ℝ) < -Sp x ∨ ((x.input extra).length : ℝ) + Sp x < (a : ℝ)) →
-        c a = loadWords bits (x.input extra) a) ∧
-      ∀ queries : List (ℕ × ℕ), (∀ q ∈ queries, q.1 < x.N ∧ q.2 < x.N) →
-        Serves Q qI qJ qOut tq
-          (fun I J => if h : I < x.N ∧ J < x.N then (x.X * x.Y) ⟨I, h.1⟩ ⟨J, h.2⟩ else 0) c queries
-
-/-! #### The lopsided triangle problems (Definitions 13 and 14) -/
-
-/-- The entries of both matrices are 0 or 1: the two biadjacency matrices of an instance of
-Lop-AE-SparseTri(N, D) (Section 3.1). -/
-def ThinInstance.ZeroOne (x : ThinInstance) : Prop :=
-  (∀ i j, x.X i j = 0 ∨ x.X i j = 1) ∧ (∀ i j, x.Y i j = 0 ∨ x.Y i j = 1)
-
-/-- The instance of the lopsided triangle problems that two 0/1 matrices and a list of query pairs
-describe.
-
-NOTE.  Definition 13 has "a middle part M of at most D vertices"; here the middle part has exactly
-`D` vertices, the columns of `X`.  A smaller middle part is written with zero columns of `X` and
-zero rows of `Y`: vertices without edges, which lie in no triangle. -/
-def ThinInstance.lop (x : ThinInstance) : LopInstance x.N :=
-  LopInstance.ofMatrices x.X x.Y x.W.toFinset
-
-/-- **#Lop-AE-SparseTri** (Definition 14), with the graph given by its two biadjacency matrices: the
-`i`-th output cell holds the number of triangles through the `i`-th query pair. -/
-def lopCount : Problem where
-  Inst := ThinInstance
-  params x := [x.N, x.D]
-  input x := x.input []
-  IsAnswer x verdict out :=
-    verdict = true ∧ ∀ (i : ℕ) (h : i < x.W.length),
-      out i = (x.lop.numTriangles x.W[i].1 x.W[i].2 : ℤ)
-
-/-- **Lop-AE-SparseTri** (Definition 13): the `i`-th output cell holds 1 if the `i`-th query pair
-lies in a triangle, and 0 if not. -/
-def lopDetect : Problem where
-  Inst := ThinInstance
-  params x := [x.N, x.D]
-  input x := x.input []
-  IsAnswer x verdict out :=
-    verdict = true ∧ ∀ (i : ℕ) (h : i < x.W.length),
-      (x.lop.InTriangle x.W[i].1 x.W[i].2 → out i = 1) ∧
-        (¬ x.lop.InTriangle x.W[i].1 x.W[i].2 → out i = 0)
-
-/-! #### Exact Triangle, 3SUM, the (min,+)-product and APSP
-
-These four are the problems `ExactTriangle`, `ThreeSum`, `MinPlusProduct` and `APSP` of
-`EndStatement.lean`. -/
-
-/-! #### Exact Triangle on `n`-vertex graphs -/
-
-/-- A graph on `n` vertices with integer edge weights: an instance of Exact Triangle "on an
-arbitrary n-vertex graph" (Section 3.2); Theorem 2 has "Exact Triangle on n-vertex graphs". -/
-structure WeightedGraph (n : ℕ) where
-  /-- The graph. -/
-  G : SimpleGraph (Fin n)
-  /-- The weight of the edge `{u, v}`. -/
-  w : Fin n → Fin n → ℤ
-  /-- The graph is undirected. -/
-  symm : ∀ u v, w u v = w v u
-
-open Classical in
-/-- **Exact Triangle on `n`-vertex graphs**, stated as the problems of `EndStatement.lean` are: the
-input is the adjacency matrix (1 for an edge, 0 for none), then the matrix of the weights (0 where
-there is no edge); accept exactly if three pairwise adjacent vertices have edge weights that sum to
-zero. -/
-noncomputable def GraphExactTriangle : EndStatement.Problem where
-  Instance := WeightedGraph
-  input x := rowMajor (fun u v => if x.G.Adj u v then 1 else 0) ++
-    rowMajor (fun u v => if x.G.Adj u v then x.w u v else 0)
-  yes x := GraphHasZeroTriangle x.G x.w
-
-/-! #### Zero-Weight, Min-Weight and Max-Weight `k`-Clique (Corollary 39)
-
-Zero-Weight `k`-Clique is the problem `ZeroWeightKClique k` of `EndStatement.lean`.  The other two
-have its input: for each ordered pair of parts `(p, q)`, in row-major order, an `n × n` block of
-numbers, where `w p q u v` is the weight between vertex `u` of part `p` and vertex `v` of part `q`.
-
-NOTE.  All `k²` blocks are input, but only the blocks with `p < q` count; the others may hold
-anything within the bound on the numbers of the input.  The paper does not fix a layout. -/
-
-/-- The total edge weight of the `k`-clique that has the vertex `v p` in part `p` (Corollary 39):
-the sum, over the pairs of parts `p < q`, of the weight between `v p` and `v q`. -/
-def cliqueWeight {k n : ℕ} (w : Fin k → Fin k → Fin n → Fin n → ℤ) (v : Fin k → Fin n) : ℤ :=
-  ∑ p : Fin k, ∑ q ∈ Finset.univ.filter (fun q : Fin k => p < q), w p q (v p) (v q)
-
-/-- **Min-Weight `k`-Clique** (Corollary 39): accept, and leave in the `p`-th of the `k`
-output cells (`p = 0, …, k − 1`) the number, below `n`, of the vertex chosen in part `p`, so that
-the `k` vertices form a `k`-clique of minimum total edge weight.  Every such clique is accepted.
-
-NOTE.  The parts have at least one vertex: at `n = 0` there is no clique to output. -/
-def MinKClique (k : ℕ) : EndStatement.Problem where
-  Instance n := {_w : Fin k → Fin k → Fin n → Fin n → ℤ // 1 ≤ n}
-  input w := (EndStatement.ZeroWeightKClique k).input w.1
-  output {n} w out := ∃ v : Fin k → Fin n, (∀ p : Fin k, out p.val = ((v p).val : ℤ)) ∧
-    ∀ v', cliqueWeight w.1 v ≤ cliqueWeight w.1 v'
-
-/-- **Max-Weight `k`-Clique** (Corollary 39): the same with maximum total edge weight. -/
-def MaxKClique (k : ℕ) : EndStatement.Problem where
-  Instance n := {_w : Fin k → Fin k → Fin n → Fin n → ℤ // 1 ≤ n}
-  input w := (EndStatement.ZeroWeightKClique k).input w.1
-  output {n} w out := ∃ v : Fin k → Fin n, (∀ p : Fin k, out p.val = ((v p).val : ℤ)) ∧
-    ∀ v', cliqueWeight w.1 v' ≤ cliqueWeight w.1 v
-
-/-! #### The three hinted matrix-vector problems of [vdBNS19] (Corollary 40) -/
-
-/-- Section 5.4: the hint dimension "t = n^τ".
-
-NOTE.  The paper treats `n^τ` as an integer; here it is rounded down, which keeps what the proof of
-Corollary 40 needs, for `n ≥ 1`: `t ≥ 1` if `τ ≥ 0`, and `t^18 ≤ n` if `0 ≤ τ ≤ 1/18`.  The number
-`t` is given to the programs in Phase 1, after `n`; they need not compute it. -/
-noncomputable def hintSize (τ : ℝ) (n : ℕ) : ℕ := ⌊(n : ℝ) ^ τ⌋₊
-
-open HintedMv in
-/-- **v-hinted Mv** (Section 5.4; Definition 5.1 of [vdBNS19]) with `t = n^τ` is solved with
-polynomial time in Phase 1, `O(n^{a₂})` time in Phase 2 and `O(n^{a₃})` time in Phase 3.  Phase 1
-receives `n`, `t` and the `n × t` matrix `M`; Phase 2 the `t × n` matrix `V`; Phase 3 the index `i`;
-the output is the `n` entries of the Boolean product of `M` and column `i` of `V`. -/
-def AchievesVHinted (τ a₂ a₃ : ℝ) : Prop :=
-  ∃ (P₁ P₂ P₃ : List Instr) (b : ℕ) (C a₁ : ℝ), ∀ n : ℕ, 1 ≤ n →
-    ∀ (M : Matrix (Fin n) (Fin (hintSize τ n)) Bool) (V : Matrix (Fin (hintSize τ n)) (Fin n) Bool)
-      (i : Fin n) (bits : ℕ), Admissible b [n] bits →
-      ∃ s₁ s₂ s₃ : ℕ, Within s₁ C n a₁ ∧ Within s₂ C n a₂ ∧ Within s₃ C n a₃ ∧
-        RunsPhases (fun c off => ∀ r : Fin n, output c off r.val = bit (vHintedOutput M V i r))
-          (loadWords bits []) 0
-          [(P₁, [(n : ℤ), (hintSize τ n : ℤ)] ++ rowMajor (toInt M), s₁),
-            (P₂, rowMajor (toInt V), s₂), (P₃, [(i.val : ℤ)], s₃)]
-
-open HintedMv in
-/-- **Mv-hinted Mv** (Section 5.4; Definition 5.6 of [vdBNS19]) with `t = n^τ`, in the same sense.
-Phase 1 receives `n`, `t`, the `n × n` matrix `N` and the `t × n` matrix `V`; Phase 2 the `t` column
-indices `I`; Phase 3 the index `j`; the output is the `n` entries of `N_{[n],I} V_{[t],j}`. -/
-def AchievesMvHinted (τ a₂ a₃ : ℝ) : Prop :=
-  ∃ (P₁ P₂ P₃ : List Instr) (b : ℕ) (C a₁ : ℝ), ∀ n : ℕ, 1 ≤ n →
-    ∀ (N : Matrix (Fin n) (Fin n) Bool) (V : Matrix (Fin (hintSize τ n)) (Fin n) Bool)
-      (I : Fin (hintSize τ n) → Fin n) (j : Fin n) (bits : ℕ), Admissible b [n] bits →
-      ∃ s₁ s₂ s₃ : ℕ, Within s₁ C n a₁ ∧ Within s₂ C n a₂ ∧ Within s₃ C n a₃ ∧
-        RunsPhases (fun c off => ∀ r : Fin n, output c off r.val = bit (MvHintedOutput N V I j r))
-          (loadWords bits []) 0
-          [(P₁, [(n : ℤ), (hintSize τ n : ℤ)] ++ rowMajor (toInt N) ++ rowMajor (toInt V), s₁),
-            (P₂, List.ofFn fun k => ((I k).val : ℤ), s₂), (P₃, [(j.val : ℤ)], s₃)]
-
-open HintedMv in
-/-- **uMv-hinted uMv** (Section 5.4; Definition 5.11 of [vdBNS19]) with `t₁ = n^{τ₁}` and `t₂ =
-n^{τ₂}` is solved with polynomial time in Phase 1 and `O(n^{a₂})`, `O(n^{a₃})`, `O(n^{a₄})` time in
-Phases 2, 3, 4.  Phase 1 receives `n`, `t₁`, `t₂` and the matrices `U` (`n × t₁`), `N` (`n × n`),
-`V` (`t₂ × n`); Phase 2 the `t₁` row indices `I`; Phase 3 the `t₂` column indices `J`; Phase 4 the
-indices `i` and `j`; the output is the one entry `(U N_{I,J} V)_{i,j}`. -/
-def AchievesUMvHinted (τ₁ τ₂ a₂ a₃ a₄ : ℝ) : Prop :=
-  ∃ (P₁ P₂ P₃ P₄ : List Instr) (b : ℕ) (C a₁ : ℝ), ∀ n : ℕ, 1 ≤ n →
-    ∀ (U : Matrix (Fin n) (Fin (hintSize τ₁ n)) Bool) (N : Matrix (Fin n) (Fin n) Bool)
-      (V : Matrix (Fin (hintSize τ₂ n)) (Fin n) Bool) (I : Fin (hintSize τ₁ n) → Fin n)
-      (J : Fin (hintSize τ₂ n) → Fin n)
-      (i j : Fin n) (bits : ℕ), Admissible b [n] bits →
-      ∃ s₁ s₂ s₃ s₄ : ℕ, Within s₁ C n a₁ ∧ Within s₂ C n a₂ ∧ Within s₃ C n a₃ ∧ Within s₄ C n a₄ ∧
-        RunsPhases (fun c off => output c off 0 = bit (uMvHintedOutput U N V I J i j))
-          (loadWords bits []) 0
-          [(P₁, [(n : ℤ), (hintSize τ₁ n : ℤ), (hintSize τ₂ n : ℤ)] ++ rowMajor (toInt U) ++
-              rowMajor (toInt N) ++ rowMajor (toInt V), s₁),
-            (P₂, List.ofFn fun k => ((I k).val : ℤ), s₂),
-            (P₃, List.ofFn fun k => ((J k).val : ℤ), s₃),
-            (P₄, [(i.val : ℤ), (j.val : ℤ)], s₄)]
-
-end ThreeSumApsp.WordRam
-
-end WordRamProblems
-
-/-!
-## Agreement with the definitions of EndStatement.lean
-
-Eight notions have two definitions each.  `EndStatement.lean` defines them for the five claims, with
-Lean's core library only, for integers and square matrices.  The statements on the reductions and
-the statements about programs use definitions with Mathlib: the paper needs Exact Triangle and the
-(min,+)-product also over the real numbers, matrices that are not square, problems with several
-sizes, and time bounds with real exponents and logarithmic factors.  The statements below say that
-the two definitions of each notion agree.  APSP has two statements, one for the promise and one for
-the output.
--/
-
-section AgreementStatements
-
-open ThreeSumApsp.WordRam
-
-namespace PaperStatements
-
-open ThreeSumApsp
-
-/-- Exact Triangle: `EndStatement.ExactTriangle`, on the three matrices of weights of `T`, asks
-whether `T` has a zero triangle. -/
-def Agreement_exactTriangle : Prop :=
-  ∀ {n : ℕ} (T : TriangleInstance ℤ n),
-    EndStatement.ExactTriangle.yes (T.wAB, T.wBC, T.wAC) ↔ T.HasZeroTriangle
-
-/-- The (min,+)-product: the output cells are right for `EndStatement.MinPlusProduct` exactly if,
-read row by row as a matrix, they are the (min,+)-product in the sense of `IsMinPlusProduct`. -/
-def Agreement_minPlusProduct : Prop :=
-  ∀ {n : ℕ} (A B : Matrix (Fin n) (Fin n) ℤ) (out : ℕ → ℤ),
-    EndStatement.MinPlusProduct.output (A, B) out ↔
-      IsMinPlusProduct A B (Matrix.of fun i j => out (i.val * n + j.val))
-
-/-- APSP, the promise.  A missing edge is `none` in `EndStatement.APSP` and `⊤` in
-`NoNegativeCycle`.  No closed `EndStatement.Path` has negative weight exactly if `NoNegativeCycle`
-holds. -/
-def Agreement_apsp_noNegativeCycle : Prop :=
-  ∀ {n : ℕ} (w : Fin n → Fin n → Option ℤ),
-    (∀ i d, EndStatement.Path w i i d → 0 ≤ d) ↔
-      NoNegativeCycle fun i j => (w i j).elim ⊤ fun z => (z : WithTop ℤ)
-
-/-- APSP, the output.  The output cells are right for `EndStatement.APSP` exactly if the first cell
-of every pair of vertices holds 0 or 1, and the matrix that has the second cell where the first
-holds 1, and `⊤` elsewhere, is the distance matrix in the sense of `IsDistanceMatrix`. -/
-def Agreement_apsp_output : Prop :=
-  ∀ {n : ℕ} (x : EndStatement.APSP.Instance n) (out : ℕ → ℤ),
-    EndStatement.APSP.output x out ↔
-      (∀ i j : Fin n, out (2 * (i.val * n + j.val)) = 0 ∨ out (2 * (i.val * n + j.val)) = 1) ∧
-      IsDistanceMatrix (fun i j => (x.1 i j).elim ⊤ fun z => (z : WithTop ℤ)) fun i j =>
-        if out (2 * (i.val * n + j.val)) = 1 then (out (2 * (i.val * n + j.val) + 1) : WithTop ℤ)
-        else ⊤
-
-/-- A square matrix written row by row: `EndStatement.rowByRow` and `rowMajor` give the same
-list. -/
-def Agreement_rowByRow : Prop :=
-  ∀ {n : ℕ} (w : Fin n → Fin n → ℤ),
-    EndStatement.rowByRow w = rowMajor w
-
-/-- The weight of a `k`-clique: the sum in `EndStatement.ZeroWeightKClique` is `cliqueWeight`, for
-every choice `v` of one vertex in each part.  So that problem asks whether some clique has
-`cliqueWeight` 0. -/
-def Agreement_cliqueWeight : Prop :=
-  ∀ {k n : ℕ} (w : Fin k → Fin k → Fin n → Fin n → ℤ),
-    (∀ v : Fin k → Fin n,
-      (List.ofFn fun j => (List.ofFn fun i => if i < j then w i j (v i) (v j) else 0).sum).sum =
-        cliqueWeight w v) ∧
-    ((EndStatement.ZeroWeightKClique k).yes w ↔ ∃ v, cliqueWeight w v = 0)
-
-/-- "A program solves a problem".  `Problem`, `Admissible`, `output` and `Solves` are the form for
-problems with several sizes.  Write a problem `Q` of `EndStatement.lean` in this form: the instances
-are those whose numbers have absolute value at most `n^κ`, the size is the one parameter of the word
-size and stands in front of the input, and a right answer is a right verdict and a right output.
-Then `Solves` says the same as `SolvesWithin`, which is stated through
-`EndStatement.Problem.SolvedBy`. -/
-def Agreement_solves : Prop :=
-  ∀ (Q : EndStatement.Problem) (κ : ℕ) (P : List EndStatement.Instr) (b : ℕ)
-    (T : ℕ → ℝ),
-    SolvesWithin Q κ P b T ↔
-      Solves
-        ⟨Σ n, {x : Q.Instance n // ∀ a ∈ Q.input x, a.natAbs ≤ n ^ κ},
-          fun ⟨n, _⟩ => [n],
-          fun ⟨n, x, _⟩ => (n : ℤ) :: Q.input x,
-          fun ⟨_, x, _⟩ verdict out => (verdict = true ↔ Q.yes x) ∧ Q.output x out⟩
-        P b (fun _ => True) fun ⟨n, _⟩ => T n
-
-/-- `T(n) = O(n^r)`, for a rational exponent `r ≥ 0`: `EndStatement.BigO` says the same as
-`IsBigOPow`. -/
-def Agreement_bigO : Prop :=
-  ∀ (T : ℕ → ℕ) (r : ℚ), 0 ≤ r →
-    (EndStatement.BigO T r ↔ IsBigOPow (fun n => (T n : ℝ)) (r : ℝ))
-
-/-- "Solved in time `O(n^r)`", for a rational exponent `r ≥ 0`: `EndStatement.Problem.SolvedInTime`
-says the same as `SolvedInTime` with the real exponent `r` and no logarithmic factor. -/
-def Agreement_solvedInTime : Prop :=
-  ∀ (Q : EndStatement.Problem) (r : ℚ), 0 ≤ r →
-    (Q.SolvedInTime r ↔ SolvedInTime Q (r : ℝ) 0)
-
-end PaperStatements
-
-end AgreementStatements
-
-/-!
-## The word RAM: running times
-
-An item statement is a running-time sentence of the paper, written as a proposition about programs
-of the machine of `EndStatement.lean` and named after its item, such as `Items.Theorem_5` or
-`Items.Corollary_26`.  Its docstring quotes the sentence.  The notions of solving are `Solves`,
-`IsDataStructure`, `SolvesWithin` and `RunsPhases`, and the forms derived from them (`SolvedInTime`,
-`AchievesVHinted`, …); the layouts of the inputs and the order of the choices are explained with
-them.  The definitions only say what the sentences mean.  That they hold is stated by the theorems
-`wordRam_theorem_5`, `wordRam_corollary_26`, ….  The five claims of `EndStatement.lean` are five of
-the bounds of `Theorem_19`, `Theorem_22_second` and `Corollary_39_zero`.
-
-* **Order.**  Sections 2 to 5 in the paper's order, then the introduction.  Its Theorems 1 to 4
-  restate and combine the later items (here Theorem 3 is stated through Corollary 26, and Theorem 4
-  through Corollary 40), so they stand last.
-* **Items and propositions.**  Some items have several propositions, for instance `Corollary_26` for
-  the data structure and `Corollary_26_wanted` for the entries at a given set of positions; and some
-  propositions hold several bounds of their item, joined by "and", for instance `Theorem_19`.
-* **Definitions that are not items.**  `thinDom`, `HasDataStructure` and `theorem30Dom` abbreviate
-  hypotheses or sentences that occur in more than one proposition.  `DataStructureBelow` and
-  `WantedBelow` state the last sentences of Theorems 3 and 1 ("More generally, …") with a bound `ε₀`
-  in the place of 0.1204.
-* **Departures.**  Where a proposition departs from the printed sentence, for instance by a lower
-  bound `D ≥ 1` that the paper leaves out, its docstring, or that of the definition through which it
-  is stated, says so, mostly in a paragraph that begins with NOTE.
-* **Real parameters.**  Corollaries 31 and 32 have real parameters `c` and `θ`.  The statements do
-  not mention the numbers `⌈cm⌉` and `⌈θm⌉` of the proof; they only say that programs with certain
-  time bounds exist.  So they make sense, and are stated, for all real `c` and `θ`, although a
-  program is a finite text: a proof may use rational parameters close to `c` and `θ`, which the
-  strict inequality `ε < R_c(γ)` leaves room for.
-* **Not stated about programs.**  The other sentences of the paper about running time are not stated
-  about programs.  The machine has neither random bits nor real numbers: Theorem 35 (with the half
-  of Theorem 2 on real inputs) needs both, and Corollary 38 needs real numbers.  Theorem 34 rests on
-  Theorem 33, which the paper proves and which is not proved here, and on μ, which is defined
-  through ω(1, μ, 1). For these three items see the library's lemmas `conditional_theorem_34`,
-  `conditional_corollary_38` and `conditional_theorem_35`, where Theorem 33 and Lemmas 36 and 37 are
-  hypotheses.  Theorems 17 and 21 speak of an arbitrary solver, while each item statement is about
-  one fixed program.  The time bound of Lemma 29 enters the bound (8) of Theorem 30. -/
-
-section WordRamItems
-
-namespace ThreeSumApsp.WordRam
-
-open EndStatement (Instr)
-
-namespace Items
-
-/-! ### Section 2: Theorem 5 -/
-
-/-- **Theorem 5**: "Let D ≥ 4 be a power of four and N ≥ D^18.  Given as input matrices X ∈
-ℤ^{N×D} and Y ∈ ℤ^{D×N}, whose entries are integers of absolute value at most N^{O(1)}, as well as a
-set W of at most N²/√D positions of an N × N matrix, the entries (XY)[I,J], (I,J) ∈ W, can be
-computed deterministically in time O(N² log² D/D^{1/18})."  `c` is the exponent hidden in
-`N^{O(1)}`.  (As a statement about the existence of programs, this follows from
-`Corollary_26_wanted`, whose bound is smaller on these inputs: a statement of this kind cannot say
-by which algorithm a bound is reached.) -/
-def Theorem_5 : Prop :=
-  ∀ c : ℕ, ∃ (P : List Instr) (b : ℕ) (C : ℝ),
-    Solves (thinProduct []) P b
-      (fun x => (∃ k : ℕ, x.D = 4 ^ k) ∧ 4 ≤ x.D ∧ x.D ^ 18 ≤ x.N ∧
-        (x.W.length : ℝ) ≤ (x.N : ℝ) ^ 2 / Real.sqrt x.D ∧ x.U = x.N ^ c)
-      (fun x => C * ((x.N : ℝ) ^ 2 * Real.log x.D ^ 2 / (x.D : ℝ) ^ (1 / 18 : ℝ)))
-
-/-! ### Section 3: Corollaries 15 and 16, Theorems 19 and 22 -/
-
-/-- **Corollary 15**: "Let D ≥ 4 be a power of four with n ≥ D^18, and consider an instance
-of #Lop-AE-SparseTri(n,D) or of Lop-AE-SparseTri(n,D) with |W| query pairs.  If |W| ≤ n²/√D, then
-the instance can be solved deterministically in O(n² log² D/D^{1/18}) time.  In general, [...] in
-time O((n² + |W|√D) log² D/D^{1/18})." The general bound contains the first one, since
-`|W|√D ≤ n²` there.  (As a statement about the existence of programs, this follows from
-`Corollary_16`, whose bound is smaller; see the remark at `Theorem_5`.) -/
-def Corollary_15 : Prop :=
-  ∃ (Pc Pd : List Instr) (b : ℕ) (C : ℝ),
-    Solves lopCount Pc b
-      (fun x => x.ZeroOne ∧ x.U = 1 ∧ (∃ k : ℕ, x.D = 4 ^ k) ∧ 4 ≤ x.D ∧ x.D ^ 18 ≤ x.N)
-      (fun x => C * (((x.N : ℝ) ^ 2 + (x.W.length : ℝ) * Real.sqrt x.D) * Real.log x.D ^ 2 /
-        (x.D : ℝ) ^ (1 / 18 : ℝ))) ∧
-    Solves lopDetect Pd b
-      (fun x => x.ZeroOne ∧ x.U = 1 ∧ (∃ k : ℕ, x.D = 4 ^ k) ∧ 4 ≤ x.D ∧ x.D ^ 18 ≤ x.N)
-      (fun x => C * (((x.N : ℝ) ^ 2 + (x.W.length : ℝ) * Real.sqrt x.D) * Real.log x.D ^ 2 /
-        (x.D : ℝ) ^ (1 / 18 : ℝ)))
-
-/-- **Corollary 16**: "Let n ≥ D^18, and consider an instance of #Lop-AE-SparseTri(n,D) or
-of Lop-AE-SparseTri(n,D) with |W| query pairs.  It can be solved deterministically in O(|W|
-D^{0.437} + n²/D^{0.063}) time."
-
-NOTE.  The paper states no lower bound on `D`; `D ≥ 1` is assumed, as in `Corollary_26` below. -/
-def Corollary_16 : Prop :=
-  ∃ (Pc Pd : List Instr) (b : ℕ) (C : ℝ),
-    Solves lopCount Pc b (fun x => x.ZeroOne ∧ x.U = 1 ∧ 1 ≤ x.D ∧ x.D ^ 18 ≤ x.N)
-      (fun x => C * ((x.W.length : ℝ) * (x.D : ℝ) ^ (0.437 : ℝ) +
-        (x.N : ℝ) ^ 2 / (x.D : ℝ) ^ (0.063 : ℝ))) ∧
-    Solves lopDetect Pd b (fun x => x.ZeroOne ∧ x.U = 1 ∧ 1 ≤ x.D ∧ x.D ^ 18 ≤ x.N)
-      (fun x => C * ((x.W.length : ℝ) * (x.D : ℝ) ^ (0.437 : ℝ) +
-        (x.N : ℝ) ^ 2 / (x.D : ℝ) ^ (0.063 : ℝ)))
-
-/-- **Theorem 19**: "For every constant ν ≥ 1, Exact Triangle on n vertices per part with
-integer weights of absolute value at most n^ν can be solved by a deterministic algorithm in
-O(n^{3−1/648} log² n) time [...], and in O(n^{3−ε'} log n) ≤ O(n^{3−ε_T}) time", with `ε' = 0.00175`
-and `ε_T = 0.0017`.  (The paper reaches the first bound using Theorem 5 and the second using
-Corollary 26.  This cannot be said by "there is a program": as statements about the existence of
-programs, the first and the third bound follow from the second, which is smaller.) -/
-def Theorem_19 : Prop :=
-  SolvedInTime EndStatement.ExactTriangle (3 - 1 / 648) 2 ∧
-  SolvedInTime EndStatement.ExactTriangle (3 - 0.00175) 1 ∧
-  SolvedInTime EndStatement.ExactTriangle (3 - 0.0017) 0
-
-/-- **Theorem 22**, the bounds "Using Theorem 5": 3SUM in `O(n^{1.99923})` time, "and the
-(min,+)-product [...] as well as APSP [...] in Õ(n^{3−1/1944}) ≤ O(n^{2.99949}) time".  (The
-intermediate form `n^{2−1/1296+o(1)}` for 3SUM is `Theorem_22_threeSum` below.  "Using Theorem 5"
-cannot be said by "there is a program": as statements about the existence of programs, all five
-bounds follow from those of `Theorem_22_second`, which are smaller.) -/
-def Theorem_22_first : Prop :=
-  SolvedInTime EndStatement.ThreeSum 1.99923 0 ∧
-  SolvedInPolylogTime EndStatement.MinPlusProduct (3 - 1 / 1944) ∧
-  SolvedInPolylogTime EndStatement.APSP (3 - 1 / 1944) ∧
-  SolvedInTime EndStatement.MinPlusProduct 2.99949 0 ∧
-  SolvedInTime EndStatement.APSP 2.99949 0
-
-/-- **Theorem 22**, the bounds "Using Corollary 26 instead": 3SUM in `O(n^{1.9992})` time,
-the (min,+)-product and APSP in "Õ(n^{3−ε'/3}) ≤ O(n^{2.99942})" time, with
-`ε' = 0.00175`.  (The intermediate form `n^{2−ε'/2+o(1)}` for 3SUM is `Theorem_22_threeSum`
-below.) -/
-def Theorem_22_second : Prop :=
-  SolvedInTime EndStatement.ThreeSum 1.9992 0 ∧
-  SolvedInPolylogTime EndStatement.MinPlusProduct (3 - 0.00175 / 3) ∧
-  SolvedInPolylogTime EndStatement.APSP (3 - 0.00175 / 3) ∧
-  SolvedInTime EndStatement.MinPlusProduct 2.99942 0 ∧
-  SolvedInTime EndStatement.APSP 2.99942 0
-
-/-- **Theorem 22**, the two bounds for 3SUM before rounding: "Using Theorem 5 (through
-Theorem 19), deterministic algorithms solve 3SUM on n integers of absolute value at most n^ν in
-n^{2−1/1296+o(1)} ≤ O(n^{1.99923}) time [...].  Using Corollary 26 instead, the times are
-n^{2−ε'/2+o(1)} ≤ O(n^{1.9992}) [...]", with `ε' = 0.00175`. The rounded bounds are in
-`Theorem_22_first` and `Theorem_22_second`.  (As a statement about the existence of programs, the
-first bound follows from the second, which is smaller.) -/
-def Theorem_22_threeSum : Prop :=
-  SolvedInLittleOTime EndStatement.ThreeSum (2 - 1 / 1296) ∧
-  SolvedInLittleOTime EndStatement.ThreeSum (2 - 0.00175 / 2)
-
-/-! ### Section 4: Theorems 24 and 25, Corollary 26, Theorem 30, Corollaries 31 and 32 -/
-
-/-- The hypotheses on the input in Corollaries 31 and 32 and Theorems 24 and 25: "where 2 ≤ D ≤
-N^ε", with entries "of absolute value at most N^{O(1)}".  `lo` is the lower bound on `D`, which is 2
-there.  (`N ≥ 1` follows if `lo = 2`; for `lo = 1` it excludes `N = 0`, `D = 1`, `ε = 0`, where the
-bounds with the factor `N²` would be 0.) -/
-def thinDom (lo : ℕ) (ε : ℝ) (c₀ : ℕ) (x : ThinPair) : Prop :=
-  1 ≤ x.N ∧ lo ≤ x.D ∧ (x.D : ℝ) ≤ (x.N : ℝ) ^ ε ∧ x.U = x.N ^ c₀
-
-/-- The conclusion of Theorem 24 and Corollary 31: there is a data structure for the inputs with
-`2 ≤ D ≤ N^ε` with preprocessing in `O(N² log² D/D^γ)` time and space and queries in
-`O(D^q log D)` time. -/
-def HasDataStructure (ε γ q : ℝ) : Prop :=
-  ∀ c₀ : ℕ, ∃ (P Q : List Instr) (qI qJ qOut : ℤ) (b : ℕ) (C : ℝ),
-    IsDataStructure P Q qI qJ qOut b [] (thinDom 2 ε c₀)
-      (fun x => C * ((x.N : ℝ) ^ 2 * Real.log x.D ^ 2 / (x.D : ℝ) ^ γ))
-      (fun x => C * ((x.N : ℝ) ^ 2 * Real.log x.D ^ 2 / (x.D : ℝ) ^ γ))
-      (fun x => C * ((x.D : ℝ) ^ q * Real.log x.D))
-
-/-- **Theorem 24**: "For every ε < ε*, and every q > 0, there is a γ > 0 such that the
-following holds. Given as input matrices X ∈ ℤ^{N×D} and Y ∈ ℤ^{D×N}, where 2 ≤ D ≤ N^ε, whose
-entries are integers of absolute value at most N^{O(1)}, we can preprocess them deterministically in
-O(N² log² D/D^γ) time and space, after which any single entry (XY)[I,J] can be computed
-deterministically in O(D^q log D) time." -/
-def Theorem_24 : Prop :=
-  ∀ ε q : ℝ, ε < epsStar → 0 < q → ∃ γ : ℝ, 0 < γ ∧ HasDataStructure ε γ q
-
-/-- **Theorem 25**: "For every ε < ε* and every κ > 0 there is a γ > 0 such that the
-following holds. Given as input matrices [...], where 2 ≤ D ≤ N^ε, [...] as well as a set W of at
-most N²/D^κ positions of an N × N matrix, the entries (XY)[I,J], (I,J) ∈ W, can be computed
-deterministically in time O(N² log² D/D^γ)." -/
-def Theorem_25 : Prop :=
-  ∀ ε κ : ℝ, ε < epsStar → 0 < κ → ∃ γ : ℝ, 0 < γ ∧
-    ∀ c₀ : ℕ, ∃ (P : List Instr) (b : ℕ) (C : ℝ),
-      Solves (thinProduct []) P b
-        (fun x => thinDom 2 ε c₀ x.toThinPair ∧ (x.W.length : ℝ) ≤ (x.N : ℝ) ^ 2 / (x.D : ℝ) ^ κ)
-        (fun x => C * ((x.N : ℝ) ^ 2 * Real.log x.D ^ 2 / (x.D : ℝ) ^ γ))
-
-/-- **Corollary 26**, first two sentences: "Let N ≥ D^18, and let X ∈ ℤ^{N×D} and Y ∈ ℤ^{D×N}
-have entries of absolute value at most N^{O(1)}.  We can preprocess them deterministically in
-O(N²/D^{0.063}) time and space, after which any single entry (XY)[I,J] can be computed
-deterministically in O(D^{0.437}) time."
-
-NOTE.  The paper states no lower bound on `D`; `D ≥ 1` is assumed (for `D = 0` the bound
-`O(D^{0.437})` would be 0 steps). -/
-def Corollary_26 : Prop :=
-  ∀ c : ℕ, ∃ (P Q : List Instr) (qI qJ qOut : ℤ) (b : ℕ) (C : ℝ),
-    IsDataStructure P Q qI qJ qOut b [] (fun x => 1 ≤ x.D ∧ x.D ^ 18 ≤ x.N ∧ x.U = x.N ^ c)
-      (fun x => C * ((x.N : ℝ) ^ 2 / (x.D : ℝ) ^ (0.063 : ℝ)))
-      (fun x => C * ((x.N : ℝ) ^ 2 / (x.D : ℝ) ^ (0.063 : ℝ)))
-      (fun x => C * (x.D : ℝ) ^ (0.437 : ℝ))
-
-/-- **Corollary 26**, last sentence: "Hence, for every set W of positions of an N × N
-matrix, the entries (XY)[I,J], (I,J) ∈ W, can be computed deterministically in O(|W| D^{0.437} +
-N²/D^{0.063}) time".  (With `D ≥ 1`, as in `Corollary_26`.) -/
-def Corollary_26_wanted : Prop :=
-  ∀ c : ℕ, ∃ (P : List Instr) (b : ℕ) (C : ℝ),
-    Solves (thinProduct []) P b (fun x => 1 ≤ x.D ∧ x.D ^ 18 ≤ x.N ∧ x.U = x.N ^ c)
-      (fun x => C * ((x.W.length : ℝ) * (x.D : ℝ) ^ (0.437 : ℝ) +
-        (x.N : ℝ) ^ 2 / (x.D : ℝ) ^ (0.063 : ℝ)))
-
-/-- The hypotheses of **Theorem 30**: "Let m ≥ 1, D = 4^m, L ≥ 10m, 0 ≤ t ≤ m, and N ≥ √K
-N₀", with entries "of absolute value at most N^{O(1)}". -/
-def theorem30Dom (c m L t : ℕ) (x : ThinPair) : Prop :=
-  1 ≤ m ∧ x.D = 4 ^ m ∧ 10 * m ≤ L ∧ t ≤ m ∧ Real.sqrt (K L m) * (N0 L m : ℝ) ≤ (x.N : ℝ) ∧
-    x.U = x.N ^ c
-
-/-- **Theorem 30**: "we can preprocess them deterministically in time and space" (8).  "After
-this, any single entry (XY)[I,J] can be computed deterministically in O(L ∑_{d=0}^{t}
-α_d) time."  "The constants hidden in the O(·) depend only on the exponent in N^{O(1)}": the
-constant `C` is chosen after the exponent `c` and before `m`, `L`, `t`.  These parameters are given
-to the preprocessing after `N` and `D`; the two programs do not depend on them. -/
-def Theorem_30 : Prop :=
-  ∀ c : ℕ, ∃ (P Q : List Instr) (qI qJ qOut : ℤ) (b : ℕ) (C : ℝ), ∀ m L t : ℕ,
-    IsDataStructure P Q qI qJ qOut b [(m : ℤ), (L : ℤ), (t : ℤ)] (theorem30Dom c m L t)
-      (fun x => C * cost8 L m t x.N) (fun x => C * cost8 L m t x.N) (fun _ => C * costQuery L m t)
-
-/-- **Theorem 30**, the offline form (9): "In particular, for every set W of positions of
-an N × N matrix, the entries (XY)[I,J], (I,J) ∈ W, can be computed deterministically in time O(L |W|
-∑_{d=0}^{t} α_d + L m ρ^t/(1 − ρ) N² + N·10^L/(√K N₀))." -/
-def Theorem_30_wanted : Prop :=
-  ∀ c : ℕ, ∃ (P : List Instr) (b : ℕ) (C : ℝ), ∀ m L t : ℕ,
-    Solves (thinProduct [(m : ℤ), (L : ℤ), (t : ℤ)]) P b
-      (fun x => theorem30Dom c m L t x.toThinPair)
-      (fun x => C * cost9 L m t x.N x.W.length)
-
-/-- **Corollary 31**: "Let c > 10 and 0 < θ < 0.9, let ρ_c := 9/(c−1), and let γ := θ
-ln(1/ρ_c)/ln 4 > 0 and q := (H(θ) + θ ln 9)/ln 4.  Given as input matrices X ∈ ℤ^{N×D} and Y ∈
-ℤ^{D×N} whose entries are integers of absolute value at most N^{O(1)}, where 2 ≤ D ≤ N^ε and ε <
-R_c(γ), with R_c as in (11), we can preprocess them deterministically in O(N² log² D/D^γ) time and
-space, after which any single entry (XY)[I,J] can be computed deterministically in O(D^q log D)
-time.  The constants hidden in the O(·) depend on c, θ, and ε." -/
-def Corollary_31 : Prop :=
-  ∀ c θ ε : ℝ, 10 < c → 0 < θ → θ < 0.9 → ε < Rc c (gammaOf c θ) →
-    HasDataStructure ε (gammaOf c θ) (qOf θ)
-
-/-- For every `ε < ε₀` and every `q > 0` there is a `γ > 0` such that, whenever `D ≤ N^ε`, the pair
-can be preprocessed in `O(N²/D^γ)` time (and space), after which any single entry can be computed in
-`O(D^q)` time.  The paper has this sentence with `ε₀ = 0.1204` (Theorem 3).
-
-NOTE.  The paper states no lower bound on `D` and `N` here, and speaks of time only; `D ≥ 1` and
-`N ≥ 1` are assumed, and the space is bounded like the time.  Theorem 24 has logarithmic factors and
-assumes `D ≥ 2`; on the step from there Section 4.1 says: "The logarithmic factors in both theorems
-can be removed by halving γ and applying Theorem 24 with q/2 in place of q; for D = 1 the bounds are
-trivial." -/
-def DataStructureBelow (ε₀ : ℝ) : Prop :=
-  ∀ ε q : ℝ, ε < ε₀ → 0 < q → ∃ γ : ℝ, 0 < γ ∧
-    ∀ c₀ : ℕ, ∃ (P Q : List Instr) (qI qJ qOut : ℤ) (b : ℕ) (C : ℝ),
-      IsDataStructure P Q qI qJ qOut b [] (thinDom 1 ε c₀)
-        (fun x => C * ((x.N : ℝ) ^ 2 / (x.D : ℝ) ^ γ))
-        (fun x => C * ((x.N : ℝ) ^ 2 / (x.D : ℝ) ^ γ))
-        (fun x => C * (x.D : ℝ) ^ q)
-
-/-- **Corollary 32**: "Let c, θ, γ, q, X, Y, D, and ε be as in Corollary 31, and let κ > 0.
-For every set W of at most N²/D^κ positions of an N × N matrix, the entries (XY)[I,J], (I,J) ∈ W,
-can be computed deterministically in time O(N² log² D (D^{−γ} + D^{q−κ}))". -/
-def Corollary_32 : Prop :=
-  ∀ c θ ε κ : ℝ, 10 < c → 0 < θ → θ < 0.9 → ε < Rc c (gammaOf c θ) → 0 < κ →
-    ∀ c₀ : ℕ, ∃ (P : List Instr) (b : ℕ) (C : ℝ),
-      Solves (thinProduct []) P b
-        (fun x => thinDom 2 ε c₀ x.toThinPair ∧ (x.W.length : ℝ) ≤ (x.N : ℝ) ^ 2 / (x.D : ℝ) ^ κ)
-        (fun x => C * ((x.N : ℝ) ^ 2 * Real.log x.D ^ 2 *
-          ((x.D : ℝ) ^ (-gammaOf c θ) + (x.D : ℝ) ^ (qOf θ - κ))))
-
-/-- For every `ε < ε₀` and every `κ > 0` there is a `γ > 0` such that, whenever `D ≤ N^ε`, the
-entries at any set of at most `N²/D^κ` positions can be computed in `O(N²/D^γ)` time.  The paper has
-this sentence with `ε₀ = 0.1204` (Theorem 1).
-
-NOTE.  The paper states no lower bound on `D` and `N` here; `D ≥ 1` and `N ≥ 1` are assumed.  On the
-case `D = 1`, which Theorem 25 and Corollary 32 exclude, see the NOTE at `DataStructureBelow`. -/
-def WantedBelow (ε₀ : ℝ) : Prop :=
-  ∀ ε κ : ℝ, ε < ε₀ → 0 < κ → ∃ γ : ℝ, 0 < γ ∧
-    ∀ c₀ : ℕ, ∃ (P : List Instr) (b : ℕ) (C : ℝ),
-      Solves (thinProduct []) P b
-        (fun x => thinDom 1 ε c₀ x.toThinPair ∧ (x.W.length : ℝ) ≤ (x.N : ℝ) ^ 2 / (x.D : ℝ) ^ κ)
-        (fun x => C * ((x.N : ℝ) ^ 2 / (x.D : ℝ) ^ γ))
-
-/-! ### Section 5: Corollaries 39 and 40 -/
-
-/-- **Corollary 39**, the case of Zero-Weight k-Clique.  The paper: "Let k ≥ 3 and ν ≥ 1 be
-constants.  Given a complete k-partite graph with parts of n vertices and integer edge weights of
-absolute value at most n^ν, deterministic algorithms decide in O(n^{k−ε_T⌊k/3⌋}) time whether some
-k-clique, with one vertex in each part, has total edge weight zero". -/
-def Corollary_39_zero : Prop :=
-  ∀ k : ℕ, 3 ≤ k →
-    SolvedInTime (EndStatement.ZeroWeightKClique k) ((k : ℝ) - 0.0017 * ((k / 3 : ℕ) : ℝ)) 0
-
-/-- **Corollary 39**, the other two cases: "deterministic algorithms [...] in
-O(n^{k−ε_T⌊k/3⌋}) time [...] find a k-clique of minimum, or of maximum, total edge weight."  The
-hypotheses are those of `Corollary_39_zero`; `ε_T = 0.0017` (Theorem 19).  That the time bound
-covers finding, and not only deciding, is confirmed by the end of the paper's proof. -/
-def Corollary_39_min_max : Prop :=
-  ∀ k : ℕ, 3 ≤ k →
-    SolvedInTime (MinKClique k) ((k : ℝ) - 0.0017 * ((k / 3 : ℕ) : ℝ)) 0 ∧
-    SolvedInTime (MaxKClique k) ((k : ℝ) - 0.0017 * ((k / 3 : ℕ) : ℝ)) 0
-
-/-- **Corollary 40**, the running times of its first paragraph (also in **Theorem 4**): for
-Conjectures 5.2 and 5.7 and "every 0 < τ < 1/18: Phase 2 takes O(n^{2−0.063τ}) time and Phase 3
-takes O(n^{1+0.437τ}) time"; for Conjecture 5.12 and "every 0 < τ₁ < τ₂/18: Phase 3 takes
-O(n^{1+τ₂−0.063τ₁}) time and Phase 4 takes O(n^{τ₂+0.437τ₁}) time, with polynomial Phase 1 and a
-Phase 2 that only stores I".  (Theorem 4 prints the first two bounds only.)
-
-NOTE.  `τ₂ < 1` is assumed: it is the standing assumption of Section 5.4 ("for constants τ, τ_i ∈
-(0,1)").  The words "only stores I" are read as `O(n^{τ₁})` time. -/
-def Corollary_40_times : Prop :=
-  (∀ τ : ℝ, 0 < τ → τ < 1 / 18 →
-    AchievesVHinted τ (2 - 0.063 * τ) (1 + 0.437 * τ) ∧
-      AchievesMvHinted τ (2 - 0.063 * τ) (1 + 0.437 * τ)) ∧
-  ∀ τ₁ τ₂ : ℝ, 0 < τ₁ → τ₁ < τ₂ / 18 → τ₂ < 1 →
-    AchievesUMvHinted τ₁ τ₂ τ₁ (1 + τ₂ - 0.063 * τ₁) (τ₂ + 0.437 * τ₁)
-
-/-- **The proof of Corollary 40**, paragraph "General τ": the running times.  (For this range the
-corollary itself says only that the conjectures fail: `Corollary_40_fail`.)  For every `0 < τ < ε*`
-there is a `γ > 0` with "Phase 2 in O(n²/D^γ) = O(n^{2−γτ}) time and Phase 3 in O(n D^{1/2}) =
-O(n^{1+τ/2}) time"; and for every `0 < τ₁ < ε* τ₂` (and `τ₂ < 1`) there is a `γ > 0` with Phase 2 in
-`O(n^{τ₁})`, Phase 3 in `O(n^{1+τ₂−γτ₁})` and Phase 4 in `O(n^{τ₂+τ₁/2})` time.
-
-NOTE.  For Conjecture 5.12 ("we use the same blocks") the three bounds are those that the argument
-gives, with `D^γ` and `D^{1/2}` in place of `D^{0.063}` and `D^{0.437}`.  On `τ₂ < 1` see the NOTE
-at `Corollary_40_times`. -/
-def Corollary_40_general_times : Prop :=
-  (∀ τ : ℝ, 0 < τ → τ < epsStar → ∃ γ : ℝ, 0 < γ ∧
-    AchievesVHinted τ (2 - γ * τ) (1 + τ / 2) ∧ AchievesMvHinted τ (2 - γ * τ) (1 + τ / 2)) ∧
-  ∀ τ₁ τ₂ : ℝ, 0 < τ₁ → τ₁ < epsStar * τ₂ → τ₂ < 1 → ∃ γ : ℝ, 0 < γ ∧
-    AchievesUMvHinted τ₁ τ₂ τ₁ (1 + τ₂ - γ * τ₁) (τ₂ + τ₁ / 2)
-
-/-- **Corollary 40** (also **Theorem 4**), "fail": Conjectures 5.2 and 5.7 of
-[vdBNS19], read as statements about programs of this machine, fail for every `0 < τ < τ₀`, and
-Conjecture 5.12 fails for every `0 < τ₁ < τ₀ τ₂` (with `τ₂ < 1`), "whatever the value of ω".
-
-The exponents of rectangular matrix multiplication are not defined here.  `ω`, `ω₂`, `ω₃` stand for
-`ω(1,1,τ) = ω(1,τ,1)`, `ω(1,τ₁,1)`, `ω(τ₂,τ₁,1)`, and the statement is made for all real numbers
-that satisfy the lower bounds of Corollary 40, "ω(1,1,τ) = ω(1,τ,1) ≥ 2 and ω(τ₂,τ₁,1) ≥ 1 + τ₂
-because of the input and output sizes"; the bound `2 ≤ ω₂` is the first of these at `τ = τ₁`.  That
-the true exponents satisfy these bounds is not proved here. The paper has `τ₀ = 1/18` in the first
-paragraph, `ε*` in the second, and `0.1204` in Theorem 4.
-
-NOTE.  `τ₂ < 1` is assumed; see the NOTE at `Corollary_40_times`. -/
-def Corollary_40_fail (τ₀ : ℝ) : Prop :=
-  (∀ τ ω : ℝ, 0 < τ → τ < τ₀ → 2 ≤ ω →
-    ¬ HintedMv.Conjecture52 (AchievesVHinted τ) ω τ ∧
-      ¬ HintedMv.Conjecture57 (AchievesMvHinted τ) ω τ) ∧
-  ∀ τ₁ τ₂ ω₂ ω₃ : ℝ, 0 < τ₁ → τ₁ < τ₀ * τ₂ → τ₂ < 1 → 2 ≤ ω₂ → 1 + τ₂ ≤ ω₃ →
-    ¬ HintedMv.Conjecture512 (AchievesUMvHinted τ₁ τ₂) ω₂ ω₃ τ₁ τ₂
-
-/-! ### Section 1, the introduction: Theorems 1 to 4 -/
-
-/-- **Theorem 1**: "Let N ≥ D^18, let X ∈ ℤ^{N×D} and Y ∈ ℤ^{D×N} have entries of absolute
-value N^{O(1)}, and let W be any set of |W| ≤ N²/√D positions.  The entries (XY)[I,J], (I,J) ∈ W,
-can be computed deterministically in O(N²/D^{0.063}) operations on O(log N)-bit integers.  More
-generally, for every ε < 0.1204 and every κ > 0 there is a γ > 0 such that, whenever D ≤ N^ε
-and |W| ≤ N²/D^κ, the task takes O(N²/D^γ) operations."
-
-NOTE.  The paper states no lower bound on `D`; `D ≥ 1` is assumed, and in the last sentence also
-`N ≥ 1` (see `WantedBelow`). -/
-def Theorem_1 : Prop :=
-  (∀ c₀ : ℕ, ∃ (P : List Instr) (b : ℕ) (C : ℝ),
-    Solves (thinProduct []) P b
-      (fun x => 1 ≤ x.D ∧ x.D ^ 18 ≤ x.N ∧ (x.W.length : ℝ) ≤ (x.N : ℝ) ^ 2 / Real.sqrt x.D ∧
-        x.U = x.N ^ c₀)
-      (fun x => C * ((x.N : ℝ) ^ 2 / (x.D : ℝ) ^ (0.063 : ℝ)))) ∧
-  WantedBelow 0.1204
-
-/-- **Theorem 2**, the deterministic half: "On a word RAM with O(log n)-bit words,
-deterministic algorithms solve the following problems, where all numbers in the input are integers
-of absolute value n^{O(1)}: Exact Triangle on n-vertex graphs in O(n^{2.9983}) time, APSP on
-directed n-vertex graphs with no negative cycles in O(n^{2.9995}) time, the (min,+)-product of two
-n × n matrices in O(n^{2.9995}) time, and 3SUM on n numbers in O(n^{1.9992}) time."  (For APSP and
-the (min,+)-product, Theorem 22 prints the smaller exponent 2.99942: `Theorem_22_second`.)
-
-NOTE.  Here Exact Triangle has the tripartite form of Section 3.2, with `n` vertices per part; for
-`n`-vertex graphs see `Theorem_2_graphs`. -/
-def Theorem_2 : Prop :=
-  SolvedInTime EndStatement.ExactTriangle 2.9983 0 ∧
-  SolvedInTime EndStatement.APSP 2.9995 0 ∧
-  SolvedInTime EndStatement.MinPlusProduct 2.9995 0 ∧
-  SolvedInTime EndStatement.ThreeSum 1.9992 0
-
-/-- **Theorem 2**, first line, as printed: "Exact Triangle on n-vertex graphs in
-O(n^{2.9983}) time". -/
-def Theorem_2_graphs : Prop :=
-  SolvedInTime GraphExactTriangle 2.9983 0
-
-/-- **Theorem 3**: "Let N ≥ D^18, and let X ∈ ℤ^{N×D}, Y ∈ ℤ^{D×N} have entries of absolute
-value N^{O(1)}. The pair (X,Y) can be preprocessed deterministically in O(N²/D^{0.063}) time [...].
-After this, any single entry (XY)[I,J] can be computed deterministically in O(D^{0.437}) time [...].
-More generally, for every ε < 0.1204 and every q > 0 there is a γ > 0 such that, whenever D ≤ N^ε,
-the pair can be preprocessed in O(N²/D^γ) time, after which any single entry can be computed in
-O(D^q) time."  The first part is `Corollary_26`.
-
-NOTE.  The departures are those of the two definitions: `D ≥ 1` in the first part; `D ≥ 1` and
-`N ≥ 1` in the second; and in both the space is bounded like the time, while the theorem speaks of
-time only. -/
-def Theorem_3 : Prop :=
-  Corollary_26 ∧ DataStructureBelow 0.1204
-
-/-- **Theorem 4**: "The v-hinted Mv, Mv-hinted Mv, and uMv-hinted uMv conjectures of
-[vdBNS19] [...] are refuted in the regime of thin hints.  For hint dimension t = n^τ with 0 < τ <
-1/18, the phase after the hint takes O(n^{2−0.063τ}) time and the phase after the vector
-O(n^{1+0.437τ}) time [...]. Correspondingly, the uMv version [...] fails for τ₁ < τ₂/18.  All three
-fail, with smaller savings, for every τ < 0.1204 (for the uMv version, τ₁ < 0.1204 τ₂)."  The three
-parts follow the sentences of the theorem.  (The first contains also the running times of the uMv
-version, which are printed in Corollary 40 only; the second follows from the third.)
-
-NOTE.  For the uMv version `τ₂ < 1` is assumed; see the NOTE at `Corollary_40_times`. -/
-def Theorem_4 : Prop :=
-  Corollary_40_times ∧ Corollary_40_fail (1 / 18) ∧ Corollary_40_fail 0.1204
-
-end Items
-
-end ThreeSumApsp.WordRam
-
-end WordRamItems
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.WordSize` -/
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.MinPlus.Tasks` -/
 
 section
 
 /-!
-# A polynomial bound in the parameters fits in a word
+# The two tasks between Negative Triangle and the (min,+)-product
 
-The running-time claims hold at every word size W ≥ b (log₂ p₁ + ⋯ + log₂ p_r + 1), where p₁, …, p_r
-are the parameters of the instance and the slope b is chosen with the program (`Admissible`).  A
-light program states its limits as a polynomial in the parameters,
-`polyBound s k params` = 2^s ((p₁ + 1) ⋯ (p_r + 1))^k.
+[VW18, Theorem 4.2], one of the reductions behind Theorem 21(b), goes from
+deciding Negative Triangle to the (min,+)-product in three steps: finding a negative triangle
+([VW18, Lemma 4.1]), finding for all pairs `(i, j)` at once whether some `k` has `X[i,k] + Y[k,j] <
+V[i,j]`, and a search for all entries of the product at once.  Each step is a host over an arbitrary
+solver of the task below it (isHost_find, isHost_pairs, isHost_mp).  This file fixes the two tasks
+in the middle, findTask and pairsTask.
+-/
 
-The main fact is `polyBound_le`: this bound is at most 2^W as soon as b ≥ s + k r + k.  Each factor
-p + 1 is at most 2^(log₂ p + 1) (`prod_succ_le`), so with S the sum of the logarithms the bound is
-at most 2^(s + k (S + r)), and s + k (S + r) ≤ (s + k r + k) (S + 1) ≤ W.
+@[expose] public section
+
+open ThreeSumApsp
+
+namespace Light.Sec3
+
+open ThreeSumApsp.Spec
+
+/-- Three matrices of weights, and the place for the three vertices of a triangle. -/
+structure FindInst : Type extends TriInst where
+  res : ℕ
+
+/-- The place for the answer lies below the free pointer and does not meet the three matrices. -/
+structure FindInst.Pre (x : FindInst) (μ : ℕ → ℤ) (fr : ℕ) : Prop
+    extends TriInst.Pre x.toTriInst μ fr where
+  belowRes : x.res + 3 ≤ fr
+  apartAB : Apart x.ab (x.n * x.n) x.res 3
+  apartBC : Apart x.bc (x.n * x.n) x.res 3
+  apartAC : Apart x.ac (x.n * x.n) x.res 3
+
+/-- Three matrices one after the other, with a place for an answer below them and the free pointer
+behind them, are an instance. -/
+theorem findPre_of_arrays {n U base res : ℕ} {AB BC AC : List ℤ} {μ : ℕ → ℤ} (hn : 1 ≤ n)
+    (hU : 1 ≤ U) (hAB : ArrayAt μ base AB (n * n) U (base + 3 * (n * n)))
+    (hBC : ArrayAt μ (base + n * n) BC (n * n) U (base + 3 * (n * n)))
+    (hAC : ArrayAt μ (base + 2 * (n * n)) AC (n * n) U (base + 3 * (n * n)))
+    (hres : res + 3 ≤ base) :
+    (⟨⟨n, U, base, base + n * n, base + 2 * (n * n), AB, BC, AC⟩, res⟩ : FindInst).Pre μ
+      (base + 3 * (n * n)) :=
+  ⟨triPre_of_arrays hn hU hAB hBC hAC, by change res + 3 ≤ _; omega, .inr hres,
+    .inr (by change res + 3 ≤ base + n * n; omega),
+    .inr (by change res + 3 ≤ base + 2 * (n * n); omega)⟩
+
+/-- **Finding a negative triangle**: find(n, U, ab, bc, ac, res, fr) returns 1 if there is a
+negative triangle, and then the cells res, res + 1, res + 2 hold the vertices `a`, `b`, `c` of one;
+it returns 0 if there is none. -/
+noncomputable def findTask : Task where
+  Inst := FindInst
+  size x := x.n
+  bound x := x.U
+  args x := [x.n, x.U, x.ab, x.bc, x.ac, x.res]
+  Pre := FindInst.Pre
+  Post x μ fr r μ' :=
+    r = flag (triOf x.n x.AB x.BC x.AC).HasNegativeTriangle ∧
+    (r = 1 → ∃ a b c : Fin x.n, μ' x.res = a.val ∧ μ' (x.res + 1) = b.val ∧ μ' (x.res + 2) = c.val ∧
+      (triOf x.n x.AB x.BC x.AC).S a b c < 0) ∧
+    KeptBut μ μ' fr x.res 3
+
+/-- Three `n × n` matrices, and the place for `n²` flags. -/
+structure PairsInst : Type where
+  n : ℕ
+  U : ℕ
+  x : ℕ
+  y : ℕ
+  v : ℕ
+  out : ℕ
+  X : List ℤ
+  Y : List ℤ
+  V : List ℤ
+
+/-- The three matrices and the place for the flags lie below the free pointer; the place for the
+flags does not meet the matrices. -/
+structure PairsInst.Pre (q : PairsInst) (μ : ℕ → ℤ) (fr : ℕ) : Prop where
+  n_pos : 1 ≤ q.n
+  U_pos : 1 ≤ q.U
+  lenX : q.X.length = q.n * q.n
+  lenY : q.Y.length = q.n * q.n
+  lenV : q.V.length = q.n * q.n
+  segX : Seg μ q.x q.X
+  segY : Seg μ q.y q.Y
+  segV : Seg μ q.v q.V
+  leX : AbsLe q.X q.U
+  leY : AbsLe q.Y q.U
+  leV : AbsLe q.V q.U
+  belowX : q.x + q.n * q.n ≤ fr
+  belowY : q.y + q.n * q.n ≤ fr
+  belowV : q.v + q.n * q.n ≤ fr
+  belowOut : q.out + q.n * q.n ≤ fr
+  apartX : Apart q.x (q.n * q.n) q.out (q.n * q.n)
+  apartY : Apart q.y (q.n * q.n) q.out (q.n * q.n)
+  apartV : Apart q.v (q.n * q.n) q.out (q.n * q.n)
+
+/-- An instance stays where it is if no cell below the free pointer changes, except the flags. -/
+theorem PairsInst.Pre.keep {q : PairsInst} {μ μ' : ℕ → ℤ} {fr : ℕ} (h : q.Pre μ fr)
+    (hs : KeptBut μ μ' fr q.out (q.n * q.n) := by light_keep) : q.Pre μ' fr := by
+  light_facts h
+  exact { h with segX := h.segX.keep, segY := h.segY.keep, segV := h.segV.keep }
+
+/-- The flags: cell `i n + j` holds 1 if `X[i,k] + Y[k,j] < V[i,j]` for some `k < n`, and 0 if
+not. -/
+noncomputable def pairFlags (n : ℕ) (X Y V : List ℤ) : List ℤ :=
+  (List.range (n * n)).map fun q =>
+    flag (∃ k < n, X.getD (q / n * n + k) 0 + Y.getD (k * n + q % n) 0 < V.getD q 0)
+
+/-- **All pairs**: allPairs(n, U, x, y, v, out, fr) writes the `n²` flags to out. -/
+noncomputable def pairsTask : Task where
+  Inst := PairsInst
+  size q := q.n
+  bound q := q.U
+  args q := [q.n, q.U, q.x, q.y, q.v, q.out]
+  Pre := PairsInst.Pre
+  Post q μ fr _ μ' := Seg μ' q.out (pairFlags q.n q.X q.Y q.V) ∧ KeptBut μ μ' fr q.out (q.n * q.n)
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.SoftOSqrtPow` -/
+
+section
+
+/-!
+# Bounds of the form "a polylogarithm times a power of √n"
+
+`SoftOSqrtPow F i` says that `F n ≤ K (⌊log₂ n⌋ + 1)^e (⌊√n⌋ + 1)^i` for all `n ≥ 2`, for some
+constants `K` and `e`.  In the notation of the paper this is `F(n) = Õ((√n)^i) = Õ(n^{i/2})`
+(`SoftOSqrtPow.isPowPolylog`): the index 0 stands for a polylogarithm, 2 for `Õ(n)`, 3 for
+`Õ(n^{3/2})`.
+
+It is the calculus `Scale.SoftO` on the scale `sqrtScale`, which counts the powers of `⌊√n⌋ + 1` and
+not those of `⌊log₂ n⌋ + 1`.  The logarithm of a function with such a bound is polylogarithmic
+(`SoftOSqrtPow.natLog_comp`).  The tactic `growth_sqrt` proves a bound for an explicit expression
+in `n`, `⌊√n⌋` and logarithms by following the expression, and no constant is ever written out.
+-/
+
+@[expose] public section
+
+namespace ThreeSumApsp
+
+/-- `⌊log₂ n⌋ + 1 ≤ 4 ln n` for `n ≥ 2`. -/
+theorem natLog_succ_le {n : ℕ} (hn : 2 ≤ n) : ((Nat.log 2 n + 1 : ℕ) : ℝ) ≤ 4 * Real.log n := by
+  have hhalf : 1 / 2 ≤ Real.log 2 := Real.one_half_lt_log_two.le
+  have hlog2 : Real.log 2 ≤ Real.log n := Real.log_le_log (by norm_num) (by exact_mod_cast hn)
+  have hfloor : Nat.log 2 n * Real.log 2 ≤ Real.log n :=
+    calc Nat.log 2 n * Real.log 2 = Real.log ((2 ^ Nat.log 2 n : ℕ) : ℝ) := by
+          rw [Nat.cast_pow, Real.log_pow, Nat.cast_two]
+      _ ≤ Real.log n := Real.log_le_log (by positivity)
+          (by exact_mod_cast Nat.pow_log_le_self 2 (by omega))
+  have hmul := mul_le_mul_of_nonneg_left hhalf (Nat.cast_nonneg (α := ℝ) (Nat.log 2 n))
+  push_cast
+  -- `⌊log₂ n⌋ ≤ 2 ⌊log₂ n⌋ ln 2 ≤ 2 ln n` and `1 ≤ 2 ln 2 ≤ 2 ln n`
+  linarith [hmul, hfloor, hhalf, hlog2]
+
+/-- `⌊√n⌋ + 1 ≤ 2 √n` for `n ≥ 1`. -/
+theorem natSqrt_succ_le {n : ℕ} (hn : 1 ≤ n) : ((Nat.sqrt n + 1 : ℕ) : ℝ) ≤ 2 * √(n : ℝ) := by
+  have hone : 1 ≤ √(n : ℝ) := Real.one_le_sqrt.mpr (by exact_mod_cast hn)
+  push_cast
+  linarith [Real.nat_sqrt_le_real_sqrt (a := n), hone]
+
+/-- The scale of the bounds `Õ(n^{i/2})`, for `n ≥ 2`: powers of `⌊√n⌋ + 1` are counted, powers of
+`⌊log₂ n⌋ + 1` are not. -/
+noncomputable def sqrtScale : Scale ℕ (Fin 1) where
+  dom n := 2 ≤ n
+  hidden n := (Nat.log 2 n + 1 : ℕ)
+  base _ n := (Nat.sqrt n + 1 : ℕ)
+  one_le_hidden _ _ := Nat.one_le_cast.2 (Nat.le_add_left 1 _)
+  one_le_base _ _ _ := Nat.one_le_cast.2 (Nat.le_add_left 1 _)
+
+/-- `F(n) ≤ K (⌊log₂ n⌋ + 1)^e (⌊√n⌋ + 1)^i` for all `n ≥ 2`, for some `K` and `e`. -/
+abbrev SoftOSqrtPow (F : ℕ → ℕ) (i : ℕ) : Prop := sqrtScale.SoftO F ![i]
+
+namespace SoftOSqrtPow
+
+variable {F : ℕ → ℕ} {i : ℕ}
+
+/-- The function `⌊log₂ n⌋` is a polylogarithm. -/
+theorem natLog : SoftOSqrtPow (fun n => Nat.log 2 n) 0 :=
+  (Scale.SoftO.of_le_hidden fun _ _ => Nat.cast_le.2 (Nat.le_succ _)).mono (by decide)
+
+/-- The function `⌊√n⌋` has the first power of `√n`. -/
+theorem natSqrt : SoftOSqrtPow (fun n => Nat.sqrt n) 1 :=
+  (Scale.SoftO.of_le_base 0 fun _ _ => Nat.cast_le.2 (Nat.le_succ _)).mono (by decide)
+
+/-- `n` itself is at most `(⌊√n⌋ + 1)²`. -/
+theorem self : SoftOSqrtPow (fun n => n) 2 :=
+  (by growth [natSqrt] : SoftOSqrtPow (fun n => (Nat.sqrt n + 1) ^ 2) 2).of_le fun n _ =>
+    (Nat.lt_succ_sqrt n).le.trans (sq _).ge
+
+/-- The logarithm of a function with such a bound is a polylogarithm. -/
+theorem natLog_comp {e : Fin 1 → ℕ} (hF : sqrtScale.SoftO F e) :
+    SoftOSqrtPow (fun n => Nat.log 2 (F n)) 0 := by
+  refine (Scale.SoftO.log2 (fun _ n _ => ?_) hF).mono (by decide)
+  have hsqrt : Nat.sqrt n + 1 ≤ 2 ^ (Nat.log 2 n + 1) := by
+    have := Nat.lt_pow_succ_log_self (by norm_num : 1 < 2) n
+    have := Nat.sqrt_le_self n
+    omega
+  simp only [sqrtScale, Real.rpow_natCast]
+  exact_mod_cast hsqrt
+
+/-- In the notation of the paper: `F(n) = Õ(n^{i/2})`. -/
+theorem isPowPolylog (hF : SoftOSqrtPow F i) {a : ℝ} (ha : a = i / 2) :
+    IsPowPolylog (fun n => (F n : ℝ)) a := by
+  obtain ⟨K, e, hK0, hK⟩ := hF.exists_le
+  refine .of_abs_le (K * 4 ^ e * 2 ^ i) e 2 fun n hn => ?_
+  have hsqrt : √(n : ℝ) ^ i = (n : ℝ) ^ a := by
+    rw [ha, Real.sqrt_eq_rpow, ← Real.rpow_natCast, ← Real.rpow_mul (Nat.cast_nonneg n)]
+    congr 1
+    ring
+  rw [abs_of_nonneg (Nat.cast_nonneg _)]
+  calc (F n : ℝ)
+      ≤ K * (((Nat.log 2 n + 1 : ℕ) : ℝ) ^ e * ((Nat.sqrt n + 1 : ℕ) : ℝ) ^ i) := by
+        simpa [sqrtScale, Scale.mon] using hK n hn
+    _ ≤ K * ((4 * Real.log n) ^ e * (2 * √(n : ℝ)) ^ i) := by
+        gcongr
+        exacts [natLog_succ_le hn, natSqrt_succ_le (by omega)]
+    _ = K * 4 ^ e * 2 ^ i * ((n : ℝ) ^ a * Real.log n ^ e) := by
+        rw [mul_pow, mul_pow, hsqrt]
+        ring
+
+end SoftOSqrtPow
+
+/-- Proves `SoftOSqrtPow F i` as `growth` does.  The given facts bound the quantities that occur,
+other than `n`, `⌊√n⌋` and binary logarithms. -/
+macro "growth_sqrt" "[" hs:term,* "]" : tactic =>
+  `(tactic| growth [SoftOSqrtPow.self, SoftOSqrtPow.natLog, SoftOSqrtPow.natSqrt,
+    SoftOSqrtPow.natLog_comp, $hs,*])
+
+end ThreeSumApsp
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Lang.PolyBounded` -/
+
+section
+
+/-!
+# Polynomially bounded needs
+
+The need of a program is given by explicit expressions in the size n of the input and the bound U on
+its numbers.  `PolyBounded F` says that F(n, U) is at most a polynomial in (n + 1)(U + 1).  It is
+the calculus `ThreeSumApsp.Scale.SoftO` on the scale `polyScale`, and the tactic `growth_poly`
+proves it by following the expression.
+
+Three such functions make a polynomially bounded need (`PolyBounded.polyNeed`), and the need of a
+solver that a host calls has three such parts (`PolyNeed.word`, `PolyNeed.cells`, `PolyNeed.depth`).
+So the need of a host is polynomially bounded if the need of its solver is; the tactic `poly_need`
+proves this from the definition of the need of the host.
 -/
 
 @[expose] public section
 
 namespace Light
 
-open ThreeSumApsp.WordRam
+open ThreeSumApsp
 
-/-- The bound 2^s · ((p₁ + 1) (p₂ + 1) ⋯)^k in the parameters of an instance. -/
-def polyBound (s k : ℕ) (params : List ℕ) : ℕ := 2 ^ s * ((params.map (· + 1)).prod) ^ k
+/-! ## Upper bounds that are polynomial in (n + 1)(U + 1) -/
 
-private theorem prod_succ_le (params : List ℕ) :
-    (params.map (· + 1)).prod ≤ 2 ^ ((params.map Nat.log2).sum + params.length) := by
-  induction params with
-  | nil => simp
-  | cons p ps ih =>
-    simp only [List.map_cons, List.prod_cons, List.sum_cons, List.length_cons]
-    calc (p + 1) * (ps.map (· + 1)).prod
-        ≤ 2 ^ (p.log2 + 1) * 2 ^ ((ps.map Nat.log2).sum + ps.length) :=
-          Nat.mul_le_mul Nat.lt_log2_self ih
-      _ = 2 ^ (p.log2 + (ps.map Nat.log2).sum + (ps.length + 1)) := by
-          rw [← pow_add]
-          congr 1
-          omega
+/-- The scale of the polynomial bounds in a size `n` and a bound `U`: powers of `(n + 1)(U + 1)` are
+not counted, and there is no other quantity. -/
+noncomputable def polyScale : Scale (ℕ × ℕ) (Fin 0) where
+  dom _ := True
+  hidden p := ((p.1 + 1) * (p.2 + 1) : ℕ)
+  base i := i.elim0
+  one_le_hidden p _ := Nat.one_le_cast.2 (Nat.mul_pos p.1.succ_pos p.2.succ_pos)
+  one_le_base i := i.elim0
 
-/-- At an admissible word size, words have room for a polynomial bound in the parameters, if the
-slope is large enough. -/
-theorem polyBound_le {b W s k r : ℕ} {params : List ℕ} (h : Admissible b params W)
-    (hr : params.length ≤ r) (hb : s + k * r + k ≤ b) : polyBound s k params ≤ 2 ^ W := by
-  set S := (params.map Nat.log2).sum
-  have hexp : s + (S + params.length) * k ≤ W :=
-    calc s + (S + params.length) * k ≤ s + (S + r) * k := by gcongr
-      -- the difference is s S + k r S + k
-      _ ≤ (s + k * r + k) * (S + 1) := Nat.le.intro (k := s * S + k * r * S + k) (by ring)
-      _ ≤ b * (S + 1) := Nat.mul_le_mul_right _ hb
-      _ ≤ W := h
-  calc polyBound s k params ≤ 2 ^ s * (2 ^ (S + params.length)) ^ k :=
-        Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (prod_succ_le params) k)
-    _ = 2 ^ (s + (S + params.length) * k) := by rw [← pow_mul, ← pow_add]
-    _ ≤ 2 ^ W := Nat.pow_le_pow_right (by norm_num) hexp
+/-- `F(n, U) ≤ K ((n + 1)(U + 1))^e` for some `K` and `e`. -/
+abbrev PolyBounded (F : ℕ → ℕ → ℕ) : Prop := polyScale.SoftO (fun p => F p.1 p.2) ![]
 
-/-- The bound is positive. -/
-theorem one_le_polyBound (s k : ℕ) (params : List ℕ) : 1 ≤ polyBound s k params := by
-  have : 0 < (params.map (· + 1)).prod := List.prod_pos (by simp)
-  exact Nat.mul_pos (by positivity) (by positivity)
+namespace PolyBounded
 
-/-- The bound grows with its first parameter. -/
-theorem polyBound_cons_le {p p' : ℕ} (h : p ≤ p') (s k : ℕ) (params : List ℕ) :
-    polyBound s k (p :: params) ≤ polyBound s k (p' :: params) := by
-  simp only [polyBound, List.map_cons, List.prod_cons]
-  gcongr
+variable {F : ℕ → ℕ → ℕ}
 
-/-- The bound grows with its two exponents. -/
-theorem polyBound_mono {s s' k k' : ℕ} (hs : s ≤ s') (hk : k ≤ k') (params : List ℕ) :
-    polyBound s k params ≤ polyBound s' k' params := by
-  have : 0 < (params.map (· + 1)).prod := List.prod_pos (by simp)
-  exact Nat.mul_le_mul (Nat.pow_le_pow_right (by norm_num) hs) (Nat.pow_le_pow_right this hk)
+/-- The size `n` is polynomially bounded. -/
+theorem fst : PolyBounded (fun n _ => n) :=
+  (Scale.SoftO.of_le_hidden fun p _ => Nat.cast_le.2 <|
+    (Nat.le_succ _).trans (Nat.le_mul_of_pos_right _ p.2.succ_pos)).mono (by decide)
 
-/-- A number that is at most A (n + 1)^e with e ≤ k has a bound of this form in n. -/
-theorem le_polyBound_of_le_pow {n A s m e k : ℕ} (he : e ≤ k) (h : m ≤ A * (n + 1) ^ e) :
-    m ≤ polyBound (s + Nat.size A) k [n] := by
-  have hA : A ≤ 2 ^ (s + Nat.size A) :=
-    (Nat.lt_size_self A).le.trans (Nat.pow_le_pow_right (by norm_num) (by omega))
-  have hn : (n + 1) ^ e ≤ (n + 1) ^ k := Nat.pow_le_pow_right (by omega) he
-  have hbound : polyBound (s + Nat.size A) k [n] = 2 ^ (s + Nat.size A) * (n + 1) ^ k := by
-    simp [polyBound]
-  rw [hbound]
-  exact h.trans (Nat.mul_le_mul hA hn)
+/-- The bound `U` is polynomially bounded. -/
+theorem snd : PolyBounded (fun _ U => U) :=
+  (Scale.SoftO.of_le_hidden fun p _ => Nat.cast_le.2 <|
+    (Nat.le_succ _).trans (Nat.le_mul_of_pos_left _ p.1.succ_pos)).mono (by decide)
 
-/-- A bound in two parameters is a bound in n, of twice the degree, if both are at most n. -/
-theorem polyBound_pair_le {s k p₁ p₂ n : ℕ} (h₁ : p₁ ≤ n) (h₂ : p₂ ≤ n) :
-    polyBound s k [p₁, p₂] ≤ polyBound s (2 * k) [n] := by
-  have hprod : (p₁ + 1) * (p₂ + 1) ≤ (n + 1) * (n + 1) := Nat.mul_le_mul (by omega) (by omega)
-  have hpair : polyBound s k [p₁, p₂] = 2 ^ s * ((p₁ + 1) * (p₂ + 1)) ^ k := by simp [polyBound]
-  have hone : polyBound s (2 * k) [n] = 2 ^ s * ((n + 1) * (n + 1)) ^ k := by
-    simp only [polyBound, List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one]
-    rw [← pow_two, ← pow_mul]
-  rw [hpair, hone]
-  exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hprod k)
+/-- A smaller function has the same bound. -/
+theorem of_le {G : ℕ → ℕ → ℕ} (h : PolyBounded G) (hle : ∀ n U, F n U ≤ G n U) : PolyBounded F :=
+  Scale.SoftO.of_le h fun _ _ => hle _ _
 
-/-- A power of two times the bound is a bound of the same form. -/
-theorem polyBound_mul (s s' k : ℕ) (params : List ℕ) :
-    2 ^ s' * polyBound s k params = polyBound (s' + s) k params := by
-  simp only [polyBound, pow_add, mul_assoc]
+/-- The bound with natural numbers. -/
+theorem exists_nat_le (h : PolyBounded F) :
+    ∃ K e : ℕ, ∀ n U, F n U ≤ K * ((n + 1) * (U + 1)) ^ e := by
+  obtain ⟨C, e, hC, hle⟩ := h.exists_le
+  refine ⟨⌈C⌉₊, e, fun n U => ?_⟩
+  have hceil : (F n U : ℝ) ≤ ⌈C⌉₊ * (((n + 1) * (U + 1) : ℕ) : ℝ) ^ e := by
+    simpa [polyScale, Scale.mon] using (hle (n, U) trivial).trans
+      (mul_le_mul_of_nonneg_right (Nat.le_ceil C) (by simp [polyScale, Scale.mon]; positivity))
+  exact_mod_cast hceil
 
-/-- The sum of two numbers with such bounds has such a bound. -/
-theorem add_le_polyBound {a b s s' k k' : ℕ} {params : List ℕ} (ha : a ≤ polyBound s k params)
-    (hb : b ≤ polyBound s' k' params) : a + b ≤ polyBound (1 + (s + s')) (k + k') params := by
-  have ha' := ha.trans (polyBound_mono (Nat.le_add_right s s') (Nat.le_add_right k k') params)
-  have hb' := hb.trans (polyBound_mono (Nat.le_add_left s' s) (Nat.le_add_left k' k) params)
-  rw [← polyBound_mul]
-  omega
+end PolyBounded
+
+/-- Proves `PolyBounded F` as `growth` does.  The given facts bound the quantities that occur, other
+than `n` and `U`.  A logarithm or a square root is bounded by its argument. -/
+macro "growth_poly" "[" hs:term,* "]" : tactic =>
+  `(tactic| growth [PolyBounded.fst, PolyBounded.snd, Scale.SoftO.log, Scale.SoftO.sqrt, $hs,*])
+
+namespace PolyBounded
+
+/-- A polynomial bound at polynomially bounded parameters. -/
+theorem polyBound {A B : ℕ → ℕ → ℕ} (hA : PolyBounded A) (hB : PolyBounded B) (s k : ℕ) :
+    PolyBounded (fun n U => polyBound s k [A n U, B n U]) :=
+  of_le (G := fun n U => 2 ^ s * ((A n U + 1) * (B n U + 1)) ^ k) (by growth_poly [hA, hB])
+    fun n U => by simp [Light.polyBound]
+
+/-- Three polynomially bounded functions make a polynomially bounded need. -/
+theorem polyNeed {need : ℕ → ℕ → Need} (hw : PolyBounded fun n U => (need n U).word)
+    (hc : PolyBounded fun n U => (need n U).cells) (hd : PolyBounded fun n U => (need n U).depth) :
+    PolyNeed need := by
+  obtain ⟨K, e, hK⟩ := exists_nat_le (F := fun n U => (need n U).word + (need n U).cells +
+    (need n U).depth) (by growth_poly [hw, hc, hd])
+  refine ⟨Nat.size K, e, fun n U => ?_⟩
+  have hsum := hK n U
+  have hpoly : K * ((n + 1) * (U + 1)) ^ e ≤ Light.polyBound (Nat.size K) e [n, U] := by
+    simp only [Light.polyBound, List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one]
+    exact Nat.mul_le_mul_right _ (Nat.lt_size_self K).le
+  exact ⟨by omega, by omega, by omega⟩
+
+end PolyBounded
+
+/-! ## The need of a solver that a host calls
+
+A polynomially bounded need, at a size `A(n, U)` and a bound `B(n, U)` that are polynomially
+bounded, has polynomially bounded parts. -/
+
+namespace PolyNeed
+
+variable {need : ℕ → ℕ → Need} {A B : ℕ × ℕ → ℕ} {a b : Fin 0 → ℕ}
+
+private theorem part (h : PolyNeed need) (hA : polyScale.SoftO A a) (hB : polyScale.SoftO B b) :
+    ∃ R : ℕ → ℕ → ℕ, PolyBounded R ∧ ∀ n U, (need (A (n, U)) (B (n, U))).word ≤ R n U ∧
+      (need (A (n, U)) (B (n, U))).cells ≤ R n U ∧ (need (A (n, U)) (B (n, U))).depth ≤ R n U :=
+  let ⟨s, k, hle⟩ := h
+  ⟨_, PolyBounded.polyBound (A := fun n U => A (n, U)) (B := fun n U => B (n, U))
+    (hA.mono isEmptyElim) (hB.mono isEmptyElim) s k, fun _ _ => hle _ _⟩
+
+/-- The numbers of the solver. -/
+theorem word (h : PolyNeed need) (hA : polyScale.SoftO A a) (hB : polyScale.SoftO B b) :
+    polyScale.SoftO (fun p => (need (A p) (B p)).word) ![] :=
+  let ⟨_, hR, hle⟩ := h.part hA hB
+  Scale.SoftO.of_le hR fun p _ => (hle p.1 p.2).1
+
+/-- The cells of the solver. -/
+theorem cells (h : PolyNeed need) (hA : polyScale.SoftO A a) (hB : polyScale.SoftO B b) :
+    polyScale.SoftO (fun p => (need (A p) (B p)).cells) ![] :=
+  let ⟨_, hR, hle⟩ := h.part hA hB
+  Scale.SoftO.of_le hR fun p _ => (hle p.1 p.2).2.1
+
+/-- The depth of the calls of the solver. -/
+theorem depth (h : PolyNeed need) (hA : polyScale.SoftO A a) (hB : polyScale.SoftO B b) :
+    polyScale.SoftO (fun p => (need (A p) (B p)).depth) ![] :=
+  let ⟨_, hR, hle⟩ := h.part hA hB
+  Scale.SoftO.of_le hR fun p _ => (hle p.1 p.2).2.2
+
+end PolyNeed
+
+/-- Proves `PolyNeed need`, where `need` is a record of three explicit expressions: takes the three
+parts out of the record and treats each as `growth_poly` does.  The given facts bound the quantities
+that occur, other than `n` and `U`; for a solver whose need `r` occurs, with `hr : PolyNeed r`, they
+are `hr.word`, `hr.cells` and `hr.depth`. -/
+macro "poly_need" "[" hs:term,* "]" : tactic =>
+  `(tactic| (refine PolyBounded.polyNeed ?_ ?_ ?_ <;> dsimp only <;> growth_poly [$hs,*]))
 
 end Light
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21b.NegativeTriangle` -/
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Witnesses.ScanPairs` -/
 
 section
 
 /-!
-# Theorem 21(b): Negative Triangle reduces to Exact Triangle
+# Reading the answers of one instance and scanning for witnesses
 
-[VW13, Theorem 3.3] in the form needed for Theorem 21(b): one question about a negative triangle
-becomes `O(log U)` questions about a zero triangle.  Shifting the weights turns "the triangle is
-negative" into `x + y < v` for natural numbers (`S_neg_iff`).  Let the gap at level `ℓ` be
-`⌊2v/2^ℓ⌋ - ⌊2x/2^ℓ⌋ - ⌊2y/2^ℓ⌋` (`prefixGap`).  If `x + y < v`, the gap at level 0 is
-`2(v - x - y) ≥ 2`, which is why the numbers are doubled; from one level to the next a gap of at
-least 4 stays at least 2, and the gap is below 2 once `2^ℓ > v`.  So at some level the gap is
-exactly 2 or exactly 3, and conversely a gap of at least 2 gives `x + y < v`
-(`lt_iff_exists_prefixGap`).  "The gap is `e`" is an exact condition on a triangle (`negToExact`,
-`negToExact_isZeroTriangle_iff`).  Together: `hasNegativeTriangle_iff` and
-`theorem_21b_negative_to_exact`.
+Proof of Theorem 17: "For every query pair that the oracle accepts, scan the piece C_k of its
+instance for a c with S(a,b,c) = 0 [...].  We stop as soon as a zero triangle is found."
+
+scanPairs(out, qa, qb, w, f, ab, bc, ac, n, c0, len): for every query pair number `i < w` whose
+answer `out[i]` is not 0, scan the piece `{c0, …, c0 + len - 1}` for a zero triangle through the
+pair `(qa[i], qb[i])`, as long as none has been found (`f = 0`).  The result is the new value of `f`
+(`scanPairs_spec`).  No scan is made after the first successful one, so the number of scans is at
+most the number of failed scans plus one (`execsUpto_le`).
 -/
 
 @[expose] public section
 
-namespace ThreeSumApsp
+namespace Light.Sec3
 
-namespace Theorem21
+open ThreeSumApsp ThreeSumApsp.Spec
 
-/-- The gap at level `ℓ`: the difference `⌊2v/2^ℓ⌋ - ⌊2x/2^ℓ⌋ - ⌊2y/2^ℓ⌋` of the prefixes of `2v`,
-`2x` and `2y`. -/
-private def prefixGap (x y v ℓ : ℕ) : ℤ :=
-  ((2 * v / 2 ^ ℓ : ℕ) : ℤ) - ((2 * x / 2 ^ ℓ : ℕ) : ℤ) - ((2 * y / 2 ^ ℓ : ℕ) : ℤ)
+variable {lim : Limits} {P : Program} {d : ℕ}
 
-/-- A gap of at least 2 gives `x + y < v`: with `X`, `Y`, `V` for the three prefixes,
-`2x + 2y < (X + Y + 2) 2^ℓ ≤ V 2^ℓ ≤ 2v`. -/
-private theorem add_lt_of_two_le_prefixGap {x y v ℓ : ℕ} (h : 2 ≤ prefixGap x y v ℓ) :
-    x + y < v := by
-  unfold prefixGap at h
-  have hpos : 0 < 2 ^ ℓ := Nat.pow_pos (by norm_num)
-  have hV := Nat.mul_div_le (2 * v) (2 ^ ℓ)
-  have hX := Nat.div_add_mod (2 * x) (2 ^ ℓ)
-  have hXrem := Nat.mod_lt (2 * x) hpos
-  have hY := Nat.div_add_mod (2 * y) (2 ^ ℓ)
-  have hYrem := Nat.mod_lt (2 * y) hpos
-  have hmul : 2 ^ ℓ * (2 * x / 2 ^ ℓ + 2 * y / 2 ^ ℓ + 2) ≤ 2 ^ ℓ * (2 * v / 2 ^ ℓ) :=
-    Nat.mul_le_mul_left _ (by omega)
-  rw [Nat.mul_add, Nat.mul_add] at hmul
-  omega
+/-! ## The pure side -/
 
-/-- A gap of at least 2 needs `2^ℓ ≤ v`: the prefix `V` of `2v` is at least 2, so
-`2 · 2^ℓ ≤ V 2^ℓ ≤ 2v`. -/
-private theorem pow_le_of_two_le_prefixGap {x y v ℓ : ℕ} (h : 2 ≤ prefixGap x y v ℓ) :
-    2 ^ ℓ ≤ v := by
-  unfold prefixGap at h
-  have hX := Int.natCast_nonneg (2 * x / 2 ^ ℓ)
-  have hY := Int.natCast_nonneg (2 * y / 2 ^ ℓ)
-  have hV := Nat.mul_div_le (2 * v) (2 ^ ℓ)
-  have hmul : 2 ^ ℓ * 2 ≤ 2 ^ ℓ * (2 * v / 2 ^ ℓ) := Nat.mul_le_mul_left _ (by omega)
-  omega
+/-- Whether a zero triangle has been found before the pair number i; acc j: the answer for the pair
+j is not 0; hit j: its scan succeeds. -/
+def foundAt (acc hit : ℕ → Bool) (f : Bool) (i : ℕ) : Bool :=
+  f || (List.range i).any fun j => acc j && hit j
 
-/-- A gap of at least 4 leaves a gap of at least 2 at the next level: a prefix at level `ℓ + 1` is
-half the prefix at level `ℓ`, rounded down, so the new gap is at least `(4 - 1)/2`. -/
-private theorem two_le_prefixGap_succ {x y v ℓ : ℕ} (h : 4 ≤ prefixGap x y v ℓ) :
-    2 ≤ prefixGap x y v (ℓ + 1) := by
-  unfold prefixGap at h ⊢
-  rw [pow_succ, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul]
-  omega
+/-- Whether the pair number i is scanned. -/
+def execAt (acc hit : ℕ → Bool) (f : Bool) (i : ℕ) : Bool := acc i && !foundAt acc hit f i
 
-/-- Climbing from a level at which the gap is at least 2, the first level at which the gap is below
-4 has gap 2 or 3.  There is such a level, because a gap of at least 2 needs `2^ℓ ≤ v`. -/
-private theorem exists_prefixGap_eq {x y v ℓ : ℕ} (h : 2 ≤ prefixGap x y v ℓ) :
-    ∃ ℓ' : ℕ, prefixGap x y v ℓ' = 2 ∨ prefixGap x y v ℓ' = 3 := by
-  induction hk : v + 1 - ℓ generalizing ℓ with
-  | zero =>
-    -- The level cannot be above `v`, since `ℓ < 2^ℓ ≤ v`.
-    have hle := pow_le_of_two_le_prefixGap h
-    have hlt : ℓ < 2 ^ ℓ := Nat.lt_two_pow_self
-    omega
-  | succ k ih =>
-    by_cases h4 : 4 ≤ prefixGap x y v ℓ
-    · exact ih (two_le_prefixGap_succ h4) (by omega)
-    · exact ⟨ℓ, by omega⟩
+/-- The number of scans among the first w pairs. -/
+def execsUpto (acc hit : ℕ → Bool) (f : Bool) (w : ℕ) : ℕ :=
+  ((List.range w).filter (execAt acc hit f)).length
 
-/-- For Theorem 21(b), after [VW13, Proposition 3.4]: whether a triangle has negative weight is
-expressed by O(log U) equations between binary prefixes of the shifted weights.
-One way to write this: for natural numbers with `v < 2^L`, `x + y < v` if and only if
-at one of the levels `ℓ < L` the gap `⌊2v/2^ℓ⌋ - ⌊2x/2^ℓ⌋ - ⌊2y/2^ℓ⌋` is exactly 2 or exactly 3.
-(This form need not be literally the one of [VW13].) -/
-private theorem lt_iff_exists_prefixGap {x y v L : ℕ} (hL : v < 2 ^ L) :
-    x + y < v ↔ ∃ ℓ < L, ∃ e : ℤ, (e = 2 ∨ e = 3) ∧ prefixGap x y v ℓ = e := by
-  constructor
-  · intro h
-    -- At level 0 the gap is `2(v - x - y) ≥ 2`.
-    have hzero : 2 ≤ prefixGap x y v 0 := by
-      simp only [prefixGap, pow_zero, Nat.div_one]
-      omega
-    obtain ⟨ℓ, hℓ⟩ := exists_prefixGap_eq hzero
-    have hle : 2 ^ ℓ ≤ v := pow_le_of_two_le_prefixGap (x := x) (y := y) (by omega)
-    exact ⟨ℓ, (Nat.pow_lt_pow_iff_right (by norm_num)).mp (hle.trans_lt hL), _, hℓ, rfl⟩
-  · rintro ⟨ℓ, -, e, he, h⟩
-    exact add_lt_of_two_le_prefixGap (ℓ := ℓ) (by omega)
+/-- The number of accepted pairs among the first w whose scan would fail. -/
+def failsUpto (acc hit : ℕ → Bool) (w : ℕ) : ℕ :=
+  ((List.range w).filter fun i => acc i && !hit i).length
 
-/-- The Exact Triangle instance for the level `ℓ` and the exact value `e`.  The weights `w(a,b)`,
-`w(b,c)` and `w(a,c)` in `[-U, U]` are first shifted to the natural numbers `x = w(a,b) + U`,
-`y = w(b,c) + U` and `v = 2U - w(a,c)`, so that the triangle is negative exactly if `x + y < v`;
-then `x` and `y` are replaced by the prefixes `⌊2x/2^ℓ⌋` and `⌊2y/2^ℓ⌋`, and `v` by `e - ⌊2v/2^ℓ⌋`.
--/
-def negToExact (U ℓ : ℕ) (e : ℤ) : (ℤ → ℤ) × (ℤ → ℤ) × (ℤ → ℤ) :=
-  (fun wAB => ((2 * (wAB + U).toNat / 2 ^ ℓ : ℕ) : ℤ),
-    fun wBC => ((2 * (wBC + U).toNat / 2 ^ ℓ : ℕ) : ℤ),
-    fun wAC => e - ((2 * (2 * U - wAC).toNat / 2 ^ ℓ : ℕ) : ℤ))
+theorem foundAt_zero (acc hit : ℕ → Bool) (f : Bool) : foundAt acc hit f 0 = f := by simp [foundAt]
 
-/-- The weights of these instances are at most `6U` in absolute value. -/
-private theorem negToExact_bound (U ℓ : ℕ) (hU : 1 ≤ U) (e : ℤ) (he : e = 2 ∨ e = 3) (x : ℤ)
-    (hx : |x| ≤ (U : ℤ)) :
-    |(negToExact U ℓ e).1 x| ≤ 6 * (U : ℤ) ∧ |(negToExact U ℓ e).2.1 x| ≤ 6 * (U : ℤ) ∧
-      |(negToExact U ℓ e).2.2 x| ≤ 6 * (U : ℤ) := by
-  obtain ⟨hlo, hhi⟩ := abs_le.mp hx
-  have hxy := Nat.div_le_self (2 * (x + U).toNat) (2 ^ ℓ)
-  have hv := Nat.div_le_self (2 * (2 * U - x).toNat) (2 ^ ℓ)
-  simp only [negToExact, abs_le]
-  generalize 2 * (x + U).toNat / 2 ^ ℓ = q at hxy ⊢
-  generalize 2 * (2 * U - x).toNat / 2 ^ ℓ = r at hv ⊢
-  omega
+theorem foundAt_succ (acc hit : ℕ → Bool) (f : Bool) (i : ℕ) :
+    foundAt acc hit f (i + 1) = (foundAt acc hit f i || (acc i && hit i)) := by
+  simp [foundAt, List.range_succ, Bool.or_assoc]
 
-/-- A triangle has weight zero in the instance for `ℓ` and `e` exactly if the gap at level `ℓ` is
-`e`. -/
-private theorem negToExact_isZeroTriangle_iff {n : ℕ} (T : TriangleInstance ℤ n) (U ℓ : ℕ) (e : ℤ)
-    (a b c : Fin n) :
-    (T.mapWeights (negToExact U ℓ e)).IsZeroTriangle a b c ↔
-      prefixGap (T.wAB a b + U).toNat (T.wBC b c + U).toNat (2 * U - T.wAC a c).toNat ℓ = e := by
-  simp only [TriangleInstance.IsZeroTriangle, TriangleInstance.S, TriangleInstance.mapWeights,
-    negToExact, prefixGap]
-  constructor <;> intro h <;> linarith [h]
+theorem execsUpto_succ (acc hit : ℕ → Bool) (f : Bool) (w : ℕ) :
+    execsUpto acc hit f (w + 1) =
+      execsUpto acc hit f w + (if execAt acc hit f w then 1 else 0) := by
+  simp only [execsUpto, List.range_succ, List.filter_append, List.length_append, List.filter_cons,
+    List.filter_nil]
+  split_ifs <;> rfl
 
-/-- A triangle is negative exactly if the shifted weights satisfy `x + y < v`. -/
-private theorem S_neg_iff {n : ℕ} (T : TriangleInstance ℤ n) (U : ℕ)
-    (hT : T.WeightsBoundedBy (U : ℤ)) (a b c : Fin n) :
-    T.S a b c < 0 ↔
-      (T.wAB a b + U).toNat + (T.wBC b c + U).toNat < (2 * U - T.wAC a c).toNat := by
-  obtain ⟨hTAB, hTBC, hTAC⟩ := hT
-  have hAB := abs_le.mp (hTAB a b)
-  have hBC := abs_le.mp (hTBC b c)
-  have hAC := abs_le.mp (hTAC a c)
-  simp only [TriangleInstance.S]
-  omega
+theorem failsUpto_succ (acc hit : ℕ → Bool) (w : ℕ) :
+    failsUpto acc hit (w + 1) = failsUpto acc hit w + (if acc w && !hit w then 1 else 0) := by
+  simp only [failsUpto, List.range_succ, List.filter_append, List.length_append, List.filter_cons,
+    List.filter_nil]
+  split_ifs <;> rfl
 
-/-- The reduction of [VW13, Theorem 3.3], for weights in `[-U, U]` with `3U < 2^L`: there is a
-negative triangle if and only if, at one of the levels `ℓ < L` and for `e = 2` or `e = 3`, the
-instance made of the prefixes has a zero triangle. -/
-theorem hasNegativeTriangle_iff {n U L : ℕ} (T : TriangleInstance ℤ n)
-    (hT : T.WeightsBoundedBy (U : ℤ)) (hL : 3 * U < 2 ^ L) :
-    T.HasNegativeTriangle ↔ ∃ ℓ < L, ∃ e : ℤ, (e = 2 ∨ e = 3) ∧
-      (T.mapWeights (negToExact U ℓ e)).HasZeroTriangle := by
-  have hv (a c : Fin n) : (2 * U - T.wAC a c).toNat < 2 ^ L := by
-    obtain ⟨-, -, hTAC⟩ := hT
-    have := abs_le.mp (hTAC a c)
-    omega
-  constructor
-  · rintro ⟨a, b, c, h⟩
-    obtain ⟨ℓ, hℓ, e, he, hgap⟩ :=
-      (lt_iff_exists_prefixGap (hv a c)).1 ((S_neg_iff T U hT a b c).1 h)
-    exact ⟨ℓ, hℓ, e, he, a, b, c, (negToExact_isZeroTriangle_iff T U ℓ e a b c).2 hgap⟩
-  · rintro ⟨ℓ, hℓ, e, he, a, b, c, h⟩
-    exact ⟨a, b, c, (S_neg_iff T U hT a b c).2 ((lt_iff_exists_prefixGap (hv a c)).2
-      ⟨ℓ, hℓ, e, he, (negToExact_isZeroTriangle_iff T U ℓ e a b c).1 h⟩)⟩
+/-- **All scans but one fail.** -/
+theorem execsUpto_le (acc hit : ℕ → Bool) (f : Bool) (w : ℕ) :
+    execsUpto acc hit f w + f.toNat ≤ failsUpto acc hit w + (foundAt acc hit f w).toNat := by
+  induction w with
+  | zero => simp [execsUpto, failsUpto, foundAt_zero]
+  | succ w ih =>
+    rw [execsUpto_succ, failsUpto_succ, foundAt_succ, execAt]
+    rcases ha : acc w <;> rcases hh : hit w <;> rcases hf : foundAt acc hit f w <;>
+      simp [hf] at ih ⊢ <;> omega
 
-/-- The list of the instances for all levels `ℓ < L` and `e = 2` or `e = 3`. -/
-private def negToExactList (U L : ℕ) : List ((ℤ → ℤ) × (ℤ → ℤ) × (ℤ → ℤ)) :=
-  (List.range L).map (negToExact U · 2) ++ (List.range L).map (negToExact U · 3)
+/-! ## The routine -/
 
-private theorem mem_negToExactList {U L : ℕ} {f : (ℤ → ℤ) × (ℤ → ℤ) × (ℤ → ℤ)} :
-    f ∈ negToExactList U L ↔ ∃ ℓ < L, ∃ e : ℤ, (e = 2 ∨ e = 3) ∧ negToExact U ℓ e = f := by
-  simp only [negToExactList, List.mem_append, List.mem_map, List.mem_range]
-  constructor
-  · rintro (⟨ℓ, hℓ, rfl⟩ | ⟨ℓ, hℓ, rfl⟩)
-    exacts [⟨ℓ, hℓ, 2, .inl rfl, rfl⟩, ⟨ℓ, hℓ, 3, .inr rfl, rfl⟩]
-  · rintro ⟨ℓ, hℓ, e, rfl | rfl, rfl⟩
-    exacts [.inl ⟨ℓ, hℓ, rfl⟩, .inr ⟨ℓ, hℓ, rfl⟩]
+namespace ScanPairs
 
-end Theorem21
+/-- The locals of `scanPairs`.  The arguments: the addresses of the answers and of the rows and the
+columns of the query pairs, their number `w`, the flag `f`, the addresses of the three arrays of
+weights, `n`, and the first vertex and the number of vertices of the piece.  Then the counter. -/
+abbrev Out : ℕ := 0
+@[inherit_doc Out] abbrev Rows : ℕ := 1
+@[inherit_doc Out] abbrev Cols : ℕ := 2
+@[inherit_doc Out] abbrev Num : ℕ := 3
+@[inherit_doc Out] abbrev Found : ℕ := 4
+@[inherit_doc Out] abbrev AdrAB : ℕ := 5
+@[inherit_doc Out] abbrev AdrBC : ℕ := 6
+@[inherit_doc Out] abbrev AdrAC : ℕ := 7
+@[inherit_doc Out] abbrev Size : ℕ := 8
+@[inherit_doc Out] abbrev First : ℕ := 9
+@[inherit_doc Out] abbrev Len : ℕ := 10
+@[inherit_doc Out] abbrev Cnt : ℕ := 11
 
-/-- The combinatorial content of [VW13, Theorem 3.3] in the form needed for **Theorem 21(b)**:
-whether an instance with weights in `[−U, U]` has a negative triangle is decided by asking
-`O(log U)` times whether there is a zero triangle, each time after changing the weights, edge by
-edge, to numbers of absolute value `O(U)`.  The instances are obtained from the given one by
-applying to each weight a function that depends only on `U`, on the number of the instance and on
-which of the three parts' pairs the edge joins.  There are at most `2⌊log₂ U⌋ + 6` of them, and
-their weights are at most `6U` in absolute value. -/
-theorem theorem_21b_negative_to_exact (U : ℕ) (hU : 1 ≤ U) :
-    ∃ L : List ((ℤ → ℤ) × (ℤ → ℤ) × (ℤ → ℤ)),
-      L.length ≤ 2 * Nat.log 2 U + 6 ∧
-      (∀ fAB fBC fAC, (fAB, fBC, fAC) ∈ L → ∀ x : ℤ, |x| ≤ (U : ℤ) →
-        |fAB x| ≤ 6 * (U : ℤ) ∧ |fBC x| ≤ 6 * (U : ℤ) ∧ |fAC x| ≤ 6 * (U : ℤ)) ∧
-      ∀ (n : ℕ) (T : TriangleInstance ℤ n), T.WeightsBoundedBy (U : ℤ) →
-        (T.HasNegativeTriangle ↔ ∃ f ∈ L, (T.mapWeights f).HasZeroTriangle) := by
-  -- The levels `ℓ < ⌊log₂ U⌋ + 3` are enough, because `3U < 4 · 2^{⌊log₂ U⌋ + 1}`.
-  have hlevels : 3 * U < 2 ^ (Nat.log 2 U + 3) := by
-    have hlog : U < 2 ^ (Nat.log 2 U + 1) := Nat.lt_pow_succ_log_self (by norm_num) U
-    rw [pow_add] at hlog ⊢
-    omega
-  refine ⟨Theorem21.negToExactList U (Nat.log 2 U + 3), ?_, ?_, ?_⟩
-  · simp only [Theorem21.negToExactList, List.length_append, List.length_map, List.length_range]
-    omega
-  · intro fAB fBC fAC hf x hx
-    obtain ⟨ℓ, -, e, he, hfe⟩ := Theorem21.mem_negToExactList.1 hf
-    have hbound := Theorem21.negToExact_bound U ℓ hU e he x hx
-    rwa [hfe] at hbound
-  · intro n T hT
-    rw [Theorem21.hasNegativeTriangle_iff T hT hlevels]
-    constructor
-    · rintro ⟨ℓ, hℓ, e, he, h⟩
-      exact ⟨_, Theorem21.mem_negToExactList.2 ⟨ℓ, hℓ, e, he, rfl⟩, h⟩
-    · rintro ⟨f, hf, h⟩
-      obtain ⟨ℓ, hℓ, e, he, rfl⟩ := Theorem21.mem_negToExactList.1 hf
-      exact ⟨ℓ, hℓ, e, he, h⟩
+end ScanPairs
 
-end ThreeSumApsp
+open ScanPairs in
+/-- One query pair: if out[i] ≠ 0 and f = 0 then f := scan(ab, bc, ac, n, qa[i], qb[i], c0, len). -/
+def scanPairsStep (pScan : ℕ) : Stmt :=
+  .ite (M (v Out +' v Cnt) =' k 0) .skip
+    (.ite (v Found =' k 0)
+      (.call pScan [v AdrAB, v AdrBC, v AdrAC, v Size, M (v Rows +' v Cnt), M (v Cols +' v Cnt),
+        v First, v Len] Found) .skip)
+
+open ScanPairs in
+/-- scanPairs(out, qa, qb, w, f, ab, bc, ac, n, c0, len); the parameter is the procedure number of
+`scan`. -/
+def scanPairsBody (pScan : ℕ) : Stmt :=
+  .set Cnt (k 0) ;;
+  .while (v Cnt <' v Num) (scanPairsStep pScan ;; .set Cnt (v Cnt +' k 1)) ;;
+  .set 0 (v Found)
+
+/-- The time for reading w answers. -/
+def tAnswers (w : ℕ) : ℕ := 19 * w + 8
+
+/-- The time of one scan of a piece of len vertices, with its call. -/
+def tScanCall (len : ℕ) : ℕ := tScan len + 16
+
+/-- The time of scanPairs, given the number of scans. -/
+def tScanPairs (w len execs : ℕ) : ℕ := tAnswers w + tScanCall len * execs
+
+/-- What `scanPairs` assumes about the answers of the solver and the `w` query pairs of an instance:
+three arrays in the memory, and the query pairs are pairs of vertices. -/
+structure Answers (lim : Limits) (μ : ℕ → ℤ) (out qa qb w n : ℕ) (OUT : List ℤ) (QA QB : List ℕ) :
+    Prop where
+  arrOUT : ListAt μ out OUT w lim.space
+  arrQA : IndexAt μ qa QA w n lim.space
+  arrQB : IndexAt μ qb QB w n lim.space
+  w_lt : w < lim.space
+
+section
+
+variable {pScan : ℕ} {μ : ℕ → ℤ} {out qa qb w ab bc ac n c0 len U : ℕ} {OUT AB BC AC : List ℤ}
+  {QA QB : List ℕ} {f : Bool}
+
+/-- The answer for the query pair number `i` is not 0. -/
+abbrev accOf (OUT : List ℤ) (i : ℕ) : Bool := decide (OUT.getD i 0 ≠ 0)
+
+/-- The scan for the query pair number `i` succeeds. -/
+abbrev hitOf (n : ℕ) (AB BC AC : List ℤ) (QA QB : List ℕ) (c0 len i : ℕ) : Bool :=
+  scanHit n AB BC AC (QA.getD i 0) (QB.getD i 0) c0 len
+
+/-- The state of `scanPairs` when `i` query pairs have been treated and the counter is `j`. -/
+def scanPairsState (μ : ℕ → ℤ) (out qa qb w ab bc ac n c0 len : ℕ) (OUT AB BC AC : List ℤ)
+    (QA QB : List ℕ) (f : Bool) (i j : ℕ) : State :=
+  ⟨frame [out, qa, qb, w, bit (foundAt (accOf OUT) (hitOf n AB BC AC QA QB c0 len) f i), ab, bc, ac,
+    n, c0, len, j], μ⟩
+
+/-- One query pair: a scan is made if the pair is accepted and nothing has been found yet. -/
+theorem scanPairsStep_spec (hp : P[pScan]? = some scanBody)
+    (C : Weights lim μ ab bc ac n U AB BC AC) (A : Answers lim μ out qa qb w n OUT QA QB)
+    (hd : d < lim.depth) (hc : c0 + len ≤ n) {i : ℕ} (hi : i < w) :
+    Ends lim P d (scanPairsStep pScan)
+      (scanPairsState μ out qa qb w ab bc ac n c0 len OUT AB BC AC QA QB f i i)
+      (11 + if execAt (accOf OUT) (hitOf n AB BC AC QA QB c0 len) f i then tScanCall len else 0)
+      (· = scanPairsState μ out qa qb w ab bc ac n c0 len OUT AB BC AC QA QB f (i + 1) i) := by
+  light_facts C C.arrAB C.arrBC C.arrAC
+  light_facts A A.arrOUT A.arrQA A.arrQB
+  have hreadOUT := A.arrOUT.read hi
+  have hreadQA := A.arrQA.read hi
+  have hreadQB := A.arrQB.read hi
+  have ha := A.arrQA.getD_lt hi
+  have hb := A.arrQB.getD_lt hi
+  unfold scanPairsStep scanPairsState
+  rw [foundAt_succ, execAt, accOf, hitOf]
+  -- The answer, the pair, and whether a zero triangle has been found before.
+  generalize foundAt (accOf OUT) (hitOf n AB BC AC QA QB c0 len) f i = found
+  generalize OUT.getD i 0 = answer at hreadOUT ⊢
+  generalize QA.getD i 0 = a at hreadQA ha ⊢
+  generalize QB.getD i 0 = b at hreadQB hb ⊢
+  -- if out[i] = 0
+  by_cases hz : answer = 0
+  · exact Ends.iteLast (fun _ => Ends.skip (by simp [hz]))
+      (fun h => absurd (by simp [hreadOUT, hz]) h) (by light_side)
+  refine Ends.iteLast (fun h => absurd h (by simp [hreadOUT, hz])) (fun _ => ?_)
+    (by light_side)
+  -- if f = 0
+  cases found
+  · refine Ends.iteLast (fun _ => ?_) fun h => absurd (by simp [bit]) h
+    -- f := scan(ab, bc, ac, n, qa[i], qb[i], c0, len)
+    refine Ends.callTo (scan_meets hp C ha hb hc) ?_
+      (by light_side [hreadQA, hreadQB])
+      (hT := by simp [hz, tScanCall]; omega)
+    rintro _ _ ⟨rfl, rfl⟩
+    simp [hz, flag_eq_bit]
+  · exact Ends.iteLast (fun h => absurd h (by simp [bit])) fun _ => Ends.skip (by simp)
+
+/-- The time of the rounds, added up: 19 steps for each query pair, and the scans. -/
+theorem sum_scanPairs_rounds (acc hit : ℕ → Bool) (f : Bool) (len w : ℕ) :
+    ∑ i ∈ Finset.range w, (4 + (15 + if execAt acc hit f i then tScanCall len else 0))
+      = 19 * w + tScanCall len * execsUpto acc hit f w := by
+  induction w with
+  | zero => simp [execsUpto]
+  | succ w ih =>
+    rw [Finset.sum_range_succ, ih, execsUpto_succ]
+    split_ifs <;> ring
+
+/-- **scanPairs** returns the new value of `f`; no cell changes; the time depends on the number of
+scans that are made. -/
+theorem scanPairs_spec (hp : P[pScan]? = some scanBody) (C : Weights lim μ ab bc ac n U AB BC AC)
+    (A : Answers lim μ out qa qb w n OUT QA QB) (hd : d < lim.depth) (hc : c0 + len ≤ n) :
+    Ends lim P d (scanPairsBody pScan) ⟨frame [out, qa, qb, w, bit f, ab, bc, ac, n, c0, len], μ⟩
+      (tScanPairs w len (execsUpto (accOf OUT) (hitOf n AB BC AC QA QB c0 len) f w)) fun σ' =>
+      σ'.loc 0 = bit (foundAt (accOf OUT) (hitOf n AB BC AC QA QB c0 len) f w) ∧ σ'.mem = μ := by
+  light_facts C C.arrAB C.arrBC C.arrAC
+  light_facts A A.arrOUT A.arrQA A.arrQB
+  have hsum := sum_scanPairs_rounds (accOf OUT) (hitOf n AB BC AC QA QB c0 len) f len w
+  unfold tScanPairs tAnswers
+  -- i := 0
+  light_set (0 : ℕ)
+  -- while i < w
+  refine Ends.next _ (Ends.while
+    (fun i σ => σ = scanPairsState μ out qa qb w ab bc ac n c0 len OUT AB BC AC QA QB f i i) w
+    (fun i => 15 + if execAt (accOf OUT) (hitOf n AB BC AC QA QB c0 len) f i then tScanCall len
+      else 0) ?start ?round ?done) (by simp only [Cond.cost, Expr.cost, Nat.reduceAdd]; omega)
+  case start => simp [scanPairsState, foundAt_zero]
+  case round =>
+    rintro i _ hi rfl
+    refine ⟨by simp, by simp [scanPairsState]; omega, ?_⟩
+    -- the query pair number i; then i := i + 1
+    refine Ends.next _ ((scanPairsStep_spec hp C A hd hc hi).mono le_rfl ?_) (by omega)
+    rintro _ rfl
+    light_set (i + 1 : ℕ)
+    exact by simp [scanPairsState]
+  case done =>
+    rintro _ rfl
+    -- return f
+    exact ⟨by simp, by simp [scanPairsState],
+      Ends.setTo (bit (foundAt (accOf OUT) (hitOf n AB BC AC QA QB c0 len) f w)) ⟨rfl, rfl⟩
+        (by simp) (by simp only [Cond.cost, Expr.cost, Nat.reduceAdd]; omega)⟩
+
+end
+
+end Light.Sec3
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem17.Hashing` -/
+/-! ### merged from `Submission.ThreeSumApsp.AllEdges.ScanPairs` -/
 
 section
 
 /-!
-# Theorem 17, first step: hashing modulo a prime
+# All-edges Exact Triangle: reading the answers of one instance and marking pairs
 
-The first step of the proof of Theorem 17 reduces the weights modulo a prime `p` in the range
-`[√D/2, √D)` with few false positives.
+The all-edges form of the scans of Theorem 17.  The host keeps an array of `n²` marks, one for each
+pair `(a, b)`; the mark of `(a, b)` is set once a zero triangle through `(a, b)` has been found.
 
-* **Counting.**  The number of triples with `S(a,b,c) ≡ 0 (mod p)` is `F(p) + Z₀`
-  (`TriangleInstance.countZeroMod_eq`), and it can be read off the product of two matrices over
-  `ℤ[x]/(x^p − 1)` (`TriangleInstance.coeff_matP_mul_matQ`,
-  `TriangleInstance.F_add_Z₀_eq_sum_coeff`).  There are fewer than `√D` primes in the range
-  (`card_primesInRange_lt`).
-* **Selecting.**  The prime with the smallest count exists
-  (`TriangleInstance.exists_isSelectedPrime`) and has the fewest false positives
-  (`TriangleInstance.IsSelectedPrime.F_le`).
-* **The bound on `F(p)`**, `TriangleInstance.F_le_of_le_card_primesInRange` and
-  `TriangleInstance.exists_F_le`.  A triple is a false positive of at most `log_{√D/2}(3n^ν)` primes
-  in the range (`TriangleInstance.card_falsePositive_primes_le`), so the numbers `F(q)` add up to at
-  most `n³` times that (`TriangleInstance.sum_F_le`); there are `Ω(√D/log D)` primes in the range
-  (`exists_le_card_primesInRange`); `F(p)` is at most the average
-  (`TriangleInstance.IsSelectedPrime.F_mul_card_le_sum`); and `log D ≤ 4 log(√D/2)`
-  (`log_le_four_mul_log_sqrt_div_two`).  The constant of the bound has a name,
-  `Hashing.falsePositiveConst`.
+scanPairsAE(out, qa, qb, w, fl, ab, bc, ac, n, c0, len): for every query pair number `i < w` whose
+answer `out[i]` is not 0 and whose pair `(qa[i], qb[i])` is not marked yet, scan the piece
+`{c0, …, c0 + len - 1}` for a zero triangle through the pair, and store the result as its mark.
+
+A scan that succeeds sets a mark that was not set before, so over the whole run there are at most
+`n²` successful scans; a scan that fails is an accepted pair whose scan fails, as in Theorem 17.
 -/
 
 @[expose] public section
 
-namespace ThreeSumApsp
+namespace Light.Sec3
 
-/-! ### The primes in the range -/
+open ThreeSumApsp ThreeSumApsp.Spec
 
-/-- Proof of Theorem 17, "a prime p ∈ [√D/2, √D)": the primes in the range are the primes `p` with
-`√D/2 ≤ p < √D`.  (The bound `p < D` in the definition excludes none of them.) -/
-theorem mem_primesInRange {D p : ℕ} :
-    p ∈ primesInRange D ↔ p.Prime ∧ Real.sqrt D / 2 ≤ (p : ℝ) ∧ (p : ℝ) < Real.sqrt D := by
-  unfold primesInRange
-  rw [Finset.mem_filter, Finset.mem_range]
-  refine ⟨fun h => h.2, fun h => ⟨?_, h⟩⟩
-  -- From `p < √D` we get `p ≤ p² < D`.
-  have hsq : p ^ 2 < D := by exact_mod_cast (Real.lt_sqrt (Nat.cast_nonneg p)).1 h.2.2
-  exact (Nat.le_self_pow two_ne_zero p).trans_lt hsq
+variable {lim : Limits} {P : Program} {d : ℕ}
 
-/-! ### The ring `ℤ[x]/(x^p − 1)` -/
+/-! ## The pure side -/
 
-open Polynomial in
-/-- Proof of Theorem 17: "the ring ℤ[x]/(x^p − 1)".  (`Polynomial.C 1` is the constant polynomial
-1.) -/
-abbrev CyclicRing (p : ℕ) : Type := AdjoinRoot ((X : ℤ[X]) ^ p - C 1)
+/-- The marks after the first `i` query pairs, starting from the marks `g`: the place `pl j` of an
+accepted query pair whose scan succeeds is marked. -/
+def marksUpto (acc hit : ℕ → Bool) (pl : ℕ → ℕ) (g : ℕ → Bool) (i : ℕ) : ℕ → Bool :=
+  fun q => g q || (List.range i).any fun j => acc j && hit j && decide (pl j = q)
 
-namespace CyclicRing
+/-- Whether the query pair number `i` is scanned: it is accepted and its place is not marked. -/
+def aeExecAt (acc hit : ℕ → Bool) (pl : ℕ → ℕ) (g : ℕ → Bool) (i : ℕ) : Bool :=
+  acc i && !marksUpto acc hit pl g i (pl i)
 
-open Polynomial
+/-- The number of scans among the first `w` query pairs. -/
+def aeExecsUpto (acc hit : ℕ → Bool) (pl : ℕ → ℕ) (g : ℕ → Bool) (w : ℕ) : ℕ :=
+  ((List.range w).filter (aeExecAt acc hit pl g)).length
 
-variable {p : ℕ}
+theorem marksUpto_zero (acc hit : ℕ → Bool) (pl : ℕ → ℕ) (g : ℕ → Bool) :
+    marksUpto acc hit pl g 0 = g := by
+  funext q
+  simp [marksUpto]
 
-/-- The element `x` of `ℤ[x]/(x^p − 1)`. -/
-noncomputable def x (p : ℕ) : CyclicRing p := AdjoinRoot.root _
+theorem marksUpto_succ (acc hit : ℕ → Bool) (pl : ℕ → ℕ) (g : ℕ → Bool) (i q : ℕ) :
+    marksUpto acc hit pl g (i + 1) q =
+      (marksUpto acc hit pl g i q || (acc i && hit i && decide (pl i = q))) := by
+  simp [marksUpto, List.range_succ, Bool.or_assoc]
 
-/-- Proof of Theorem 17: "the coefficient of x^r" in an element `z` of `ℤ[x]/(x^p − 1)`, for `0 ≤ r
-< p`, as a linear map: the coefficient of `x^r` in the unique polynomial of degree less than `p`
-that represents `z` (Mathlib's `AdjoinRoot.modByMonicHom` gives that polynomial; it asks for the
-fact that `x^p − 1` is monic, which holds as `p ≠ 0`). -/
-noncomputable def coeff (hp : p ≠ 0) (r : ℕ) : CyclicRing p →ₗ[ℤ] ℤ :=
-  lcoeff ℤ r ∘ₗ AdjoinRoot.modByMonicHom (monic_X_pow_sub_C (1 : ℤ) hp)
+theorem aeExecsUpto_succ (acc hit : ℕ → Bool) (pl : ℕ → ℕ) (g : ℕ → Bool) (w : ℕ) :
+    aeExecsUpto acc hit pl g (w + 1) =
+      aeExecsUpto acc hit pl g w + (if aeExecAt acc hit pl g w then 1 else 0) := by
+  simp only [aeExecsUpto, List.range_succ, List.filter_append, List.length_append, List.filter_cons,
+    List.filter_nil]
+  split_ifs <;> rfl
 
-/-- The coefficient, in terms of the representing polynomial. -/
-theorem coeff_apply (hp : p ≠ 0) (r : ℕ) (z : CyclicRing p) :
-    coeff hp r z = (AdjoinRoot.modByMonicHom (monic_X_pow_sub_C (1 : ℤ) hp) z).coeff r :=
+/-- Marks are never removed. -/
+theorem marksUpto_mono (acc hit : ℕ → Bool) (pl : ℕ → ℕ) (g : ℕ → Bool) (i q : ℕ)
+    (h : g q = true) : marksUpto acc hit pl g i q = true := by
+  simp [marksUpto, h]
+
+/-- The number of marked places among the first `N`. -/
+def markCount (N : ℕ) (g : ℕ → Bool) : ℕ := ((List.range N).filter g).length
+
+theorem markCount_le (N : ℕ) (g : ℕ → Bool) : markCount N g ≤ N := by
+  unfold markCount
+  exact (List.length_filter_le _ _).trans (by simp)
+
+/-- Setting a mark at a place `q < N` that was not marked adds one to the count. -/
+theorem markCount_set {N q : ℕ} (hq : q < N) (g : ℕ → Bool) (hg : g q = false) :
+    markCount N (fun r => g r || decide (q = r)) = markCount N g + 1 := by
+  unfold markCount
+  induction N with
+  | zero => omega
+  | succ N ih =>
+    simp only [List.range_succ, List.filter_append, List.length_append, List.filter_cons,
+      List.filter_nil]
+    rcases Nat.lt_succ_iff_lt_or_eq.1 hq with hlt | rfl
+    · rw [ih hlt]
+      have hne : ¬ q = N := by omega
+      by_cases hgN : g N = true <;> simp [hgN, hne]
+    · have hnot : ∀ r ∈ List.range q, (g r || decide (q = r)) = g r := by
+        intro r hr
+        have : ¬ q = r := by have := List.mem_range.1 hr; omega
+        simp [this]
+      rw [List.filter_congr hnot]
+      simp [hg]
+
+/-- **Scans are failures or new marks**: the number of scans among the first `w` query pairs, plus
+the marks among the first `N` places before them, is at most the number of failed scans plus the
+marks after them.  Places of the query pairs are below `N`. -/
+theorem aeExecsUpto_le (acc hit : ℕ → Bool) (pl : ℕ → ℕ) (g : ℕ → Bool) (N w : ℕ)
+    (hpl : ∀ i < w, pl i < N) :
+    aeExecsUpto acc hit pl g w + markCount N g
+      ≤ failsUpto acc hit w + markCount N (marksUpto acc hit pl g w) := by
+  induction w with
+  | zero => simp [aeExecsUpto, failsUpto, marksUpto_zero]
+  | succ w ih =>
+    have ih := ih fun i hi => hpl i (by omega)
+    rw [aeExecsUpto_succ, failsUpto_succ]
+    have hfun : marksUpto acc hit pl g (w + 1) =
+        fun q => marksUpto acc hit pl g w q || (acc w && hit w && decide (pl w = q)) := by
+      funext q
+      exact marksUpto_succ acc hit pl g w q
+    rw [hfun]
+    unfold aeExecAt
+    set G := marksUpto acc hit pl g w
+    have hpw := hpl w (by omega)
+    by_cases hb : (acc w && hit w) = true
+    · have ha : acc w = true := by simp_all
+      have hh : hit w = true := by simp_all
+      by_cases hm : G (pl w) = true
+      · have hsame : (fun q => G q || (acc w && hit w && decide (pl w = q))) = G := by
+          funext q
+          by_cases hq : pl w = q
+          · subst hq; simp [hm]
+          · simp [hq]
+        rw [hsame]
+        simp [ha, hh, hm]
+        omega
+      · have hm' : G (pl w) = false := by simpa using hm
+        have hset := markCount_set hpw G hm'
+        have hfun' : (fun q => G q || (acc w && hit w && decide (pl w = q))) =
+            fun r => G r || decide (pl w = r) := by
+          funext q; simp [ha, hh]
+        rw [hfun', hset]
+        simp [ha, hh, hm']
+        omega
+    · have hsame : (fun q => G q || (acc w && hit w && decide (pl w = q))) = G := by
+        funext q
+        simp only [Bool.not_eq_true] at hb
+        simp [hb]
+      rw [hsame]
+      rcases ha : acc w <;> rcases hh : hit w <;> simp_all <;> split_ifs <;> omega
+
+/-! ## The marks in the memory -/
+
+/-- The memory `μ` with the `N` cells from `fl` holding the marks `g`. -/
+def withMarks (μ : ℕ → ℤ) (fl N : ℕ) (g : ℕ → Bool) : ℕ → ℤ :=
+  fun a => if fl ≤ a ∧ a < fl + N then bit (g (a - fl)) else μ a
+
+theorem withMarks_out {μ : ℕ → ℤ} {fl N a : ℕ} (g : ℕ → Bool) (h : a < fl ∨ fl + N ≤ a) :
+    withMarks μ fl N g a = μ a := by
+  unfold withMarks
+  rw [if_neg (by omega)]
+
+theorem withMarks_in {μ : ℕ → ℤ} {fl N q : ℕ} (g : ℕ → Bool) (h : q < N) :
+    withMarks μ fl N g (fl + q) = bit (g q) := by
+  unfold withMarks
+  rw [if_pos (by omega), Nat.add_sub_cancel_left]
+
+/-- Writing the mark of a place. -/
+theorem update_withMarks {μ : ℕ → ℤ} {fl N q : ℕ} (g : ℕ → Bool) (hq : q < N) (b : Bool) :
+    Function.update (withMarks μ fl N g) (fl + q) (bit b) =
+      withMarks μ fl N (fun r => if r = q then b else g r) := by
+  funext a
+  by_cases ha : a = fl + q
+  · subst ha
+    rw [Function.update_self, withMarks_in _ hq, if_pos rfl]
+  · rw [Function.update_of_ne ha]
+    unfold withMarks
+    split_ifs with h
+    · dsimp only; rw [if_neg (by omega)]
+    · rfl
+
+theorem bit_eq_zero_iff (b : Bool) : bit b = 0 ↔ b = false := by
+  cases b <;> simp [bit]
+
+/-! ## The routine -/
+
+namespace ScanPairsAE
+
+/-- The locals of `scanPairsAE`.  The arguments: the addresses of the answers and of the rows and
+the columns of the query pairs, their number `w`, the address of the marks, the addresses of the
+three arrays of weights, `n`, and the first vertex and the number of vertices of the piece.  Then
+the counter, the place of the pair, and the result of a scan. -/
+abbrev Out : ℕ := 0
+@[inherit_doc Out] abbrev Rows : ℕ := 1
+@[inherit_doc Out] abbrev Cols : ℕ := 2
+@[inherit_doc Out] abbrev Num : ℕ := 3
+@[inherit_doc Out] abbrev Fl : ℕ := 4
+@[inherit_doc Out] abbrev AdrAB : ℕ := 5
+@[inherit_doc Out] abbrev AdrBC : ℕ := 6
+@[inherit_doc Out] abbrev AdrAC : ℕ := 7
+@[inherit_doc Out] abbrev Size : ℕ := 8
+@[inherit_doc Out] abbrev First : ℕ := 9
+@[inherit_doc Out] abbrev Len : ℕ := 10
+@[inherit_doc Out] abbrev Cnt : ℕ := 11
+@[inherit_doc Out] abbrev Pl : ℕ := 12
+@[inherit_doc Out] abbrev Res : ℕ := 13
+
+end ScanPairsAE
+
+open ScanPairsAE in
+/-- One query pair: if out[i] ≠ 0 then pl := qa[i] n + qb[i]; if fl[pl] = 0 then
+fl[pl] := scan(ab, bc, ac, n, qa[i], qb[i], c0, len). -/
+def scanPairsAEStep (pScan : ℕ) : Stmt :=
+  .ite (M (v Out +' v Cnt) =' k 0) .skip
+    (.set Pl (M (v Rows +' v Cnt) *' v Size +' M (v Cols +' v Cnt)) ;;
+      .ite (M (v Fl +' v Pl) =' k 0)
+        (.call pScan [v AdrAB, v AdrBC, v AdrAC, v Size, M (v Rows +' v Cnt), M (v Cols +' v Cnt),
+          v First, v Len] Res ;;
+          .store (v Fl +' v Pl) (v Res))
+        .skip)
+
+open ScanPairsAE in
+/-- scanPairsAE(out, qa, qb, w, fl, ab, bc, ac, n, c0, len); the parameter is the procedure number
+of `scan`. -/
+def scanPairsAEBody (pScan : ℕ) : Stmt :=
+  .set Cnt (k 0) ;;
+  .while (v Cnt <' v Num) (scanPairsAEStep pScan ;; .set Cnt (v Cnt +' k 1)) ;;
+  .set 0 (k 0)
+
+/-- The time of one round, given whether a scan is made. -/
+def tAERound (len : ℕ) (exec : Bool) : ℕ := 60 + if exec then tScanCall len + 20 else 0
+
+/-- The time for reading w answers and marks. -/
+def tAEAnswers (w : ℕ) : ℕ := 70 * w + 8
+
+/-- The time of scanPairsAE, given the number of scans. -/
+def tScanPairsAE (w len execs : ℕ) : ℕ := tAEAnswers w + (tScanCall len + 20) * execs
+
+section
+
+variable {pScan : ℕ} {μ : ℕ → ℤ} {out qa qb w fl ab bc ac n c0 len U : ℕ} {OUT AB BC AC : List ℤ}
+  {QA QB : List ℕ} {g : ℕ → Bool}
+
+/-- The place of the query pair number `i`. -/
+abbrev plOf (n : ℕ) (QA QB : List ℕ) (i : ℕ) : ℕ := QA.getD i 0 * n + QB.getD i 0
+
+/-- What `scanPairsAE` assumes about where the arrays lie: everything it reads lies outside the
+marks, and the marks lie in the memory. -/
+structure MarksApart (lim : Limits) (fl out qa qb w ab bc ac n : ℕ) : Prop where
+  out : Apart out w fl (n * n)
+  qa : Apart qa w fl (n * n)
+  qb : Apart qb w fl (n * n)
+  ab : Apart ab (n * n) fl (n * n)
+  bc : Apart bc (n * n) fl (n * n)
+  ac : Apart ac (n * n) fl (n * n)
+  space : fl + n * n ≤ lim.space
+
+/-- The state of `scanPairsAE` when `i` query pairs have been treated and the counter is `j`. -/
+def scanPairsAEState (μ : ℕ → ℤ) (out qa qb w fl ab bc ac n c0 len : ℕ) (OUT AB BC AC : List ℤ)
+    (QA QB : List ℕ) (g : ℕ → Bool) (i j : ℕ) (pl r : ℤ) : State :=
+  ⟨frame [out, qa, qb, w, fl, ab, bc, ac, n, c0, len, j, pl, r],
+    withMarks μ fl (n * n)
+      (marksUpto (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g i)⟩
+
+/-- The weights stand in the memory with marks. -/
+theorem Weights.marked (C : Weights lim μ ab bc ac n U AB BC AC)
+    (H : MarksApart lim fl out qa qb w ab bc ac n) (h : ℕ → Bool) :
+    Weights lim (withMarks μ fl (n * n) h) ab bc ac n U AB BC AC := by
+  light_facts C C.arrAB C.arrBC C.arrAC H
+  have sAB : Seg (withMarks μ fl (n * n) h) ab AB := fun i hi => by
+    rw [withMarks_out _ (by omega)]; exact C.arrAB.seg i hi
+  have sBC : Seg (withMarks μ fl (n * n) h) bc BC := fun i hi => by
+    rw [withMarks_out _ (by omega)]; exact C.arrBC.seg i hi
+  have sAC : Seg (withMarks μ fl (n * n) h) ac AC := fun i hi => by
+    rw [withMarks_out _ (by omega)]; exact C.arrAC.seg i hi
+  exact ⟨C.hw, C.hU, { C.arrAB with seg := sAB }, { C.arrBC with seg := sBC },
+    { C.arrAC with seg := sAC }⟩
+
+/-- One query pair: a scan is made if the pair is accepted and not marked; its result becomes the
+mark. -/
+theorem scanPairsAEStep_spec (hp : P[pScan]? = some scanBody)
+    (C : Weights lim μ ab bc ac n U AB BC AC) (A : Answers lim μ out qa qb w n OUT QA QB)
+    (H : MarksApart lim fl out qa qb w ab bc ac n) (hd : d < lim.depth) (hc : c0 + len ≤ n)
+    {i : ℕ} (hi : i < w) (pl r : ℤ) :
+    Ends lim P d (scanPairsAEStep pScan)
+      (scanPairsAEState μ out qa qb w fl ab bc ac n c0 len OUT AB BC AC QA QB g i i pl r)
+      (tAERound len (aeExecAt (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g i))
+      (fun σ => ∃ pl' r' : ℤ,
+        σ = scanPairsAEState μ out qa qb w fl ab bc ac n c0 len OUT AB BC AC QA QB g (i + 1) i
+          pl' r') := by
+  light_facts C C.arrAB C.arrBC C.arrAC
+  light_facts A A.arrOUT A.arrQA A.arrQB
+  light_facts H
+  have hreadOUT := A.arrOUT.read hi
+  have hreadQA := A.arrQA.read hi
+  have hreadQB := A.arrQB.read hi
+  have ha := A.arrQA.getD_lt hi
+  have hb := A.arrQB.getD_lt hi
+  have hlenOUT := A.arrOUT.len
+  have hlenQA := A.arrQA.len
+  have hlenQB := A.arrQB.len
+  set G := marksUpto (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g i with hG
+  have hsucc : ∀ q, marksUpto (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g (i + 1) q
+      = (G q || (accOf OUT i && hitOf n AB BC AC QA QB c0 len i && decide (plOf n QA QB i = q))) :=
+    marksUpto_succ _ _ _ _ i
+  -- the memory with marks reads the same outside the marks
+  have rOUT : withMarks μ fl (n * n) G (out + i) = OUT.getD i 0 := by
+    rw [withMarks_out _ (by omega)]; exact hreadOUT
+  have rQA : withMarks μ fl (n * n) G (qa + i) = (QA.getD i 0 : ℤ) := by
+    rw [withMarks_out _ (by omega)]; exact hreadQA
+  have rQB : withMarks μ fl (n * n) G (qb + i) = (QB.getD i 0 : ℤ) := by
+    rw [withMarks_out _ (by omega)]; exact hreadQB
+  have hpl : plOf n QA QB i < n * n := Nat.mul_add_lt_mul ha hb
+  have rFL : withMarks μ fl (n * n) G (fl + plOf n QA QB i) = bit (G (plOf n QA QB i)) :=
+    withMarks_in _ hpl
+  unfold scanPairsAEStep scanPairsAEState tAERound aeExecAt
+  rw [← hG]
+  generalize hacc : accOf OUT i = acc at hsucc
+  have haccv : acc = decide (OUT.getD i 0 ≠ 0) := hacc.symm
+  generalize hans : OUT.getD i 0 = answer at rOUT haccv
+  have hqv : ((QA.getD i 0 : ℕ) : ℤ) * (n : ℤ) + ((QB.getD i 0 : ℕ) : ℤ) = ((plOf n QA QB i : ℕ) : ℤ) := by
+    push_cast; ring
+  have hplspace : fl + plOf n QA QB i < lim.space := by omega
+  generalize hpq : plOf n QA QB i = q at rFL hpl hsucc hqv hplspace ⊢
+  -- if out[i] = 0
+  by_cases hz : answer = 0
+  · subst haccv
+    have hsame : marksUpto (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g (i + 1)
+        = G := by funext q'; rw [hsucc]; simp [hz]
+    refine Ends.iteLast (fun _ => Ends.skip ⟨pl, r, ?_⟩) (fun h => absurd ?_ h) (by light_side [rOUT])
+    · rw [hsame]
+    · simp [rOUT, hz]
+  refine Ends.iteLast (fun h => absurd h (by simp [rOUT, hz])) (fun _ => ?_) (by light_side [rOUT])
+  have hacc1 : acc = true := by simp [haccv, hz]
+  rw [hacc1]
+  -- pl := qa[i] n + qb[i]
+  have hqv2 : ((QA[i]?.getD 0 : ℕ) : ℤ) * (n : ℤ) + ((QB[i]?.getD 0 : ℕ) : ℤ) = q := by
+    simpa [List.getD_eq_getElem?_getD] using hqv
+  have hqn : (0 : ℤ) ≤ ((QA[i]?.getD 0 : ℕ) : ℤ) * (n : ℤ) := by positivity
+  have hqn2 : ((QA[i]?.getD 0 : ℕ) : ℤ) * (n : ℤ) ≤ q := by omega
+  refine Ends.setToThen (q : ℤ) ?_ (by light_side [rQA, rQB, hqv, hqv2, hqn, hqn2])
+  -- if fl[pl] = 0
+  by_cases hm : G q = true
+  · have hsame : marksUpto (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g (i + 1)
+        = G := by
+      funext q'
+      rw [hsucc]
+      by_cases hq : q = q'
+      · subst hq; simp [hm]
+      · simp [hq]
+    refine Ends.iteLast (fun h => absurd h ?_) (fun _ => Ends.skip ⟨q, r, ?_⟩) (by light_side)
+    · simp [rFL, hm, bit]
+    · simp [hsame, setLocal]
+  · have hm' : G q = false := by simpa using hm
+    refine Ends.iteLast (fun _ => ?_) (fun h => absurd (by simp [rFL, hm', bit]) h)
+      (by light_side [rFL])
+    -- res := scan(ab, bc, ac, n, qa[i], qb[i], c0, len)
+    refine Ends.callToThen (scan_meets hp (C.marked H G) ha hb hc) ?_
+      (by light_side [rQA, rQB]) (by omega)
+      (by simp [hm', tScanCall]; omega)
+    rintro _ _ ⟨rfl, rfl⟩
+    -- fl[pl] := res
+    refine Ends.storeTo (fl + q) (flag (scanHit n AB BC AC (QA.getD i 0) (QB.getD i 0) c0 len = true))
+      ⟨q, flag (scanHit n AB BC AC (QA.getD i 0) (QB.getD i 0) c0 len = true), ?_⟩
+      (by light_side) (by simp [hm', tScanCall]; omega)
+    rw [flag_eq_bit, update_withMarks _ hpl]
+    congr 2
+    funext q'
+    rw [hsucc]
+    by_cases hq : q' = q
+    · subst hq; simp [hm', hitOf, hacc1]
+    · simp [hq, Ne.symm hq]
+
+
+/-- The time of the rounds, added up. -/
+theorem sum_scanPairsAE_rounds (acc hit : ℕ → Bool) (pl : ℕ → ℕ) (g : ℕ → Bool) (c a X w : ℕ) :
+    ∑ i ∈ Finset.range w, (c + (a + if aeExecAt acc hit pl g i then X else 0))
+      = (c + a) * w + X * aeExecsUpto acc hit pl g w := by
+  induction w with
+  | zero => simp [aeExecsUpto]
+  | succ w ih =>
+    rw [Finset.sum_range_succ, ih, aeExecsUpto_succ]
+    split_ifs <;> ring
+
+/-- **scanPairsAE** sets the marks of the accepted query pairs whose scans succeed; no other cell
+changes; the time depends on the number of scans that are made. -/
+theorem scanPairsAE_spec (hp : P[pScan]? = some scanBody) (C : Weights lim μ ab bc ac n U AB BC AC)
+    (A : Answers lim μ out qa qb w n OUT QA QB) (H : MarksApart lim fl out qa qb w ab bc ac n)
+    (hd : d < lim.depth) (hc : c0 + len ≤ n) :
+    Ends lim P d (scanPairsAEBody pScan)
+      ⟨frame [out, qa, qb, w, fl, ab, bc, ac, n, c0, len], withMarks μ fl (n * n) g⟩
+      (tScanPairsAE w len (aeExecsUpto (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g w))
+      fun σ' => σ'.mem = withMarks μ fl (n * n)
+        (marksUpto (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g w) := by
+  light_facts C C.arrAB C.arrBC C.arrAC
+  light_facts A A.arrOUT A.arrQA A.arrQB
+  unfold tScanPairsAE tAEAnswers
+  -- i := 0
+  light_set (0 : ℕ)
+  have hsum := sum_scanPairsAE_rounds (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g
+    4 64 (tScanCall len + 20) w
+  -- while i < w
+  refine Ends.next _ (Ends.while
+    (fun i σ => ∃ pl r : ℤ,
+      σ = scanPairsAEState μ out qa qb w fl ab bc ac n c0 len OUT AB BC AC QA QB g i i pl r) w
+    (fun i => 64 + if aeExecAt (accOf OUT) (hitOf n AB BC AC QA QB c0 len) (plOf n QA QB) g i
+      then tScanCall len + 20 else 0) ?start ?round ?done)
+    (by simp only [Cond.cost, Expr.cost, Nat.reduceAdd]; omega)
+  case start =>
+    refine ⟨0, 0, ?_⟩
+    simp only [scanPairsAEState, marksUpto_zero]
+    congr 1
+    rw [← frame_append_zeros _ 2]
+    simp [setLocal]
+  case round =>
+    rintro i _ hi ⟨pl, r, rfl⟩
+    refine ⟨by simp, by simp [scanPairsAEState]; omega, ?_⟩
+    -- the query pair number i; then i := i + 1
+    refine Ends.next _ ((scanPairsAEStep_spec hp C A H hd hc hi pl r).mono le_rfl ?_)
+      (by simp only [tAERound]; split_ifs <;> omega)
+    rintro _ ⟨pl', r', rfl⟩
+    light_set (i + 1 : ℕ) using tAERound
+    exact ⟨pl', r', by simp [scanPairsAEState]⟩
+  case done =>
+    rintro _ ⟨pl, r, rfl⟩
+    exact ⟨by simp, by simp [scanPairsAEState],
+      Ends.setTo (0 : ℤ) rfl (by simp; omega) (by simp only [Cond.cost, Expr.cost, Nat.reduceAdd]; omega)⟩
+
+end
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.InstanceData` -/
+
+section
+
+/-!
+# The host of Theorem 17: the list of its instances, as pure data
+
+Proof of Theorem 17, "For each chunk 𝒬 ⊆ W_ϱ and each piece C_k form the instance".  After the prime
+has been chosen, the host runs one loop over all instances: instance number `t` belongs to the piece
+number `t / chunkCount` of `C` and to the chunk number `t % chunkCount` of the table of chunks.
+This file defines what the host writes (`matX`, `matY`, `WI`, `WJ`), what the solver answers
+(`ans`), which query pairs are accepted and which scans succeed (`acc`, `hit`), and whether a zero
+triangle has been found before instance `t` (`found`).  The class of a residue `ϱ < p` is the
+paper's `W_ϱ`: the pairs `(a, b)` whose weight is congruent to `ϱ` modulo `p`.  The pairs are listed
+class after class, in the order of the residues, and a chunk is a segment of a class.
+-/
+
+@[expose] public section
+
+namespace Light.Sec3
+
+open ThreeSumApsp ThreeSumApsp.Spec
+
+/-- The hypotheses of Theorem 17 on its parameters, in natural numbers: "Let 16 ≤ D ≤ n, and let
+1 ≤ g ≤ √D be an integer." -/
+structure BigCase (n D g : ℕ) : Prop where
+  sixteen_le : 16 ≤ D
+  le_n : D ≤ n
+  one_le_g : 1 ≤ g
+  g_le_sqrt : g ≤ Nat.sqrt D
+
+/-- The data on which the loop over the instances depends. -/
+structure HostData : Type where
+  /-- The number of vertices of each part. -/
+  n : ℕ
+  /-- The bound on the number of middle vertices of an instance of Lop-AE-SparseTri, that is, the
+  inner dimension of its matrices `X` and `Y`. -/
+  D : ℕ
+  /-- The prime. -/
+  p : ℕ
+  /-- The number of vertices of a piece of `C`. -/
+  q : ℕ
+  /-- The largest number of query pairs of an instance. -/
+  cap : ℕ
+  /-- The weights of the edges `(a, b)`, row by row. -/
+  AB : List ℤ
+  /-- The weights of the edges `(b, c)`, row by row. -/
+  BC : List ℤ
+  /-- The weights of the edges `(a, c)`, row by row. -/
+  AC : List ℤ
+
+namespace HostData
+
+variable (X : HostData)
+
+/-- The residues modulo `p` of the weights of the edges `(a, b)`. -/
+def RAB : List ℕ := residList X.p X.AB
+/-- The residues modulo `p` of the weights of the edges `(b, c)`. -/
+def RBC : List ℕ := residList X.p X.BC
+/-- The residues modulo `p` of the weights of the edges `(a, c)`. -/
+def RAC : List ℕ := residList X.p X.AC
+/-- The rows `a` of all pairs `(a, b)`, class after class. -/
+def QI : List ℕ := queryRows X.n X.p X.RAB
+/-- The columns `b` of all pairs `(a, b)`, class after class. -/
+def QJ : List ℕ := queryCols X.n X.p X.RAB
+/-- The table of the chunks. -/
+def CT : List Chunk := chunkTab X.n X.p X.cap X.RAB
+/-- The number of chunks. -/
+def chunkCount : ℕ := X.CT.length
+/-- The number of pieces. -/
+def h : ℕ := X.n ⌈/⌉ X.q
+/-- The number of instances. -/
+def m : ℕ := X.h * X.chunkCount
+
+/-- The first vertex of the piece of instance t. -/
+def c0 (t : ℕ) : ℕ := t / X.chunkCount * X.q
+/-- The number of vertices of the piece of instance t. -/
+def len (t : ℕ) : ℕ := min X.q (X.n - X.c0 t)
+/-- The chunk of instance t. -/
+def chunk (t : ℕ) : Chunk := X.CT.getD (t % X.chunkCount) ⟨0, 0, 0⟩
+/-- The residue `ϱ` of the chunk of instance t. -/
+def rho (t : ℕ) : ℕ := (X.chunk t).residue
+/-- The first place of the chunk of instance t in the list of all pairs. -/
+def lo (t : ℕ) : ℕ := (X.chunk t).start
+/-- The number of query pairs of instance t. -/
+def w (t : ℕ) : ℕ := (X.chunk t).len
+
+/-- The matrix `X` of instance t. -/
+def matX (t : ℕ) : List ℤ := xList X.n X.D X.p (X.c0 t) (X.len t) (X.rho t) X.RAC
+/-- The matrix `Y` of instance t. -/
+def matY (t : ℕ) : List ℤ := yList X.n X.D X.p (X.c0 t) (X.len t) X.RBC
+/-- The rows of the query pairs of instance t. -/
+def WI (t : ℕ) : List ℕ := (X.QI.drop (X.lo t)).take (X.w t)
+/-- The columns of the query pairs of instance t. -/
+def WJ (t : ℕ) : List ℕ := (X.QJ.drop (X.lo t)).take (X.w t)
+
+/-- The answers of a solver of Lop-AE-SparseTri to instance t. -/
+def ans (t : ℕ) : List ℤ :=
+  (thinOut X.n X.D (X.matX t) (X.matY t) (X.WI t) (X.WJ t)).map fun v => if v = 0 then 0 else 1
+
+/-- The query pair number i of instance t is accepted. -/
+def acc (t i : ℕ) : Bool := decide ((X.ans t).getD i 0 ≠ 0)
+/-- The scan for the query pair number i of instance t succeeds. -/
+def hit (t i : ℕ) : Bool :=
+  scanHit X.n X.AB X.BC X.AC ((X.WI t).getD i 0) ((X.WJ t).getD i 0) (X.c0 t) (X.len t)
+
+/-- A zero triangle has been found before instance t. -/
+def found : ℕ → Bool
+  | 0 => false
+  | t + 1 => foundAt (X.acc t) (X.hit t) (found t) (X.w t)
+
+/-- The number of scans made for instance t. -/
+def execs (t : ℕ) : ℕ := execsUpto (X.acc t) (X.hit t) (X.found t) (X.w t)
+/-- The number of accepted query pairs of instance t whose scan fails or would fail. -/
+def fails (t : ℕ) : ℕ := failsUpto (X.acc t) (X.hit t) (X.w t)
+
+end HostData
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Parameters` -/
+
+section
+
+/-!
+# The parameters of Theorems 17 and 19 in integer arithmetic
+
+The proof of Theorem 19 chooses `D` and `g` as rounded real powers of `n`: "Let D be the largest
+power of four with D ≤ n^{1/18}, […] and let g := ⌈D^{1/36}⌉" on the route through Theorem 5, and
+"Let D := ⌊n^{1/18}⌋ and g := ⌈D^{0.0315}⌉" on the route through Corollary 26.  The reduction of
+Theorem 17 cuts each residue class into chunks of at most `n²/√D` query pairs and splits `C` into
+pieces of at most `⌈s/g⌉` vertices, where `s = ⌊√D⌋`.  A program finds all these numbers by
+operations on natural numbers.
+
+* `rootFloor e t` is `⌊t^{1/e}⌋` and `rootCeil e t` is `⌈t^{1/e}⌉` (`floor_rpow_inv`,
+  `ceil_rpow_inv`); they are characterised by `x ≤ rootFloor e t ↔ x^e ≤ t` (`le_rootFloor_iff`) and
+  `rootCeil e t ≤ g ↔ t ≤ g^e` (`rootCeil_le_iff`).
+* The four functions `paramD₅Nat`, `paramG₅Nat`, `paramD₂₆Nat`, `paramG₂₆Nat` are the parameters
+  of the proof of Theorem 19 (`paramD₅Nat_eq`, `paramG₅Nat_eq`, `paramD₂₆Nat_eq`, `paramG₂₆Nat_eq`);
+  they are at least 1 and at most `n` or `D` (`paramD₂₆Nat_le`, `paramG₅Nat_le`, `paramG₂₆Nat_le`).
+* The sizes of the proof of Theorem 17: `⌊n²/√D⌋ = ⌊√(n⁴/D)⌋` (`queryCapNat_eq`), `s` is the integer
+  square root (`sOf_eq_sqrt`), and the rounded quotients are `a ⌈/⌉ b` (`pieceSizeNat_eq`,
+  `numPiecesNat_eq`, `numChunks_eq`).  The middle part `C_k × ℤ_p` of an instance has at most `D`
+  vertices (`pieceSize_mul_le`).
+-/
+
+@[expose] public section
+
+namespace ThreeSumApsp.Spec
+
+/-! ## Roots, rounded down and up -/
+
+/-- The greatest `x ≤ t` with `x^e ≤ t`: `⌊t^{1/e}⌋` for `e ≥ 1`. -/
+def rootFloor (e t : ℕ) : ℕ := Nat.findGreatest (fun x => x ^ e ≤ t) t
+
+/-- The least `g` with `g^e ≥ t`, for `t ≥ 1` and `e ≥ 1`: `⌈t^{1/e}⌉`. -/
+def rootCeil (e t : ℕ) : ℕ := Nat.findGreatest (fun g => g ^ e < t) t + 1
+
+/-- The power of `rootFloor e t` does not exceed `t`. -/
+theorem rootFloor_pow_le {e : ℕ} (he : e ≠ 0) (t : ℕ) : rootFloor e t ^ e ≤ t :=
+  Nat.findGreatest_spec (P := fun x => x ^ e ≤ t) (Nat.zero_le t) (by simp [he])
+
+/-- `rootFloor e t` is the greatest `x` with `x^e ≤ t`. -/
+theorem le_rootFloor {e : ℕ} (he : e ≠ 0) {t x : ℕ} (h : x ^ e ≤ t) : x ≤ rootFloor e t :=
+  Nat.le_findGreatest ((Nat.le_self_pow he x).trans h) h
+
+/-- The characterisation of `rootFloor` by which a program finds it. -/
+theorem le_rootFloor_iff {e : ℕ} (he : e ≠ 0) {t x : ℕ} : x ≤ rootFloor e t ↔ x ^ e ≤ t :=
+  ⟨fun h => (Nat.pow_le_pow_left h e).trans (rootFloor_pow_le he t), le_rootFloor he⟩
+
+/-- `rootFloor e t` is `⌊t^{1/e}⌋`. -/
+theorem floor_rpow_inv {e : ℕ} (he : e ≠ 0) (t : ℕ) :
+    ⌊(t : ℝ) ^ ((e : ℝ)⁻¹)⌋₊ = rootFloor e t := by
+  refine eq_of_forall_le_iff fun x => ?_
+  rw [Nat.le_floor_iff (by positivity), Real.natCast_le_rpow_inv_iff he, le_rootFloor_iff he]
+
+/-- The power of `rootCeil e t` reaches `t`. -/
+theorem le_rootCeil_pow {e : ℕ} (he : e ≠ 0) (t : ℕ) : t ≤ rootCeil e t ^ e := by
+  unfold rootCeil
+  set G := Nat.findGreatest (fun g => g ^ e < t) t
+  rcases Nat.lt_or_ge t (G + 1) with h | h
+  · exact h.le.trans (Nat.le_self_pow he _)
+  · exact not_lt.1 (Nat.findGreatest_is_greatest (P := fun g => g ^ e < t) (Nat.lt_succ_self G) h)
+
+/-- `rootCeil e t` is the least `g` with `t ≤ g^e`, for `t ≥ 1`. -/
+theorem rootCeil_le {e : ℕ} (he : e ≠ 0) {t g : ℕ} (ht : 1 ≤ t) (h : t ≤ g ^ e) :
+    rootCeil e t ≤ g := by
+  have hspec : Nat.findGreatest (fun g => g ^ e < t) t ^ e < t :=
+    Nat.findGreatest_spec (P := fun g => g ^ e < t) (Nat.zero_le t)
+      (show 0 ^ e < t by rw [zero_pow he]; exact ht)
+  exact lt_of_pow_lt_pow_left₀ e (Nat.zero_le g) (hspec.trans_le h)
+
+/-- The characterisation of `rootCeil` by which a program finds it. -/
+theorem rootCeil_le_iff {e : ℕ} (he : e ≠ 0) {t g : ℕ} (ht : 1 ≤ t) :
+    rootCeil e t ≤ g ↔ t ≤ g ^ e :=
+  ⟨fun h => (le_rootCeil_pow he t).trans (Nat.pow_le_pow_left h e), rootCeil_le he ht⟩
+
+/-- `rootCeil e t` is `⌈t^{1/e}⌉`, for `t ≥ 1`. -/
+theorem ceil_rpow_inv {e : ℕ} (he : e ≠ 0) {t : ℕ} (ht : 1 ≤ t) :
+    ⌈(t : ℝ) ^ ((e : ℝ)⁻¹)⌉₊ = rootCeil e t := by
+  refine eq_of_forall_ge_iff fun g => ?_
+  rw [Nat.ceil_le, Real.rpow_inv_le_natCast_iff he, rootCeil_le_iff he ht]
+
+/-! ## The parameters of the proof of Theorem 19 -/
+
+/-- "Let D be the largest power of four with D ≤ n^{1/18}". -/
+def paramD₅Nat (n : ℕ) : ℕ := 4 ^ Nat.findGreatest (fun k => (4 ^ k) ^ 18 ≤ n) n
+
+/-- "and let g := ⌈D^{1/36}⌉". -/
+def paramG₅Nat (D : ℕ) : ℕ := rootCeil 36 D
+
+/-- "Let D := ⌊n^{1/18}⌋". -/
+def paramD₂₆Nat (n : ℕ) : ℕ := rootFloor 18 n
+
+/-- "and g := ⌈D^{0.0315}⌉": the least `g` with `g^2000 ≥ D^63`. -/
+def paramG₂₆Nat (D : ℕ) : ℕ := rootCeil 2000 (D ^ 63)
+
+/-- `⌊n^{1/18}⌋`, with the exponent as the paper writes it. -/
+private theorem floor_rpow_one_div (n : ℕ) : ⌊(n : ℝ) ^ (1 / 18 : ℝ)⌋₊ = rootFloor 18 n := by
+  rw [← floor_rpow_inv (by norm_num)]
+  norm_num
+
+/-- "Let D := ⌊n^{1/18}⌋". -/
+theorem paramD₂₆Nat_eq (n : ℕ) : paramD₂₆Nat n = paramD₂₆ n := (floor_rpow_one_div n).symm
+
+/-- `⌊n^{1/18}⌋ ≤ n`. -/
+theorem paramD₂₆Nat_le (n : ℕ) : paramD₂₆Nat n ≤ n := Nat.findGreatest_le n
+
+/-- `⌊n^{1/18}⌋ ≥ 1` for `n ≥ 1`. -/
+theorem one_le_paramD₂₆Nat {n : ℕ} (hn : 1 ≤ n) : 1 ≤ paramD₂₆Nat n :=
+  le_rootFloor (by norm_num) (by simpa using hn)
+
+/-- The greatest `k` with `(4^k)^18 ≤ n` is `⌊log₄ ⌊n^{1/18}⌋⌋`. -/
+theorem findGreatest_four_pow (n : ℕ) :
+    Nat.findGreatest (fun k => (4 ^ k) ^ 18 ≤ n) n = Nat.log 4 (rootFloor 18 n) := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp [rootFloor]
+  have hroot : rootFloor 18 n ≠ 0 := Nat.one_le_iff_ne_zero.1 (one_le_paramD₂₆Nat hn)
+  have hiff : ∀ k, (4 ^ k) ^ 18 ≤ n ↔ k ≤ Nat.log 4 (rootFloor 18 n) := fun k => by
+    rw [← le_rootFloor_iff (by norm_num), Nat.le_log_iff_pow_le (by norm_num) hroot]
+  refine le_antisymm ?_ (Nat.le_findGreatest ?_ ((hiff _).2 le_rfl))
+  · -- the greatest `k` satisfies the condition
+    rw [← hiff]
+    exact Nat.findGreatest_spec (P := fun k => (4 ^ k) ^ 18 ≤ n) (Nat.zero_le n)
+      (show (4 ^ 0) ^ 18 ≤ n by rw [pow_zero, one_pow]; exact hn)
+  · -- the logarithm lies within the range `≤ n` of the search
+    calc Nat.log 4 (rootFloor 18 n) ≤ rootFloor 18 n := Nat.log_le_self _ _
+      _ ≤ rootFloor 18 n ^ 18 := Nat.le_self_pow (by norm_num) _
+      _ ≤ n := rootFloor_pow_le (by norm_num) n
+
+/-- "Let D be the largest power of four with D ≤ n^{1/18}". -/
+theorem paramD₅Nat_eq (n : ℕ) : paramD₅Nat n = paramD₅ n := by
+  rw [paramD₅Nat, paramD₅, floor_rpow_one_div, findGreatest_four_pow]
+
+/-- A power of four is at least 1. -/
+theorem one_le_paramD₅Nat (n : ℕ) : 1 ≤ paramD₅Nat n := Nat.one_le_pow _ _ (by norm_num)
+
+/-- The largest power of four below `n^{1/18}` is at most `⌊n^{1/18}⌋`. -/
+theorem paramD₅Nat_le_paramD₂₆Nat {n : ℕ} (hn : 1 ≤ n) : paramD₅Nat n ≤ paramD₂₆Nat n := by
+  rw [paramD₅Nat, findGreatest_four_pow]
+  exact Nat.pow_log_le_self 4 (Nat.one_le_iff_ne_zero.1 (one_le_paramD₂₆Nat hn))
+
+/-- "and let g := ⌈D^{1/36}⌉". -/
+theorem paramG₅Nat_eq (n : ℕ) : paramG₅Nat (paramD₅ n) = paramG₅ n := by
+  rw [paramG₅Nat, paramG₅, ← ceil_rpow_inv (by norm_num) (paramD₅Nat_eq n ▸ one_le_paramD₅Nat n)]
+  norm_num
+
+/-- "and g := ⌈D^{0.0315}⌉". -/
+theorem paramG₂₆Nat_eq {n : ℕ} (hn : 1 ≤ n) : paramG₂₆Nat (paramD₂₆ n) = paramG₂₆ n := by
+  have hD : 1 ≤ paramD₂₆ n := paramD₂₆Nat_eq n ▸ one_le_paramD₂₆Nat hn
+  rw [paramG₂₆Nat, paramG₂₆, ← ceil_rpow_inv (by norm_num) (Nat.one_le_pow _ _ hD)]
+  congr 1
+  push_cast
+  rw [← Real.rpow_natCast, ← Real.rpow_mul (by positivity)]
+  norm_num
+
+/-- `⌈D^{1/36}⌉ ≤ D`. -/
+theorem paramG₅Nat_le {D : ℕ} (hD : 1 ≤ D) : paramG₅Nat D ≤ D :=
+  rootCeil_le (by norm_num) hD (Nat.le_self_pow (by norm_num) D)
+
+/-- `⌈D^{0.0315}⌉ ≤ D`. -/
+theorem paramG₂₆Nat_le {D : ℕ} (hD : 1 ≤ D) : paramG₂₆Nat D ≤ D :=
+  rootCeil_le (by norm_num) (Nat.one_le_pow _ _ hD) (pow_le_pow_right₀ hD (by norm_num))
+
+/-! ## The sizes of the instances of the proof of Theorem 17 -/
+
+/-- `⌊n²/√D⌋`, the largest number of query pairs of an instance. -/
+def queryCapNat (n D : ℕ) : ℕ := Nat.sqrt (n ^ 4 / D)
+
+/-- The number of vertices `⌈s/g⌉` of a piece of `C`, with `s = ⌊√D⌋`. -/
+def pieceSizeNat (D g : ℕ) : ℕ := Nat.sqrt D ⌈/⌉ g
+
+/-- The number of pieces. -/
+def numPiecesNat (n D g : ℕ) : ℕ := n ⌈/⌉ pieceSizeNat D g
+
+/-- `queryCapNat n D` is `⌊n²/√D⌋`: both are the greatest `c` with `c² D ≤ n⁴`. -/
+theorem queryCapNat_eq (n : ℕ) {D : ℕ} (hD : 1 ≤ D) : queryCapNat n D = queryCap n D := by
+  refine (eq_of_forall_le_iff fun c => ?_).symm
+  have hs : 0 < Real.sqrt D := Real.sqrt_pos.mpr (Nat.cast_pos.2 hD)
+  rw [queryCap, Nat.le_floor_iff (by positivity), le_div_iff₀ hs, queryCapNat, Nat.le_sqrt',
+    Nat.le_div_iff_mul_le hD, ← sq_le_sq₀ (by positivity) (by positivity), mul_pow,
+    Real.sq_sqrt (Nat.cast_nonneg D), ← pow_mul]
+  exact_mod_cast Iff.rfl
+
+/-- The test by which a program finds `queryCapNat n D`: `c + 1 ≤ ⌊n²/√D⌋` if and only if
+`(c + 1)² D ≤ n⁴`. -/
+theorem queryCapNat_succ_le_iff {n D : ℕ} (hD : 1 ≤ D) (c : ℕ) :
+    c + 1 ≤ queryCapNat n D ↔ (c + 1) * (c + 1) * D ≤ n ^ 4 := by
+  unfold queryCapNat
+  rw [Nat.le_sqrt, Nat.le_div_iff_mul_le (by omega)]
+
+/-- The largest number that this test forms. -/
+theorem queryCapNat_succ_sq_mul_le {n D : ℕ} (hD : 1 ≤ D) :
+    (queryCapNat n D + 1) * (queryCapNat n D + 1) * D ≤ 4 * n ^ 4 + D := by
+  rcases Nat.eq_zero_or_pos (queryCapNat n D) with h | h
+  · rw [h]
+    omega
+  · obtain ⟨c, hc⟩ : ∃ c, queryCapNat n D = c + 1 := ⟨queryCapNat n D - 1, by omega⟩
+    have hle := (queryCapNat_succ_le_iff hD c).1 hc.ge
+    rw [hc]
+    calc (c + 1 + 1) * (c + 1 + 1) * D ≤ (2 * (c + 1)) * (2 * (c + 1)) * D :=
+          Nat.mul_le_mul_right _ (Nat.mul_le_mul (by omega) (by omega))
+      _ = 4 * ((c + 1) * (c + 1) * D) := by ring
+      _ ≤ 4 * n ^ 4 + D := by omega
+
+/-- `s = ⌊√D⌋` is the integer square root. -/
+theorem sOf_eq_sqrt (D : ℕ) : sOf D = Nat.sqrt D := Real.nat_floor_real_sqrt_eq_nat_sqrt
+
+/-- `pieceSizeNat D g` is the number `⌈s/g⌉` of vertices of a piece, where `s = ⌊√D⌋`. -/
+theorem pieceSizeNat_eq (D : ℕ) {g : ℕ} (hg : 1 ≤ g) : pieceSizeNat D g = pieceSize D g := by
+  rw [pieceSize, Nat.ceil_div_eq_ceilDiv _ hg, sOf_eq_sqrt]
   rfl
 
-/-- In `ℤ[x]/(x^p − 1)` we have `x^p = 1`. -/
-private theorem x_pow_self (p : ℕ) : x p ^ p = 1 := by
-  have h : AdjoinRoot.mk ((X : ℤ[X]) ^ p - C 1) ((X : ℤ[X]) ^ p - C 1) = 0 := AdjoinRoot.mk_self
-  rw [map_sub, map_pow, AdjoinRoot.mk_X, C_1, map_one] at h
-  exact sub_eq_zero.1 h
+/-- `numPiecesNat n D g` is the number of pieces. -/
+theorem numPiecesNat_eq (n D : ℕ) {g : ℕ} (hg : 1 ≤ g) (h : 1 ≤ pieceSize D g) :
+    numPiecesNat n D g = numPieces n D g := by
+  rw [numPiecesNat, pieceSizeNat_eq D hg, numPieces, Nat.ceil_div_eq_ceilDiv _ h]
 
-/-- The coefficient of `x^r` in the power `x^k` of `ℤ[x]/(x^p − 1)` is 1 if `r = k mod p` and 0
-otherwise. -/
-theorem coeff_x_pow (hp : p ≠ 0) (k r : ℕ) :
-    coeff hp r (x p ^ k) = if r = k % p then 1 else 0 := by
-  have hred : x p ^ k = x p ^ (k % p) := by
-    conv_lhs => rw [← Nat.div_add_mod k p, pow_add, pow_mul, x_pow_self, one_pow, one_mul]
-  have hdeg : ((X : ℤ[X]) ^ (k % p)).degree < ((X : ℤ[X]) ^ p - C 1).degree := by
-    rw [degree_X_pow, degree_X_pow_sub_C (Nat.pos_of_ne_zero hp)]
-    exact_mod_cast Nat.mod_lt k (Nat.pos_of_ne_zero hp)
-  rw [coeff_apply, hred, x, ← AdjoinRoot.mk_X, ← map_pow, AdjoinRoot.modByMonicHom_mk,
-    (modByMonic_eq_self_iff (monic_X_pow_sub_C (1 : ℤ) hp)).2 hdeg, coeff_X_pow]
+/-- The number of chunks of a set of pairs in integer arithmetic. -/
+theorem numChunks_eq {n : ℕ} (S : Finset (Fin n × Fin n)) {cap : ℕ} (hcap : 1 ≤ cap) :
+    numChunks S cap = S.card ⌈/⌉ cap := by
+  rw [numChunks, Nat.ceil_div_eq_ceilDiv _ hcap]
 
-end CyclicRing
+/-- A piece has at least one vertex, and the middle part `C_k × ℤ_p` of an instance has at most `D`
+vertices. -/
+theorem pieceSize_mul_le {D g p : ℕ} (hD : 16 ≤ D) (hg : 1 ≤ g) (hp : p ∈ primesInRange D) :
+    1 ≤ pieceSize D g ∧ pieceSize D g * p ≤ D := by
+  rw [primesInRange_eq, List.mem_toFinset] at hp
+  have hs : 4 ≤ Nat.sqrt D := Nat.le_sqrt'.2 (by omega)
+  rw [← pieceSizeNat_eq D hg]
+  refine ⟨(Nat.lt_ceilDiv_iff hg).2 (by omega), ?_⟩
+  calc pieceSizeNat D g * p ≤ Nat.sqrt D * Nat.sqrt D :=
+        Nat.mul_le_mul ((Nat.ceilDiv_le_iff hg).2 (Nat.le_mul_of_pos_right _ hg))
+          (le_sqrt_of_mem_primesList hp)
+    _ ≤ D := Nat.sqrt_le D
 
-/-- A number `r < p` is the sum of the residues of `u` and `v` in `{0, …, p − 1}`, reduced modulo
-`p`, exactly if `u + v ≡ r`. -/
-private theorem eq_add_toNat_emod_iff {p r : ℕ} (hp : p ≠ 0) (hr : r < p) (u v : ℤ) :
-    r = ((u % (p : ℤ)).toNat + (v % (p : ℤ)).toNat) % p ↔ u + v ≡ (r : ℤ) [ZMOD (p : ℤ)] := by
-  rw [← Int.natCast_inj, Int.ModEq, Int.emod_eq_of_lt (Int.natCast_nonneg r) (by exact_mod_cast hr),
-    eq_comm]
-  push_cast
-  rw [Int.natCast_toNat_emod (Nat.pos_of_ne_zero hp),
-    Int.natCast_toNat_emod (Nat.pos_of_ne_zero hp),
-    ← Int.add_emod]
+end ThreeSumApsp.Spec
 
-/-! ### Counting the triples with `S(a,b,c) ≡ 0 (mod p)` -/
+end
+end
 
-namespace TriangleInstance
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.InstanceFacts` -/
 
-variable {n : ℕ} (T : TriangleInstance ℤ n)
+section
 
-/-- Proof of Theorem 17: "A false positive of p is a triple (a,b,c) with S(a,b,c) ≠ 0 and p ∣
-S(a,b,c)". -/
-def IsFalsePositive (p : ℕ) (t : Fin n × Fin n × Fin n) : Prop :=
-  T.S t.1 t.2.1 t.2.2 ≠ 0 ∧ (p : ℤ) ∣ T.S t.1 t.2.1 t.2.2
+/-!
+# The host of Theorem 17: what is true of the list of its instances
 
-open Classical in
-/-- Proof of Theorem 17: "let F(p) denote the number of false positives of p". -/
-noncomputable def F (p : ℕ) : ℕ :=
-  (Finset.univ.filter fun t : Fin n × Fin n × Fin n => T.IsFalsePositive p t).card
+Proof of Theorem 17.  A `HostData` describes the instances that the host forms after the prime has
+been chosen, the answers of the solver, and the scans.  This file proves, without any program in
+sight:
 
-open Classical in
-/-- Proof of Theorem 17: "Z₀, the number of zero triangles". -/
-noncomputable def Z₀ : ℕ :=
-  (Finset.univ.filter fun t : Fin n × Fin n × Fin n => T.IsZeroTriangle t.1 t.2.1 t.2.2).card
+* the instances are well formed: pieces, chunks, query pairs and matrices have the sizes that the
+  solver asks for (`Valid.piece_le`, `Valid.lo_add_le`, `Valid.length_WI`, `length_matX`, …);
+* the query pair number `i` of instance `t` is `(rowOf t i, colOf t i)`, read off its place
+  `a n + b` (`getD_WI`, `getD_WJ`), which is the entry at position `lo t + i` of the list of all
+  pairs; every pair meets every vertex of `C` in some instance (`Valid.exists_query`);
+* a query pair `(a, b)` is accepted if and only if the piece has a vertex `c` with `p ∣ S(a,b,c)`,
+  where `S(a,b,c) = w(a,b) + w(b,c) + w(a,c)` is `sumAt` (`acc_iff`), and its scan succeeds if and
+  only if the piece has a `c` with `S(a,b,c) = 0` (`hit_iff`);
+* a zero triangle is found if and only if there is one (`found_m`; for the reduction on finite sets,
+  of which `theorem_17` speaks, the same sentence is `TriangleInstance.exists_mem_acceptedPairs`,
+  and neither proof uses the other);
+* all scans but one fail (`sum_execs_le`);
+* the parameters of Theorem 17 give valid data (`valid_of_params`).
+-/
 
-/-- Proof of Theorem 17: "This number is the number of false positives F(p) plus Z₀, the number of
-zero triangles, which does not depend on p." -/
-theorem countZeroMod_eq (p : ℕ) : T.countZeroMod p = T.F p + T.Z₀ := by
-  classical
-  simp only [countZeroMod, F, Z₀, Finset.card_filter, ← Finset.sum_add_distrib]
-  -- A triple with `p ∣ S(a,b,c)` is a zero triangle or a false positive, and not both.
-  refine Finset.sum_congr rfl fun t _ => ?_
-  by_cases h0 : T.S t.1 t.2.1 t.2.2 = 0 <;>
-    simp [IsFalsePositive, IsZeroTriangle, Int.modEq_zero_iff_dvd, h0]
+@[expose] public section
 
-/-- Proof of Theorem 17: "let P[a,c] := x^{w(a,c) mod p}", a matrix over `ℤ[x]/(x^p − 1)`.  `w mod
-p` is the residue in `{0, …, p − 1}`. -/
-noncomputable def matP (p : ℕ) : Matrix (Fin n) (Fin n) (CyclicRing p) :=
-  Matrix.of fun a c => CyclicRing.x p ^ (T.wAC a c % (p : ℤ)).toNat
+namespace Light.Sec3
 
-/-- Proof of Theorem 17: "and Q[c,b] := x^{w(b,c) mod p}". -/
-noncomputable def matQ (p : ℕ) : Matrix (Fin n) (Fin n) (CyclicRing p) :=
-  Matrix.of fun c b => CyclicRing.x p ^ (T.wBC b c % (p : ℤ)).toNat
+open ThreeSumApsp ThreeSumApsp.Spec
 
-/-- Proof of Theorem 17: "the coefficient of x^r in (PQ)[a,b] is the number of c ∈ C with w(a,c) +
-w(b,c) ≡ r (mod p)". -/
-theorem coeff_matP_mul_matQ {p : ℕ} (hp : p ≠ 0) (a b : Fin n) (r : ℕ) (hr : r < p) :
-    CyclicRing.coeff hp r ((T.matP p * T.matQ p) a b) =
-      ((Finset.univ.filter fun c : Fin n =>
-        T.wAC a c + T.wBC b c ≡ (r : ℤ) [ZMOD (p : ℤ)]).card : ℤ) := by
-  classical
-  -- `(PQ)[a,b]` is the sum over `c` of `x^(w(a,c) mod p + w(b,c) mod p)`, and the coefficient of
-  -- `x^r` in each term is 1 or 0.
-  rw [Matrix.mul_apply]
-  simp only [matP, matQ, Matrix.of_apply, ← pow_add]
-  rw [map_sum]
-  simp only [CyclicRing.coeff_x_pow]
-  rw [Finset.card_filter]
-  push_cast
-  refine Finset.sum_congr rfl fun c _ => ?_
-  simp only [eq_add_toNat_emod_iff hp hr]
+namespace HostData
 
-/-- Proof of Theorem 17: "then F(p) + Z₀ is the sum over the pairs (a,b) ∈ A × B of the coefficient
-of x^{−w(a,b) mod p} in (PQ)[a,b]". -/
-theorem F_add_Z₀_eq_sum_coeff {p : ℕ} (hp : p ≠ 0) :
-    ((T.F p + T.Z₀ : ℕ) : ℤ) =
-      ∑ a : Fin n, ∑ b : Fin n,
-        CyclicRing.coeff hp ((-T.wAB a b) % (p : ℤ)).toNat ((T.matP p * T.matQ p) a b) := by
-  classical
-  rw [← countZeroMod_eq]
-  unfold countZeroMod
-  rw [Finset.card_filter, Fintype.sum_prod_type]
-  push_cast
-  refine Finset.sum_congr rfl fun a _ => ?_
-  rw [Fintype.sum_prod_type]
-  refine Finset.sum_congr rfl fun b _ => ?_
-  have hcast := Int.natCast_toNat_emod (Nat.pos_of_ne_zero hp) (-T.wAB a b)
-  rw [T.coeff_matP_mul_matQ hp a b _ (Int.toNat_emod_lt (Nat.pos_of_ne_zero hp) _),
-    Finset.card_filter]
-  push_cast
-  refine Finset.sum_congr rfl fun c _ => ?_
-  -- `S(a,b,c) ≡ 0` says the same as `w(a,c) + w(b,c) ≡ -w(a,b)`, and `-w(a,b)` is congruent to its
-  -- residue.
-  have hres : (-T.wAB a b) % (p : ℤ) ≡ -T.wAB a b [ZMOD (p : ℤ)] := Int.mod_modEq _ _
-  have hiff : T.S a b c ≡ 0 [ZMOD (p : ℤ)] ↔
-      T.wAC a c + T.wBC b c ≡ ((((-T.wAB a b) % (p : ℤ)).toNat : ℕ) : ℤ) [ZMOD (p : ℤ)] := by
-    rw [hcast, show T.wAC a c + T.wBC b c ≡ (-T.wAB a b) % (p : ℤ) [ZMOD (p : ℤ)] ↔
-        T.wAC a c + T.wBC b c ≡ -T.wAB a b [ZMOD (p : ℤ)] from
-      ⟨fun h => h.trans hres, fun h => h.trans hres.symm⟩,
-      Int.modEq_iff_dvd, Int.modEq_iff_dvd,
-      show 0 - T.S a b c = -T.wAB a b - (T.wAC a c + T.wBC b c) by
-        simp only [S]; ring]
-  simp only [hiff]
+/-- What is assumed about the data: positive sizes, a piece with its labels fits into the middle
+part, and three lists of `n²` weights. -/
+structure Valid (X : HostData) : Prop where
+  n_pos : 1 ≤ X.n
+  p_pos : 1 ≤ X.p
+  q_pos : 1 ≤ X.q
+  cap_pos : 1 ≤ X.cap
+  qp_le : X.q * X.p ≤ X.D
+  lenAB : X.AB.length = X.n * X.n
+  lenBC : X.BC.length = X.n * X.n
+  lenAC : X.AC.length = X.n * X.n
 
-end TriangleInstance
+variable {X : HostData}
 
-/-- Proof of Theorem 17: "the fewer than √D primes in the range". -/
-theorem card_primesInRange_lt (D : ℕ) (hD : 16 ≤ D) :
-    ((primesInRange D).card : ℝ) < Real.sqrt D := by
-  have hpos : 0 < Real.sqrt D := by linarith [Real.four_le_sqrt_natCast_of_sixteen_le hD]
-  -- The primes in the range are among the numbers `1, …, ⌈√D⌉ - 1`.
-  have hsub : primesInRange D ⊆ Finset.Ico 1 ⌈Real.sqrt D⌉₊ := by
-    intro p hp
-    obtain ⟨hprime, -, hlt⟩ := mem_primesInRange.1 hp
-    exact Finset.mem_Ico.2 ⟨hprime.one_lt.le, Nat.lt_ceil.2 hlt⟩
-  have hcard : (primesInRange D).card + 1 ≤ ⌈Real.sqrt D⌉₊ := by
-    have hle := Finset.card_le_card hsub
-    have hone : 1 ≤ ⌈Real.sqrt D⌉₊ := Nat.one_le_ceil_iff.2 hpos
-    rw [Nat.card_Ico] at hle
-    omega
-  have hcast : ((primesInRange D).card : ℝ) + 1 ≤ (⌈Real.sqrt D⌉₊ : ℝ) := by exact_mod_cast hcard
-  linarith [Nat.ceil_lt_add_one hpos.le]
+/-! ## Residues, pieces and chunks -/
 
-/-! ### Selecting the prime -/
+/-- The prime is not 0. -/
+theorem Valid.p_ne (hv : X.Valid) : X.p ≠ 0 := Nat.ne_of_gt hv.p_pos
 
-namespace TriangleInstance
+/-- All residues are below `p`. -/
+theorem Valid.rab_lt (hv : X.Valid) (i : ℕ) : X.RAB.getD i 0 < X.p := by
+  rw [RAB, getD_residList]
+  exact resid_lt hv.p_ne _
 
-variable {n D p : ℕ} {κ : ℝ} (T : TriangleInstance ℤ n)
+/-- The list of all pairs has `n²` entries. -/
+theorem Valid.length_sortedIdx (hv : X.Valid) : (sortedIdx X.n X.p X.RAB).length = X.n * X.n := by
+  rw [length_sortedIdx_eq, classStart_eq_sq fun i _ => hv.rab_lt i]
 
-/-- Proof of Theorem 17.  There is a prime to select. -/
-theorem exists_isSelectedPrime (D : ℕ) (hD : 16 ≤ D) : ∃ p, T.IsSelectedPrime D p := by
-  obtain ⟨q, hq⟩ :=
-    Nat.exists_prime_half_le_and_lt (Real.sqrt D) (Real.four_le_sqrt_natCast_of_sixteen_le hD)
-  exact Finset.exists_min_image (primesInRange D) T.countZeroMod ⟨q, mem_primesInRange.2 hq⟩
+/-- The number `t / chunkCount` of the piece of an instance `t < m` is below the number of pieces.
+-/
+theorem div_chunkCount_lt {t : ℕ} (ht : t < X.m) : t / X.chunkCount < X.h :=
+  Nat.div_lt_of_lt_mul' ht
 
-/-- Proof of Theorem 17: "We select the prime with the smallest count, which is also the prime with
-the fewest false positives". -/
-theorem IsSelectedPrime.F_le {T : TriangleInstance ℤ n} (hp : T.IsSelectedPrime D p) :
-    ∀ q ∈ primesInRange D, T.F p ≤ T.F q := by
-  intro q hq
-  have h := hp.2 q hq
-  rw [countZeroMod_eq, countZeroMod_eq] at h
+/-- The number `t % chunkCount` of the chunk of an instance `t < m` is below the number of chunks.
+-/
+theorem mod_chunkCount_lt {t : ℕ} (ht : t < X.m) : t % X.chunkCount < X.chunkCount :=
+  Nat.mod_lt_of_lt_mul ht
+
+/-- The chunk of an instance is an entry of the table of the chunks. -/
+theorem chunk_mem {t : ℕ} (ht : t < X.m) : X.chunk t ∈ chunkTab X.n X.p X.cap X.RAB := by
+  rw [chunk, List.getD_eq_getElem _ _ (mod_chunkCount_lt ht)]
+  exact List.getElem_mem _
+
+/-- The residue of a chunk is below `p`; a chunk has between 1 and `cap` pairs, and it ends within
+the list of all pairs. -/
+theorem Valid.chunk_entry (hv : X.Valid) {t : ℕ} (ht : t < X.m) :
+    (X.chunk t).Fits X.n X.p X.cap :=
+  chunkTab_entry hv.cap_pos (fun i _ => hv.rab_lt i) (chunk_mem ht)
+
+/-- The residue of a chunk is below `p`. -/
+theorem Valid.rho_lt (hv : X.Valid) {t : ℕ} (ht : t < X.m) : X.rho t < X.p :=
+  (hv.chunk_entry ht).residue_lt
+
+/-- A chunk has at most `cap` pairs. -/
+theorem w_le_cap (X : HostData) {t : ℕ} (ht : t < X.m) : X.w t ≤ X.cap := by
+  obtain ⟨rho, -, i, -, h⟩ := (mem_chunkTab _).1 (chunk_mem ht)
+  rw [w, h]
+  exact Nat.min_le_left _ _
+
+/-- A chunk ends within the list of all pairs. -/
+theorem Valid.lo_add_le (hv : X.Valid) {t : ℕ} (ht : t < X.m) : X.lo t + X.w t ≤ X.n * X.n :=
+  (hv.chunk_entry ht).end_le
+
+/-- A piece starts below `n`. -/
+theorem Valid.c0_lt (hv : X.Valid) {t : ℕ} (ht : t < X.m) : X.c0 t < X.n :=
+  (Nat.lt_ceilDiv_iff hv.q_pos).1 (div_chunkCount_lt ht)
+
+/-- A piece has at most `q` vertices. -/
+theorem len_le (X : HostData) (t : ℕ) : X.len t ≤ X.q := Nat.min_le_left _ _
+
+/-- A piece ends within `C`. -/
+theorem Valid.piece_le (hv : X.Valid) {t : ℕ} (ht : t < X.m) : X.c0 t + X.len t ≤ X.n := by
+  have := hv.c0_lt ht
+  rw [len]
   omega
 
-/-! ### The bound on the number of false positives of the selected prime -/
+/-- A piece with its labels fits into the middle part. -/
+theorem Valid.len_mul_le (hv : X.Valid) (t : ℕ) : X.len t * X.p ≤ X.D :=
+  (Nat.mul_le_mul_right _ (X.len_le t)).trans hv.qp_le
 
-/-- Proof of Theorem 17: "|S(a,b,c)| ≤ 3n^ν". -/
-theorem abs_S_le (hT : T.WeightsPolyBounded κ) (a b c : Fin n) :
-    ((|T.S a b c| : ℤ) : ℝ) ≤ 3 * (n : ℝ) ^ κ := by
-  obtain ⟨hAB, hBC, hAC⟩ := hT
-  have habs : |T.S a b c| ≤ |T.wAB a b| + |T.wBC b c| + |T.wAC a c| := abs_add_three _ _ _
-  have hcast : ((|T.S a b c| : ℤ) : ℝ)
-      ≤ ((|T.wAB a b| : ℤ) : ℝ) + ((|T.wBC b c| : ℤ) : ℝ) + ((|T.wAC a c| : ℤ) : ℝ) := by
-    exact_mod_cast habs
-  linarith [hAB a b, hBC b c, hAC a c]
+/-! ## The query pairs of an instance -/
 
-open Classical in
-/-- Proof of Theorem 17: "a triple with S(a,b,c) ≠ 0 is a false positive exactly of the primes in
-the range that divide S(a,b,c).  Since 0 < |S(a,b,c)| ≤ 3n^ν and these primes are at least √D/2,
-there are at most log_{√D/2}(3n^ν) of them." -/
-theorem card_falsePositive_primes_le (hD : 16 ≤ D) (hT : T.WeightsPolyBounded κ)
-    (t : Fin n × Fin n × Fin n) (ht : T.S t.1 t.2.1 t.2.2 ≠ 0) :
-    (((primesInRange D).filter fun p => T.IsFalsePositive p t).card : ℝ)
-      ≤ Real.logb (Real.sqrt D / 2) (3 * (n : ℝ) ^ κ) := by
-  have hsqrt := Real.four_le_sqrt_natCast_of_sixteen_le hD
-  set divisors := (primesInRange D).filter fun p => T.IsFalsePositive p t
-  have hmem : ∀ p ∈ divisors,
-      p.Prime ∧ Real.sqrt D / 2 ≤ (p : ℝ) ∧ (p : ℤ) ∣ T.S t.1 t.2.1 t.2.2 := by
-    intro p hp
-    obtain ⟨hrange, -, hdvd⟩ := Finset.mem_filter.1 hp
-    obtain ⟨hprime, hge, -⟩ := mem_primesInRange.1 hrange
-    exact ⟨hprime, hge, hdvd⟩
-  -- The product of these primes divides `S(a,b,c)`, so it is at most `|S(a,b,c)| ≤ 3n^κ`.
-  have hdvd : ∏ p ∈ divisors, p ∣ (T.S t.1 t.2.1 t.2.2).natAbs :=
-    Finset.prod_primes_dvd _ (fun p hp => (hmem p hp).1.prime)
-      fun p hp => Int.natCast_dvd.1 (hmem p hp).2.2
-  have hprod : ∏ p ∈ divisors, (p : ℝ) ≤ 3 * (n : ℝ) ^ κ :=
-    calc ∏ p ∈ divisors, (p : ℝ) = ((∏ p ∈ divisors, p : ℕ) : ℝ) := (Nat.cast_prod _ _).symm
-      _ ≤ ((T.S t.1 t.2.1 t.2.2).natAbs : ℝ) := by
-          exact_mod_cast Nat.le_of_dvd (Int.natAbs_pos.2 ht) hdvd
-      _ = ((|T.S t.1 t.2.1 t.2.2| : ℤ) : ℝ) := Nat.cast_natAbs _
-      _ ≤ 3 * (n : ℝ) ^ κ := T.abs_S_le hT _ _ _
-  -- Each of these primes is at least `√D/2`.
-  have hpow : (Real.sqrt D / 2) ^ divisors.card ≤ ∏ p ∈ divisors, (p : ℝ) := by
-    rw [← Finset.prod_const]
-    exact Finset.prod_le_prod (fun _ _ => by linarith) fun p hp => (hmem p hp).2.1
-  have hY : 0 < 3 * (n : ℝ) ^ κ := lt_of_lt_of_le (by positivity) (hpow.trans hprod)
-  rw [Real.le_logb_iff_rpow_le (by linarith) hY, Real.rpow_natCast]
-  exact hpow.trans hprod
+/-- The place `a n + b` of the query pair `(a, b)` number `i` of instance `t`: the entry at position
+`lo t + i` of the list of all pairs. -/
+def place (X : HostData) (t i : ℕ) : ℕ := (sortedIdx X.n X.p X.RAB).getD (X.lo t + i) 0
 
-/-- Proof of Theorem 17: "Hence the numbers of false positives of all the primes in the range add up
-to at most n³ log_{√D/2}(3n^ν)." -/
-theorem sum_F_le (hD : 16 ≤ D) (hκ : 1 ≤ κ) (hT : T.WeightsPolyBounded κ) :
-    ((∑ p ∈ primesInRange D, T.F p : ℕ) : ℝ)
-      ≤ (n : ℝ) ^ 3 * Real.logb (Real.sqrt D / 2) (3 * (n : ℝ) ^ κ) := by
-  classical
-  have hsqrt := Real.four_le_sqrt_natCast_of_sixteen_le hD
-  -- Count the pairs (prime, false positive of that prime) triple by triple.
-  have hswap : ∑ p ∈ primesInRange D, T.F p = ∑ t : Fin n × Fin n × Fin n,
-      ((primesInRange D).filter fun p => T.IsFalsePositive p t).card := by
-    simp only [F, Finset.card_filter]
-    exact Finset.sum_comm
-  have hterm : ∀ t : Fin n × Fin n × Fin n,
-      (((primesInRange D).filter fun p => T.IsFalsePositive p t).card : ℝ)
-        ≤ Real.logb (Real.sqrt D / 2) (3 * (n : ℝ) ^ κ) := by
-    intro t
-    by_cases ht : T.S t.1 t.2.1 t.2.2 = 0
-    · -- A zero triangle is a false positive of no prime.
-      rw [Finset.filter_eq_empty_iff.2 fun p _ h => h.1 ht, Finset.card_empty, Nat.cast_zero]
-      have hn : (1 : ℝ) ≤ n := by exact_mod_cast Fin.pos t.1
-      have hpow : (1 : ℝ) ≤ (n : ℝ) ^ κ := Real.one_le_rpow hn (by linarith)
-      exact Real.logb_nonneg (by linarith) (by linarith)
-    · -- Otherwise this is the bound of `card_falsePositive_primes_le` for this triple.
-      convert T.card_falsePositive_primes_le hD hT t ht
-  rw [hswap, Nat.cast_sum]
-  calc ∑ t : Fin n × Fin n × Fin n,
-        (((primesInRange D).filter fun p => T.IsFalsePositive p t).card : ℝ)
-      ≤ ∑ _t : Fin n × Fin n × Fin n, Real.logb (Real.sqrt D / 2) (3 * (n : ℝ) ^ κ) :=
-        Finset.sum_le_sum fun t _ => hterm t
-    _ = (n : ℝ) ^ 3 * Real.logb (Real.sqrt D / 2) (3 * (n : ℝ) ^ κ) := by
-        rw [Finset.sum_const, Finset.card_univ, Fintype.card_prod, Fintype.card_prod,
-          Fintype.card_fin, nsmul_eq_mul]
-        push_cast
-        ring
+/-- The vertex `a` of the query pair number `i` of instance `t`. -/
+def rowOf (X : HostData) (t i : ℕ) : ℕ := X.place t i / X.n
 
-end TriangleInstance
+/-- The vertex `b` of the query pair number `i` of instance `t`. -/
+def colOf (X : HostData) (t i : ℕ) : ℕ := X.place t i % X.n
 
-/-- Proof of Theorem 17: "By the prime number theorem there are Ω(√D/log D) primes in the range".
+/-- The rows of the query pairs, as the host lists them. -/
+theorem getD_WI {t i : ℕ} (hi : i < X.w t) : (X.WI t).getD i 0 = X.rowOf t i := by
+  rw [WI, List.getD_take_of_lt _ hi, List.getD_drop, QI, queryRows, rowOf, place]
+  simpa using List.getD_map (l := sortedIdx X.n X.p X.RAB) (d := 0) (n := X.lo t + i) (· / X.n)
 
-NOTE.  The proof of Theorem 17 needs this for every `D ≥ 16`, not only for large `D`, and so it is
-stated.  It follows from a counting form of Bertrand's postulate; the prime number theorem is not
-needed. -/
-theorem exists_le_card_primesInRange :
-    ∃ c : ℝ, 0 < c ∧ ∀ D : ℕ, 16 ≤ D →
-      c * (Real.sqrt D / Real.log D) ≤ ((primesInRange D).card : ℝ) := by
-  obtain ⟨c, hc, hcount⟩ := Nat.exists_forall_mul_sqrt_div_log_le_card_primes
-  exact ⟨c, hc, fun D hD => hcount D hD _
-    fun _ hp hge hlt => mem_primesInRange.2 ⟨hp, hge, hlt⟩⟩
+/-- The columns of the query pairs, as the host lists them. -/
+theorem getD_WJ {t i : ℕ} (hi : i < X.w t) : (X.WJ t).getD i 0 = X.colOf t i := by
+  rw [WJ, List.getD_take_of_lt _ hi, List.getD_drop, QJ, queryCols, colOf, place]
+  simpa using List.getD_map (l := sortedIdx X.n X.p X.RAB) (d := 0) (n := X.lo t + i) (· % X.n)
 
-/-- Proof of Theorem 17: "F(p) is at most the average over them", multiplied out. -/
-theorem TriangleInstance.IsSelectedPrime.F_mul_card_le_sum {n D p : ℕ} {T : TriangleInstance ℤ n}
-    (hp : T.IsSelectedPrime D p) :
-    T.F p * (primesInRange D).card ≤ ∑ q ∈ primesInRange D, T.F q := by
-  rw [mul_comm, ← smul_eq_mul]
-  exact Finset.card_nsmul_le_sum _ _ _ hp.F_le
+/-- A place is below `n²`. -/
+theorem Valid.place_lt (hv : X.Valid) {t i : ℕ} (ht : t < X.m) (hi : i < X.w t) :
+    X.place t i < X.n * X.n := by
+  have hend := hv.lo_add_le ht
+  have hlen := hv.length_sortedIdx
+  rw [place, List.getD_eq_getElem _ _ (by omega)]
+  exact lt_of_mem_sortedIdx (List.getElem_mem _)
 
-/-- Proof of Theorem 17: "log D = O(log(√D/2)) for D ≥ 16". -/
-theorem log_le_four_mul_log_sqrt_div_two (D : ℕ) (hD : 16 ≤ D) :
-    Real.log D ≤ 4 * Real.log (Real.sqrt D / 2) := by
-  have hD16 : (16 : ℝ) ≤ D := by exact_mod_cast hD
-  have hsqrt : 0 < Real.sqrt D := by linarith [Real.four_le_sqrt_natCast_of_sixteen_le hD]
-  -- `log(√D/2) = (log D)/2 - log 2`, and `4 log 2 = log 16 ≤ log D`.
-  have hlog16 : 4 * Real.log 2 ≤ Real.log D := by
-    have h := Real.log_le_log (by norm_num) (show (2 : ℝ) ^ 4 ≤ D by linarith)
-    rw [Real.log_pow] at h
-    exact_mod_cast h
-  rw [Real.log_div hsqrt.ne' (by norm_num), Real.log_sqrt (by linarith)]
-  linarith [hlog16]
+/-- The row of a query pair is a vertex of `A`. -/
+theorem Valid.rowOf_lt (hv : X.Valid) {t i : ℕ} (ht : t < X.m) (hi : i < X.w t) :
+    X.rowOf t i < X.n := Nat.div_lt_of_lt_mul' (hv.place_lt ht hi)
 
-/-- Proof of Theorem 17: "F(p) is at most the average over them, so [...] F(p) = O(n³
-log(3n^ν)/√D)": if there are at least `c √D/log D` primes in the range, then `F(p) ≤ (4/c) n³
-log(3n^κ)/√D`. -/
-theorem TriangleInstance.F_le_of_le_card_primesInRange {n D p : ℕ} {κ c : ℝ}
-    (T : TriangleInstance ℤ n) (hc : 0 < c)
-    (hcard : c * (Real.sqrt D / Real.log D) ≤ ((primesInRange D).card : ℝ)) (hD : 16 ≤ D)
-    (hDn : D ≤ n) (hκ : 1 ≤ κ) (hT : T.WeightsPolyBounded κ) (hp : T.IsSelectedPrime D p) :
-    (T.F p : ℝ) ≤ 4 / c * ((n : ℝ) ^ 3 * Real.log (3 * (n : ℝ) ^ κ) / Real.sqrt D) := by
-  -- The quantities of the paper's sentence: `r = √D`, `Y = 3n^κ`, and the number of primes in the
-  -- range.
-  set r := Real.sqrt D
-  set Y := 3 * (n : ℝ) ^ κ with hY
-  set numPrimes := (primesInRange D).card
-  have hr : 4 ≤ r := Real.four_le_sqrt_natCast_of_sixteen_le hD
-  have hn : (16 : ℝ) ≤ n := by exact_mod_cast hD.trans hDn
-  have hlogD_pos : 0 < Real.log D := Real.log_pos (by exact_mod_cast (by omega : 1 < D))
-  have hlogr_pos : 0 < Real.log (r / 2) := Real.log_pos (by linarith)
-  have hlogY_nonneg : 0 ≤ Real.log Y := by
-    have : 1 ≤ (n : ℝ) ^ κ := Real.one_le_rpow (by linarith) (by linarith)
-    exact Real.log_nonneg (by rw [hY]; linarith)
-  -- "F(p) is at most the average", multiplied out; the false positives of all the primes in the
-  -- range add up to at most `n³ log_{r/2} Y`.
-  have average : (T.F p : ℝ) * numPrimes ≤ (n : ℝ) ^ 3 * Real.logb (r / 2) Y :=
-    le_trans (by exact_mod_cast hp.F_mul_card_le_sum) (T.sum_F_le hD hκ hT)
-  -- The base of the logarithm changes: `log_{r/2} Y ≤ 4 log Y / log D`.
-  have hlogD_le : Real.log D ≤ 4 * Real.log (r / 2) := log_le_four_mul_log_sqrt_div_two D hD
-  have changeBase : Real.logb (r / 2) Y ≤ 4 * Real.log Y / Real.log D := by
-    rw [Real.logb, div_le_div_iff₀ hlogr_pos hlogD_pos]
-    linarith [mul_le_mul_of_nonneg_left hlogD_le hlogY_nonneg]
-  rw [show 4 / c * ((n : ℝ) ^ 3 * Real.log Y / r) = 4 * (n : ℝ) ^ 3 * Real.log Y / (c * r) by
-    field_simp, le_div_iff₀ (by positivity)]
-  calc (T.F p : ℝ) * (c * r) = T.F p * (c * (r / Real.log D)) * Real.log D := by field_simp
-    _ ≤ T.F p * numPrimes * Real.log D := by gcongr
-    _ ≤ (n : ℝ) ^ 3 * Real.logb (r / 2) Y * Real.log D := by gcongr
-    _ ≤ (n : ℝ) ^ 3 * (4 * Real.log Y / Real.log D) * Real.log D := by gcongr
-    _ = 4 * (n : ℝ) ^ 3 * Real.log Y := by field_simp
+/-- The column of a query pair is a vertex of `B`. -/
+theorem Valid.colOf_lt (hv : X.Valid) {t i : ℕ} (ht : t < X.m) (hi : i < X.w t) :
+    X.colOf t i < X.n := Nat.mod_lt_of_lt_mul (hv.place_lt ht hi)
 
-/-- Proof of Theorem 17: "F(p) = O(n³ log(3n^ν)/√D) = O(ν n³ log n/√D)". -/
-theorem TriangleInstance.exists_F_le :
-    ∃ C : ℝ, 1 ≤ C ∧ ∀ {n D p : ℕ} {κ : ℝ}, 16 ≤ D → D ≤ n → 1 ≤ κ → ∀ T : TriangleInstance ℤ n,
-      T.WeightsPolyBounded κ → T.IsSelectedPrime D p →
-      (T.F p : ℝ) ≤ C * (κ * (n : ℝ) ^ 3 * Real.log n / Real.sqrt D) := by
-  obtain ⟨c, hc, hcard⟩ := exists_le_card_primesInRange
-  refine ⟨max 1 (8 / c), le_max_left _ _, fun {n D p κ} hD hDn hκ T hT hp => ?_⟩
-  have hn : (16 : ℝ) ≤ n := by exact_mod_cast hD.trans hDn
-  have hlogn : 0 ≤ Real.log n := Real.log_nonneg (by linarith)
-  -- `log(3n^κ) = log 3 + κ log n ≤ 2κ log n`, because `3 ≤ n` and `κ ≥ 1`.
-  have hlog : Real.log (3 * (n : ℝ) ^ κ) ≤ 2 * κ * Real.log n := by
-    have hlog3 : Real.log 3 ≤ κ * Real.log n :=
-      (Real.log_le_log (by norm_num) (by linarith)).trans (le_mul_of_one_le_left hlogn hκ)
-    rw [Real.log_mul (by norm_num) (by positivity), Real.log_rpow (by linarith)]
-    linarith [hlog3]
-  calc (T.F p : ℝ) ≤ 4 / c * ((n : ℝ) ^ 3 * Real.log (3 * (n : ℝ) ^ κ) / Real.sqrt D) :=
-        T.F_le_of_le_card_primesInRange hc (hcard D hD) hD hDn hκ hT hp
-    _ ≤ 4 / c * ((n : ℝ) ^ 3 * (2 * κ * Real.log n) / Real.sqrt D) := by gcongr
-    _ = 8 / c * (κ * (n : ℝ) ^ 3 * Real.log n / Real.sqrt D) := by ring
-    _ ≤ max 1 (8 / c) * (κ * (n : ℝ) ^ 3 * Real.log n / Real.sqrt D) := by
-        gcongr
-        exact le_max_right _ _
+/-- The pair gives the place back. -/
+theorem rowOf_mul_add_colOf (X : HostData) (t i : ℕ) :
+    X.rowOf t i * X.n + X.colOf t i = X.place t i := Nat.div_add_mod' _ _
 
-/-- A name for the constant in "F(p) = [...] = O(ν n³ log n/√D)", for the bounds on running times
-that are built on this one. -/
-noncomputable def Hashing.falsePositiveConst : ℝ := Classical.choose TriangleInstance.exists_F_le
+/-- The weight `w(a,b)` of a query pair has the residue of its chunk. -/
+theorem Valid.rab_place (hv : X.Valid) {t i : ℕ} (ht : t < X.m) (hi : i < X.w t) :
+    X.RAB.getD (X.place t i) 0 = X.rho t := chunkTab_class hv.cap_pos (chunk_mem ht) hi
 
-/-- The constant is at least 1. -/
-theorem Hashing.one_le_falsePositiveConst : 1 ≤ Hashing.falsePositiveConst :=
-  (Classical.choose_spec TriangleInstance.exists_F_le).1
+/-- The query pairs of an instance, from the places. -/
+theorem zip_eq (X : HostData) (t : ℕ) :
+    (X.WI t).zip (X.WJ t) =
+      (((sortedIdx X.n X.p X.RAB).drop (X.lo t)).take (X.w t)).map fun s => (s / X.n, s % X.n) := by
+  rw [WI, WJ, QI, QJ, queryRows, queryCols, ← List.map_drop, ← List.map_drop, ← List.map_take,
+    ← List.map_take, List.zip_map']
 
-/-- Proof of Theorem 17: "F(p) = [...] = O(ν n³ log n/√D)", with `Hashing.falsePositiveConst` as the
-constant. -/
-theorem Hashing.F_le_falsePositiveConst_mul {n D p : ℕ} {κ : ℝ} (hD : 16 ≤ D) (hDn : D ≤ n)
-    (hκ : 1 ≤ κ) (T : TriangleInstance ℤ n) (hT : T.WeightsPolyBounded κ)
-    (hp : T.IsSelectedPrime D p) :
-    (T.F p : ℝ) ≤ Hashing.falsePositiveConst * (κ * (n : ℝ) ^ 3 * Real.log n / Real.sqrt D) :=
-  (Classical.choose_spec TriangleInstance.exists_F_le).2 hD hDn hκ T hT hp
+/-- No query pair is listed twice. -/
+theorem nodup_zip (X : HostData) (t : ℕ) : ((X.WI t).zip (X.WJ t)).Nodup := by
+  rw [zip_eq]
+  refine (((sortedIdx_nodup X.n X.p X.RAB).sublist (List.drop_sublist _ _)).sublist
+    (List.take_sublist _ _)).map fun s s' h => ?_
+  simp only [Prod.mk.injEq] at h
+  rw [← Nat.div_add_mod s X.n, ← Nat.div_add_mod s' X.n, h.1, h.2]
+
+/-- The rows of the query pairs are vertices of `A`. -/
+theorem lt_of_mem_WI {t a : ℕ} (ha : a ∈ X.WI t) : a < X.n := by
+  obtain ⟨s, hs, rfl⟩ := List.mem_map.1 (List.mem_of_mem_drop (List.mem_of_mem_take ha))
+  exact Nat.div_lt_of_lt_mul' (lt_of_mem_sortedIdx hs)
+
+/-- The columns of the query pairs are vertices of `B`. -/
+theorem lt_of_mem_WJ {t b : ℕ} (hb : b ∈ X.WJ t) : b < X.n := by
+  obtain ⟨s, hs, rfl⟩ := List.mem_map.1 (List.mem_of_mem_drop (List.mem_of_mem_take hb))
+  exact Nat.mod_lt_of_lt_mul (lt_of_mem_sortedIdx hs)
+
+/-- The list of the rows of all pairs has `n²` entries. -/
+theorem Valid.length_QI (hv : X.Valid) : X.QI.length = X.n * X.n := by
+  rw [QI, queryRows, List.length_map, hv.length_sortedIdx]
+
+/-- The list of the columns of all pairs has `n²` entries. -/
+theorem Valid.length_QJ (hv : X.Valid) : X.QJ.length = X.n * X.n := by
+  rw [QJ, queryCols, List.length_map, hv.length_sortedIdx]
+
+/-- An instance lists the row of each of its query pairs. -/
+theorem Valid.length_WI (hv : X.Valid) {t : ℕ} (ht : t < X.m) : (X.WI t).length = X.w t := by
+  have := hv.lo_add_le ht
+  rw [WI, List.length_take, List.length_drop, hv.length_QI]
+  omega
+
+/-- An instance lists the column of each of its query pairs. -/
+theorem Valid.length_WJ (hv : X.Valid) {t : ℕ} (ht : t < X.m) : (X.WJ t).length = X.w t := by
+  have := hv.lo_add_le ht
+  rw [WJ, List.length_take, List.length_drop, hv.length_QJ]
+  omega
+
+/-! ## The two matrices of an instance -/
+
+/-- The matrix `X` has `n` rows and `D` columns. -/
+theorem length_matX (X : HostData) (t : ℕ) : (X.matX t).length = X.n * X.D := by simp [matX, xList]
+
+/-- The matrix `Y` has `D` rows and `n` columns. -/
+theorem length_matY (X : HostData) (t : ℕ) : (X.matY t).length = X.D * X.n := by simp [matY, yList]
+
+/-- The entries of `X` are 0 and 1. -/
+theorem matX_zero_or_one (X : HostData) (t : ℕ) : ∀ e ∈ X.matX t, e = 0 ∨ e = 1 := by
+  intro e he
+  obtain ⟨i, -, rfl⟩ := List.mem_map.1 he
+  exact (ite_eq_or_eq _ _ _).symm
+
+/-- The entries of `Y` are 0 and 1. -/
+theorem matY_zero_or_one (X : HostData) (t : ℕ) : ∀ e ∈ X.matY t, e = 0 ∨ e = 1 := by
+  intro e he
+  obtain ⟨i, -, rfl⟩ := List.mem_map.1 he
+  exact (ite_eq_or_eq _ _ _).symm
+
+/-- Every place stands at some position of the list of all pairs. -/
+theorem Valid.exists_getD_sortedIdx (hv : X.Valid) {s : ℕ} (hs : s < X.n * X.n) :
+    ∃ j < X.n * X.n, (sortedIdx X.n X.p X.RAB).getD j 0 = s := by
+  have hmem : s ∈ sortedIdx X.n X.p X.RAB :=
+    List.mem_flatMap.2 ⟨X.RAB.getD s 0, List.mem_range.2 (hv.rab_lt s), mem_classIdx.2 ⟨hs, rfl⟩⟩
+  obtain ⟨j, hj, hjs⟩ := List.getElem_of_mem hmem
+  exact ⟨j, hv.length_sortedIdx ▸ hj, (List.getD_eq_getElem _ _ hj).trans hjs⟩
+
+/-- Proof of Theorem 17, "its c lies in some piece": every pair `(a, b)` is a query pair of an
+instance whose piece contains a given vertex `c`. -/
+theorem Valid.exists_query (hv : X.Valid) {a b c : ℕ} (ha : a < X.n) (hb : b < X.n)
+    (hc : c < X.n) :
+    ∃ t < X.m, ∃ i < X.w t,
+      X.rowOf t i = a ∧ X.colOf t i = b ∧ ∃ c' < X.len t, X.c0 t + c' = c := by
+  -- The position `j` of the pair in the list of all pairs, and the chunk `k` of that position.
+  obtain ⟨j, hj, hplace⟩ := hv.exists_getD_sortedIdx (Nat.mul_add_lt_mul ha hb)
+  obtain ⟨y, hy, hlo, hhi⟩ := chunkTab_cover hv.cap_pos (fun i _ => hv.rab_lt i) hj
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hy
+  -- The instance of that chunk and of the piece of `c`.
+  have hpiece : c / X.q < X.h :=
+    (Nat.lt_ceilDiv_iff hv.q_pos).2 (lt_of_le_of_lt (Nat.div_mul_le_self c X.q) hc)
+  obtain ⟨t, ht, hdiv, hmod⟩ : ∃ t < X.m, t / X.chunkCount = c / X.q ∧ t % X.chunkCount = k :=
+    ⟨_, Nat.mul_add_lt_mul hpiece hk, Nat.mul_add_div_of_lt hk, Nat.mul_add_mod_of_lt hk⟩
+  have hentry : X.chunk t = (chunkTab X.n X.p X.cap X.RAB)[k] := by
+    rw [chunk, hmod]
+    exact List.getD_eq_getElem _ _ hk
+  have hlo' : X.lo t ≤ j := by rw [lo, hentry]; exact hlo
+  have hhi' : j < X.lo t + X.w t := by rw [lo, w, hentry]; exact hhi
+  have hpair : X.place t (j - X.lo t) = a * X.n + b := by
+    rw [place, Nat.add_sub_cancel' hlo', hplace]
+  have hdivmod := Nat.div_add_mod' c X.q
+  refine ⟨t, ht, j - X.lo t, by omega, ?_, ?_, c % X.q, ?_, ?_⟩
+  · rw [rowOf, hpair, Nat.mul_add_div_of_lt hb]
+  · rw [colOf, hpair, Nat.mul_add_mod_of_lt hb]
+  · have := Nat.mod_lt c hv.q_pos
+    rw [len, c0, hdiv]
+    omega
+  · rw [c0, hdiv, hdivmod]
+
+/-! ## Acceptance -/
+
+/-- The weight `S(a,b,c) = w(a,b) + w(b,c) + w(a,c)` of the triangle `(a, b, c)`, read from the
+three lists. -/
+def sumAt (X : HostData) (a b c : ℕ) : ℤ :=
+  X.AB.getD (a * X.n + b) 0 + X.BC.getD (b * X.n + c) 0 + X.AC.getD (a * X.n + c) 0
+
+/-- A sum of numbers that are 0 or 1 is not 0 if and only if one of them is 1. -/
+private theorem sum_ne_zero_iff (f : ℕ → ℤ) (N : ℕ) (h01 : ∀ k < N, f k = 0 ∨ f k = 1) :
+    ((List.range N).map f).sum ≠ 0 ↔ ∃ k < N, f k = 1 := by
+  have hnonneg : ∀ k ∈ Finset.range N, 0 ≤ f k := fun k hk => by
+    rcases h01 k (Finset.mem_range.1 hk) with h | h <;> omega
+  rw [List.sum_map_range, Ne, Finset.sum_eq_zero_iff_of_nonneg hnonneg]
+  constructor
+  · intro hne
+    by_contra hnone
+    exact hne fun k hk => (h01 k (Finset.mem_range.1 hk)).resolve_right
+      fun hone => hnone ⟨k, Finset.mem_range.1 hk, hone⟩
+  · rintro ⟨k, hk, hone⟩ hall
+    have := hall k (Finset.mem_range.2 hk)
+    omega
+
+/-- Proof of Theorem 17: "the condition S(a,b,c) ≡ 0 (mod p) has become the equality w(a,c) + ϱ ≡
+−w(b,c) of a label of (a,c) and a label of (b,c)".  Here `wAC`, `wAB` and `wBC` are the three
+weights, and `ϱ` is the residue of `wAB`. -/
+private theorem labels_eq_iff {p : ℕ} (hp : p ≠ 0) (wAC wAB wBC : ℤ) :
+    (resid p wAC + resid p wAB) % p = (p - resid p wBC) % p ↔ (p : ℤ) ∣ wAB + wBC + wAC := by
+  have hleft : ((resid p wAC + resid p wAB : ℕ) : ℤ) ≡ wAC + wAB [ZMOD (p : ℤ)] := by
+    push_cast
+    rw [resid_cast hp, resid_cast hp]
+    exact (Int.mod_modEq wAC p).add (Int.mod_modEq wAB p)
+  have hright : ((p - resid p wBC : ℕ) : ℤ) ≡ -wBC [ZMOD (p : ℤ)] := by
+    rw [Nat.cast_sub (resid_lt hp wBC).le, resid_cast hp]
+    simpa using (Int.modEq_zero_iff_dvd.2 (dvd_refl (p : ℤ))).sub (Int.mod_modEq wBC p)
+  have hiff : wAC + wAB ≡ -wBC [ZMOD (p : ℤ)] ↔ (p : ℤ) ∣ wAB + wBC + wAC := by
+    rw [Int.modEq_iff_dvd, ← dvd_neg, show -(-wBC - (wAC + wAB)) = wAB + wBC + wAC by ring]
+  rw [← hiff, ← Nat.ModEq, ← Int.natCast_modEq_iff]
+  exact ⟨fun h => (hleft.symm.trans h).trans hright, fun h => (hleft.trans h).trans hright.symm⟩
+
+/-- An entry of the matrix `X` of an instance. -/
+private theorem getD_xList {n D p c0 len rho : ℕ} {RAC : List ℕ} {a k : ℕ} (ha : a < n)
+    (hk : k < D) :
+    (xList n D p c0 len rho RAC).getD (a * D + k) 0 =
+      if k / p < len ∧ k % p = (RAC.getD (a * n + c0 + k / p) 0 + rho) % p then 1 else 0 := by
+  rw [xList, List.getD_map_range _ (Nat.mul_add_lt_mul ha hk), Nat.mul_add_mod_of_lt hk,
+    Nat.mul_add_div_of_lt hk]
+
+/-- An entry of the matrix `Y` of an instance. -/
+private theorem getD_yList {n D p c0 len : ℕ} {RBC : List ℕ} {b k : ℕ} (hb : b < n) (hk : k < D) :
+    (yList n D p c0 len RBC).getD (k * n + b) 0 =
+      if k / p < len ∧ k % p = (p - RBC.getD (b * n + c0 + k / p) 0) % p then 1 else 0 := by
+  rw [yList, List.getD_map_range _ (Nat.mul_add_lt_mul hk hb), Nat.mul_add_mod_of_lt hb,
+    Nat.mul_add_div_of_lt hb]
+
+/-- The entry `(XY)[a, b]` of an instance is not 0 if and only if the labels of `a` and `b` agree at
+some vertex of the piece. -/
+private theorem thinEntry_ne_zero_iff {n D p c0 len rho : ℕ} {RAC RBC : List ℕ} {a b : ℕ}
+    (hp : p ≠ 0) (hlen : len * p ≤ D) (ha : a < n) (hb : b < n) :
+    thinEntry n D (xList n D p c0 len rho RAC) (yList n D p c0 len RBC) a b ≠ 0 ↔
+      ∃ c < len,
+        (RAC.getD (a * n + c0 + c) 0 + rho) % p = (p - RBC.getD (b * n + c0 + c) 0) % p := by
+  rw [thinEntry, sum_ne_zero_iff]
+  · constructor
+    · -- The column `k` is the middle vertex `(c, σ)` with `c = k / p` and `σ = k % p`.
+      rintro ⟨k, hk, hone⟩
+      rw [getD_xList ha hk, getD_yList hb hk] at hone
+      split_ifs at hone with hX hY
+      · exact ⟨k / p, hX.1, hX.2.symm.trans hY.2⟩
+      all_goals simp at hone
+    · -- The middle vertex `(c, σ)` with the common label `σ` is the column `c p + σ`.
+      rintro ⟨c, hc, hlabel⟩
+      have hσ : (RAC.getD (a * n + c0 + c) 0 + rho) % p < p := Nat.mod_lt _ (Nat.pos_of_ne_zero hp)
+      have hk := (Nat.mul_add_lt_mul hc hσ).trans_le hlen
+      refine ⟨_, hk, ?_⟩
+      rw [getD_xList ha hk, getD_yList hb hk, Nat.mul_add_div_of_lt hσ, Nat.mul_add_mod_of_lt hσ,
+        if_pos ⟨hc, rfl⟩, if_pos ⟨hc, hlabel⟩, mul_one]
+  · intro k hk
+    rw [getD_xList ha hk, getD_yList hb hk]
+    split_ifs <;> simp
+
+/-- The answer of the solver for a query pair: 1 if `(XY)[a, b] ≠ 0`, and 0 otherwise. -/
+theorem Valid.getD_ans (hv : X.Valid) {t i : ℕ} (ht : t < X.m) (hi : i < X.w t) :
+    (X.ans t).getD i 0 =
+      if thinEntry X.n X.D (X.matX t) (X.matY t) (X.rowOf t i) (X.colOf t i) = 0 then 0 else 1 := by
+  have hiI : i < (X.WI t).length := by rw [hv.length_WI ht]; exact hi
+  have hiJ : i < (X.WJ t).length := by rw [hv.length_WJ ht]; exact hi
+  have hzip : i < ((X.WI t).zip (X.WJ t)).length := by rw [List.length_zip]; omega
+  rw [← getD_WI hi, ← getD_WJ hi, ans, thinOut, List.getD_eq_getElem _ _ (by simpa using hzip),
+    List.getElem_map, List.getElem_map, List.getElem_zip, List.getD_eq_getElem _ _ hiI,
+    List.getD_eq_getElem _ _ hiJ]
+
+/-- Proof of Theorem 17: "a query pair (a,b) ∈ 𝒬 has a common neighbor if and only if some c ∈ C_k
+has S(a,b,c) ≡ 0 (mod p)". -/
+theorem acc_iff (hv : X.Valid) {t i : ℕ} (ht : t < X.m) (hi : i < X.w t) :
+    X.acc t i = true ↔
+      ∃ c < X.len t, (X.p : ℤ) ∣ X.sumAt (X.rowOf t i) (X.colOf t i) (X.c0 t + c) := by
+  have hentry : X.acc t i = true ↔
+      thinEntry X.n X.D (X.matX t) (X.matY t) (X.rowOf t i) (X.colOf t i) ≠ 0 := by
+    rw [acc, decide_eq_true_eq, hv.getD_ans ht hi]
+    split_ifs with h <;> simp [h]
+  rw [hentry, matX, matY, thinEntry_ne_zero_iff hv.p_ne (hv.len_mul_le t) (hv.rowOf_lt ht hi)
+    (hv.colOf_lt ht hi)]
+  refine exists_congr fun c => and_congr_right fun _ => ?_
+  rw [RAC, RBC, getD_residList, getD_residList, ← hv.rab_place ht hi, RAB, getD_residList,
+    labels_eq_iff hv.p_ne, ← rowOf_mul_add_colOf, sumAt, Nat.add_assoc, Nat.add_assoc]
+
+/-- Proof of Theorem 17, "scan the piece C_k of its instance for a c with S(a,b,c) = 0": when the
+scan succeeds.
+-/
+theorem hit_iff {t i : ℕ} (hi : i < X.w t) :
+    X.hit t i = true ↔ ∃ c < X.len t, X.sumAt (X.rowOf t i) (X.colOf t i) (X.c0 t + c) = 0 := by
+  rw [hit, getD_WI hi, getD_WJ hi]
+  simp [scanHit, sumAt, Nat.add_assoc]
+
+/-! ## Correctness -/
+
+/-- Brute force finds a zero triangle if and only if there is one. -/
+private theorem hasZero_iff_sumAt (X : HostData) :
+    hasZero X.n X.AB X.BC X.AC = true ↔ ∃ a < X.n, ∃ b < X.n, ∃ c < X.n, X.sumAt a b c = 0 := by
+  simp [hasZero, scanHit, sumAt]
+
+/-- A zero triangle has been found before instance `T` if and only if some accepted query pair of an
+earlier instance has a successful scan. -/
+theorem found_iff (X : HostData) (T : ℕ) :
+    X.found T = true ↔ ∃ t < T, ∃ i < X.w t, X.acc t i = true ∧ X.hit t i = true := by
+  induction T with
+  | zero => simp [found]
+  | succ T ih =>
+    rw [found, foundAt, Bool.or_eq_true, ih, List.any_eq_true]
+    constructor
+    · rintro (⟨t, ht, h⟩ | ⟨i, hi, h⟩)
+      · exact ⟨t, by omega, h⟩
+      · exact ⟨T, by omega, i, List.mem_range.1 hi, Bool.and_eq_true _ _ ▸ h⟩
+    · rintro ⟨t, ht, i, hi, h⟩
+      rcases Nat.lt_succ_iff_lt_or_eq.1 ht with hlt | rfl
+      · exact Or.inl ⟨t, hlt, i, hi, h⟩
+      · exact Or.inr ⟨i, List.mem_range.2 hi, by rw [Bool.and_eq_true]; exact h⟩
+
+/-- Proof of Theorem 17: "A zero triangle is always found, since its c lies in some piece and makes
+the oracle accept its pair."  After all instances a zero triangle has been found if and only if
+there is one.
+-/
+theorem found_m (hv : X.Valid) : X.found X.m = hasZero X.n X.AB X.BC X.AC := by
+  rw [Bool.eq_iff_iff, found_iff, hasZero_iff_sumAt]
+  constructor
+  · rintro ⟨t, ht, i, hi, -, hhit⟩
+    obtain ⟨c, hc, hzero⟩ := (hit_iff hi).1 hhit
+    have hpiece := hv.piece_le ht
+    exact ⟨_, hv.rowOf_lt ht hi, _, hv.colOf_lt ht hi, _, by omega, hzero⟩
+  · rintro ⟨a, ha, b, hb, c, hc, hzero⟩
+    obtain ⟨t, ht, i, hi, rfl, rfl, c', hc', rfl⟩ := hv.exists_query ha hb hc
+    exact ⟨t, ht, i, hi, (acc_iff hv ht hi).2 ⟨c', hc', hzero ▸ dvd_zero _⟩,
+      (hit_iff hi).2 ⟨c', hc', hzero⟩⟩
+
+/-- Proof of Theorem 17: "We stop as soon as a zero triangle is found", so all scans but one fail.
+-/
+theorem sum_execs_le (X : HostData) :
+    ∑ t ∈ Finset.range X.m, X.execs t ≤ ∑ t ∈ Finset.range X.m, X.fails t + 1 := by
+  have key : ∀ T, ∑ t ∈ Finset.range T, X.execs t
+      ≤ ∑ t ∈ Finset.range T, X.fails t + (X.found T).toNat := by
+    intro T
+    induction T with
+    | zero => simp
+    | succ T ih =>
+      have hstep : X.execs T + (X.found T).toNat ≤ X.fails T + (X.found (T + 1)).toNat :=
+        execsUpto_le (X.acc T) (X.hit T) (X.found T) (X.w T)
+      rw [Finset.sum_range_succ, Finset.sum_range_succ]
+      omega
+  have hone : (X.found X.m).toNat ≤ 1 := Bool.toNat_le _
+  have := key X.m
+  omega
+
+/-- The parameters of Theorem 17 give valid data. -/
+theorem valid_of_params {n D g p : ℕ} {AB BC AC : List ℤ} (h : BigCase n D g)
+    (hp : p ∈ primesInRange D) (lenAB : AB.length = n * n) (lenBC : BC.length = n * n)
+    (lenAC : AC.length = n * n) :
+    (⟨n, D, p, pieceSizeNat D g, queryCapNat n D, AB, BC, AC⟩ : HostData).Valid where
+  n_pos := le_trans (by norm_num) (h.sixteen_le.trans h.le_n)
+  p_pos := (mem_primesInRange.mp hp).1.one_le
+  q_pos := by
+    simp only
+    rw [pieceSizeNat_eq D h.one_le_g]
+    exact (pieceSize_mul_le h.sixteen_le h.one_le_g hp).1
+  cap_pos := by
+    have hD := h.sixteen_le
+    have hDn := h.le_n
+    simp only
+    rw [queryCapNat, Nat.le_sqrt, Nat.le_div_iff_mul_le (by omega)]
+    have : n ≤ n ^ 4 := Nat.le_self_pow (by norm_num) n
+    omega
+  qp_le := by
+    simp only
+    rw [pieceSizeNat_eq D h.one_le_g]
+    exact (pieceSize_mul_le h.sixteen_le h.one_le_g hp).2
+  lenAB := lenAB
+  lenBC := lenBC
+  lenAC := lenAC
+
+end HostData
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Sec3.Chunks` -/
+
+section
+
+/-!
+# Cutting a set of pairs into chunks
+
+Corollary 15 splits the query pairs "into sets of at most n²/√D query pairs", and the proof of
+Theorem 17 cuts each set `W_ϱ` "into chunks of at most n²/√D query pairs".  In both, the chunk
+number `j` of `S` holds the pairs of `S` whose rank in row-major order, divided by `cap`, is `j`.
+
+* A chunk has at most `cap` pairs (`card_chunk_le`), because different pairs of `S` have different
+  ranks (`rankIn_injOn`).
+* The first `⌈|S|/cap⌉` chunks cover `S` (`biUnion_chunk`).
+* In both uses `cap = ⌊n²/√D⌋`, which is at least 1 for `1 ≤ D ≤ n` (`one_le_queryCap`).
+-/
+
+public section
+
+namespace ThreeSumApsp
+
+variable {n : ℕ} {S : Finset (Fin n × Fin n)} {cap : ℕ}
+
+/-! ### Ranks -/
+
+/-- The position in row-major order determines the pair. -/
+private theorem pairIndex_injective : Function.Injective (pairIndex (n := n)) := fun q r h =>
+  finProdFinEquiv.injective (Fin.ext (by simpa [pairIndex, add_comm, mul_comm] using h))
+
+/-- Among the pairs of `S`, a pair that comes earlier in row-major order has a smaller rank. -/
+private theorem rankIn_lt_rankIn {q r : Fin n × Fin n} (hq : q ∈ S)
+    (h : pairIndex q < pairIndex r) : rankIn S q < rankIn S r := by
+  refine Finset.card_lt_card ⟨fun x hx => ?_, fun hsub => ?_⟩
+  · rw [Finset.mem_filter] at hx ⊢
+    exact ⟨hx.1, hx.2.trans h⟩
+  · exact lt_irrefl _ (Finset.mem_filter.mp (hsub (Finset.mem_filter.mpr ⟨hq, h⟩))).2
+
+/-- Different pairs of `S` have different ranks. -/
+private theorem rankIn_injOn (S : Finset (Fin n × Fin n)) : Set.InjOn (rankIn S) S := by
+  intro q hq r hr h
+  rcases lt_trichotomy (pairIndex q) (pairIndex r) with hlt | heq | hgt
+  · exact absurd h (rankIn_lt_rankIn hq hlt).ne
+  · exact pairIndex_injective heq
+  · exact absurd h (rankIn_lt_rankIn hr hgt).ne'
+
+/-- The rank of a pair of `S` is less than the number of pairs of `S`. -/
+private theorem rankIn_lt_card {q : Fin n × Fin n} (hq : q ∈ S) : rankIn S q < S.card :=
+  Finset.card_lt_card ⟨Finset.filter_subset _ _,
+    fun hsub => lt_irrefl _ (Finset.mem_filter.mp (hsub hq)).2⟩
+
+/-! ### Chunks -/
+
+/-- A chunk has at most `cap` pairs: their ranks are different numbers in `[j cap, (j + 1) cap)`. -/
+theorem card_chunk_le (S : Finset (Fin n × Fin n)) (hcap : 1 ≤ cap) (j : ℕ) :
+    (chunk S cap j).card ≤ cap :=
+  S.card_filter_div_eq_le (rankIn_injOn S) hcap j
+
+/-- The first `⌈|S|/cap⌉` chunks cover `S`, because `|S| ≤ ⌈|S|/cap⌉ cap`. -/
+theorem biUnion_chunk (S : Finset (Fin n × Fin n)) (hcap : 1 ≤ cap) :
+    (Finset.range (numChunks S cap)).biUnion (fun j => chunk S cap j) = S := by
+  have hcard : S.card ≤ numChunks S cap * cap := by
+    rw [numChunks, Nat.ceil_div_eq_ceilDiv _ hcap]
+    exact Nat.le_ceilDiv_mul hcap
+  ext q
+  simp only [Finset.mem_biUnion, Finset.mem_range, chunk, Finset.mem_filter]
+  refine ⟨fun ⟨_, _, hq, _⟩ => hq, fun hq => ⟨rankIn S q / cap, ?_, hq, rfl⟩⟩
+  exact (Nat.div_lt_iff_lt_mul hcap).mpr ((rankIn_lt_card hq).trans_le hcard)
+
+/-! ### The size of the chunks in Corollary 15 and in Theorem 17 -/
+
+/-- `√D ≤ D ≤ n`. -/
+theorem sqrt_le_natCast {D : ℕ} (hD : 1 ≤ D) (hDn : D ≤ n) : Real.sqrt D ≤ n :=
+  calc Real.sqrt D ≤ Real.sqrt D * Real.sqrt D :=
+        le_mul_of_one_le_left (Real.sqrt_nonneg _) (Real.one_le_sqrt.mpr (by exact_mod_cast hD))
+    _ = D := Real.mul_self_sqrt (Nat.cast_nonneg D)
+    _ ≤ n := by exact_mod_cast hDn
+
+/-- The bound `⌊n²/√D⌋` on the size of a chunk is at least 1, because `√D ≤ n ≤ n²`. -/
+theorem one_le_queryCap {D : ℕ} (hD : 1 ≤ D) (hDn : D ≤ n) : 1 ≤ queryCap n D := by
+  have hn : (1 : ℝ) ≤ n := by exact_mod_cast hD.trans hDn
+  refine Nat.le_floor ?_
+  rw [Nat.cast_one, le_div_iff₀ (Real.sqrt_pos.mpr (by exact_mod_cast hD)), one_mul]
+  exact (sqrt_le_natCast hD hDn).trans (le_self_pow₀ hn two_ne_zero)
 
 end ThreeSumApsp
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Cyclic` -/
+/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Classes` -/
 
 section
 
 /-!
-# The ring `ℤ[x]/(x^p − 1)` as vectors of `p` integers
+# The number of chunks, on lists and on sets of pairs (proof of Theorem 17)
 
-The proof of Theorem 17 computes with matrices over the ring `ℤ[x]/(x^p − 1)`.  For a program an
-element of the ring is the list of its `p` coefficients (`cycVec`).  This file shows that the
-operations of the ring are operations on lists that use no division:
-
-* zero, sums and differences are entrywise (`cycVec_zero`, `cycVec_add`, `cycVec_sub`);
-* a power of `x` is a unit vector (`cycVec_x_pow`);
-* multiplication is cyclic convolution, "O(p²) word operations" (`cycVec_mul`).  For the proof both
-  factors are expanded in powers of `x` (`eq_sum_coeff`), and `x^i x^j` contributes to the
-  coefficient of `x^r` exactly if `i + j ≡ r (mod p)`.
+The routines work with lists of places: `classIdx` lists the places `a n + b` of the pairs of a
+class, and the table `chunkTab` has one entry for each chunk.  The paper's class `W_ϱ` is a set of
+pairs (`residueClass`).  The map `(a, b) ↦ a n + b` is a bijection between the set and the list, so
+both have the same number of elements (`length_classIdx_eq_card`), and the table has as many entries
+as there are chunks "in all" (`length_chunkTab_eq_totalChunks`).  The instance is
+`triOf n AB BC AC`, whose weights `w(a,b)` are read from the list `AB`, row by row.
 -/
 
-@[expose] public section
+public section
 
 namespace ThreeSumApsp.Spec
 
-/-- An element of `ℤ[x]/(x^p − 1)` as the list of its coefficients of `x^0, …, x^{p-1}`. -/
-noncomputable def cycVec {p : ℕ} (hp : p ≠ 0) (z : CyclicRing p) : List ℤ :=
-  (List.range p).map fun r => CyclicRing.coeff hp r z
+variable (n : ℕ) {p : ℕ} (AB BC AC : List ℤ)
 
-/-- Entrywise sum. -/
-def vadd (u v : List ℤ) : List ℤ := List.zipWith (· + ·) u v
-
-/-- Entrywise difference. -/
-def vsub (u v : List ℤ) : List ℤ := List.zipWith (· - ·) u v
-
-/-- The vector of `x^k`, for `k < p`. -/
-def vunit (p k : ℕ) : List ℤ := (List.range p).map fun i => if i = k then 1 else 0
-
-/-- Cyclic convolution: entry `r` is the sum of `u_i v_j` over `i + j ≡ r (mod p)`.  The index `j`
-is `r - i` or `r + p - i`. -/
-def cconv (p : ℕ) (u v : List ℤ) : List ℤ :=
-  (List.range p).map fun r =>
-    ((List.range p).map fun i => u.getD i 0 * v.getD (if i ≤ r then r - i else r + p - i) 0).sum
-
-variable {p : ℕ} (hp : p ≠ 0)
-
-/-! ## Coefficients -/
-
-/-- The representative of degree less than `p` has no coefficients from `p` on. -/
-theorem coeff_eq_zero_of_le (z : CyclicRing p) {r : ℕ} (hr : p ≤ r) :
-    CyclicRing.coeff hp r z = 0 := by
-  obtain ⟨f, rfl⟩ := AdjoinRoot.mk_surjective z
-  rw [CyclicRing.coeff_apply, AdjoinRoot.modByMonicHom_mk]
-  refine Polynomial.coeff_eq_zero_of_degree_lt (lt_of_lt_of_le
-    (Polynomial.degree_modByMonic_lt f (Polynomial.monic_X_pow_sub_C (1 : ℤ) hp)) ?_)
-  rw [Polynomial.degree_X_pow_sub_C (Nat.pos_of_ne_zero hp)]
-  exact_mod_cast hr
-
-/-- An element of the ring is the combination of the powers of `x` with its coefficients. -/
-theorem eq_sum_coeff (z : CyclicRing p) :
-    z = ∑ i ∈ Finset.range p, CyclicRing.coeff hp i z • CyclicRing.x p ^ i := by
-  have hmk := AdjoinRoot.mk_leftInverse (Polynomial.monic_X_pow_sub_C (1 : ℤ) hp) z
-  set f := AdjoinRoot.modByMonicHom (Polynomial.monic_X_pow_sub_C (1 : ℤ) hp) z with hf
-  have hdeg : f.natDegree < p := by
-    by_contra hc
-    have hlead : f.coeff f.natDegree = 0 := coeff_eq_zero_of_le hp z (not_lt.mp hc)
-    rw [Polynomial.leadingCoeff_eq_zero.mp hlead, Polynomial.natDegree_zero] at hc
-    exact hc (Nat.pos_of_ne_zero hp)
-  conv_lhs => rw [← hmk, Polynomial.as_sum_range' f p hdeg, map_sum]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rw [← Polynomial.C_mul_X_pow_eq_monomial, map_mul, map_pow, AdjoinRoot.mk_X, AdjoinRoot.mk_C,
-    zsmul_eq_mul]
-  simp [CyclicRing.coeff_apply, CyclicRing.x, hf]
-
-/-- For `i, j, r < p`: `i + j ≡ r (mod p)` exactly if `j` is `r - i` or `r + p - i`. -/
-private theorem eq_add_mod_iff {p i j r : ℕ} (hi : i < p) (hj : j < p) (hr : r < p) :
-    r = (i + j) % p ↔ j = if i ≤ r then r - i else r + p - i := by
-  by_cases h : i + j < p
-  · rw [Nat.mod_eq_of_lt h]
-    split_ifs <;> omega
-  · rw [Nat.mod_eq_sub_mod (not_lt.mp h), Nat.mod_eq_of_lt (by omega)]
-    split_ifs <;> omega
-
-/-! ## Vectors -/
-
-/-- A vector has `p` entries. -/
-theorem length_cycVec (z : CyclicRing p) : (cycVec hp z).length = p := by
-  simp [cycVec]
-
-/-- Entry `r` of the vector is the coefficient of `x^r`. -/
-theorem getD_cycVec (z : CyclicRing p) {r : ℕ} (hr : r < p) :
-    (cycVec hp z).getD r 0 = CyclicRing.coeff hp r z :=
-  List.getD_map_range _ hr 0
-
-/-- The vector of 0. -/
-theorem cycVec_zero : cycVec hp 0 = List.replicate p 0 := by
-  rw [cycVec, List.eq_replicate_iff]
-  refine ⟨by simp, fun b hb => ?_⟩
-  obtain ⟨r, -, rfl⟩ := List.mem_map.mp hb
-  exact map_zero (CyclicRing.coeff hp r)
-
-/-- The vector of a sum. -/
-theorem cycVec_add (z w : CyclicRing p) :
-    cycVec hp (z + w) = vadd (cycVec hp z) (cycVec hp w) := by
-  refine List.ext_getElem (by simp [vadd, length_cycVec]) fun r _ _ => ?_
-  simp only [vadd, cycVec, List.getElem_zipWith, List.getElem_map, List.getElem_range]
-  exact map_add (CyclicRing.coeff hp r) z w
-
-/-- The vector of a difference. -/
-theorem cycVec_sub (z w : CyclicRing p) :
-    cycVec hp (z - w) = vsub (cycVec hp z) (cycVec hp w) := by
-  refine List.ext_getElem (by simp [vsub, length_cycVec]) fun r _ _ => ?_
-  simp only [vsub, cycVec, List.getElem_zipWith, List.getElem_map, List.getElem_range]
-  exact map_sub (CyclicRing.coeff hp r) z w
-
-/-- The vector of a power of `x`. -/
-theorem cycVec_x_pow (k : ℕ) : cycVec hp (CyclicRing.x p ^ k) = vunit p (k % p) :=
-  List.map_congr_left fun r _ => CyclicRing.coeff_x_pow hp k r
-
-/-- Multiplication in the ring is cyclic convolution. -/
-theorem cycVec_mul (z w : CyclicRing p) :
-    cycVec hp (z * w) = cconv p (cycVec hp z) (cycVec hp w) := by
-  refine List.map_congr_left fun r hr => ?_
-  have hr' := List.mem_range.mp hr
-  -- Expand both factors in powers of x.
-  conv_lhs => rw [eq_sum_coeff hp z, eq_sum_coeff hp w, Finset.sum_mul_sum]
-  rw [map_sum, List.sum_map_range]
-  refine Finset.sum_congr rfl fun i hi => ?_
-  have hi' := Finset.mem_range.mp hi
-  -- For each i, only one j contributes to the coefficient of x^r.
-  have hj : (if i ≤ r then r - i else r + p - i) < p := by split_ifs <;> omega
-  rw [getD_cycVec hp z hi', getD_cycVec hp w hj, map_sum]
-  simp only [smul_mul_smul_comm, ← pow_add, map_zsmul, CyclicRing.coeff_x_pow, smul_eq_mul]
-  rw [Finset.sum_eq_single (if i ≤ r then r - i else r + p - i)]
-  · rw [if_pos ((eq_add_mod_iff hi' hj hr').mpr rfl), mul_one]
-  · intro j hj' hne
-    rw [if_neg fun h => hne ((eq_add_mod_iff hi' (Finset.mem_range.mp hj') hr').mp h), mul_zero]
-  · exact fun h => absurd (Finset.mem_range.mpr hj) h
-
-end ThreeSumApsp.Spec
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Hashing` -/
-
-section
-
-/-!
-# Hashing modulo a prime (proof of Theorem 17), on numbers and lists
-
-The reduction of Theorem 17 hashes the weights modulo a prime `p` of the window `√D/2 ≤ p < √D` and
-selects the prime with the fewest triples `(a,b,c)` with `S(a,b,c) ≡ 0 (mod p)`, where
-`S(a,b,c) = w(a,b) + w(b,c) + w(a,c)`.  This file has the parts of this step that a program
-computes:
-
-* the residue of a weight as a natural number below `p` (`resid`, `residList`);
-* the entries of the matrices `P` and `Q` of the proof of Theorem 17 as unit vectors (`cycVec_matP`,
-  `cycVec_matQ`), and the count of the triples, read off the vectors of `PQ` (`countZeroMod_eq`);
-* the primes of the window by comparisons of integers (`primesList`, `primesInRange_eq`).
--/
-
-@[expose] public section
-
-namespace ThreeSumApsp.Spec
-
-/-! ## Residues -/
-
-/-- The residue of `w` modulo `p` in `{0, …, p − 1}`. -/
-def resid (p : ℕ) (w : ℤ) : ℕ := (w % (p : ℤ)).toNat
-
-/-- The residue, as an integer. -/
-theorem resid_cast {p : ℕ} (hp : p ≠ 0) (w : ℤ) : (resid p w : ℤ) = w % (p : ℤ) :=
-  Int.natCast_toNat_emod (Nat.pos_of_ne_zero hp) w
-
-/-- The residue is less than `p`. -/
-theorem resid_lt {p : ℕ} (hp : p ≠ 0) (w : ℤ) : resid p w < p :=
-  Int.toNat_emod_lt (Nat.pos_of_ne_zero hp) w
-
-/-- The residue is the number below `p` that is congruent to `w`. -/
-theorem resid_eq_iff {p : ℕ} (hp : p ≠ 0) (w : ℤ) {r : ℕ} (hr : r < p) :
-    resid p w = r ↔ w ≡ (r : ℤ) [ZMOD (p : ℤ)] := by
-  rw [Int.ModEq, Int.emod_eq_of_lt (Int.natCast_nonneg r) (Int.ofNat_lt.2 hr), ← resid_cast hp,
-    Nat.cast_inj]
-
-/-- The residue of `-w` from the residue of `w`. -/
-theorem resid_neg {p : ℕ} (hp : p ≠ 0) (w : ℤ) : resid p (-w) = (p - resid p w) % p := by
-  refine (resid_eq_iff hp _ (Nat.mod_lt _ (Nat.pos_of_ne_zero hp))).2 ?_
-  have hself : (p : ℤ) ≡ 0 [ZMOD (p : ℤ)] := Int.emod_self.trans (Int.zero_emod _).symm
-  have hsub := (Int.mod_modEq ((p : ℤ) - w % p) p).trans (hself.sub (Int.mod_modEq w p))
-  rw [Int.natCast_mod, Nat.cast_sub (resid_lt hp w).le, resid_cast hp]
-  rw [zero_sub] at hsub
-  exact hsub.symm
-
-/-- The residues of a list. -/
-def residList (p : ℕ) (l : List ℤ) : List ℕ := l.map (resid p)
-
-/-- The residues of a list, read with a default: beyond the end of the list both sides are 0. -/
-theorem getD_residList (p : ℕ) (l : List ℤ) (i : ℕ) :
-    (residList p l).getD i 0 = resid p (l.getD i 0) := by
-  rw [residList, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases l[i]? <;> simp [resid]
-
-/-- The table `p, 2p, 4p, …, 2^len p`. -/
-def dblList (p len : ℕ) : List ℤ := (List.range (len + 1)).map fun j : ℕ => ((p * 2 ^ j : ℕ) : ℤ)
-
-/-- The number of binary digits of `U`: the least `len` with `U < 2^len`. -/
-def bitLen (U : ℕ) : ℕ := Nat.size U
-
-/-! ## The count of the proof of Theorem 17 -/
-
-/-- Proof of Theorem 17: the entry `P[a,c] = x^{w(a,c) mod p}` is a unit vector. -/
-theorem cycVec_matP {n : ℕ} (T : TriangleInstance ℤ n) {p : ℕ} (hp : p ≠ 0) (a c : Fin n) :
-    cycVec hp (T.matP p a c) = vunit p (resid p (T.wAC a c)) := by
-  rw [TriangleInstance.matP, Matrix.of_apply, cycVec_x_pow]
-  exact congrArg (vunit p) (Nat.mod_eq_of_lt (resid_lt hp _))
-
-/-- Proof of Theorem 17: the entry `Q[c,b] = x^{w(b,c) mod p}` is a unit vector. -/
-theorem cycVec_matQ {n : ℕ} (T : TriangleInstance ℤ n) {p : ℕ} (hp : p ≠ 0) (c b : Fin n) :
-    cycVec hp (T.matQ p c b) = vunit p (resid p (T.wBC b c)) := by
-  rw [TriangleInstance.matQ, Matrix.of_apply, cycVec_x_pow]
-  exact congrArg (vunit p) (Nat.mod_eq_of_lt (resid_lt hp _))
-
-/-- Proof of Theorem 17: the count of the triples with `S(a,b,c) ≡ 0 (mod p)` is "the sum over the
-pairs (a,b) ∈ A × B of the coefficient of x^{-w(a,b) mod p} in (PQ)[a,b]". -/
-theorem countZeroMod_eq {n : ℕ} (T : TriangleInstance ℤ n) {p : ℕ} (hp : p ≠ 0) :
-    (T.countZeroMod p : ℤ) =
-      ∑ a, ∑ b, (cycVec hp ((T.matP p * T.matQ p) a b)).getD (resid p (-T.wAB a b)) 0 := by
-  rw [TriangleInstance.countZeroMod_eq, TriangleInstance.F_add_Z₀_eq_sum_coeff T hp]
-  exact Finset.sum_congr rfl fun a _ => Finset.sum_congr rfl fun b _ =>
-    (getD_cycVec hp _ (resid_lt hp _)).symm
-
-/-! ## The primes of the window -/
-
-/-- The primes `p` with `√D/2 ≤ p < √D`, by integer comparisons: `D ≤ 4p²` and `p² < D`. -/
-def primesList (D : ℕ) : List ℕ :=
-  (List.range D).filter fun p => p.Prime ∧ D ≤ 4 * p ^ 2 ∧ p ^ 2 < D
-
-/-- The comparisons with `√D` are comparisons of integers. -/
-theorem primesInRange_eq (D : ℕ) : primesInRange D = (primesList D).toFinset := by
-  ext q
-  have hlow : Real.sqrt D / 2 ≤ (q : ℝ) ↔ D ≤ 4 * q ^ 2 := by
-    rw [div_le_iff₀ (by norm_num : (0 : ℝ) < 2), Real.sqrt_le_left (by positivity),
-      show ((q : ℝ) * 2) ^ 2 = ((4 * q ^ 2 : ℕ) : ℝ) by push_cast; ring, Nat.cast_le]
-  have hhigh : (q : ℝ) < Real.sqrt D ↔ q ^ 2 < D := by
-    rw [Real.lt_sqrt (by positivity)]
-    exact_mod_cast Iff.rfl
-  simp [primesInRange, primesList, hlow, hhigh]
-
-/-- The primes of the window, without the bound `q < D` of the search. -/
-theorem mem_primesList {D q : ℕ} : q ∈ primesList D ↔ q.Prime ∧ D ≤ 4 * q ^ 2 ∧ q ^ 2 < D := by
-  simp only [primesList, List.mem_filter, List.mem_range, decide_eq_true_eq, and_iff_right_iff_imp]
-  exact fun h => (Nat.le_self_pow (by norm_num) q).trans_lt h.2.2
-
-/-- A prime of the window is at most `⌊√D⌋`. -/
-theorem le_sqrt_of_mem_primesList {D q : ℕ} (h : q ∈ primesList D) : q ≤ Nat.sqrt D :=
-  Nat.le_sqrt'.2 (mem_primesList.1 h).2.2.le
-
-/-- The window has at most `⌊√D⌋` primes. -/
-theorem length_primesList_le (D : ℕ) : (primesList D).length ≤ Nat.sqrt D := by
-  have hnodup : (primesList D).Nodup := List.nodup_range.filter _
+/-- The list of the places of a class has one entry for each pair of the class `W_ϱ`. -/
+theorem length_classIdx_eq_card (hp : p ≠ 0) (ϱ : Fin p) :
+    (classIdx n (residList p AB) ϱ).length = ((triOf n AB BC AC).residueClass p ϱ).card := by
+  have hnodup : (classIdx n (residList p AB) ϱ).Nodup := List.nodup_range.filter _
+  have hmem : ∀ q : Fin n × Fin n,
+      pairIndex q ∈ (classIdx n (residList p AB) ϱ).toFinset ↔
+        q ∈ (triOf n AB BC AC).residueClass p ϱ := fun q => by
+    rw [List.mem_toFinset, mem_classIdx, getD_residList, TriangleInstance.residueClass,
+      Finset.mem_filter, ← resid_eq_iff hp _ ϱ.isLt, and_iff_right (Finset.mem_univ q)]
+    exact and_iff_right (Nat.mul_add_lt_mul q.1.isLt q.2.isLt)
   rw [← List.toFinset_card_of_nodup hnodup]
-  calc (primesList D).toFinset.card ≤ (Finset.Icc 1 (Nat.sqrt D)).card := by
-        refine Finset.card_le_card fun q hq => ?_
-        rw [List.mem_toFinset] at hq
-        exact Finset.mem_Icc.2 ⟨(mem_primesList.1 hq).1.one_le, le_sqrt_of_mem_primesList hq⟩
-    _ = Nat.sqrt D := by simp
+  refine (Finset.card_bij (fun q _ => pairIndex q) (fun q hq => (hmem q).2 hq)
+    (fun q _ q' _ h => ?_) fun x hx => ?_).symm
+  · obtain ⟨hrow, hcol⟩ := Nat.mul_add_inj_of_lt q.2.isLt q'.2.isLt h
+    exact Prod.ext (Fin.ext hrow) (Fin.ext hcol)
+  · obtain ⟨a, ha, b, hb, rfl⟩ :=
+    Nat.exists_eq_mul_add_of_lt_mul (mem_classIdx.1 (List.mem_toFinset.1 hx)).1
+    exact ⟨(⟨a, ha⟩, ⟨b, hb⟩), (hmem _).1 hx, rfl⟩
+
+/-- The table has one entry for each chunk. -/
+theorem length_chunkTab_eq_totalChunks (hp : p ≠ 0) {D : ℕ} (hD : 1 ≤ D)
+    (hcap : 1 ≤ queryCapNat n D) :
+    (chunkTab n p (queryCapNat n D) (residList p AB)).length =
+      (triOf n AB BC AC).totalChunks D p := by
+  rw [length_chunkTab, List.sum_map_range, Finset.sum_range, TriangleInstance.totalChunks]
+  refine Finset.sum_congr rfl fun ϱ _ => ?_
+  rw [← queryCapNat_eq n hD, numChunks_eq _ hcap, ← length_classIdx_eq_card n AB BC AC hp ϱ]
 
 end ThreeSumApsp.Spec
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Counting` -/
+/-! ### merged from `Submission.ThreeSumApsp.Util.Sum` -/
 
 section
 
 /-!
-# Cardinalities of finite sets
+# Bounds on finite sums and products
 
-General facts about finite sets.
+General facts about sums and products over a finite set in an ordered ring or field.
 
-* A product with one value on `S` and another elsewhere (`Finset.prod_ite_mem_const`); two products
-  that vanish unless one set lies in another (`Finset.prod_ite_ite_subset`,
-  `Finset.prod_ite_ite_superset`); the number of sets of `k` elements inside a set or around a set
-  (`Finset.sum_powersetCard_ite_subset`, `Finset.card_powersetCard_superset`).
-* At most `c` elements of a set have a given quotient by `c` under an injective function
-  (`Finset.card_filter_div_eq_le`).
-* A finite subset of `Fin L` has `j` elements below its `j`-th lowest element
-  (`Finset.card_filter_lt_orderEmbOfFin`, from `Finset.card_filter_lt_map` for any increasing
-  sequence).
-
-* A function `f : ι → α` has a property `p` at the place `i` if `p (f i)` holds. The number of
-  functions `f` with `f i ∈ A i` that have `p` exactly at the places of a set `S` is a product over
-  the places (`Finset.card_pi_places_eq`). The number of those that have `p` at exactly `k` places
-  is the sum of these products over the sets `S` of `k` places (`Finset.card_pi_places_card`).
-  Without the restriction to `A` it is a binomial coefficient times two powers
-  (`Finset.card_places_card`).
+* A sum of `s.card` numbers of absolute value at most `A` is at most `s.card * A` in absolute value
+  (`Finset.abs_sum_le_card_mul`), also with coefficients of absolute value at most `1`
+  (`Finset.abs_sum_mul_le`).
+* A product of numbers of absolute value at most `1` has absolute value at most `1`
+  (`Finset.abs_prod_le_one`). For integers, `Int.abs_le_one_iff` says that these are `0`, `1`, `-1`.
+* A sum over the indices below `m * n` is a double sum (`Finset.sum_range_mul`).
+* A part of a geometric series with ratio `0 < x < 1` is less than the whole series from its first
+  term on (`geom_sum_Ico_lt_of_lt_one`).
 -/
 
 public section
 
 namespace Finset
 
-variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+variable {ι R : Type*}
 
-/-- A product that takes the value `a` on `S` and `b` elsewhere. -/
-theorem prod_ite_mem_const {M : Type*} [CommMonoid M] (S : Finset ι) (a b : M) :
-    (∏ i, if i ∈ S then a else b) = a ^ #S * b ^ (Fintype.card ι - #S) := by
-  rw [prod_ite, prod_const, prod_const, filter_mem_eq_inter, univ_inter, filter_not,
-    filter_mem_eq_inter, univ_inter, ← compl_eq_univ_sdiff, card_compl]
+/-- If `|f i| ≤ A` for all `i ∈ s`, then `|∑ i ∈ s, f i| ≤ s.card * A`. -/
+theorem abs_sum_le_card_mul [Ring R] [LinearOrder R] [IsOrderedRing R] (s : Finset ι) {f : ι → R}
+    {A : R} (h : ∀ i ∈ s, |f i| ≤ A) : |∑ i ∈ s, f i| ≤ s.card * A :=
+  (abs_sum_le_sum_abs f s).trans ((sum_le_card_nsmul s _ A h).trans_eq (nsmul_eq_mul _ _))
 
-/-- A product with the factors `1` on `S ∩ Q`, `0` on `S \ Q`, `c` on `Q \ S` and `1` elsewhere: it
-is `0` unless `S ⊆ Q`. -/
-theorem prod_ite_ite_subset {M : Type*} [CommMonoidWithZero M] (Q S : Finset ι) (c : M) :
-    (∏ i, if i ∈ S then (if i ∈ Q then 1 else 0) else (if i ∈ Q then c else 1))
-      = if S ⊆ Q then c ^ (#Q - #S) else 0 := by
-  split_ifs with h
-  · have hterm : ∀ i, (if i ∈ S then (if i ∈ Q then 1 else 0) else (if i ∈ Q then c else 1))
-        = if i ∈ Q \ S then c else 1 := fun i => by
-      by_cases hS : i ∈ S
-      · simp [hS, h hS]
-      · simp [hS]
-    simp_rw [hterm]
-    rw [prod_ite_mem_const, one_pow, mul_one, card_sdiff_of_subset h]
-  · obtain ⟨i, hiS, hiQ⟩ := not_subset.mp h
-    exact prod_eq_zero (mem_univ i) (by simp [hiS, hiQ])
+/-- If `|c i| ≤ 1` and `|a i| ≤ A` for all `i ∈ s`, then `|∑ i ∈ s, c i * a i| ≤ s.card * A`. -/
+theorem abs_sum_mul_le [Ring R] [LinearOrder R] [IsOrderedRing R] (s : Finset ι) {c a : ι → R}
+    {A : R} (hc : ∀ i ∈ s, |c i| ≤ 1) (ha : ∀ i ∈ s, |a i| ≤ A) :
+    |∑ i ∈ s, c i * a i| ≤ s.card * A :=
+  abs_sum_le_card_mul s fun i hi =>
+    (abs_mul (c i) (a i)).trans_le
+      ((mul_le_of_le_one_left (abs_nonneg _) (hc i hi)).trans (ha i hi))
 
-/-- A product with the factor `0` on `T \ S` and `1` elsewhere: it is `0` unless `T ⊆ S`. -/
-theorem prod_ite_ite_superset {M : Type*} [CommMonoidWithZero M] (T S : Finset ι) :
-    (∏ i, if i ∈ S then 1 else (if i ∈ T then 0 else 1)) = if T ⊆ S then (1 : M) else 0 := by
-  split_ifs with h
-  · refine prod_eq_one fun i _ => ?_
-    by_cases hS : i ∈ S
-    · simp [hS]
-    · have hT : i ∉ T := fun hT => hS (h hT)
-      simp [hS, hT]
-  · obtain ⟨i, hiT, hiS⟩ := not_subset.mp h
-    exact prod_eq_zero (mem_univ i) (by simp [hiS, hiT])
+/-- If `|f i| ≤ 1` for all `i ∈ s`, then `|∏ i ∈ s, f i| ≤ 1`. -/
+theorem abs_prod_le_one [CommRing R] [LinearOrder R] [IsStrictOrderedRing R] (s : Finset ι)
+    {f : ι → R} (h : ∀ i ∈ s, |f i| ≤ 1) : |∏ i ∈ s, f i| ≤ 1 :=
+  (abs_prod s f).trans_le (prod_le_one (fun _ _ => abs_nonneg _) h)
 
-/-- The number of sets of `k` elements inside `Q`, each counted `c` times. -/
-theorem sum_powersetCard_ite_subset (Q : Finset ι) (k c : ℕ) :
-    (∑ S ∈ powersetCard k (univ : Finset ι), if S ⊆ Q then c else 0) = (#Q).choose k * c := by
-  rw [← sum_filter, sum_const, smul_eq_mul, ← card_powersetCard]
-  congr 2
-  ext S
-  simp [mem_powersetCard, and_comm]
-
-/-- The number of sets of `k` elements that contain `T`: choose the complement outside `T`. -/
-theorem card_powersetCard_superset (T : Finset ι) {k : ℕ} (hk : k ≤ Fintype.card ι) :
-    #{S ∈ powersetCard k (univ : Finset ι) | T ⊆ S} =
-      (Fintype.card ι - #T).choose (Fintype.card ι - k) := by
-  rw [← card_compl, ← card_powersetCard]
-  refine card_bij' (fun S _ => Sᶜ) (fun S _ => Sᶜ) ?_ ?_ (fun _ _ => compl_compl _)
-    (fun _ _ => compl_compl _)
-  · intro S hS
-    simp only [mem_filter, mem_powersetCard, subset_univ, true_and] at hS
-    simp [mem_powersetCard, hS.1, hS.2, card_compl]
-  · intro S hS
-    simp only [mem_powersetCard] at hS
-    simp only [mem_filter, mem_powersetCard, subset_univ, true_and, card_compl, hS.2]
-    exact ⟨by omega, by rw [← compl_subset_compl, compl_compl]; exact hS.1⟩
-
-/-- At most `c` elements `x` of `s` have `⌊f x / c⌋ = k`, if `f` is injective on `s`: their values
-lie in `[kc, kc + c)`. -/
-theorem card_filter_div_eq_le {α : Type*} (s : Finset α) {f : α → ℕ} (hf : Set.InjOn f s)
-    {c : ℕ} (hc : 0 < c) (k : ℕ) : (s.filter fun x => f x / c = k).card ≤ c := by
-  have hmaps : ∀ x ∈ s.filter fun x => f x / c = k, f x ∈ Finset.Ico (k * c) (k * c + c) := by
-    intro x hx
-    obtain ⟨-, rfl⟩ := Finset.mem_filter.mp hx
-    rw [Finset.mem_Ico, ← Nat.succ_mul]
-    exact ⟨Nat.div_mul_le_self _ _, (Nat.div_lt_iff_lt_mul hc).mp (Nat.lt_succ_self _)⟩
-  calc (s.filter fun x => f x / c = k).card ≤ (Finset.Ico (k * c) (k * c + c)).card :=
-        Finset.card_le_card_of_injOn f hmaps (hf.mono fun x hx => (Finset.mem_filter.mp hx).1)
-    _ = c := by rw [Nat.card_Ico, Nat.add_sub_cancel_left]
-
-/-! ## The elements below a bound -/
-
-/-- An increasing sequence has `j` members below its member number `j`. -/
-theorem card_filter_lt_map {L k : ℕ} (f : Fin k ↪o Fin L) (j : Fin k) :
-    ((Finset.univ.map f.toEmbedding).filter fun x : Fin L => (x : ℕ) < (f j : ℕ)).card = j := by
-  have hbelow : (Finset.univ.filter ((fun x : Fin L => (x : ℕ) < (f j : ℕ)) ∘ f.toEmbedding))
-      = Finset.Iio j := by
-    ext i
-    simp
-  rw [Finset.filter_map, Finset.card_map, hbelow, Fin.card_Iio]
-
-/-- The number of elements of `s` below its `j`-th lowest element is `j`. -/
-theorem card_filter_lt_orderEmbOfFin {L k : ℕ} (s : Finset (Fin L)) (h : s.card = k) (j : Fin k) :
-    (s.filter fun x : Fin L => (x : ℕ) < (s.orderEmbOfFin h j : ℕ)).card = j := by
-  simpa only [Finset.map_orderEmbOfFin_univ] using card_filter_lt_map (s.orderEmbOfFin h) j
-
-/-! ## Functions by the set of places with a property -/
-
-variable {α : Type*} [Fintype α]
-
-/-- The number of functions `f` with `f i ∈ A i` whose set of places with `p` is exactly `S`: choose
-a value with `p` at each place of `S` and one without `p` at every other place. -/
-theorem card_pi_places_eq [DecidableEq α] (A : ι → Finset α) (p : α → Prop) [DecidablePred p]
-    (S : Finset ι) :
-    #{f : ι → α | (∀ i, f i ∈ A i) ∧ ({i | p (f i)} : Finset ι) = S} =
-      ∏ i, if i ∈ S then #{a ∈ A i | p a} else #{a ∈ A i | ¬ p a} := by
-  have hmem (i : ι) (x : α) : (x ∈ if i ∈ S then {a ∈ A i | p a} else {a ∈ A i | ¬ p a}) ↔
-      x ∈ A i ∧ (p x ↔ i ∈ S) := by
-    split_ifs with hi <;> simp [hi]
-  simp_rw [← apply_ite Finset.card, ← Fintype.card_piFinset]
-  congr 1
-  ext f
-  simp only [mem_filter, mem_univ, true_and, Fintype.mem_piFinset, hmem, forall_and,
-    Finset.ext_iff]
-
-/-- The number of functions `f` with `f i ∈ A i` that have `p` at exactly `k` places, as a sum over
-the possible sets of these places. -/
-theorem card_pi_places_card [DecidableEq α] (A : ι → Finset α) (p : α → Prop) [DecidablePred p]
-    (k : ℕ) :
-    #{f : ι → α | (∀ i, f i ∈ A i) ∧ #{i | p (f i)} = k} =
-      ∑ S ∈ powersetCard k (univ : Finset ι),
-        ∏ i, if i ∈ S then #{a ∈ A i | p a} else #{a ∈ A i | ¬ p a} := by
-  rw [card_eq_sum_card_fiberwise (f := fun f : ι → α => ({i | p (f i)} : Finset ι))
-    (t := powersetCard k (univ : Finset ι))
-    fun f hf => mem_coe.2 (mem_powersetCard.2 ⟨subset_univ _, (mem_filter.1 hf).2.2⟩)]
-  refine sum_congr rfl fun S hS => ?_
-  rw [← card_pi_places_eq, filter_filter]
-  exact congrArg card (filter_congr fun f _ =>
-    ⟨fun h => ⟨h.1.1, h.2⟩, fun h => ⟨⟨h.1, h.2 ▸ (mem_powersetCard.1 hS).2⟩, h.2⟩⟩)
-
-/-- The number of functions `ι → α` that have `p` at exactly `k` places. -/
-theorem card_places_card (p : α → Prop) [DecidablePred p] (k : ℕ) :
-    #{f : ι → α | #{i | p (f i)} = k} =
-      (Fintype.card ι).choose k * (#{a | p a} ^ k * #{a | ¬ p a} ^ (Fintype.card ι - k)) := by
-  classical
-  have h := card_pi_places_card (ι := ι) (fun _ => (univ : Finset α)) p k
-  simp only [mem_univ, implies_true, true_and] at h
-  rw [h, sum_congr rfl fun S hS => by
-    rw [prod_ite_mem_const, (mem_powersetCard.1 hS).2], sum_const, card_powersetCard, card_univ,
-    smul_eq_mul]
+/-- A sum over the indices below `m * n`, row by row: the index `a * n + b` has row `a` and column
+`b`. -/
+theorem sum_range_mul {M : Type*} [AddCommMonoid M] (m n : ℕ) (F : ℕ → M) :
+    ∑ i ∈ range (m * n), F i = ∑ a ∈ range m, ∑ b ∈ range n, F (a * n + b) := by
+  induction m with
+  | zero => simp
+  | succ m ih => rw [Nat.succ_mul, sum_range_add, ih, sum_range_succ]
 
 end Finset
 
+/-- For `0 < x < 1`, `∑ i ∈ Ico m n, x ^ i < x ^ m / (1 - x)`. Mathlib's
+`geom_sum_Ico_le_of_lt_one` has `≤`, for `0 ≤ x`. -/
+theorem geom_sum_Ico_lt_of_lt_one {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+    {x : K} (hx : 0 < x) (hx1 : x < 1) (m n : ℕ) :
+    ∑ i ∈ Finset.Ico m n, x ^ i < x ^ m / (1 - x) := by
+  have hpos : 0 < 1 - x := sub_pos.2 hx1
+  rcases le_total m n with hmn | hnm
+  · rw [geom_sum_Ico' hx1.ne hmn]
+    exact div_lt_div_of_pos_right (sub_lt_self _ (pow_pos hx n)) hpos
+  · rw [Finset.Ico_eq_empty_of_le hnm, Finset.sum_empty]
+    exact div_pos (pow_pos hx m) hpos
+
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Levels` -/
+/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Strassen` -/
 
 section
 
 /-!
-# Strings cut along a set of levels
-
-Section 2.3.3 cuts a string of `L` variables along a set `Q` of `m` levels: its variables
-at the levels of `Q`, in the order of the levels, form a string of length `m`, and its variables at
-the other levels form a string of length `L - m`. The first three parts of this file hold for every
-alphabet; the last part specializes them to left, right and output strings.
-
-* Every level is the `k`-th lowest level of `Q` or the `k`-th lowest level outside `Q` for some `k`.
-  So a statement about all levels is checked on these two kinds of levels (`forall_level_iff`), and
-  so is the statement that a set of levels is `Q` (`filter_eq_iff_forall_level`).
-* `glue Q hQ f g` is the string with the letters of `f` at the levels of `Q` and the letters of `g`
-  at the other levels. It is the only such string (`eq_glue_iff`), and `f` and `g` can be read off
-  it (`glue_inj`).
-* If the letters are of two kinds, inner and outer, and each is given by its kind and an index, then
-  a string can be rebuilt from its inner set and the indices of its letters (`glue_index`).
-* "A string is determined by its inner set, its outer part, and its inner part": the strings
-  `leftStrOf Q hQ r π`, `rightStrOf Q hQ π c` and `outStrOf Q hQ r c` have the parts that their
-  names say, and no other string has them (`existsUnique_leftStr`, `existsUnique_rightStr`,
-  `existsUnique_outStr`). No later proof uses these three statements; the later proofs use the
-  lemmas from which they follow.
--/
-
-@[expose] public section
-
-open Finset
-
-namespace ThreeSumApsp
-
-variable {L m : ℕ} (Q : Finset (Fin L)) (hQ : Q.card = m)
-
-/-! ### The levels of a set and of its complement, in order -/
-
-/-- The `k`-th lowest level of `Q` is a level of `Q`. -/
-theorem innerLevel_mem (k : Fin m) : innerLevel Q hQ k ∈ Q :=
-  Q.orderEmbOfFin_mem hQ k
-
-/-- The `k`-th lowest level outside `Q` is not a level of `Q`. -/
-theorem outerLevel_notMem (k : Fin (L - m)) : outerLevel Q hQ k ∉ Q :=
-  mem_compl.mp (Qᶜ.orderEmbOfFin_mem (card_compl_of_card_eq Q hQ) k)
-
-/-- Every level of `Q` is the `k`-th lowest level of `Q` for some `k`. -/
-theorem exists_innerLevel {ℓ : Fin L} (hℓ : ℓ ∈ Q) : ∃ k, innerLevel Q hQ k = ℓ :=
-  (Q.range_orderEmbOfFin hQ).ge hℓ
-
-/-- Every level outside `Q` is the `k`-th lowest level outside `Q` for some `k`. -/
-theorem exists_outerLevel {ℓ : Fin L} (hℓ : ℓ ∉ Q) : ∃ k, outerLevel Q hQ k = ℓ :=
-  (Qᶜ.range_orderEmbOfFin (card_compl_of_card_eq Q hQ)).ge (mem_coe.mpr (mem_compl.mpr hℓ))
-
-/-- The levels of `Q` in order depend only on the set `Q`. -/
-theorem innerLevel_congr {Q' : Finset (Fin L)} (h : Q' = Q) (hQ' : Q'.card = m) :
-    innerLevel Q' hQ' = innerLevel Q hQ := by
-  subst h
-  rfl
-
-/-- The levels outside `Q` in order depend only on the set `Q`. -/
-theorem outerLevel_congr {Q' : Finset (Fin L)} (h : Q' = Q) (hQ' : Q'.card = m) :
-    outerLevel Q' hQ' = outerLevel Q hQ := by
-  subst h
-  rfl
-
-/-- A property holds at every level if and only if it holds at the levels of `Q` and at the levels
-outside `Q`. -/
-theorem forall_level_iff {P : Fin L → Prop} :
-    (∀ ℓ, P ℓ) ↔ (∀ k, P (innerLevel Q hQ k)) ∧ ∀ k, P (outerLevel Q hQ k) := by
-  refine ⟨fun h => ⟨fun _ => h _, fun _ => h _⟩, fun ⟨hin, hout⟩ ℓ => ?_⟩
-  by_cases hℓ : ℓ ∈ Q
-  · obtain ⟨k, rfl⟩ := exists_innerLevel Q hQ hℓ
-    exact hin k
-  · obtain ⟨k, rfl⟩ := exists_outerLevel Q hQ hℓ
-    exact hout k
-
-/-- A property cuts out the set `Q` if and only if it holds at the levels of `Q` and fails at the
-other levels. -/
-theorem filter_eq_iff_forall_level {P : Fin L → Prop} [DecidablePred P] :
-    univ.filter P = Q ↔ (∀ k, P (innerLevel Q hQ k)) ∧ ∀ k, ¬ P (outerLevel Q hQ k) := by
-  simp only [Finset.ext_iff, forall_level_iff Q hQ, mem_filter, mem_univ, true_and,
-    innerLevel_mem, outerLevel_notMem, iff_true, iff_false]
-
-/-- A property that holds at the `m` levels of `Q`, and at `m` levels in all, cuts out `Q`. -/
-theorem filter_eq_of_forall_innerLevel {P : Fin L → Prop} [DecidablePred P]
-    (hin : ∀ k, P (innerLevel Q hQ k)) (hcard : (univ.filter P).card = m) : univ.filter P = Q := by
-  refine (eq_of_subset_of_card_le (fun ℓ hℓ => ?_) (hcard.trans hQ.symm).le).symm
-  obtain ⟨k, rfl⟩ := exists_innerLevel Q hQ hℓ
-  exact mem_filter.mpr ⟨mem_univ _, hin k⟩
-
-/-! ### Gluing two strings along a set of levels -/
-
-variable {α : Type*}
-
-/-- The string that has the letters of `f` at the levels of `Q` and the letters of `g` at the other
-levels, both in the order of the levels. -/
-def glue (f : Fin m → α) (g : Fin (L - m) → α) : Fin L → α :=
-  fun ℓ =>
-    if hℓ : ℓ ∈ Q then f ((Q.orderIsoOfFin hQ).symm ⟨ℓ, hℓ⟩)
-    else g ((Qᶜ.orderIsoOfFin (card_compl_of_card_eq Q hQ)).symm ⟨ℓ, mem_compl.mpr hℓ⟩)
-
-/-- At the `k`-th lowest level of `Q`, the glued string has the `k`-th letter of `f`. -/
-@[simp]
-theorem glue_innerLevel (f : Fin m → α) (g : Fin (L - m) → α) (k : Fin m) :
-    glue Q hQ f g (innerLevel Q hQ k) = f k := by
-  rw [glue, dif_pos (innerLevel_mem Q hQ k)]
-  exact congrArg f ((OrderIso.symm_apply_eq _).mpr (Subtype.ext rfl))
-
-/-- At the `k`-th lowest level outside `Q`, the glued string has the `k`-th letter of `g`. -/
-@[simp]
-theorem glue_outerLevel (f : Fin m → α) (g : Fin (L - m) → α) (k : Fin (L - m)) :
-    glue Q hQ f g (outerLevel Q hQ k) = g k := by
-  rw [glue, dif_neg (outerLevel_notMem Q hQ k)]
-  exact congrArg g ((OrderIso.symm_apply_eq _).mpr (Subtype.ext rfl))
-
-/-- At the `k`-th lowest level of a set `Q'` that is equal to `Q`, the string glued along `Q` has
-the `k`-th letter of `f`. -/
-private theorem glue_innerLevel_of_eq (f : Fin m → α) (g : Fin (L - m) → α) {Q' : Finset (Fin L)}
-    (h : Q' = Q) (hQ' : Q'.card = m) (k : Fin m) : glue Q hQ f g (innerLevel Q' hQ' k) = f k := by
-  rw [innerLevel_congr Q hQ h, glue_innerLevel]
-
-/-- At the `k`-th lowest level outside a set `Q'` that is equal to `Q`, the string glued along `Q`
-has the `k`-th letter of `g`. -/
-private theorem glue_outerLevel_of_eq (f : Fin m → α) (g : Fin (L - m) → α) {Q' : Finset (Fin L)}
-    (h : Q' = Q) (hQ' : Q'.card = m) (k : Fin (L - m)) :
-    glue Q hQ f g (outerLevel Q' hQ' k) = g k := by
-  rw [outerLevel_congr Q hQ h, glue_outerLevel]
-
-variable {f f' : Fin m → α} {g g' : Fin (L - m) → α}
-
-/-- The glued string is the only string with the letters of `f` at the levels of `Q` and the letters
-of `g` at the other levels. -/
-theorem eq_glue_iff {u : Fin L → α} :
-    u = glue Q hQ f g
-      ↔ (∀ k, u (innerLevel Q hQ k) = f k) ∧ ∀ k, u (outerLevel Q hQ k) = g k := by
-  simp only [funext_iff, forall_level_iff Q hQ, glue_innerLevel, glue_outerLevel]
-
-/-- The two strings can be read off the glued string. -/
-theorem glue_inj : glue Q hQ f g = glue Q hQ f' g' ↔ f = f' ∧ g = g' := by
-  rw [eq_glue_iff]
-  simp only [glue_innerLevel, glue_outerLevel, funext_iff]
-
-/-- A map applied to a glued string, letter by letter. -/
-theorem map_glue {β : Type*} (φ : α → β) :
-    (fun ℓ => φ (glue Q hQ f g ℓ)) = glue Q hQ (fun k => φ (f k)) (fun k => φ (g k)) := by
-  simp only [eq_glue_iff, glue_innerLevel, glue_outerLevel, implies_true, and_self]
-
-/-! ### Alphabets with inner and outer letters -/
-
-variable (IsInner : α → Prop) [DecidablePred IsInner]
-
-/-- If the letters of `f` are inner and those of `g` are outer, then the glued string has its inner
-letters exactly at the levels of `Q`. -/
-theorem filter_glue (hf : ∀ k, IsInner (f k)) (hg : ∀ k, ¬ IsInner (g k)) :
-    (univ.filter fun ℓ => IsInner (glue Q hQ f g ℓ)) = Q := by
-  simpa only [filter_eq_iff_forall_level Q hQ, glue_innerLevel, glue_outerLevel] using
-    And.intro hf hg
-
-/-- Let every inner letter `s` be `inner i` for its index `i = innerIndex s`, and every outer letter
-be `outer o` for its index `o = outerIndex s`. Then a string whose inner letters are at the levels
-of `Q` is rebuilt by gluing the letters `inner i` and `outer o` for the indices of its letters. -/
-theorem glue_index {I O : Type*} {inner : I → α} {outer : O → α} {innerIndex : α → I}
-    {outerIndex : α → O} (hI : ∀ s, IsInner s → inner (innerIndex s) = s)
-    (hO : ∀ s, ¬ IsInner s → outer (outerIndex s) = s) {u : Fin L → α}
-    (hu : (univ.filter fun ℓ => IsInner (u ℓ)) = Q) :
-    u = glue Q hQ (fun k => inner (innerIndex (u (innerLevel Q hQ k))))
-      (fun k => outer (outerIndex (u (outerLevel Q hQ k)))) := by
-  obtain ⟨hin, hout⟩ := (filter_eq_iff_forall_level Q hQ).mp hu
-  exact (eq_glue_iff Q hQ).mpr ⟨fun k => (hI _ (hin k)).symm, fun k => (hO _ (hout k)).symm⟩
-
-/-! ### Left, right and output strings with a given inner set, outer part and inner part -/
-
-/-- The left string with inner set `Q`, outer part `r` and inner part `π`. -/
-def leftStrOf (r : OuterStr L m) (π : InnerStr m) : LeftStr L :=
-  glue Q hQ (fun k => .p (π k).1 (π k).2) (fun k => .x (r k))
-
-/-- The right string with inner set `Q`, inner part `π` and outer part `c`. -/
-def rightStrOf (π : InnerStr m) (c : OuterStr L m) : RightStr L :=
-  glue Q hQ (fun k => .q (π k).1 (π k).2) (fun k => .y (c k))
-
-/-- The output string with inner set `Q`, row `r` and column `c` (Section 2.3.3: "the output strings
-with inner set Q index the entries of the product X_Q Y_Q"): it has `z₀` at the levels of `Q`, and
-at the `k`-th lowest level outside `Q` it has `z_{r_k c_k}`. -/
-def outStrOf (r c : OuterStr L m) : OutStr L :=
-  glue Q hQ (fun _ => .z0) (fun k => .z (r k) (c k))
-
-/-- The inner set of `leftStrOf Q hQ r π` is `Q`. -/
-@[simp]
-theorem innerSetL_leftStrOf (r : OuterStr L m) (π : InnerStr m) :
-    innerSetL (leftStrOf Q hQ r π) = Q :=
-  filter_glue Q hQ LeftVar.IsInner (fun _ => trivial) fun _ => id
-
-/-- The inner set of `rightStrOf Q hQ π c` is `Q`. -/
-@[simp]
-theorem innerSetR_rightStrOf (π : InnerStr m) (c : OuterStr L m) :
-    innerSetR (rightStrOf Q hQ π c) = Q :=
-  filter_glue Q hQ RightVar.IsInner (fun _ => trivial) fun _ => id
-
-/-- The inner set of `outStrOf Q hQ r c` is `Q`. -/
-@[simp]
-theorem innerSetO_outStrOf (r c : OuterStr L m) : innerSetO (outStrOf Q hQ r c) = Q :=
-  filter_glue Q hQ OutVar.IsInner (fun _ => trivial) fun _ => id
-
-/-- The outer part of `leftStrOf Q hQ r π` is `r`. -/
-@[simp]
-theorem outerPartL_leftStrOf (r : OuterStr L m) (π : InnerStr m)
-    (h : (innerSetL (leftStrOf Q hQ r π)).card = m) : outerPartL (leftStrOf Q hQ r π) h = r :=
-  funext fun k => congrArg LeftVar.outerIndex
-    (glue_outerLevel_of_eq Q hQ _ _ (innerSetL_leftStrOf Q hQ r π) h k)
-
-/-- The inner part of `leftStrOf Q hQ r π` is `π`. -/
-@[simp]
-theorem innerPartL_leftStrOf (r : OuterStr L m) (π : InnerStr m)
-    (h : (innerSetL (leftStrOf Q hQ r π)).card = m) : innerPartL (leftStrOf Q hQ r π) h = π :=
-  funext fun k => congrArg LeftVar.innerIndex
-    (glue_innerLevel_of_eq Q hQ _ _ (innerSetL_leftStrOf Q hQ r π) h k)
-
-/-- The inner part of `rightStrOf Q hQ π c` is `π`. -/
-@[simp]
-theorem innerPartR_rightStrOf (π : InnerStr m) (c : OuterStr L m)
-    (h : (innerSetR (rightStrOf Q hQ π c)).card = m) : innerPartR (rightStrOf Q hQ π c) h = π :=
-  funext fun k => congrArg RightVar.innerIndex
-    (glue_innerLevel_of_eq Q hQ _ _ (innerSetR_rightStrOf Q hQ π c) h k)
-
-/-- The outer part of `rightStrOf Q hQ π c` is `c`. -/
-@[simp]
-theorem outerPartR_rightStrOf (π : InnerStr m) (c : OuterStr L m)
-    (h : (innerSetR (rightStrOf Q hQ π c)).card = m) : outerPartR (rightStrOf Q hQ π c) h = c :=
-  funext fun k => congrArg RightVar.outerIndex
-    (glue_outerLevel_of_eq Q hQ _ _ (innerSetR_rightStrOf Q hQ π c) h k)
-
-/-- The variable of `outStrOf Q hQ r c` at the `k`-th lowest level outside its inner set. -/
-private theorem outStrOf_outerLevel (r c : OuterStr L m)
-    (h : (innerSetO (outStrOf Q hQ r c)).card = m) (k : Fin (L - m)) :
-    outStrOf Q hQ r c (outerLevel (innerSetO (outStrOf Q hQ r c)) h k) = .z (r k) (c k) := by
-  rw [outerLevel_congr Q hQ (innerSetO_outStrOf Q hQ r c), outStrOf, glue_outerLevel]
-
-/-- The row of `outStrOf Q hQ r c` is `r`. -/
-@[simp]
-theorem rowO_outStrOf (r c : OuterStr L m) (h : (innerSetO (outStrOf Q hQ r c)).card = m) :
-    rowO (outStrOf Q hQ r c) h = r :=
-  funext fun k => congrArg OutVar.rowIndex (outStrOf_outerLevel Q hQ r c h k)
-
-/-- The column of `outStrOf Q hQ r c` is `c`. -/
-@[simp]
-theorem colO_outStrOf (r c : OuterStr L m) (h : (innerSetO (outStrOf Q hQ r c)).card = m) :
-    colO (outStrOf Q hQ r c) h = c :=
-  funext fun k => congrArg OutVar.colIndex (outStrOf_outerLevel Q hQ r c h k)
-
-variable {Q}
-
-/-- A left string with inner set `Q` is the string `leftStrOf` of its outer part and its inner
-part. -/
-theorem leftStr_eq_leftStrOf {u : LeftStr L} (hu : innerSetL u = Q) (h : (innerSetL u).card = m) :
-    u = leftStrOf Q hQ (outerPartL u h) (innerPartL u h) := by
-  subst hu
-  refine glue_index _ h LeftVar.IsInner (inner := fun π : Fin 2 × Fin 2 => .p π.1 π.2) ?_ ?_ rfl
-  · rintro (i | ⟨i, j⟩) hs
-    exacts [hs.elim, rfl]
-  · rintro (i | ⟨i, j⟩) hs
-    exacts [rfl, (hs trivial).elim]
-
-/-- A right string with inner set `Q` is the string `rightStrOf` of its inner part and its outer
-part. -/
-theorem rightStr_eq_rightStrOf {v : RightStr L} (hv : innerSetR v = Q)
-    (h : (innerSetR v).card = m) : v = rightStrOf Q hQ (innerPartR v h) (outerPartR v h) := by
-  subst hv
-  refine glue_index _ h RightVar.IsInner (inner := fun π : Fin 2 × Fin 2 => .q π.1 π.2) ?_ ?_ rfl
-  · rintro (j | ⟨i, j⟩) ht
-    exacts [ht.elim, rfl]
-  · rintro (j | ⟨i, j⟩) ht
-    exacts [rfl, (ht trivial).elim]
-
-/-- An output string with inner set `Q` is the string `outStrOf` of its row and its column. -/
-theorem outStr_eq_outStrOf {w : OutStr L} (hw : innerSetO w = Q) (h : (innerSetO w).card = m) :
-    w = outStrOf Q hQ (rowO w h) (colO w h) := by
-  subst hw
-  refine glue_index _ h OutVar.IsInner (inner := fun _ : Unit => .z0)
-    (outer := fun rc : Fin 3 × Fin 3 => .z rc.1 rc.2) (innerIndex := fun _ => ())
-    (outerIndex := fun z => (z.rowIndex, z.colIndex)) ?_ ?_ rfl
-  · rintro (⟨i, j⟩ | _) hz
-    exacts [hz.elim, rfl]
-  · rintro (⟨i, j⟩ | _) hz
-    exacts [rfl, (hz trivial).elim]
-
-variable {hQ}
-
-/-- Left strings with the same inner set and different outer or inner parts are different. -/
-theorem leftStrOf_inj {r r' : OuterStr L m} {π π' : InnerStr m} :
-    leftStrOf Q hQ r π = leftStrOf Q hQ r' π' ↔ r = r' ∧ π = π' := by
-  refine ⟨fun h => ?_, by rintro ⟨rfl, rfl⟩; rfl⟩
-  obtain ⟨hp, hx⟩ := (glue_inj Q hQ).mp h
-  exact ⟨funext fun k => LeftVar.x.inj (congrFun hx k),
-    funext fun k => Prod.ext (LeftVar.p.inj (congrFun hp k)).1 (LeftVar.p.inj (congrFun hp k)).2⟩
-
-/-- Output strings with different inner sets, rows or columns are different. -/
-theorem outStrOf_inj {Q' : Finset (Fin L)} {hQ' : Q'.card = m} {r c r' c' : OuterStr L m} :
-    outStrOf Q hQ r c = outStrOf Q' hQ' r' c' ↔ Q = Q' ∧ r = r' ∧ c = c' := by
-  refine ⟨fun h => ?_, by rintro ⟨rfl, rfl, rfl⟩; rfl⟩
-  obtain rfl : Q = Q' := by rw [← innerSetO_outStrOf Q hQ r c, h, innerSetO_outStrOf]
-  have hz := fun k => OutVar.z.inj (congrFun ((glue_inj Q hQ).mp h).2 k)
-  exact ⟨rfl, funext fun k => (hz k).1, funext fun k => (hz k).2⟩
-
-variable (Q) (hQ)
-include hQ
-
-/-- Section 2.3.3: "A string is determined by its inner set, its outer part, and its inner part",
-and "the left strings with inner set Q index the entries of such a matrix": for each set `Q` of `m`
-levels, each row `r` and each column `π` there is exactly one left string with inner set `Q`, outer
-part `r` and inner part `π`. -/
-theorem existsUnique_leftStr (r : OuterStr L m) (π : InnerStr m) :
-    ∃! u : LeftStr L, innerSetL u = Q
-      ∧ ∃ h : (innerSetL u).card = m, outerPartL u h = r ∧ innerPartL u h = π := by
-  have hset := innerSetL_leftStrOf Q hQ r π
-  refine ⟨leftStrOf Q hQ r π, ⟨hset, hset.symm ▸ hQ, outerPartL_leftStrOf Q hQ r π _,
-    innerPartL_leftStrOf Q hQ r π _⟩, ?_⟩
-  rintro u ⟨hu, h, rfl, rfl⟩
-  exact leftStr_eq_leftStrOf hQ hu h
-
-/-- Section 2.3.3: "Similarly, the right strings v with inner set Q index the entries of a D × N₀
-matrix". -/
-theorem existsUnique_rightStr (π : InnerStr m) (c : OuterStr L m) :
-    ∃! v : RightStr L, innerSetR v = Q
-      ∧ ∃ h : (innerSetR v).card = m, innerPartR v h = π ∧ outerPartR v h = c := by
-  have hset := innerSetR_rightStrOf Q hQ π c
-  refine ⟨rightStrOf Q hQ π c, ⟨hset, hset.symm ▸ hQ,
-    innerPartR_rightStrOf Q hQ π c _, outerPartR_rightStrOf Q hQ π c _⟩, ?_⟩
-  rintro v ⟨hv, h, rfl, rfl⟩
-  exact rightStr_eq_rightStrOf hQ hv h
-
-/-- Section 2.3.3: "Finally, the output strings with inner set Q index the entries of the product
-X_Q Y_Q". -/
-theorem existsUnique_outStr (r c : OuterStr L m) :
-    ∃! w : OutStr L, innerSetO w = Q
-      ∧ ∃ h : (innerSetO w).card = m, rowO w h = r ∧ colO w h = c := by
-  have hset := innerSetO_outStrOf Q hQ r c
-  refine ⟨outStrOf Q hQ r c, ⟨hset, hset.symm ▸ hQ, rowO_outStrOf Q hQ r c _,
-    colO_outStrOf Q hQ r c _⟩, ?_⟩
-  rintro w ⟨hw, h, rfl, rfl⟩
-  exact outStr_eq_outStrOf hQ hw h
-
-end ThreeSumApsp
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Lemma6` -/
-
-section
-
-/-!
-# Lemma 6: Schönhage's identity
-
-Sections 2.1 and 2.2. After Strassen's identity (equation (1)), which the paper
-recalls, this file treats Schönhage's. It has ten terms `λ`, each the product of a linear form `φ_λ`
-in the seven left variables, a linear form `ψ_λ` in the seven right variables and a linear form
-`χ_λ` in the ten output variables. Lemma 6 says that `∑_λ φ_λ ψ_λ χ_λ = G + E`, an identity of
-polynomials in the 24 variables: `G` holds the outer product and the inner product that are wanted,
-and `E` is an error.
-
-* A linear form is the vector of its coefficients. `formL`, `formR` and `formO` turn it into a
-  polynomial, and they are linear (`formL_eq_linearCombination` and its two companions).
-* The proof of `lemma_6` is the paper's. The coefficient of `z_ij` comes only from the term `P_ij`.
-  In the coefficient of `z₀` the products `x_i y_j` cancel, the cross terms vanish because the
-  columns of `p̂` and the rows of `q̂` sum to zero (`pHat_column_sum`, `qHat_row_sum`), and what
-  remains is the inner product (`sum_pHat_mul_qHat`).
-* Second observation after the lemma: every term contributes to `z₀`, and only `P_ij` contributes to
-  `z_ij` (`Term.contributes_z0`, `Term.contributes_z_iff`).
-
-The later files on Section 2 use the second observation and the coefficients of the forms; none of
-their proofs uses `lemma_6`.
--/
-
-@[expose] public section
-
-open Finset
-
-namespace ThreeSumApsp
-
-/-- Equation (1) and the display after it: Strassen's seven products give the product of
-two 2 × 2 matrices.  The entries may be blocks, so they are taken in a ring that need not be
-commutative. -/
-theorem eq_1 {R : Type} [Ring R] (a11 a12 a21 a22 b11 b12 b21 b22 : R) :
-    !![a11, a12; a21, a22] * !![b11, b12; b21, b22] =
-      !![(a11 + a22) * (b11 + b22) + a22 * (b21 - b11) - (a11 + a12) * b22
-            + (a12 - a22) * (b21 + b22),
-         a11 * (b12 - b22) + (a11 + a12) * b22;
-         (a21 + a22) * b11 + a22 * (b21 - b11),
-         (a11 + a22) * (b11 + b22) - (a21 + a22) * b11 + a11 * (b12 - b22)
-            + (a21 - a11) * (b11 + b12)] := by
-  simp only [Matrix.mul_fin_two, EmbeddingLike.apply_eq_iff_eq, Matrix.vecCons_inj, and_true]
-  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩ <;> noncomm_ring
-
-/-! ### The alphabets -/
-
-/-- The left variables, listed: `x i` is `.inl i`, and `p i j` is `.inr (i, j)`. -/
-def LeftVar.equiv : LeftVar ≃ Fin 3 ⊕ Fin 2 × Fin 2 where
-  toFun
-    | .x i => .inl i
-    | .p i j => .inr (i, j)
-  invFun
-    | .inl i => .x i
-    | .inr (i, j) => .p i j
-  left_inv s := by cases s <;> rfl
-  right_inv s := by rcases s with _ | ⟨_, _⟩ <;> rfl
-
-/-- The right variables, listed: `y j` is `.inl j`, and `q i j` is `.inr (i, j)`. -/
-def RightVar.equiv : RightVar ≃ Fin 3 ⊕ Fin 2 × Fin 2 where
-  toFun
-    | .y j => .inl j
-    | .q i j => .inr (i, j)
-  invFun
-    | .inl j => .y j
-    | .inr (i, j) => .q i j
-  left_inv t := by cases t <;> rfl
-  right_inv t := by rcases t with _ | ⟨_, _⟩ <;> rfl
-
-/-- The terms, listed: `P i j` is `some (i, j)`, and `P0` is `none`. -/
-def Term.equiv : Term ≃ Option (Fin 3 × Fin 3) where
-  toFun
-    | .P i j => some (i, j)
-    | .P0 => none
-  invFun
-    | some (i, j) => .P i j
-    | none => .P0
-  left_inv t := by cases t <;> rfl
-  right_inv t := by rcases t with _ | ⟨_, _⟩ <;> rfl
-
-/-- Section 2.2: there are "seven left variables". -/
-theorem card_leftVar : Fintype.card LeftVar = 7 := by
-  simp [Fintype.card_congr LeftVar.equiv]
-
-/-- Section 2.2: there are "seven right variables". -/
-theorem card_rightVar : Fintype.card RightVar = 7 := by
-  simp [Fintype.card_congr RightVar.equiv]
-
-/-- Section 2.2: "Schönhage's identity has ten terms". -/
-theorem card_term : Fintype.card Term = 10 := by
-  simp [Fintype.card_congr Term.equiv]
-
-/-- A sum over the ten terms, split into the `P_ij` and `P₀`. -/
-private theorem sum_term {A : Type*} [AddCommMonoid A] (f : Term → A) :
-    ∑ lam, f lam = ∑ i, ∑ j, f (.P i j) + f .P0 := by
-  rw [← Term.equiv.symm.sum_comp f, Fintype.sum_option, Fintype.sum_prod_type, add_comm]
-  rfl
-
-/-! ### Linear forms as polynomials -/
-
-/-- `formL` is the linear map that sends the form consisting of the single variable `s` to the
-polynomial `s`. -/
-theorem formL_eq_linearCombination (f : LeftVar → ℤ) :
-    formL f = Fintype.linearCombination ℤ polyL f := by
-  simp only [formL, Fintype.linearCombination_apply, MvPolynomial.smul_eq_C_mul]
-
-/-- `formR` is the linear map that sends the form consisting of the single variable `t` to the
-polynomial `t`. -/
-theorem formR_eq_linearCombination (f : RightVar → ℤ) :
-    formR f = Fintype.linearCombination ℤ polyR f := by
-  simp only [formR, Fintype.linearCombination_apply, MvPolynomial.smul_eq_C_mul]
-
-/-- `formO` is the linear map that sends the form consisting of the single variable `z` to the
-polynomial `z`. -/
-theorem formO_eq_linearCombination (f : OutVar → ℤ) :
-    formO f = Fintype.linearCombination ℤ polyO f := by
-  simp only [formO, Fintype.linearCombination_apply, MvPolynomial.smul_eq_C_mul]
-
-/-- The form consisting of a single left variable is that variable. -/
-theorem formL_single (s : LeftVar) : formL (Pi.single s 1) = polyL s := by
-  simp [formL_eq_linearCombination]
-
-/-- The form consisting of a single right variable is that variable. -/
-theorem formR_single (t : RightVar) : formR (Pi.single t 1) = polyR t := by
-  simp [formR_eq_linearCombination]
-
-/-- The form consisting of a single output variable is that variable. -/
-theorem formO_single (z : OutVar) : formO (Pi.single z 1) = polyO z := by
-  simp [formO_eq_linearCombination]
-
-/-- Section 2.2, the display of the linear forms: `φ_{P_ij} = x_i + p̂_ij`. -/
-theorem formL_phi_P (i j : Fin 3) : formL (phi (.P i j)) = polyL (.x i) + formL (pHat i j) := by
-  simp [phi, xForm, formL_eq_linearCombination]
-
-/-- Section 2.2, the display of the linear forms: `ψ_{P_ij} = y_j + q̂_ij`. -/
-theorem formR_psi_P (i j : Fin 3) : formR (psi (.P i j)) = polyR (.y j) + formR (qHat i j) := by
-  simp [psi, yForm, formR_eq_linearCombination]
-
-/-- Section 2.2, the display of the linear forms: `χ_{P_ij} = z_ij + z₀`. -/
-theorem formO_chi_P (i j : Fin 3) : formO (chi (.P i j)) = polyO (.z i j) + polyO .z0 := by
-  simp [chi, zForm, z0Form, formO_eq_linearCombination]
-
-/-- Section 2.2, the display of the linear forms: `φ_{P₀} = -(x₁ + x₂ + x₃)`. -/
-theorem formL_phi_P0 : formL (phi .P0) = -(polyL (.x 0) + polyL (.x 1) + polyL (.x 2)) := by
-  simp [phi, xForm, formL_eq_linearCombination]
-
-/-- Section 2.2, the display of the linear forms: `ψ_{P₀} = y₁ + y₂ + y₃`. -/
-theorem formR_psi_P0 : formR (psi .P0) = polyR (.y 0) + polyR (.y 1) + polyR (.y 2) := by
-  simp [psi, yForm, formR_eq_linearCombination]
-
-/-- Section 2.2, the display of the linear forms: `χ_{P₀} = z₀`. -/
-theorem formO_chi_P0 : formO (chi .P0) = polyO .z0 :=
-  formO_single .z0
-
-/-! ### Lemma 6 -/
-
-/-- Section 2.2: "every column of p̂ […] sums to zero". -/
-theorem pHat_column_sum (j : Fin 3) : ∑ i, pHat i j = 0 := by
-  fin_cases j <;> simp [Fin.sum_univ_three, pHat]
-
-/-- Section 2.2: "every row of q̂ sums to zero". -/
-theorem qHat_row_sum (i : Fin 3) : ∑ j, qHat i j = 0 := by
-  fin_cases i <;> simp [Fin.sum_univ_three, qHat]
-
-/-- Section 2.2: "Notice that ∑_{i,j=1}^{3} p̂_ij q̂_ij = ∑_{i,j=1}^{2} p_ij q_ij is the desired
-inner product." -/
-theorem sum_pHat_mul_qHat :
-    ∑ i : Fin 3, ∑ j : Fin 3, formL (pHat i j) * formR (qHat i j)
-      = ∑ i : Fin 2, ∑ j : Fin 2, polyL (.p i j) * polyR (.q i j) := by
-  simp [Fin.sum_univ_three, Fin.sum_univ_two, pHat, qHat, pForm, qForm,
-    formL_eq_linearCombination, formR_eq_linearCombination]
-
-/-- **Lemma 6**.  "Summing over the ten terms, ∑_λ φ_λ ψ_λ χ_λ = G + E, where E :=
-∑_{i,j=1}^{3} (x_i q̂_ij + p̂_ij y_j + p̂_ij q̂_ij) z_ij."  An identity of polynomials with integer
-coefficients in the 24 variables. -/
-theorem lemma_6 : ∑ lam, formL (phi lam) * formR (psi lam) * formO (chi lam) = G + E := by
-  -- The column sums of p̂ and the row sums of q̂, as identities of polynomials.
-  have hcol : ∀ j, ∑ i, formL (pHat i j) = 0 := fun j => by
-    simp only [formL_eq_linearCombination, ← map_sum, pHat_column_sum, map_zero]
-  have hrow : ∀ i, ∑ j, formR (qHat i j) = 0 := fun i => by
-    simp only [formR_eq_linearCombination, ← map_sum, qHat_row_sum, map_zero]
-  simp only [Fin.sum_univ_three] at hcol hrow
-  -- Write out the ten terms, and write the inner product in G as ∑ p̂_ij q̂_ij.
-  simp only [sum_term, formL_phi_P, formR_psi_P, formO_chi_P, formL_phi_P0, formR_psi_P0,
-    formO_chi_P0, G, E, ← sum_pHat_mul_qHat, Fin.sum_univ_three]
-  -- The coefficients of the z_ij agree term by term.  In the coefficient of z₀ the products x_i y_j
-  -- cancel, and the cross terms are ∑_i x_i ∑_j q̂_ij + ∑_j y_j ∑_i p̂_ij = 0.
-  linear_combination polyO .z0 * (polyL (.x 0) * hrow 0 + polyL (.x 1) * hrow 1
-    + polyL (.x 2) * hrow 2 + polyR (.y 0) * hcol 0 + polyR (.y 1) * hcol 1 + polyR (.y 2) * hcol 2)
-
-/-! ### Which terms contribute to which output variables -/
-
-/-- Section 2.2, second observation: "every term contributes to z₀". -/
-@[simp]
-theorem Term.contributes_z0 (lam : Term) : lam.Contributes .z0 := by
-  cases lam <;> simp [Term.Contributes, chi, zForm, z0Form]
-
-/-- Section 2.2, second observation: "only P_ij contributes to z_ij". -/
-@[simp]
-theorem Term.contributes_z_iff (lam : Term) (i j : Fin 3) :
-    lam.Contributes (.z i j) ↔ lam = .P i j := by
-  cases lam <;> simp [Term.Contributes, chi, zForm, z0Form, Pi.single_apply, eq_comm]
-
-/-- The second observation in one statement: a term contributes to `z` if and only if `z` is inner,
-that is `z₀`, or the term is `z.privateTerm`, which is `P_ij` for `z = z_ij`. (This is the term that
-the private leaf of Section 2.4.3 has at a level with the variable `z`.) -/
-theorem Term.contributes_iff (lam : Term) (z : OutVar) :
-    lam.Contributes z ↔ z.IsInner ∨ lam = z.privateTerm := by
-  decide +revert
-
-/-- A sum over the terms contributing to `z` has the one summand `P_ij` for `z = z_ij`, and runs
-over all terms for `z = z₀`. This is how step (4) of the recursions assembles the slice at `z`. -/
-theorem Term.sum_contributes {A : Type*} [AddCommMonoid A] (c : Term → A) (z : OutVar) :
-    ∑ lam : Term with lam.Contributes z, c lam
-      = match z with
-        | .z i j => c (.P i j)
-        | .z0 => ∑ lam, c lam := by
-  cases z with
-  | z i j => simp [filter_eq']
-  | z0 => simp
-
-/-- Section 2.2: "the χ_λ forms are all sums of output variables (without any minus signs or other
-coefficients)". -/
-theorem chi_eq_ite (lam : Term) (z : OutVar) :
-    chi lam z = if lam.Contributes z then 1 else 0 := by
-  decide +revert
-
-end ThreeSumApsp
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Lemma7_8` -/
-
-section
-
-/-!
-# Lemmas 7 and 8: what `Full` computes
-
-Section 2.3.2. Lemma 7: at the leaf `τ`, `Full(a, b)` multiplies `Φ_τ(a)` by
-`Ψ_τ(b)`, and it returns `Mult(a, b)`, whose entry at `w` is the sum of these products over the
-leaves contributing to `w` (equation (2)). Lemma 8:
-`Mult(a, b)[w] = ∑_{u,v} γ(u₁, v₁, w₁) ⋯ γ(u_L, v_L, w_L) a[u] b[v]`, with the `γ` of equation (3).
-
-* `Φ_τ` and `Ψ_τ` are the same expression for two families of linear forms (`encodeWith`), so what
-  holds for both is proved once.
-* Lemma 7 is proved by induction on `L`, as in the paper. Step (2) is the encoding:
-  `Φ_{λτ'}(a) = Φ_{τ'}(A_λ)` and `Ψ_{λτ'}(b) = Ψ_{τ'}(B_λ)` (`Phi_cons`, `Psi_cons`). Step (4) is
-  the decoding: the leaves contributing to `z w'` are the `λτ'` with `λ` contributing to `z` and
-  `τ'` to `w'` (`Leaf.contributes_succ`), so `Full` and `Mult` both satisfy
-  `c[z w'] = ∑_{λ contributing to z} C_λ[w']` (`Full_succ`, `Mult_succ`).
-* Lemma 8: the leaves contributing to `w` choose a term contributing to `w_ℓ` independently at each
-  level `ℓ` (`Leaf.filter_contributes_eq_piFinset`), so the sum over these leaves of a product over
-  the levels is a product of sums (`prod_gamma_eq_sum_contributes`).
--/
-
-@[expose] public section
-
-open Finset
-
-namespace ThreeSumApsp
-
-/-! ### Which leaves contribute to an output string -/
-
-/-- In the proof of Lemma 7: "the leaves contributing to zw' are the λτ' with λ
-contributing to z and τ' contributing to w'".  Here `λ = τ 0`, `τ' = Fin.tail τ`, `z = w 0` and
-`w' = Fin.tail w`. -/
-theorem Leaf.contributes_succ {L : ℕ} {τ : Leaf (L + 1)} {w : OutStr (L + 1)} :
-    Leaf.Contributes τ w
-      ↔ (τ 0).Contributes (w 0) ∧ Leaf.Contributes (Fin.tail τ) (Fin.tail w) := by
-  simp only [Leaf.Contributes, Fin.forall_fin_succ, Fin.tail]
-
-/-- A sum over the strings of length `L + 1` is a sum over the first variable `s` and the rest `u'`
-of the string `s u'`. -/
-private theorem sum_strings_succ {α : Type*} [Fintype α] {L : ℕ} (f : (Fin (L + 1) → α) → ℤ) :
-    ∑ u, f u = ∑ s, ∑ u', f (Fin.cons s u') := by
-  rw [← Fintype.sum_prod_type']
-  exact (Fintype.sum_equiv (Fin.consEquiv fun _ => α) _ _ fun _ => rfl).symm
-
-/-- A sum over the leaves contributing to `w`, split by the first term of the leaf. -/
-theorem Leaf.sum_contributes_succ {L : ℕ} (w : OutStr (L + 1)) (f : Leaf (L + 1) → ℤ) :
-    ∑ τ : Leaf (L + 1) with Leaf.Contributes τ w, f τ
-      = ∑ lam : Term with lam.Contributes (w 0),
-          ∑ τ' : Leaf L with Leaf.Contributes τ' (Fin.tail w), f (Fin.cons lam τ') := by
-  simp only [sum_filter, sum_strings_succ, Leaf.contributes_succ, Fin.cons_zero,
-    Fin.tail_cons]
-  refine sum_congr rfl fun lam _ => ?_
-  by_cases h : lam.Contributes (w 0) <;> simp [h]
-
-/-- In the proof of Lemma 8: the leaves contributing to `w` "are the leaves whose term at
-level ℓ contributes to w_ℓ, independently for each ℓ". -/
-theorem Leaf.filter_contributes_eq_piFinset {L : ℕ} (w : OutStr L) :
-    (univ.filter fun τ : Leaf L => Leaf.Contributes τ w)
-      = Fintype.piFinset fun ℓ => univ.filter fun lam : Term => lam.Contributes (w ℓ) := by
-  ext τ
-  simp only [mem_filter, mem_univ, true_and, Fintype.mem_piFinset]
-  rfl
-
-/-- Membership in `Leaves(U)`. -/
-@[simp]
-theorem mem_Leaves {L : ℕ} {U : Finset (OutStr L)} {τ : Leaf L} :
-    τ ∈ Leaves U ↔ ∃ w ∈ U, Leaf.Contributes τ w := by
-  simp [Leaves]
-
-/-! ### The two encodings at once -/
-
-section encodeWith
-
-variable {α : Type} [Fintype α] (c : Term → α → ℤ) {L : ℕ}
-
-/-- The number `∑_u a[u] ∏_ℓ c_{τ_ℓ}(u_ℓ)`, for an array `a` on the strings over a finite alphabet
-and the coefficients `c` of a family of linear forms, one for each term. By definition it is
-`Φ_τ(a)` for `c = φ` and `Ψ_τ(b)` for `c = ψ`. -/
-def encodeWith (τ : Leaf L) (a : (Fin L → α) → ℤ) : ℤ := ∑ u, a u * ∏ ℓ, c (τ ℓ) (u ℓ)
-
-/-- For `L = 0` the only string is empty, and so are the products over the levels. -/
-theorem encodeWith_zero (τ : Leaf 0) (a : (Fin 0 → α) → ℤ) : encodeWith c τ a = a Fin.elim0 := by
-  simp [encodeWith, Subsingleton.elim (default : Fin 0 → α) Fin.elim0]
-
-/-- The number at the leaf `λτ'` for `a` is the number at the leaf `τ'` for `∑_s c_λ(s) a_s`. -/
-theorem encodeWith_cons (lam : Term) (τ' : Leaf L) (a : (Fin (L + 1) → α) → ℤ) :
-    encodeWith c (Fin.cons lam τ' : Leaf (L + 1)) a
-      = encodeWith c τ' fun u' => ∑ s, c lam s * sliceAt a s u' := by
-  simp only [encodeWith, sum_strings_succ, Fin.prod_univ_succ, Fin.cons_zero, Fin.cons_succ,
-    sliceAt, sum_mul]
-  rw [sum_comm]
-  exact sum_congr rfl fun u' _ => sum_congr rfl fun s _ => by ring
-
-end encodeWith
-
-/-! ### Lemma 7 -/
-
-/-- In the proof of Lemma 7: "for every leaf λτ' we have
-Φ_{λτ'}(a) = ∑_s φ_λ(s) Φ_{τ'}(a_s) = Φ_{τ'}(A_λ)". -/
-theorem Phi_cons {L : ℕ} (lam : Term) (τ' : Leaf L) (a : LeftStr (L + 1) → ℤ) :
-    Phi (Fin.cons lam τ' : Leaf (L + 1)) a = Phi τ' (encodeStepL lam a) :=
-  encodeWith_cons phi lam τ' a
-
-/-- In the proof of Lemma 7: "and similarly Ψ_{λτ'}(b) = Ψ_{τ'}(B_λ)". -/
-theorem Psi_cons {L : ℕ} (lam : Term) (τ' : Leaf L) (b : RightStr (L + 1) → ℤ) :
-    Psi (Fin.cons lam τ' : Leaf (L + 1)) b = Psi τ' (encodeStepR lam b) :=
-  encodeWith_cons psi lam τ' b
-
-/-- "For L = 0, the only leaf is the empty string τ, and Φ_τ(a) = a […], as the products over the
-levels are empty" (proof of Lemma 7). -/
-private theorem Phi_zero (τ : Leaf 0) (a : LeftStr 0 → ℤ) : Phi τ a = a Fin.elim0 :=
-  encodeWith_zero phi τ a
-
-/-- "and Ψ_τ(b) = b" (proof of Lemma 7). -/
-private theorem Psi_zero (τ : Leaf 0) (b : RightStr 0 → ℤ) : Psi τ b = b Fin.elim0 :=
-  encodeWith_zero psi τ b
-
-/-- **Lemma 7**, first half.  "At the leaf τ, Full(a, b) multiplies Φ_τ(a) by Ψ_τ(b)". -/
-theorem Lemma7.multiplied_at_leaf {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (τ : Leaf L) :
-    Full.multipliedAt L a b τ = (Phi τ a, Psi τ b) := by
-  induction L with
-  | zero =>
-    rw [Phi_zero, Psi_zero]
-    rfl
-  | succ L ih =>
-    -- The leaf `τ` is `λ τ'` with `λ = τ 0` and `τ' = Fin.tail τ`. By steps (2) and (3) it is the
-    -- leaf `τ'` of `Full(A_λ, B_λ)`.
-    have hstep : Full.multipliedAt (L + 1) a b τ
-        = Full.multipliedAt L (encodeStepL (τ 0) a) (encodeStepR (τ 0) b) (Fin.tail τ) := rfl
-    rw [hstep, ih, ← Phi_cons, ← Psi_cons, Fin.cons_self_tail]
-
-/-- Step (4) of `Full`, as it is read in the proof of Lemma 7:
-`c[z w'] = ∑_{λ contributing to z} C_λ[w']`. -/
-theorem Full_succ {L : ℕ} (a : LeftStr (L + 1) → ℤ) (b : RightStr (L + 1) → ℤ)
-    (w : OutStr (L + 1)) :
-    Full (L + 1) a b w = ∑ lam : Term with lam.Contributes (w 0),
-      Full L (encodeStepL lam a) (encodeStepR lam b) (Fin.tail w) := by
-  rw [Term.sum_contributes]
-  rfl
-
-/-- In the proof of Lemma 7:
-`Mult(a, b)[z w'] = ∑_{λ contributing to z} Mult(A_λ, B_λ)[w']`. -/
-theorem Mult_succ {L : ℕ} (a : LeftStr (L + 1) → ℤ) (b : RightStr (L + 1) → ℤ)
-    (w : OutStr (L + 1)) :
-    Mult a b w = ∑ lam : Term with lam.Contributes (w 0),
-      Mult (encodeStepL lam a) (encodeStepR lam b) (Fin.tail w) := by
-  simp only [Mult, Leaf.sum_contributes_succ, Phi_cons, Psi_cons]
-
-/-- **Lemma 7**, second half.  "and it returns Mult(a, b)." -/
-theorem Lemma7.returns_Mult {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) :
-    Full L a b = Mult a b := by
-  induction L with
-  | zero =>
-    funext w
-    simp [Full, Full.run, Mult, Leaf.Contributes, Phi_zero, Psi_zero]
-  | succ L ih =>
-    funext w
-    simp only [Full_succ, Mult_succ, ih]
-
-/-- **Lemma 7**.  "At the leaf τ, Full(a, b) multiplies Φ_τ(a) by Ψ_τ(b), and it returns
-Mult(a, b)." -/
-theorem lemma_7 {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) :
-    (∀ τ : Leaf L, Full.multipliedAt L a b τ = (Phi τ a, Psi τ b)) ∧ Full L a b = Mult a b :=
-  ⟨Lemma7.multiplied_at_leaf a b, Lemma7.returns_Mult a b⟩
-
-/-! ### Lemma 8 -/
-
-/-- The display in the proof of Lemma 8: the sum, over the leaves `τ` contributing
-to `w`, of `∏_ℓ φ_{τ_ℓ}(u_ℓ) ψ_{τ_ℓ}(v_ℓ)` "is the product of sums ∏_ℓ ∑_{τ_ℓ contributing to w_ℓ}
-φ_{τ_ℓ}(u_ℓ) ψ_{τ_ℓ}(v_ℓ) = ∏_ℓ γ(u_ℓ, v_ℓ, w_ℓ) by (3)". -/
-theorem prod_gamma_eq_sum_contributes {L : ℕ} (u : LeftStr L) (v : RightStr L) (w : OutStr L) :
-    ∏ ℓ, gamma (u ℓ) (v ℓ) (w ℓ)
-      = ∑ τ : Leaf L with Leaf.Contributes τ w, (∏ ℓ, phi (τ ℓ) (u ℓ)) * ∏ ℓ, psi (τ ℓ) (v ℓ) := by
-  simp only [gamma]
-  rw [prod_univ_sum, Leaf.filter_contributes_eq_piFinset]
-  exact sum_congr rfl fun τ _ => prod_mul_distrib
-
-/-- **Lemma 8**.  "For all arrays a, b and every output string w,
-Mult(a, b)[w] = ∑_{u,v} γ(u₁, v₁, w₁) γ(u₂, v₂, w₂) ⋯ γ(u_L, v_L, w_L) a[u] b[v],
-the sum over all left strings u and right strings v." -/
-theorem lemma_8 {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (w : OutStr L) :
-    Mult a b w = ∑ u, ∑ v, (∏ ℓ, gamma (u ℓ) (v ℓ) (w ℓ)) * a u * b v := by
-  -- "the coefficient of a[u] b[v] in (2) is ∑_τ ∏_ℓ φ_{τ_ℓ}(u_ℓ) ψ_{τ_ℓ}(v_ℓ), summed over the
-  -- leaves τ contributing to w": expand `Φ_τ(a) Ψ_τ(b)` and sum over `τ` last.
-  simp only [Mult, Phi, Psi, sum_mul_sum]
-  rw [sum_comm]
-  refine sum_congr rfl fun u _ => ?_
-  rw [sum_comm]
-  refine sum_congr rfl fun v _ => ?_
-  rw [prod_gamma_eq_sum_contributes, sum_mul, sum_mul]
-  exact sum_congr rfl fun τ _ => by ring
-
-end ThreeSumApsp
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Lemma9` -/
-
-section
-
-/-!
-# Lemma 9: one run of `Full` computes all the products `X_Q Y_Q`
-
-Section 2.3.3. The inner set of a string is the set of the levels at which it has
-an inner variable (`p`, `q` or `z₀`). For a set `Q` of `m` levels, the left strings with inner set
-`Q` index the entries of an `N₀ × D` matrix `X_Q`, the right strings those of a `D × N₀` matrix
-`Y_Q`, and the output strings those of the product `X_Q Y_Q`. The arrays `a` and `b` hold all the
-`X_Q` and all the `Y_Q` side by side. Lemma 9 says that `Mult(a, b)[w] = (X_Q Y_Q)[w]` for every
-output string `w` with such an inner set.
-
-* The strings with inner set `Q` are `leftStrOf Q hQ r π`, `rightStrOf Q hQ π c` and
-  `outStrOf Q hQ r c` (`existsUnique_leftStr`, `existsUnique_rightStr`, `existsUnique_outStr`). At
-  the first two the arrays hold `X_Q[r, π]` and `Y_Q[π, c]` (`arrayL_leftStrOf`,
-  `arrayR_rightStrOf`).
-* The two facts about `γ` that the proof needs are finite checks on the definition of `gamma`
-  (`gamma_z0`, `gamma_x_y_z`); no other lemma is used for them.
-* The proof of Lemma 9. By Lemma 8 the entry at `w` is a sum over all pairs `(u, v)`. In a summand
-  that is not zero, `u` has inner set `Q`, the row of `w` as its outer part and some inner part `π`,
-  and `v` has inner set `Q`, the column of `w` as its outer part and the same inner part
-  (`exists_of_summand_ne_zero`). Each of these summands has coefficient 1 (`prod_gamma_eq_one`).
-  Their sum is the entry of the matrix product (`Mult_arrays_eq_mul`, `lemma_9`).
--/
-
-public section
-
-open Finset
-
-namespace ThreeSumApsp
-
-/-! ### The sizes of the matrices, and Figure 4 -/
-
-/-- Section 2.3.3: there are `N₀` strings of `L - m` outer left (or right) variables. -/
-theorem card_outerStr (L m : ℕ) : Fintype.card (OuterStr L m) = N0 L m := by
-  simp [N0]
-
-/-- Section 2.3.3: there are `D` strings of `m` inner left (or right) variables. -/
-theorem card_innerStr (m : ℕ) : Fintype.card (InnerStr m) = D m := by
-  simp [D]
-
-/-- Section 2.3.3: there are `K = binom(L, m)` subsets `Q` of `{1, …, L}` of size `m`. -/
-theorem card_subsets_eq_K (L m : ℕ) :
-    (univ.filter fun Q : Finset (Fin L) => Q.card = m).card = K L m := by
-  rw [univ_filter_card_eq, card_powersetCard, card_univ, Fintype.card_fin, K]
-
-/-- Figure 4, for `L = 6` and `m = 2`.  This docstring counts levels and indices from 1,
-as the paper does; the Lean text counts them from 0, so that the inner set {2, 5} is `{1, 4}` and x₁
-is `.x 0`.  The strings `u = x₁ p₁₁ x₂ x₃ p₂₂ x₁`, `v = y₃ q₁₁ y₁ y₃ q₂₂ y₂` and
-`w = z₁₃ z₀ z₂₁ z₃₃ z₀ z₁₂` have the inner set `{2, 5}`; `u` has the outer part `x₁x₂x₃x₁` and the
-inner part `p₁₁p₂₂`; `v` has the inner part `q₁₁q₂₂` and the outer part `y₃y₁y₃y₂`; `w` has the row
-`x₁x₂x₃x₁` and the column `y₃y₁y₃y₂`.  The sizes `81 × 16`, `16 × 81` and `81 × 81` of the matrices
-and the number `binom(6, 2) = 15` of products, which the figure also shows, are not stated here. -/
-theorem figure_4 :
-    innerSetL (![.x 0, .p 0 0, .x 1, .x 2, .p 1 1, .x 0] : LeftStr 6) = {1, 4}
-      ∧ innerSetR (![.y 2, .q 0 0, .y 0, .y 2, .q 1 1, .y 1] : RightStr 6) = {1, 4}
-      ∧ innerSetO (![.z 0 2, .z0, .z 1 0, .z 2 2, .z0, .z 0 1] : OutStr 6) = {1, 4}
-      ∧ ∃ (hu : (innerSetL (![.x 0, .p 0 0, .x 1, .x 2, .p 1 1, .x 0] : LeftStr 6)).card = 2)
-          (hv : (innerSetR (![.y 2, .q 0 0, .y 0, .y 2, .q 1 1, .y 1] : RightStr 6)).card = 2)
-          (hw : (innerSetO (![.z 0 2, .z0, .z 1 0, .z 2 2, .z0, .z 0 1] : OutStr 6)).card = 2),
-          outerPartL _ hu = ![0, 1, 2, 0] ∧ innerPartL _ hu = ![(0, 0), (1, 1)]
-            ∧ innerPartR _ hv = ![(0, 0), (1, 1)] ∧ outerPartR _ hv = ![2, 0, 2, 1]
-            ∧ rowO _ hw = ![0, 1, 2, 0] ∧ colO _ hw = ![2, 0, 2, 1] := by
-  have hQ : ({1, 4} : Finset (Fin 6)).card = 2 := by decide
-  -- The paper's levels 2 and 5 are the levels 1 and 4 here. These two and the other four, in order:
-  have hinn : ⇑(innerLevel ({1, 4} : Finset (Fin 6)) hQ) = ![1, 4] :=
-    (orderEmbOfFin_unique hQ (by decide) (by decide)).symm
-  have hout : ⇑(outerLevel ({1, 4} : Finset (Fin 6)) hQ) = (![0, 2, 3, 5] : Fin (6 - 2) → Fin 6) :=
-    (orderEmbOfFin_unique (card_compl_of_card_eq _ hQ) (by decide) (by decide)).symm
-  have hL : innerSetL (![.x 0, .p 0 0, .x 1, .x 2, .p 1 1, .x 0] : LeftStr 6) = {1, 4} := by decide
-  have hR : innerSetR (![.y 2, .q 0 0, .y 0, .y 2, .q 1 1, .y 1] : RightStr 6) = {1, 4} := by decide
-  have hO : innerSetO (![.z 0 2, .z0, .z 1 0, .z 2 2, .z0, .z 0 1] : OutStr 6) = {1, 4} := by decide
-  refine ⟨hL, hR, hO, hL.symm ▸ hQ, hR.symm ▸ hQ, hO.symm ▸ hQ, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  all_goals
-    funext k
-    simp only [outerPartL, innerPartL, innerPartR, outerPartR, rowO, colO, hinn, hout,
-      innerLevel_congr _ hQ hL, outerLevel_congr _ hQ hL, innerLevel_congr _ hQ hR,
-      outerLevel_congr _ hQ hR, outerLevel_congr _ hQ hO]
-    decide +revert
-
-/-! ### The input arrays -/
-
-/-- The entry of the left input array at the string with inner set `Q`, outer part `r` and inner
-part `π` is `X_Q[r, π]`. -/
-@[simp]
-theorem arrayL_leftStrOf {L m : ℕ} (X : Finset (Fin L) → LeftMat L m) (Q : Finset (Fin L))
-    (hQ : Q.card = m) (r : OuterStr L m) (π : InnerStr m) :
-    arrayL m X (leftStrOf Q hQ r π) = X Q r π := by
-  have h : (innerSetL (leftStrOf Q hQ r π)).card = m := by rw [innerSetL_leftStrOf, hQ]
-  rw [arrayL, dif_pos h, outerPartL_leftStrOf, innerPartL_leftStrOf, innerSetL_leftStrOf]
-
-/-- The entry of the right input array at the string with inner set `Q`, inner part `π` and outer
-part `c` is `Y_Q[π, c]`. -/
-@[simp]
-theorem arrayR_rightStrOf {L m : ℕ} (Y : Finset (Fin L) → RightMat L m) (Q : Finset (Fin L))
-    (hQ : Q.card = m) (π : InnerStr m) (c : OuterStr L m) :
-    arrayR m Y (rightStrOf Q hQ π c) = Y Q π c := by
-  have h : (innerSetR (rightStrOf Q hQ π c)).card = m := by rw [innerSetR_rightStrOf, hQ]
-  rw [arrayR, dif_pos h, innerPartR_rightStrOf, outerPartR_rightStrOf, innerSetR_rightStrOf]
-
-/-! ### The proof of Lemma 9 -/
-
-/-- In the proof of Lemma 9: "the only monomials of G + E that contain z₀ are the p_ij q_ij
-z₀, with coefficient 1." Stated for `γ(s, t, z₀)`, which is the coefficient of `s t z₀` in `G + E`
-by `gamma_eq_coeff`. -/
-theorem gamma_z0 (s : LeftVar) (t : RightVar) :
-    gamma s t .z0 = if ∃ i j, s = .p i j ∧ t = .q i j then 1 else 0 := by
-  decide +revert
-
-/-- In the proof of Lemma 9: "The only monomial of G + E that contains z_ij and no inner
-variable is x_i y_j z_ij, with coefficient 1". Stated for `γ(x_i', y_j', z_ij)`, which is the
-coefficient of `x_i' y_j' z_ij` in `G + E` by `gamma_eq_coeff`. -/
-theorem gamma_x_y_z (i' j' i j : Fin 3) :
-    gamma (.x i') (.y j') (.z i j) = if i' = i ∧ j' = j then 1 else 0 := by
-  decide +revert
-
-/-- The statement on `γ(x_i', y_j', z_ij)` as it is used: if `s` and `t` are outer and
-`γ(s, t, z_ij) ≠ 0`, then `(s, t) = (x_i, y_j)`. -/
-private theorem eq_x_y_of_gamma_ne_zero {s : LeftVar} {t : RightVar} {i j : Fin 3}
-    (hs : ¬ s.IsInner) (ht : ¬ t.IsInner) (h : gamma s t (.z i j) ≠ 0) : s = .x i ∧ t = .y j := by
-  rcases s with i' | _
-  · rcases t with j' | _
-    · by_contra hne
-      exact h ((gamma_x_y_z i' j' i j).trans
-        (if_neg fun ⟨hi, hj⟩ => hne ⟨hi ▸ rfl, hj ▸ rfl⟩))
-    · exact (ht trivial).elim
-  · exact (hs trivial).elim
-
-/-- The summands of Lemma 8 that can be nonzero. Let `w` be the output string with inner
-set `Q`, row `r` and column `c`. If `γ(u_ℓ, v_ℓ, w_ℓ) ≠ 0` at every level and the inner sets of `u`
-and `v` have `m` elements, then `u` has inner set `Q`, outer part `r` and some inner part `π`, and
-`v` has inner set `Q`, outer part `c` and the inner part with the same indices. -/
-private theorem exists_of_summand_ne_zero {L m : ℕ} (Q : Finset (Fin L)) (hQ : Q.card = m)
-    (r c : OuterStr L m) {u : LeftStr L} {v : RightStr L}
-    (hγ : ∀ ℓ, gamma (u ℓ) (v ℓ) (outStrOf Q hQ r c ℓ) ≠ 0) (hu : (innerSetL u).card = m)
-    (hv : (innerSetR v).card = m) : ∃ π, u = leftStrOf Q hQ r π ∧ v = rightStrOf Q hQ π c := by
-  simp only [outStrOf, forall_level_iff Q hQ, glue_innerLevel, glue_outerLevel] at hγ
-  obtain ⟨hγin, hγout⟩ := hγ
-  -- "at a level ℓ ∈ Q we have w_ℓ = z₀ […] So (u_ℓ, v_ℓ) = (p_ij, q_ij) for some i, j."
-  have hin : ∀ k, ∃ ij : Fin 2 × Fin 2,
-      u (innerLevel Q hQ k) = .p ij.1 ij.2 ∧ v (innerLevel Q hQ k) = .q ij.1 ij.2 := fun k => by
-    by_contra hne
-    exact hγin k ((gamma_z0 _ _).trans (if_neg fun ⟨i, j, h⟩ => hne ⟨(i, j), h⟩))
-  choose π hπ using hin
-  -- "Thus u and v have an inner variable at every level of Q, and their inner sets are therefore
-  -- exactly Q."  So "u_ℓ and v_ℓ are outer" at the levels outside Q.
-  have huQ : innerSetL u = Q :=
-    filter_eq_of_forall_innerLevel Q hQ (fun k => by rw [(hπ k).1]; trivial) hu
-  have hvQ : innerSetR v = Q :=
-    filter_eq_of_forall_innerLevel Q hQ (fun k => by rw [(hπ k).2]; trivial) hv
-  have huout := ((filter_eq_iff_forall_level Q hQ).mp huQ).2
-  have hvout := ((filter_eq_iff_forall_level Q hQ).mp hvQ).2
-  -- "at a level ℓ ∉ Q we have w_ℓ = z_ij for some i, j […] so (u_ℓ, v_ℓ) = (x_i, y_j)."
-  have hout : ∀ k, u (outerLevel Q hQ k) = .x (r k) ∧ v (outerLevel Q hQ k) = .y (c k) :=
-    fun k => eq_x_y_of_gamma_ne_zero (huout k) (hvout k) (hγout k)
-  exact ⟨π, (eq_glue_iff Q hQ).mpr ⟨fun k => (hπ k).1, fun k => (hout k).1⟩,
-    (eq_glue_iff Q hQ).mpr ⟨fun k => (hπ k).2, fun k => (hout k).2⟩⟩
-
-/-- In the proof of Lemma 9: the coefficient of the summand of `π` "is 1". -/
-private theorem prod_gamma_eq_one {L m : ℕ} (Q : Finset (Fin L)) (hQ : Q.card = m)
-    (r c : OuterStr L m) (π : InnerStr m) :
-    ∏ ℓ, gamma (leftStrOf Q hQ r π ℓ) (rightStrOf Q hQ π c ℓ) (outStrOf Q hQ r c ℓ) = 1 := by
-  have hone : ∀ ℓ,
-      gamma (leftStrOf Q hQ r π ℓ) (rightStrOf Q hQ π c ℓ) (outStrOf Q hQ r c ℓ) = 1 := by
-    simp only [forall_level_iff Q hQ, leftStrOf, rightStrOf, outStrOf, glue_innerLevel,
-      glue_outerLevel]
-    exact ⟨fun _ => (gamma_z0 _ _).trans (if_pos ⟨_, _, rfl, rfl⟩),
-      fun _ => (gamma_x_y_z _ _ _ _).trans (if_pos ⟨rfl, rfl⟩)⟩
-  exact prod_eq_one fun ℓ _ => hone ℓ
-
-/-- Lemma 9 for the output string with inner set `Q`, row `r` and column `c`: by Lemma 8 the entry
-is a sum over all pairs `(u, v)`, and the summands that remain are those of the matrix product. -/
-theorem Mult_arrays_eq_mul {L m : ℕ} (X : Finset (Fin L) → LeftMat L m)
-    (Y : Finset (Fin L) → RightMat L m) (Q : Finset (Fin L)) (hQ : Q.card = m)
-    (r c : OuterStr L m) :
-    Mult (arrayL m X) (arrayR m Y) (outStrOf Q hQ r c) = (X Q * Y Q) r c := by
-  -- To show: `∑_{(u,v)} ∏_ℓ γ(u_ℓ, v_ℓ, w_ℓ) a[u] b[v] = ∑_π X_Q[r, π] Y_Q[π, c]`. The right-hand
-  -- side is the part of the left-hand side over the pairs `(u, v)` that belong to some `π`.
-  rw [lemma_8, Matrix.mul_apply, ← Fintype.sum_prod_type']
-  symm
-  refine Fintype.sum_of_injective (fun π => (leftStrOf Q hQ r π, rightStrOf Q hQ π c)) ?_ _ _ ?_ ?_
-  · -- "There is one such summand for each of the D strings π".
-    exact fun π π' h => (leftStrOf_inj.mp (congrArg Prod.fst h)).2
-  · -- Every other summand is zero.  "a[u] b[v] ≠ 0 requires the inner sets of u and v to have
-    -- exactly m elements."
-    rintro ⟨u, v⟩ hnot
-    by_contra hne
-    obtain ⟨⟨hγ, ha⟩, hb⟩ : ((∏ ℓ, gamma (u ℓ) (v ℓ) (outStrOf Q hQ r c ℓ)) ≠ 0
-        ∧ arrayL m X u ≠ 0) ∧ arrayR m Y v ≠ 0 := by
-      simpa only [mul_ne_zero_iff] using hne
-    obtain ⟨π, rfl, rfl⟩ := exists_of_summand_ne_zero Q hQ r c
-      (fun ℓ => prod_ne_zero_iff.mp hγ ℓ (mem_univ ℓ))
-      (by_contra fun h => ha (dif_neg h)) (by_contra fun h => hb (dif_neg h))
-    exact hnot ⟨π, rfl⟩
-  · -- The summand of `π` is `1 · X_Q[r, π] · Y_Q[π, c]`.
-    intro π
-    rw [prod_gamma_eq_one, one_mul, arrayL_leftStrOf, arrayR_rightStrOf]
-
-/-- **Lemma 9**.  "For the input arrays a, b above and every output string w whose inner
-set Q has exactly m elements, Mult(a, b)[w] = (X_Q Y_Q)[w]."  (Equation (4).) -/
-theorem lemma_9 {L m : ℕ} (X : Finset (Fin L) → LeftMat L m) (Y : Finset (Fin L) → RightMat L m)
-    (w : OutStr L) (h : (innerSetO w).card = m) :
-    Mult (arrayL m X) (arrayR m Y) w
-      = (X (innerSetO w) * Y (innerSetO w)) (rowO w h) (colO w h) := by
-  -- `w` is the output string with the inner set, the row and the column of `w`.
-  conv_lhs => rw [outStr_eq_outStrOf h rfl h]
-  exact Mult_arrays_eq_mul X Y (innerSetO w) h (rowO w h) (colO w h)
-
-/-- Section 2.3.3: "one run of Full […] computes all K of the products X_Q Y_Q." -/
-theorem Full_arrays_eq_mul {L m : ℕ} (X : Finset (Fin L) → LeftMat L m)
-    (Y : Finset (Fin L) → RightMat L m) (Q : Finset (Fin L)) (hQ : Q.card = m)
-    (r c : OuterStr L m) :
-    Full L (arrayL m X) (arrayR m Y) (outStrOf Q hQ r c) = (X Q * Y Q) r c := by
-  rw [Lemma7.returns_Mult]
-  exact Mult_arrays_eq_mul X Y Q hQ r c
-
-end ThreeSumApsp
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.Subsets` -/
-
-section
-
-/-!
-# The subsets of size `m` of `{1, …, L}`, enumerated
-
-Section 2.3.4: "We fix K₀² ≤ K distinct subsets of {1, …, L} of size m, one for each block product
-of the grid, the same in every tile."  A subset is a *mask*: the list of `L` truth values saying
-which levels belong to it, level 1 first (`maskSet`, `maskOf`).  The subsets of size `m` are
-enumerated with those containing level 1 first, and so on recursively: `unrank L m r` is number `r`
-in this order.
-
-* The masks `unrank L m r` with `r < (L choose m)` have length `L` and `m` entries `true`, and they
-  are distinct, because `rank` recovers `r` (`length_unrank`, `count_unrank`, `rank_unrank`).  So
-  their sets of levels are distinct subsets of size `m` (`card_maskSet_unrank`,
-  `eq_of_maskSet_unrank_eq`).
-* A program lists them in a table without arithmetic, each mask from the one before it: the first
-  mask is `true^m false^{L-m}` (`unrank_zero`), and two consecutive masks are
-  `pre true false false^a true^b` and `pre false true true^b false^a` (`unrank_succ_shape`).
+# Strassen's algorithm on lists, and the count of the proof of Theorem 17
+
+Proof of Theorem 17: "Computing PQ takes […] O(n^{log₂ 7}) with Strassen's algorithm".
+`strassenList` multiplies two `2^K × 2^K` matrices over `ℤ[x]/(x^p - 1)`, given as lists in Z-order,
+and `countOf` reads the number of triples `(a,b,c)` with `S(a,b,c) = w(a,b) + w(b,c) + w(a,c) ≡ 0
+(mod p)` off the product.
+
+1. `zRing hp K α` is the list of the matrix `α` over the ring.  The operations on lists are the
+   operations of the ring, entry by entry (`zRing_add`, `zRing_sub`), and the quadrants of a matrix
+   are the quarters of its list (`quarter_zRing`, `zRing_succ`).
+2. `strassenList_zRing`: the algorithm computes the product.  By induction on `K`; Strassen's seven
+   products give the four quadrants of the product by an identity that holds summand by summand.
+   It makes `7^K` multiplications in the ring, which is `O(n^{log₂ 7})` (`seven_pow_clog_le`).
+3. The lists that the routine fills are the matrices `P` and `Q` of the proof of Theorem 17, padded
+   with zeros to `2^K` rows and columns (`matPList_eq_zRing`, `matQList_eq_zRing`), and the padding
+   does not change the entries of the product (`sum_padP_mul_padQ`).
+4. `countOf_eq`: the count is the count of the proof of Theorem 17.
 -/
 
 @[expose] public section
 
 namespace ThreeSumApsp.Spec
 
-/-! ## The enumeration -/
+open Finset
 
-/-- The mask number `r` (counted from 0) among the masks of length `L` with `m` entries `true`. -/
-def unrank : ℕ → ℕ → ℕ → List Bool
-  | 0, _, _ => []
-  | L + 1, 0, _ => false :: unrank L 0 0
-  | L + 1, m + 1, r =>
-    if r < L.choose m then true :: unrank L m r else false :: unrank L (m + 1) (r - L.choose m)
+/-! ## Matrices over the ring, as lists -/
 
-/-- The position of a mask in the enumeration.  A mask that begins with `false` comes after all the
-masks with the same number of entries `true` that begin with `true`; if the rest `l` of the mask has
-`k > 0` entries `true`, there are `(|l| choose k - 1)` of them. -/
-private def rank : List Bool → ℕ
-  | [] => 0
-  | true :: l => rank l
-  | false :: l => (if l.count true = 0 then 0 else l.length.choose (l.count true - 1)) + rank l
+section Ring
 
-/-- A mask of the enumeration has length `L`. -/
-@[simp] theorem length_unrank (L m r : ℕ) : (unrank L m r).length = L := by
-  fun_induction unrank L m r <;> simp [*]
+variable {p : ℕ} (hp : p ≠ 0) (K : ℕ)
 
-/-- A mask of the enumeration has `m` entries `true`. -/
-theorem count_unrank {L m r : ℕ} (hr : r < L.choose m) : (unrank L m r).count true = m := by
-  -- Along the recursion of `unrank`; by Pascal's rule the number passed on is again in range.
-  fun_induction unrank L m r <;> grind [Nat.choose_succ_succ']
+/-- A matrix over the ring as a list in Z-order. -/
+noncomputable def zRing (α : ℕ → ℕ → CyclicRing p) : List ℤ :=
+  zList K fun a c => cycVec hp (α a c)
 
-/-- A mask of the enumeration has `L - m` entries `false`. -/
-theorem count_false_unrank {L m r : ℕ} (hr : r < L.choose m) :
-    (unrank L m r).count false = L - m := by
-  have hall := List.count_not_add_count (unrank L m r) true
-  rw [count_unrank hr, length_unrank, Bool.not_true] at hall
-  omega
+/-- The list of a sum of matrices. -/
+theorem zRing_add (α β : ℕ → ℕ → CyclicRing p) :
+    vadd (zRing hp K α) (zRing hp K β) = zRing hp K fun a c => α a c + β a c := by
+  unfold zRing zList vadd
+  rw [List.zipWith_flatMap_range _ _ _ _ (fun _ => length_cycVec hp _) fun _ => length_cycVec hp _]
+  exact List.flatMap_congr fun z _ => (cycVec_add hp _ _).symm
 
-/-- `rank` undoes `unrank`. -/
-private theorem rank_unrank {L m r : ℕ} (hr : r < L.choose m) : rank (unrank L m r) = r := by
-  fun_induction unrank L m r with
-  | case1 m r =>
-    -- No levels: the only mask is the empty one, and `r = 0`.
-    cases m <;> simp_all [rank]
-  | case2 L r ih =>
-    -- The empty set: the only mask has no entry `true`, and `r = 0`.
-    simp_all [rank, count_unrank]
-  | case3 L m r h ih =>
-    -- Level 1 belongs to the set.
-    simpa [rank] using ih h
-  | case4 L m r h ih =>
-    -- Level 1 does not belong to the set: the `(L choose m)` masks with level 1 come before.
-    rw [Nat.choose_succ_succ'] at hr
-    have hrest : r - L.choose m < L.choose (m + 1) := by omega
-    simp only [rank, count_unrank hrest, length_unrank, ih hrest, Nat.succ_ne_zero, if_false,
-      Nat.add_sub_cancel]
-    omega
+/-- The list of a difference of matrices. -/
+theorem zRing_sub (α β : ℕ → ℕ → CyclicRing p) :
+    vsub (zRing hp K α) (zRing hp K β) = zRing hp K fun a c => α a c - β a c := by
+  unfold zRing zList vsub
+  rw [List.zipWith_flatMap_range _ _ _ _ (fun _ => length_cycVec hp _) fun _ => length_cycVec hp _]
+  exact List.flatMap_congr fun z _ => (cycVec_sub hp _ _).symm
 
-/-- Different numbers give different masks. -/
-private theorem eq_of_unrank_eq {L m r r' : ℕ} (hr : r < L.choose m) (hr' : r' < L.choose m)
-    (h : unrank L m r = unrank L m r') : r = r' := by
-  rw [← rank_unrank hr, ← rank_unrank hr', h]
+/-- The quadrants of a matrix are the quarters of its list. -/
+theorem quarter_zRing (α : ℕ → ℕ → CyclicRing p) {t : ℕ} (ht : t < 4) :
+    quarter (4 ^ K * p) t (zRing hp (K + 1) α) =
+      zRing hp K fun a c => α (a + t / 2 * 2 ^ K) (c + t % 2 * 2 ^ K) :=
+  quarter_zList _ (fun _ _ => length_cycVec hp _) ht
 
-/-! ## Masks and sets of levels -/
+/-- A matrix is put together from its four quadrants. -/
+theorem zRing_succ (α : ℕ → ℕ → CyclicRing p) :
+    zRing hp (K + 1) α =
+      zRing hp K (fun a c => α a c) ++ zRing hp K (fun a c => α a (c + 2 ^ K)) ++
+      zRing hp K (fun a c => α (a + 2 ^ K) c) ++ zRing hp K fun a c => α (a + 2 ^ K) (c + 2 ^ K) :=
+  zList_succ _ fun _ _ => length_cycVec hp _
 
-/-- The set of levels of a mask. -/
-def maskSet (L : ℕ) (mask : List Bool) : Finset (Fin L) :=
-  Finset.univ.filter fun ℓ => mask.getD ℓ false
+end Ring
 
-/-- The mask of a set of levels. -/
-def maskOf {L : ℕ} (Q : Finset (Fin L)) : List Bool := List.ofFn fun ℓ => decide (ℓ ∈ Q)
+/-! ## Strassen's algorithm -/
 
-/-- The mask of a set of levels has one entry for each level. -/
-theorem length_maskOf {L : ℕ} (Q : Finset (Fin L)) : (maskOf Q).length = L := by
-  simp [maskOf]
+/-- Strassen's algorithm [Str69] for `2^j × 2^j` matrices over `ℤ[x]/(x^p - 1)` in Z-order. -/
+def strassenList (p : ℕ) : ℕ → List ℤ → List ℤ → List ℤ
+  | 0, A, B => cconv p A B
+  | j + 1, A, B =>
+    let q := 4 ^ j * p
+    let a11 := quarter q 0 A; let a12 := quarter q 1 A
+    let a21 := quarter q 2 A; let a22 := quarter q 3 A
+    let b11 := quarter q 0 B; let b12 := quarter q 1 B
+    let b21 := quarter q 2 B; let b22 := quarter q 3 B
+    let m1 := strassenList p j (vadd a11 a22) (vadd b11 b22)
+    let m2 := strassenList p j (vadd a21 a22) b11
+    let m3 := strassenList p j a11 (vsub b12 b22)
+    let m4 := strassenList p j a22 (vsub b21 b11)
+    let m5 := strassenList p j (vadd a11 a12) b22
+    let m6 := strassenList p j (vsub a21 a11) (vadd b11 b12)
+    let m7 := strassenList p j (vsub a12 a22) (vadd b21 b22)
+    vadd (vsub (vadd m1 m4) m5) m7 ++ vadd m3 m5 ++ vadd m2 m4 ++ vadd (vadd (vsub m1 m2) m3) m6
 
-/-- The entry of the mask at a level says whether the level belongs to the set. -/
-theorem getD_maskOf {L n : ℕ} (Q : Finset (Fin L)) (hn : n < L) :
-    (maskOf Q).getD n false = decide ((⟨n, hn⟩ : Fin L) ∈ Q) := by
-  simp [maskOf, hn]
+/-- A sum over twice as many indices. -/
+private theorem sum_range_two_pow_succ {R : Type} [AddCommMonoid R] (K : ℕ) (f : ℕ → R) :
+    ∑ c ∈ range (2 ^ (K + 1)), f c =
+      ∑ c ∈ range (2 ^ K), f c + ∑ c ∈ range (2 ^ K), f (c + 2 ^ K) := by
+  rw [pow_succ, Nat.mul_two, Finset.sum_range_add]
+  simp only [Nat.add_comm]
 
-/-- The number of levels of a mask is the number of its entries `true`. -/
-private theorem card_maskSet {L : ℕ} (mask : List Bool) (h : mask.length = L) :
-    (maskSet L mask).card = mask.count true := by
-  induction mask generalizing L with
-  | nil =>
-    subst h
-    simp [maskSet]
-  | cons x l ih =>
-    -- Split off level 1.
-    subst h
-    have hrest := ih rfl
-    unfold maskSet at hrest ⊢
-    rw [List.length_cons, Fin.card_filter_univ_succ]
-    cases x <;> simpa using hrest
+/-- **Strassen's algorithm computes the product**, for matrices over the ring. -/
+theorem strassenList_zRing {p : ℕ} (hp : p ≠ 0) (K : ℕ) (α β : ℕ → ℕ → CyclicRing p) :
+    strassenList p K (zRing hp K α) (zRing hp K β) =
+      zRing hp K fun a b => ∑ c ∈ range (2 ^ K), α a c * β c b := by
+  induction K generalizing α β with
+  | zero => simp [strassenList, zRing, zList, zRow_zero, zCol_zero, cycVec_mul]
+  | succ K ih =>
+    -- The quarters of the two lists are the quadrants, and the seven products are products.
+    have hq0 := fun γ => quarter_zRing hp K γ (show 0 < 4 by norm_num)
+    have hq1 := fun γ => quarter_zRing hp K γ (show 1 < 4 by norm_num)
+    have hq2 := fun γ => quarter_zRing hp K γ (show 2 < 4 by norm_num)
+    have hq3 := fun γ => quarter_zRing hp K γ (show 3 < 4 by norm_num)
+    simp only [Nat.reduceDiv, Nat.reduceMod, Nat.zero_mul, Nat.one_mul, Nat.add_zero]
+      at hq0 hq1 hq2 hq3
+    simp only [strassenList, hq0, hq1, hq2, hq3, zRing_add, zRing_sub, ih]
+    -- Strassen's identities, one for each quadrant of the product, summand by summand.
+    rw [zRing_succ]
+    refine congrArg₂ (· ++ ·) (congrArg₂ (· ++ ·) (congrArg₂ (· ++ ·) ?_ ?_) ?_) ?_ <;>
+      refine congrArg (zRing hp K) (funext₂ fun a b => ?_) <;>
+      rw [sum_range_two_pow_succ] <;>
+      simp only [← Finset.sum_add_distrib, ← Finset.sum_sub_distrib] <;>
+      exact Finset.sum_congr rfl fun c _ => by ring
 
-/-- The set of levels of a mask of the enumeration has `m` elements. -/
-theorem card_maskSet_unrank {L m r : ℕ} (hr : r < L.choose m) :
-    (maskSet L (unrank L m r)).card = m := by
-  rw [card_maskSet _ (length_unrank L m r), count_unrank hr]
+/-- `strassenList p K` calls `cconv` seven times per level, `7^K` times in all.  For `K = ⌈log₂ n⌉`
+this is the `O(n^{log₂ 7})` of the proof of Theorem 17: `7^{⌈log₂ n⌉} ≤ 7 n^{log₂ 7}`. -/
+theorem seven_pow_clog_le {n : ℕ} (hn : 1 ≤ n) :
+    (7 : ℝ) ^ Nat.clog 2 n ≤ 7 * (n : ℝ) ^ Real.logb 2 7 := by
+  simpa using Real.pow_clog_le_mul_rpow_logb 2 hn (c := 7) (by norm_num)
 
-/-- The mask of the set of levels of a mask of length `L` is that mask. -/
-theorem maskOf_maskSet {L : ℕ} (mask : List Bool) (h : mask.length = L) :
-    maskOf (maskSet L mask) = mask := by
-  subst h
-  refine List.ext_getElem (by simp [maskOf]) fun i _ _ => ?_
-  simp [maskOf, maskSet]
+/-! ## The count of the proof of Theorem 17 -/
 
-/-- Different numbers give different sets of levels. -/
-theorem eq_of_maskSet_unrank_eq {L m r r' : ℕ} (hr : r < L.choose m) (hr' : r' < L.choose m)
-    (h : maskSet L (unrank L m r) = maskSet L (unrank L m r')) : r = r' := by
-  refine eq_of_unrank_eq hr hr' ?_
-  rw [← maskOf_maskSet _ (length_unrank L m r), h, maskOf_maskSet _ (length_unrank L m r')]
+/-- The zero vector. -/
+abbrev zeros (len : ℕ) : List ℤ := List.replicate len 0
 
-/-! ## From one mask to the next -/
+/-- Proof of Theorem 17: `P[a,c] := x^{w(a,c) mod p}`, padded with zeros to `2^K` rows and columns;
+`RAC` holds the residues. -/
+def matPList (n p K : ℕ) (RAC : List ℕ) : List ℤ :=
+  zList K fun a c => if a < n ∧ c < n then vunit p (RAC.getD (a * n + c) 0) else zeros p
 
-/-- The first mask: `m` times `true`, then `L - m` times `false`. -/
-theorem unrank_zero {L m : ℕ} (hm : m ≤ L) :
-    unrank L m 0 = List.replicate m true ++ List.replicate (L - m) false := by
-  induction L generalizing m with
-  | zero => simp [unrank, Nat.le_zero.mp hm]
-  | succ L ih =>
-    cases m with
-    | zero => simpa [unrank, List.replicate_succ] using ih (Nat.zero_le L)
-    | succ m =>
-      have hm' : m ≤ L := Nat.le_of_succ_le_succ hm
-      simp [unrank, Nat.choose_pos hm', ih hm', List.replicate_succ]
+/-- Proof of Theorem 17: `Q[c,b] := x^{w(b,c) mod p}`. -/
+def matQList (n p K : ℕ) (RBC : List ℕ) : List ℤ :=
+  zList K fun c b => if c < n ∧ b < n then vunit p (RBC.getD (b * n + c) 0) else zeros p
 
-/-- The last mask: `L - m` times `false`, then `m` times `true`. -/
-private theorem unrank_last {L m : ℕ} (hm : m ≤ L) :
-    unrank L m (L.choose m - 1) = List.replicate (L - m) false ++ List.replicate m true := by
-  induction L generalizing m with
-  | zero => simp [unrank, Nat.le_zero.mp hm]
-  | succ L ih =>
-    cases m with
-    | zero => simpa [unrank, List.replicate_succ] using ih (Nat.zero_le L)
-    | succ m =>
-      rcases Nat.lt_or_ge m L with hlt | hge
-      · have hpos : 0 < L.choose (m + 1) := Nat.choose_pos hlt
-        have hnot : ¬ (L + 1).choose (m + 1) - 1 < L.choose m := by
-          rw [Nat.choose_succ_succ']
-          omega
-        have hrank : (L + 1).choose (m + 1) - 1 - L.choose m = L.choose (m + 1) - 1 := by
-          rw [Nat.choose_succ_succ']
-          omega
-        rw [unrank, if_neg hnot, hrank, ih hlt, show L + 1 - (m + 1) = L - (m + 1) + 1 by omega]
-        -- `replicate (a + 1) false` is `false :: replicate a false`.
-        rfl
-      · obtain rfl : m = L := by omega
-        simpa [unrank, List.replicate_succ] using ih le_rfl
+/-- Proof of Theorem 17: "the sum over the pairs (a,b) ∈ A × B of the coefficient of x^{-w(a,b) mod
+p} in (PQ)[a,b]"; `RM` is `PQ` in Z-order. -/
+def countBy (n p : ℕ) (RM : List ℤ) (RAB : List ℕ) : ℤ :=
+  ((List.range (n * n)).map fun i =>
+    RM.getD (zIdx (i / n) (i % n) * p + (p - RAB.getD i 0) % p) 0).sum
 
-/-- Two consecutive masks of the enumeration: write the first one as
-`pre ++ [true, false] ++ false^a ++ true^b`, with the last occurrence of `true, false`; then the
-next one is `pre ++ [false, true] ++ true^b ++ false^a`. -/
-theorem unrank_succ_shape {L m r : ℕ} (hr : r + 1 < L.choose m) :
-    ∃ (pre : List Bool) (a b : ℕ), L = pre.length + 2 + a + b ∧
-      unrank L m r = pre ++ true :: false :: (List.replicate a false ++ List.replicate b true) ∧
-      unrank L m (r + 1)
-        = pre ++ false :: true :: (List.replicate b true ++ List.replicate a false) := by
-  induction L generalizing m r with
-  | zero => cases m <;> simp at hr
-  | succ L ih =>
-    cases m with
-    | zero => simp at hr
-    | succ m =>
-      rw [Nat.choose_succ_succ'] at hr
-      rcases Nat.lt_trichotomy (r + 1) (L.choose m) with hboth | hlast | hneither
-      · -- Both masks contain the first level.
-        obtain ⟨pre, a, b, hlen, hthis, hnext⟩ := ih hboth
-        refine ⟨true :: pre, a, b, by rw [List.length_cons]; omega, ?_, ?_⟩
-        · rw [unrank, if_pos (by omega), hthis, List.cons_append]
-        · rw [unrank, if_pos hboth, hnext, List.cons_append]
-      · -- The last mask with the first level, and the first one without it.
-        have hmL : m + 1 ≤ L := by
-          by_contra hcon
-          rw [Nat.choose_eq_zero_of_lt (by omega : L < m + 1)] at hr
-          omega
-        refine ⟨[], L - m - 1, m, by rw [List.length_nil]; omega, ?_, ?_⟩
-        · rw [unrank, if_pos (by omega), show r = L.choose m - 1 by omega, unrank_last (by omega),
-            show L - m = L - m - 1 + 1 by omega]
-          rfl
-        · rw [unrank, if_neg (by omega), hlast, Nat.sub_self, unrank_zero hmL, Nat.sub_sub]
-          rfl
-      · -- Neither mask contains the first level.
-        obtain ⟨pre, a, b, hlen, hthis, hnext⟩ := ih (m := m + 1) (r := r - L.choose m) (by omega)
-        refine ⟨false :: pre, a, b, by rw [List.length_cons]; omega, ?_, ?_⟩
-        · rw [unrank, if_neg (by omega), hthis, List.cons_append]
-        · rw [unrank, if_neg (by omega), show r + 1 - L.choose m = r - L.choose m + 1 by omega,
-            hnext, List.cons_append]
+/-- The number `F(p) + Z₀` of triples with `p ∣ S(a,b,c)`, computed as in the proof of Theorem 17.
+-/
+def countOf (n p : ℕ) (AB BC AC : List ℤ) : ℤ :=
+  let K := Nat.clog 2 n
+  countBy n p (strassenList p K (matPList n p K (residList p AC)) (matQList n p K (residList p BC)))
+    (residList p AB)
+
+section Count
+
+variable {n : ℕ} (T : TriangleInstance ℤ n) {p : ℕ}
+
+/-- The matrix `P` of the proof of Theorem 17, padded with zeros. -/
+noncomputable def padP (p : ℕ) (a c : ℕ) : CyclicRing p :=
+  if h : a < n ∧ c < n then T.matP p ⟨a, h.1⟩ ⟨c, h.2⟩ else 0
+
+/-- The matrix `Q` of the proof of Theorem 17, padded with zeros. -/
+noncomputable def padQ (p : ℕ) (c b : ℕ) : CyclicRing p :=
+  if h : c < n ∧ b < n then T.matQ p ⟨c, h.1⟩ ⟨b, h.2⟩ else 0
+
+/-- The padding does not change the entries of the product. -/
+theorem sum_padP_mul_padQ (p : ℕ) {N : ℕ} (hN : n ≤ N) (a b : Fin n) :
+    ∑ c ∈ range N, padP T p a c * padQ T p c b = (T.matP p * T.matQ p) a b := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hN
+  have hpad : ∑ x ∈ range k, padP T p a (n + x) * padQ T p (n + x) b = 0 :=
+    Finset.sum_eq_zero fun x _ => by simp [padP]
+  rw [Finset.sum_range_add, hpad, add_zero, Matrix.mul_apply, Finset.sum_range]
+  exact Finset.sum_congr rfl fun c _ => by simp [padP, padQ]
+
+variable (n) (AB BC AC : List ℤ)
+
+/-- The first list that the routine fills is the matrix `P`, padded. -/
+theorem matPList_eq_zRing (hp : p ≠ 0) (K : ℕ) :
+    matPList n p K (residList p AC) = zRing hp K (padP (triOf n AB BC AC) p) := by
+  refine congrArg (zList K) (funext₂ fun a c => ?_)
+  rw [padP]
+  split_ifs with h
+  · rw [cycVec_matP, getD_residList]
+    rfl
+  · exact (cycVec_zero hp).symm
+
+/-- The second list that the routine fills is the matrix `Q`, padded. -/
+theorem matQList_eq_zRing (hp : p ≠ 0) (K : ℕ) :
+    matQList n p K (residList p BC) = zRing hp K (padQ (triOf n AB BC AC) p) := by
+  refine congrArg (zList K) (funext₂ fun c b => ?_)
+  rw [padQ]
+  split_ifs with h
+  · rw [cycVec_matQ, getD_residList]
+    rfl
+  · exact (cycVec_zero hp).symm
+
+/-- **The count of the proof of Theorem 17**: `countOf`, computed with Strassen's algorithm from the
+three lists of weights, is the number of triples `(a,b,c)` with `S(a,b,c) ≡ 0 (mod p)`. -/
+theorem countOf_eq (hp : p ≠ 0) :
+    countOf n p AB BC AC = (triOf n AB BC AC).countZeroMod p := by
+  have hnK : n ≤ 2 ^ Nat.clog 2 n := Nat.le_pow_clog (by norm_num) n
+  -- The two lists are `P` and `Q`, padded (step 3), and Strassen's algorithm gives their product
+  -- (step 2); both sides become sums over the pairs `(a, b)`.
+  rw [countZeroMod_eq _ hp, countOf, matPList_eq_zRing n AB BC AC hp,
+    matQList_eq_zRing n AB BC AC hp, strassenList_zRing, countBy, List.sum_map_range, sum_range_mul,
+    Finset.sum_range]
+  refine Finset.sum_congr rfl fun a _ => ?_
+  rw [Finset.sum_range]
+  refine Finset.sum_congr rfl fun b _ => ?_
+  -- The place `a n + b` has row `a` and column `b`; `(p - r) % p` is the residue of `-w(a,b)`; the
+  -- number read from the list is that coefficient of `(PQ)[a,b]`.
+  rw [Nat.mul_add_div_of_lt b.isLt, Nat.mul_add_mod_of_lt b.isLt, getD_residList, ← resid_neg hp,
+    zRing,
+    getD_zList _ (fun _ _ => length_cycVec hp _) (a.isLt.trans_le hnK) (b.isLt.trans_le hnK)
+      (resid_lt hp _),
+    sum_padP_mul_padQ _ p hnK a b]
+  rfl
+
+end Count
 
 end ThreeSumApsp.Spec
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Lemma10` -/
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.Count` -/
 
 section
 
 /-!
-# Sections 2.4.1 and 2.4.2: the encodings, the recursion `Pruned`, and Lemma 10
+# The count of the proof of Theorem 17, read off the product PQ
 
-The encoding of an array is computed by `Full` with the other array left out (`computeEncoding_phi`,
-`computeEncoding_psi`).  `Pruned(S)` is `Full` without that phase, and each call computes only the
-outputs in the set `S` that is passed to it.  Lemma 10 (`lemma_10`) has three claims.
+"then F(p) + Z₀ is the sum over the pairs (a,b) ∈ A × B of the coefficient of x^{-w(a,b) mod p} in
+(PQ)[a,b]."  Here F(p) is the number of false positives of p, that is, of triples with S(a,b,c) =
+w(a,b) + w(b,c) + w(a,c) ≠ 0 and p ∣ S(a,b,c), and Z₀ is the number of zero triangles.
 
-* Values.  One induction gives a closed form (`Pruned_eq_restrictTo_sum`): at a string of `S`,
-  `Pruned` returns the sum, over the leaves contributing to the string, of the product of the two
-  numbers looked up at the leaf.  With the encodings of `a` and `b` this sum is `Mult(a, b)` by
-  definition (`Lemma10.values`), which is what `Full` returns by Lemma 7
-  (`Pruned_eq_restrictTo_Full`).  The paper compares `Pruned` with `Full` level by level instead.
-* Leaves visited.  A vertex below the root is called exactly if it contributes to a string of `U`
-  (`Pruned.called_iff_root_or`, `Pruned.called_iff`; the step of the induction is
-  `Pruned.called_succ`).  For leaves this is `Lemma10.leaves_visited`.  The set passed to a vertex
-  consists of the suffixes of these strings (`Pruned.mem_passed_iff`; no later proof uses this).
-* Total size.  A set of strings is no larger than its set of leaves, because a string is determined
-  by its private leaf (`card_le_card_Leaves`), and the leaves of `Leaves(S)` that begin with
-  `λ` are the leaves of `Leaves(S_λ)` with `λ` put in front (`card_Leaves_succ`).  So the
-  sets passed at one depth have total size at most `|Leaves(U)|` (`Pruned.sum_card_passed_le`), and
-  there are `L + 1` depths (`Lemma10.total_size`).
+This file proves that the routine countZero returns this sum, `countBy`.  It does not prove that the
+sum is F(p) + Z₀: that is `countOf_eq`, a theorem about lists with no program in it.
 
-Which calls `Pruned` makes depends only on the set passed to it, so the second and the third claim
-are proved for any two arrays in place of the two encodings.
+countZero(rm, rab, mort, n, p): the cells from rm hold the product PQ, a matrix of 4^K vectors of p
+coefficients each, in Z-order, where 2^K ≥ n; the cells from rab hold the residues of the weights
+w(a,b) mod p, that of (a, b) at place a n + b; the cells from mort hold the table of `spread`, from
+which the place of a pair in Z-order is formed.  The routine goes through the pairs (a, b) in the
+order of their places a n + b, reads the residue ϱ of w(a,b), forms (p - ϱ) mod p by one test, and
+adds the coefficient number (p - ϱ) mod p of the vector of (a, b) (`countTerm`,
+`countZeroAdd_spec`); then it steps to the next pair.  The loop is `countZero_spec`.
 -/
 
 @[expose] public section
 
-open Finset
+namespace Light.Sec3
 
-namespace ThreeSumApsp
+open ThreeSumApsp ThreeSumApsp.Spec
 
-/-! ### Section 2.4.1: the encodings -/
+variable {lim : Limits} {P : Program} {d : ℕ}
 
-/-- Section 2.4.1, the procedure that computes the encoding of `a`: "we run Full with b left out and
-without step (4): […] the left number at the leaf τ is Φ_τ(a), and the leaf stores it." What is left
-of `Full` is step (2) for `a`, the recursive calls of step (3), and at depth `L` the number that has
-been reached. "The encoding of b […] is computed in the same way", so the procedure is written once,
-for the coefficients `c` of any family of linear forms: `c = φ` for `a`, and `c = ψ` for `b`. -/
-def computeEncoding {α : Type} [Fintype α] (c : Term → α → ℤ) :
-    (L : ℕ) → ((Fin L → α) → ℤ) → Leaf L → ℤ
-  | 0, a, _ => a Fin.elim0
-  | L + 1, a, τ => computeEncoding c L (fun u' => ∑ s, c (τ 0) s * sliceAt a s u') (Fin.tail τ)
+namespace CountZero
 
-/-- At the leaf `τ` the procedure of Section 2.4.1 stores `∑_u a[u] ∏_ℓ c_{τ_ℓ}(u_ℓ)`. -/
-theorem computeEncoding_eq_encodeWith {α : Type} [Fintype α] (c : Term → α → ℤ) {L : ℕ}
-    (a : (Fin L → α) → ℤ) (τ : Leaf L) : computeEncoding c L a τ = encodeWith c τ a := by
-  induction L with
-  | zero => rw [computeEncoding, encodeWith_zero]
-  | succ n ih => rw [computeEncoding, ih, ← encodeWith_cons, Fin.cons_self_tail]
+/-- The local variables of countZero.  The arguments: Mat = rm, Residues = rab, Places = mort,
+Num = n, Prime = p.  Then Square = n²; Idx = t = a n + b, the number of the pair; Row = a; Col = b;
+Total, the sum; Expo, the exponent (p - ϱ) mod p. -/
+abbrev Mat : ℕ := 0
+@[inherit_doc Mat] abbrev Residues : ℕ := 1
+@[inherit_doc Mat] abbrev Places : ℕ := 2
+@[inherit_doc Mat] abbrev Num : ℕ := 3
+@[inherit_doc Mat] abbrev Prime : ℕ := 4
+@[inherit_doc Mat] abbrev Square : ℕ := 5
+@[inherit_doc Mat] abbrev Idx : ℕ := 6
+@[inherit_doc Mat] abbrev Row : ℕ := 7
+@[inherit_doc Mat] abbrev Col : ℕ := 8
+@[inherit_doc Mat] abbrev Total : ℕ := 9
+@[inherit_doc Mat] abbrev Expo : ℕ := 10
 
-/-- The procedure of Section 2.4.1 computes the encoding of `a`. -/
-theorem computeEncoding_phi {L : ℕ} (a : LeftStr L → ℤ) : computeEncoding phi L a = encodingL a :=
-  funext (computeEncoding_eq_encodeWith phi a)
+end CountZero
 
-/-- The procedure of Section 2.4.1 computes the encoding of `b`. -/
-theorem computeEncoding_psi {L : ℕ} (b : RightStr L → ℤ) : computeEncoding psi L b = encodingR b :=
-  funext (computeEncoding_eq_encodeWith psi b)
+open CountZero in
+/-- The term of the pair (a, b) is added to the sum. -/
+def countZeroAdd : Stmt :=
+  .set Expo (M (v Residues +' v Idx)) ;;
+  .ite (v Expo =' k 0) .skip (.set Expo (v Prime -' v Expo)) ;;
+  .set Total (v Total
+    +' M (v Mat +' (k 2 *' M (v Places +' v Row) +' M (v Places +' v Col)) *' v Prime +' v Expo))
 
-/-! ### Section 2.4.2: the sets `S_λ` of step (2) -/
+open CountZero in
+/-- countZero(rm, rab, mort, n, p).  The sum is returned in local 0. -/
+def countZeroBody : Stmt :=
+  .set Square (v Num *' v Num) ;;
+  .set Row (k 0) ;;
+  .set Col (k 0) ;;
+  .set Total (k 0) ;;
+  .for Idx (v Square) (countZeroAdd ;; nextPair Row Col Num) ;;
+  .set 0 (v Total)
 
-/-- Membership in a slice of a set of output strings. -/
-@[simp]
-theorem mem_sliceSet {n : ℕ} (S : Finset (OutStr (n + 1))) (z : OutVar) (w' : OutStr n) :
-    w' ∈ sliceSet S z ↔ (Fin.cons z w' : OutStr (n + 1)) ∈ S := by
-  simp [sliceSet]
+/-- An upper bound on the number of steps of countZero. -/
+def countZeroTime (n : ℕ) : ℕ := 60 * (n * n) + 30
 
-/-- Section 2.4.2, step (2): "i.e., S_{P_ij} := S_{z_ij} ∪ S_{z₀}". -/
-theorem childSet_P {n : ℕ} (S : Finset (OutStr (n + 1))) (i j : Fin 3) :
-    childSet S (.P i j) = sliceSet S (.z i j) ∪ sliceSet S .z0 := by
-  have hz : (univ.filter fun z => (Term.P i j).Contributes z) = {.z i j, .z0} := by
-    decide +revert
-  rw [childSet, hz, biUnion_insert, singleton_biUnion]
+/-- The term of the pair number i: the coefficient of x^{-w(a,b) mod p} in (PQ)[a,b]. -/
+def countTerm (n p : ℕ) (RM : List ℤ) (RAB : List ℕ) (i : ℕ) : ℤ :=
+  RM.getD (zIdx (i / n) (i % n) * p + (p - RAB.getD i 0) % p) 0
 
-/-- Section 2.4.2, step (2): "and S_{P₀} := S_{z₀}". -/
-theorem childSet_P0 {n : ℕ} (S : Finset (OutStr (n + 1))) :
-    childSet S .P0 = sliceSet S .z0 := by
-  have hz : (univ.filter fun z => Term.P0.Contributes z) = {.z0} := by decide
-  rw [childSet, hz, singleton_biUnion]
+/-- What countZero needs: where the arrays lie, and what they hold.  RM is the list of the 4^K p
+coefficients at rm, of absolute value at most V, and RAB is the list of the n² residues at rab. -/
+structure CountZeroPre (lim : Limits) (μ : ℕ → ℤ) (rm rab mort n K p : ℕ) (RM : List ℤ)
+    (RAB : List ℕ) (V : ℤ) : Prop where
+  space_le : (lim.space : ℤ) ≤ lim.word
+  mat : ArrayAt μ rm RM (4 ^ K * p) V lim.space
+  res : IndexAt μ rab RAB (n * n) p lim.space
+  table : ListAt μ mort (spreadList (2 ^ K)) (2 ^ K) lim.space
+  n_le : n ≤ 2 ^ K
+  rm_lt : rm + 4 ^ K * p < lim.space
+  sum_le : ((n * n : ℕ) : ℤ) * V ≤ lim.word
 
-/-- Section 2.4.2, step (4): "These restrictions make sense, since S_{z_ij} ⊆ S_{P_ij} and S_{z₀} ⊆
-S_λ for every λ, by step (2)": `S_z ⊆ S_λ` whenever `λ` contributes to `z`. -/
-theorem sliceSet_subset_childSet {n : ℕ} (S : Finset (OutStr (n + 1))) {lam : Term} {z : OutVar}
-    (h : lam.Contributes z) : sliceSet S z ⊆ childSet S lam :=
-  subset_biUnion_of_mem (fun z => sliceSet S z) (mem_filter.mpr ⟨mem_univ z, h⟩)
+namespace CountZeroPre
 
-/-- In the proof of Lemma 10: "S_λ consists of the last L-k-1 variables of each string in S
-such that λ contributes to the first variable of that string." -/
-theorem mem_childSet {n : ℕ} {S : Finset (OutStr (n + 1))} {lam : Term} {w' : OutStr n} :
-    w' ∈ childSet S lam ↔ ∃ w ∈ S, lam.Contributes (w 0) ∧ Fin.tail w = w' := by
-  simp only [childSet, mem_biUnion, mem_filter, mem_univ, true_and, mem_sliceSet]
-  constructor
-  · rintro ⟨z, hz, hw⟩
-    exact ⟨_, hw, by simpa using hz, by simp⟩
-  · rintro ⟨w, hw, hz, rfl⟩
-    exact ⟨w 0, hz, by rwa [Fin.cons_self_tail]⟩
+variable {μ : ℕ → ℤ} {rm rab mort n K p : ℕ} {RM : List ℤ} {RAB : List ℕ} {V : ℤ} {t : ℕ}
 
-/-! ### Lemma 10, first claim: the values -/
+/-- The place of the term of the pair number t lies in the list RM of the 4^K p coefficients. -/
+theorem index_lt (pre : CountZeroPre lim μ rm rab mort n K p RM RAB V) (ht : t < n * n) :
+    zIdx (t / n) (t % n) * p + (p - RAB.getD t 0) % p < 4 ^ K * p := by
+  have hn := pre.n_le
+  have hp := pre.res.getD_lt ht
+  have hrow : t / n < n := Nat.div_lt_of_lt_mul' ht
+  have hcol : t % n < n := Nat.mod_lt_of_lt_mul ht
+  exact Nat.mul_add_lt_mul (zIdx_lt (by omega) (by omega)) (Nat.mod_lt _ (by omega))
 
-/-- At a string of `S`, an array restricted to `S` has its own entry. -/
-theorem restrictTo_of_mem {n : ℕ} {S : Finset (OutStr n)} {w : OutStr n} (h : w ∈ S)
-    (c : OutStr n → ℤ) : restrictTo S c w = c w :=
-  if_pos h
+/-- The term of the pair number t. -/
+theorem readTerm (pre : CountZeroPre lim μ rm rab mort n K p RM RAB V) (ht : t < n * n) :
+    μ (rm + (zIdx (t / n) (t % n) * p + (p - RAB.getD t 0) % p)) = countTerm n p RM RAB t :=
+  pre.mat.read (pre.index_lt ht)
 
-/-- An array restricted to the empty set is the zero array. -/
-@[simp]
-theorem restrictTo_empty {n : ℕ} (c : OutStr n → ℤ) : restrictTo ∅ c = 0 :=
-  rfl
+theorem abs_countTerm_le (pre : CountZeroPre lim μ rm rab mort n K p RM RAB V) (ht : t < n * n) :
+    |countTerm n p RM RAB t| ≤ V := by
+  rw [← pre.readTerm ht]
+  exact pre.mat.abs_read_le (pre.index_lt ht)
 
-/-- The array `C_λ` of step (3) of `Pruned`; it is the zero array if `S_λ = ∅`. -/
-def Pruned.childResult {n : ℕ} (encA encB : Leaf (n + 1) → ℤ) (S : Finset (OutStr (n + 1)))
-    (lam : Term) : OutStr n → ℤ :=
-  if (childSet S lam).Nonempty then
-    Pruned n (sliceAt encA lam) (sliceAt encB lam) (childSet S lam)
-  else 0
+end CountZeroPre
 
-/-- Steps (2) to (4) of `Pruned`, written out. -/
-theorem Pruned_succ {n : ℕ} (encA encB : Leaf (n + 1) → ℤ) (S : Finset (OutStr (n + 1))) :
-    Pruned (n + 1) encA encB S = restrictTo S fun w =>
-      match w 0 with
-      | .z i j => Pruned.childResult encA encB S (.P i j) (Fin.tail w)
-      | .z0 => ∑ lam, Pruned.childResult encA encB S lam (Fin.tail w) := by
-  simp only [Pruned, Pruned.run, Pruned.childResult, apply_ite Prod.fst]
-  try rfl
+variable {μ : ℕ → ℤ} {rm rab mort n K p : ℕ} {RM : List ℤ} {RAB : List ℕ} {V : ℤ}
 
-/-- Step (4) of `Pruned` at one string: the entry at `w ∈ S` is the sum of the `C_λ`, at the rest of
-`w`, over the terms `λ` that contribute to the first variable of `w`. -/
-theorem Pruned_succ_apply {n : ℕ} (encA encB : Leaf (n + 1) → ℤ)
-    (S : Finset (OutStr (n + 1))) (w : OutStr (n + 1)) :
-    Pruned (n + 1) encA encB S w = if w ∈ S then
-      ∑ lam : Term with lam.Contributes (w 0), Pruned.childResult encA encB S lam (Fin.tail w)
-    else 0 := by
-  rw [Pruned_succ, restrictTo, Term.sum_contributes]
-  try rfl
+open CountZero in
+/-- **The term of the pair number t is added.** -/
+theorem countZeroAdd_spec (pre : CountZeroPre lim μ rm rab mort n K p RM RAB V) {t : ℕ}
+    (ht : t < n * n) (S ex : ℤ) (hfits : |S + countTerm n p RM RAB t| ≤ lim.word) :
+    Ends lim P d countZeroAdd
+      ⟨frame [rm, rab, mort, n, p, (n * n : ℕ), t, (t / n : ℕ), (t % n : ℕ), S, ex], μ⟩ 34
+      fun σ' => ∃ ex' : ℤ, σ' = ⟨frame [rm, rab, mort, n, p, (n * n : ℕ), t, (t / n : ℕ),
+        (t % n : ℕ), S + countTerm n p RM RAB t, ex'], μ⟩ := by
+  light_facts pre pre.mat pre.res pre.table
+  have hrow : t / n < n := Nat.div_lt_of_lt_mul' ht
+  have hcol : t % n < n := Nat.mod_lt_of_lt_mul ht
+  have hreadA : μ (mort + t / n) = (spread (t / n) : ℕ) :=
+    seg_spreadList_get pre.table.seg (by omega)
+  have hreadB : μ (mort + t % n) = (spread (t % n) : ℕ) :=
+    seg_spreadList_get pre.table.seg (by omega)
+  have hreadR := pre.res.read ht
+  have hrho := pre.res.getD_lt ht
+  have hidx := pre.index_lt ht
+  have hterm := pre.readTerm ht
+  have hp : p ≤ 4 ^ K * p := Nat.le_mul_of_pos_left p (by positivity)
+  replace hfits := abs_le.1 hfits
+  generalize countTerm n p RM RAB t = term at *
+  generalize RAB.getD t 0 = rho at *
+  unfold zIdx at hidx hterm
+  generalize t / n = a at *
+  generalize t % n = b at *
+  generalize spread a = sa at *
+  generalize spread b = sb at *
+  -- ex := rab[t]
+  light_set (rho : ℕ) using hreadR
+  -- if ex ≠ 0 then ex := p - ex
+  have label : Ends lim P d (.ite (v Expo =' k 0) .skip (.set Expo (v Prime -' v Expo)))
+      ⟨frame [rm, rab, mort, n, p, (n * n : ℕ), t, a, b, S, (rho : ℕ)], μ⟩ 8 fun σ' =>
+        σ' = ⟨frame [rm, rab, mort, n, p, (n * n : ℕ), t, a, b, S, ((p - rho) % p : ℕ)], μ⟩ := by
+    refine Ends.iteLast (fun h0 => Ends.skip ?_) fun h0 => Ends.setTo (p - rho : ℕ) ?_
+    · obtain rfl : rho = 0 := by simpa using h0
+      rw [Nat.sub_zero, Nat.mod_self]
+    · have h0 : rho ≠ 0 := by simpa using h0
+      rw [Nat.mod_eq_of_lt (by omega)]
+      rfl
+  refine Ends.next 8 (label.mono le_rfl ?_)
+  rintro _ rfl
+  generalize (p - rho) % p = s at hidx hterm
+  -- sum := sum + rm[(2 mort[a] + mort[b]) p + ex]
+  have hidxZ : (2 * (sa : ℤ) + sb) * p + s < (4 ^ K * p : ℕ) := by exact_mod_cast hidx
+  have hle : 2 * (sa : ℤ) + sb ≤ (2 * (sa : ℤ) + sb) * p :=
+    le_mul_of_one_le_right (by positivity) (by exact_mod_cast (by omega : 1 ≤ p))
+  have haddr : ((rm : ℤ) + (2 * (sa : ℤ) + sb) * p + s).toNat = rm + ((2 * sa + sb) * p + s) := by
+    rw [show (rm : ℤ) + (2 * (sa : ℤ) + sb) * p + s = ((rm + ((2 * sa + sb) * p + s) : ℕ) : ℤ) by
+      push_cast; ring, Int.toNat_natCast]
+  light_set (S + term) using hreadA, hreadB, haddr, hterm
+  exact ⟨_, rfl⟩
 
-/-- What `Pruned` returns, for arbitrary arrays in place of the two encodings: at each string of
-`S`, the sum, over the leaves contributing to it, of the product of the two numbers looked up at the
-leaf in step (1). -/
-theorem Pruned_eq_restrictTo_sum {n : ℕ} (encA encB : Leaf n → ℤ) (S : Finset (OutStr n)) :
-    Pruned n encA encB S
-      = restrictTo S fun w => ∑ τ : Leaf n with Leaf.Contributes τ w, encA τ * encB τ := by
-  induction n with
-  | zero =>
-    -- The only leaf is the empty string, and it contributes to the empty output string.
-    have hleaf (w : OutStr 0) :
-        (univ.filter fun τ : Leaf 0 => Leaf.Contributes τ w) = {Fin.elim0} :=
-      eq_singleton_iff_unique_mem.mpr
-        ⟨mem_filter.mpr ⟨mem_univ _, fun ℓ => ℓ.elim0⟩, fun _ _ => Subsingleton.elim _ _⟩
-    simp only [Pruned, Pruned.run, hleaf, sum_singleton]
-  | succ n ih =>
-    -- The induction hypothesis describes each `C_λ`, also when `S_λ = ∅`.
-    have hC (lam : Term) : Pruned.childResult encA encB S lam
-        = restrictTo (childSet S lam) fun w' =>
-          ∑ τ' : Leaf n with Leaf.Contributes τ' w',
-            encA (Fin.cons lam τ') * encB (Fin.cons lam τ') := by
-      unfold Pruned.childResult
-      split_ifs with hne
-      · exact ih _ _ _
-      · rw [not_nonempty_iff_eq_empty.mp hne, restrictTo_empty]
-    -- Step (4) reads `C_λ` only at strings of `S_λ`, and a leaf is its first term and the rest.
-    funext w
-    rw [Pruned_succ_apply, restrictTo, Leaf.sum_contributes_succ]
-    split_ifs with hw
-    · refine sum_congr rfl fun lam hlam => ?_
-      have hmem : Fin.tail w ∈ childSet S lam :=
-        mem_childSet.mpr ⟨w, hw, (mem_filter.mp hlam).2, rfl⟩
-      rw [hC, restrictTo_of_mem hmem]
-    · rfl
-
-/-- **Lemma 10**, first claim.  "Let a and b be input arrays, and let U be a set of output
-strings of length L. Called at the root, Pruned(U) returns Mult(a, b) restricted to U." -/
-theorem Lemma10.values {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (U : Finset (OutStr L)) :
-    Pruned L (encodingL a) (encodingR b) U = restrictTo U (Mult a b) :=
-  -- By definition, `Mult` is the sum over the contributing leaves of the products of the encoded
-  -- numbers.
-  Pruned_eq_restrictTo_sum _ _ U
-
-/-- Section 2.4.2, the specification of `Pruned`: it "returns the array returned by the vertex
-τ₁⋯τ_k of Full, restricted to the strings in S".  Here `a` and `b` are the input arrays of that
-vertex: by `Phi_cons` and `Psi_cons`, applied once for each level, the parts of the two encodings
-below a vertex are the encodings of its input arrays. -/
-theorem Pruned_eq_restrictTo_Full {n : ℕ} (a : LeftStr n → ℤ) (b : RightStr n → ℤ)
-    (S : Finset (OutStr n)) :
-    Pruned n (encodingL a) (encodingR b) S = restrictTo S (Full n a b) := by
-  rw [Lemma10.values, Lemma7.returns_Mult]
-
-/-! ### Lemma 10, second claim: the calls that are made and the sets passed to them -/
-
-/-- Section 2.3.2: "a vertex τ₁ ⋯ τ_k contributes to an output string w if τ_ℓ contributes to w_ℓ at
-every level ℓ ≤ k."  Only `k ≤ L` occurs; the hypothesis `h` is there so that `w_ℓ` makes sense. -/
-def Vertex.Contributes {k L : ℕ} (τ : Vertex k) (w : OutStr L) : Prop :=
-  ∀ (ℓ : Fin k) (h : (ℓ : ℕ) < L), (τ ℓ).Contributes (w ⟨ℓ, h⟩)
-
-/-- Section 2.3.2: for a vertex at depth `L`, that is, a leaf, "contributes to" means that `τ_ℓ`
-contributes to `w_ℓ` at every level. -/
-theorem Vertex.contributes_iff_leaf {L : ℕ} (τ : Leaf L) (w : OutStr L) :
-    Vertex.Contributes τ w ↔ Leaf.Contributes τ w :=
-  ⟨fun h ℓ => h ℓ ℓ.2, fun h ℓ _ => h ℓ⟩
-
-/-- The vertex `λ τ₁⋯τ_k` contributes to `w` if and only if `λ` contributes to the first variable of
-`w` and `τ₁⋯τ_k` contributes to the rest of `w`. -/
-theorem Vertex.contributes_cons {k L : ℕ} {lam : Term} {τ : Vertex k} {w : OutStr (L + 1)} :
-    Vertex.Contributes (Fin.cons lam τ : Vertex (k + 1)) w
-      ↔ lam.Contributes (w 0) ∧ Vertex.Contributes τ (Fin.tail w) := by
-  constructor
-  · intro h
-    exact ⟨h 0 (Nat.succ_pos L), fun ℓ hℓ => h ℓ.succ (Nat.succ_lt_succ hℓ)⟩
-  · rintro ⟨h0, h1⟩ ℓ h
-    induction ℓ using Fin.cases with
-    | zero => exact h0
-    | succ i => exact h1 i (Nat.lt_of_succ_lt_succ h)
-
-/-- The calls made by the child `λ` of `Pruned(S)`: none if `S_λ = ∅`. -/
-def Pruned.childCalls {n : ℕ} (encA encB : Leaf (n + 1) → ℤ) (S : Finset (OutStr (n + 1)))
-    (lam : Term) : Multiset PrunedCall :=
-  if (childSet S lam).Nonempty then
-    Pruned.calls n (sliceAt encA lam) (sliceAt encB lam) (childSet S lam)
-  else 0
-
-/-- The calls made by `Pruned(S)`: the call itself, and the calls made by the children `λ` with
-`S_λ ≠ ∅`. -/
-theorem Pruned.calls_succ {n : ℕ} (encA encB : Leaf (n + 1) → ℤ) (S : Finset (OutStr (n + 1))) :
-    Pruned.calls (n + 1) encA encB S = ⟨⟨0, Fin.elim0⟩, ⟨n + 1, S⟩⟩ ::ₘ
-      univ.val.bind fun lam => (Pruned.childCalls encA encB S lam).map (.under lam) := by
-  simp only [Pruned.calls, Pruned.run, Pruned.childCalls, apply_ite Prod.snd]
-
-/-- The calls of `Pruned(S)`, one level unfolded (steps (2) and (3)): the call itself, and for each
-term `λ` with `S_λ ≠ ∅` the calls of `Pruned_λ(S_λ)`. -/
-theorem Pruned.mem_calls_succ {n : ℕ} {encA encB : Leaf (n + 1) → ℤ}
-    {S : Finset (OutStr (n + 1))} {c : PrunedCall} :
-    c ∈ Pruned.calls (n + 1) encA encB S ↔
-      c = ⟨⟨0, Fin.elim0⟩, ⟨n + 1, S⟩⟩
-        ∨ ∃ lam : Term, (childSet S lam).Nonempty
-            ∧ ∃ c' ∈ Pruned.calls n (sliceAt encA lam) (sliceAt encB lam) (childSet S lam),
-                c = c'.under lam := by
-  rw [Pruned.calls_succ, Multiset.mem_cons, Multiset.mem_bind]
-  refine or_congr Iff.rfl ⟨?_, ?_⟩
-  · rintro ⟨lam, -, h⟩
-    obtain ⟨c', hc', rfl⟩ := Multiset.mem_map.mp h
-    unfold Pruned.childCalls at hc'
-    split_ifs at hc' with hne
-    · exact ⟨lam, hne, c', hc', rfl⟩
-    · simp at hc'
-  · rintro ⟨lam, hne, c', hc', rfl⟩
-    refine ⟨lam, mem_univ lam, Multiset.mem_map.mpr ⟨c', ?_, rfl⟩⟩
-    rwa [Pruned.childCalls, if_pos hne]
-
-/-- A call below the child `λ` is at the vertex `τ` of depth `k + 1` exactly if `λ` is the first
-term of `τ` and, seen from the child, the call is at the rest of `τ`. -/
-private theorem PrunedCall.vertex_under_eq_iff {lam : Term} {c : PrunedCall} {k : ℕ}
-    {τ : Vertex (k + 1)} :
-    (c.under lam).vertex = ⟨k + 1, τ⟩ ↔ lam = τ 0 ∧ c.vertex = ⟨k, Fin.tail τ⟩ := by
-  obtain ⟨⟨k', τ'⟩, T⟩ := c
-  constructor
-  · intro h
-    simp only [PrunedCall.under, Sigma.mk.injEq, Nat.add_right_cancel_iff] at h
-    obtain ⟨rfl, h⟩ := h
-    obtain rfl := eq_of_heq h
-    simp
-  · rintro ⟨rfl, h⟩
-    simp only [Sigma.mk.injEq] at h
-    obtain ⟨rfl, h⟩ := h
-    obtain rfl := eq_of_heq h
-    simp [PrunedCall.under]
-
-/-- `Pruned(U)`, called at the root, calls the vertex `τ`.  For a leaf this is `Pruned.Visits`. -/
-def Pruned.Called {L k : ℕ} (encA encB : Leaf L → ℤ) (U : Finset (OutStr L)) (τ : Vertex k) :
-    Prop :=
-  ∃ c ∈ Pruned.calls L encA encB U, c.vertex = ⟨k, τ⟩
-
-/-- The root is called. -/
-theorem Pruned.called_root {L : ℕ} (encA encB : Leaf L → ℤ) (U : Finset (OutStr L))
-    (τ : Vertex 0) : Pruned.Called encA encB U τ := by
-  obtain rfl : τ = Fin.elim0 := Subsingleton.elim _ _
-  cases L with
-  | zero => exact ⟨_, Multiset.mem_singleton_self _, rfl⟩
-  | succ n => exact ⟨_, Pruned.mem_calls_succ.mpr (.inl rfl), rfl⟩
-
-/-- Step (3): a vertex `λ τ'` below the root is called exactly if `S_λ ≠ ∅` and the child `λ` calls
-`τ'`. -/
-theorem Pruned.called_succ {n k : ℕ} (encA encB : Leaf (n + 1) → ℤ) (S : Finset (OutStr (n + 1)))
-    (τ : Vertex (k + 1)) :
-    Pruned.Called encA encB S τ ↔ (childSet S (τ 0)).Nonempty ∧
-      Pruned.Called (sliceAt encA (τ 0)) (sliceAt encB (τ 0)) (childSet S (τ 0)) (Fin.tail τ) := by
-  constructor
-  · rintro ⟨c, hc, hcτ⟩
-    rcases Pruned.mem_calls_succ.mp hc with rfl | ⟨lam, hne, c', hc', rfl⟩
-    · exact absurd (congrArg Sigma.fst hcτ) (by simp)
-    · obtain ⟨rfl, hc'τ⟩ := PrunedCall.vertex_under_eq_iff.mp hcτ
-      exact ⟨hne, c', hc', hc'τ⟩
-  · rintro ⟨hne, c', hc', hc'τ⟩
-    exact ⟨c'.under (τ 0), Pruned.mem_calls_succ.mpr (.inr ⟨τ 0, hne, c', hc', rfl⟩),
-      PrunedCall.vertex_under_eq_iff.mpr ⟨rfl, hc'τ⟩⟩
-
-/-- The vertex `λ τ'` contributes to a string of `S` exactly if `τ'` contributes to a string of
-`S_λ`. -/
-private theorem exists_contributes_childSet {n k : ℕ} (S : Finset (OutStr (n + 1)))
-    (τ : Vertex (k + 1)) :
-    (∃ w' ∈ childSet S (τ 0), Vertex.Contributes (Fin.tail τ) w')
-      ↔ ∃ w ∈ S, Vertex.Contributes τ w := by
-  have hcons (w : OutStr (n + 1)) : Vertex.Contributes τ w
-      ↔ (τ 0).Contributes (w 0) ∧ Vertex.Contributes (Fin.tail τ) (Fin.tail w) := by
-    rw [← Vertex.contributes_cons, Fin.cons_self_tail]
-  constructor
-  · rintro ⟨w', hw', hτ'⟩
-    obtain ⟨w, hw, hz, rfl⟩ := mem_childSet.mp hw'
-    exact ⟨w, hw, (hcons w).mpr ⟨hz, hτ'⟩⟩
-  · rintro ⟨w, hw, hτ⟩
-    exact ⟨_, mem_childSet.mpr ⟨w, hw, ((hcons w).mp hτ).1, rfl⟩, ((hcons w).mp hτ).2⟩
-
-/-- A vertex at depth `k ≤ L` is called by `Pruned(U)` if and only if it is the root or it
-contributes to some string of `U` (proof of Lemma 10).  The induction follows the
-recursion: the vertex `λ τ'` is called by `Pruned(U)` exactly if `τ'` is called by `Pruned(U_λ)`. -/
-theorem Pruned.called_iff_root_or {L k : ℕ} (encA encB : Leaf L → ℤ) (U : Finset (OutStr L))
-    (hkL : k ≤ L) (τ : Vertex k) :
-    Pruned.Called encA encB U τ ↔ k = 0 ∨ ∃ w ∈ U, Vertex.Contributes τ w := by
-  induction L generalizing k with
-  | zero =>
-    obtain rfl : k = 0 := by omega
-    exact iff_of_true (Pruned.called_root encA encB U τ) (.inl rfl)
-  | succ n ih =>
-    cases k with
-    | zero => exact iff_of_true (Pruned.called_root encA encB U τ) (.inl rfl)
-    | succ k =>
-      have ihτ := ih (sliceAt encA (τ 0)) (sliceAt encB (τ 0)) (childSet U (τ 0))
-        (Nat.le_of_succ_le_succ hkL) (Fin.tail τ)
-      rw [Pruned.called_succ, ← exists_contributes_childSet]
-      constructor
-      · rintro ⟨⟨w', hw'⟩, hcalled⟩
-        rcases ihτ.mp hcalled with rfl | hτ'
-        · -- The child `λ` itself, as a vertex at depth 0, contributes to every string of `U_λ`.
-          exact .inr ⟨w', hw', fun ℓ => ℓ.elim0⟩
-        · exact .inr hτ'
-      · rintro (hk | ⟨w', hw', hτ'⟩)
-        · exact absurd hk (Nat.succ_ne_zero k)
-        · exact ⟨⟨w', hw'⟩, ihτ.mpr (.inr ⟨w', hw', hτ'⟩)⟩
-
-/-- In the proof of Lemma 10: "the vertex is called if and only if this set is nonempty",
-that is, if and only if the vertex contributes to some string of `U`.
-
-NOTE.  As printed this fails for the root when `U = ∅` (the root is always called).  The hypothesis
-`hk` excludes only that case.  `hkL` says that `τ` is a vertex of the recursion tree, whose depth is
-at most `L` (Section 2.3.1); the type `Vertex k` exists for every `k`. -/
-theorem Pruned.called_iff {L k : ℕ} (encA encB : Leaf L → ℤ) (U : Finset (OutStr L))
-    (hk : 1 ≤ k ∨ U.Nonempty) (hkL : k ≤ L) (τ : Vertex k) :
-    Pruned.Called encA encB U τ ↔ ∃ w ∈ U, Vertex.Contributes τ w := by
-  rw [Pruned.called_iff_root_or _ _ U hkL τ]
-  constructor
-  · rintro (rfl | h)
-    · obtain ⟨w, hw⟩ := hk.resolve_left (by omega)
-      exact ⟨w, hw, fun ℓ => ℓ.elim0⟩
-    · exact h
-  · exact Or.inr
-
-/-- A call at depth `k` is passed strings of length `L - k`. -/
-theorem Pruned.depth_add_length {L : ℕ} {encA encB : Leaf L → ℤ} {U : Finset (OutStr L)}
-    {c : PrunedCall} (hc : c ∈ Pruned.calls L encA encB U) : c.vertex.1 + c.passed.1 = L := by
-  induction L generalizing c with
-  | zero =>
-    obtain rfl := Multiset.mem_singleton.mp hc
+open CountZero in
+/-- **countZero** returns the count and leaves the memory as it was. -/
+theorem countZero_spec (pre : CountZeroPre lim μ rm rab mort n K p RM RAB V) :
+    Ends lim P d countZeroBody ⟨frame [rm, rab, mort, n, p], μ⟩ (countZeroTime n) fun σ' =>
+      σ'.loc 0 = countBy n p RM RAB ∧ σ'.mem = μ := by
+  light_facts pre pre.mat pre.res pre.table
+  unfold countZeroTime
+  -- nn := n n; a := 0; b := 0; sum := 0
+  light_set (n * n : ℕ)
+  light_set (0 : ℕ)
+  light_set (0 : ℕ)
+  light_set (0 : ℕ)
+  -- for t < nn
+  refine Ends.next _ (Ends.for (fun t σ => ∃ ex : ℤ,
+      σ = ⟨frame [rm, rab, mort, n, p, (n * n : ℕ), t, (t / n : ℕ), (t % n : ℕ),
+        ∑ i ∈ Finset.range t, countTerm n p RM RAB i, ex], μ⟩ ∧
+      |∑ i ∈ Finset.range t, countTerm n p RM RAB i| ≤ t * V) (n * n) 48
+    ?start ?round ?done ?bound (hT := le_rfl))
+  case start =>
+    refine ⟨0, ?_, by simp⟩
+    rw [update_frame_setLocal, ← frame_append_zeros _ 1, Nat.zero_div, Nat.zero_mod]
     rfl
-  | succ n ih =>
-    rcases Pruned.mem_calls_succ.mp hc with rfl | ⟨lam, -, c', hc', rfl⟩
-    · exact Nat.zero_add _
-    · have hlen := ih hc'
-      change c'.vertex.1 + 1 + c'.passed.1 = n + 1
-      omega
+  case bound =>
+    rintro t _ - - ⟨ex, rfl, -⟩
+    simp
+  case round =>
+    rintro t _ ht - ⟨ex, rfl, hsum⟩
+    have hV := pre.abs_countTerm_le ht
+    -- The new sum fits in a word.
+    have hnew : |∑ i ∈ Finset.range (t + 1), countTerm n p RM RAB i| ≤ ((t + 1 : ℕ) : ℤ) * V := by
+      rw [Finset.sum_range_succ]
+      refine (abs_add_le _ _).trans ?_
+      push_cast
+      linarith
+    have hfits := hnew.trans ((mul_le_mul_of_nonneg_right (by exact_mod_cast ht)
+      ((abs_nonneg _).trans hV)).trans pre.sum_le)
+    rw [Finset.sum_range_succ] at hfits
+    refine Ends.next 34 ((countZeroAdd_spec pre ht _ ex hfits).mono le_rfl ?_)
+    rintro _ ⟨ex', rfl⟩
+    have hn : 0 < n := Nat.pos_of_ne_zero fun e => by simp [e] at ht
+    refine Ends.nextPair ?_ hn (by omega) (by omega) rfl rfl rfl
+    exact ⟨by simp, ex', by rw [update_frame_setLocal, Finset.sum_range_succ]; rfl, hnew⟩
+  case done =>
+    rintro _ - ⟨ex, rfl, -⟩
+    -- return sum
+    light_set (∑ i ∈ Finset.range (n * n), countTerm n p RM RAB i)
+    exact ⟨(List.sum_map_range _ _).symm, rfl⟩
 
-/-- `w'` is the suffix of `w` that is left when the first `k` variables are removed. -/
-def IsSuffixFrom {n L : ℕ} (k : ℕ) (w' : OutStr n) (w : OutStr L) : Prop :=
-  ∀ (i : Fin n) (hi : k + (i : ℕ) < L), w' i = w ⟨k + i, hi⟩
+/-- **countZero** as a procedure. -/
+theorem countZero_meets {μ : ℕ → ℤ} {q rm rab mort n K p : ℕ} {RM : List ℤ} {RAB : List ℕ} {V : ℤ}
+    (hP : P[q]? = some countZeroBody) (pre : CountZeroPre lim μ rm rab mort n K p RM RAB V) :
+    Meets lim P q d [rm, rab, mort, n, p] μ (countZeroTime n) fun r μ' =>
+      r = countBy n p RM RAB ∧ μ' = μ :=
+  Meets.of_body hP (countZero_spec pre)
 
-/-- Removing no variable leaves the string as it is. -/
-private theorem isSuffixFrom_zero {n : ℕ} (w' w : OutStr n) : IsSuffixFrom 0 w' w ↔ w' = w := by
-  have hidx (i : Fin n) (hi : 0 + (i : ℕ) < n) : (⟨0 + i, hi⟩ : Fin n) = i :=
-    Fin.ext (Nat.zero_add _)
-  constructor
-  · intro h
-    funext i
-    rw [h i (by simp), hidx]
-  · rintro rfl i hi
-    rw [hidx]
-
-/-- Removing `k + 1` variables is removing the first variable and then `k` more. -/
-private theorem isSuffixFrom_succ {n L k : ℕ} {w' : OutStr n} {w : OutStr (L + 1)} :
-    IsSuffixFrom (k + 1) w' w ↔ IsSuffixFrom k w' (Fin.tail w) := by
-  have hidx (i : Fin n) (h₁ : k + 1 + (i : ℕ) < L + 1) (h₂ : k + (i : ℕ) < L) :
-      w ⟨k + 1 + i, h₁⟩ = Fin.tail w ⟨k + i, h₂⟩ :=
-    congrArg w (Fin.ext (by simp only [Fin.val_succ]; omega))
-  exact ⟨fun h i hi => (h i (by omega)).trans (hidx i _ hi),
-    fun h i hi => (h i (by omega)).trans (hidx i hi _).symm⟩
-
-/-- The set passed to the root is `U`, and the root contributes to every string. -/
-private theorem mem_iff_root {L : ℕ} (U : Finset (OutStr L)) (w' : OutStr L) :
-    w' ∈ U ↔ ∃ w ∈ U, Vertex.Contributes (Fin.elim0 : Vertex 0) w ∧ IsSuffixFrom 0 w' w := by
-  simp only [isSuffixFrom_zero]
-  exact ⟨fun h => ⟨w', h, fun ℓ => ℓ.elim0, rfl⟩, fun ⟨_, hw, _, h⟩ => h ▸ hw⟩
-
-/-- Proof of Lemma 10 (announced in Section 2.4.2): "the set passed to the vertex τ₁⋯τ_k
-consists of the suffixes w_{k+1}⋯w_L of the strings w of U to which the vertex contributes".  For a
-call `c`, `c.vertex.1` is the depth `k`, `c.vertex.2` the vertex, `c.passed.1` the length `L - k` of
-the strings passed, and `c.passed.2` the set passed. -/
-theorem Pruned.mem_passed_iff {L : ℕ} {encA encB : Leaf L → ℤ} {U : Finset (OutStr L)}
-    {c : PrunedCall} (hc : c ∈ Pruned.calls L encA encB U) (w' : OutStr c.passed.1) :
-    w' ∈ c.passed.2 ↔
-      ∃ w ∈ U, Vertex.Contributes c.vertex.2 w ∧ IsSuffixFrom c.vertex.1 w' w := by
-  induction L generalizing c with
-  | zero =>
-    obtain rfl := Multiset.mem_singleton.mp hc
-    exact mem_iff_root U w'
-  | succ n ih =>
-    rcases Pruned.mem_calls_succ.mp hc with rfl | ⟨lam, -, c', hc', rfl⟩
-    · exact mem_iff_root U w'
-    · -- A vertex below the child `λ`: the induction hypothesis for `S_λ`, whose strings are the
-      -- rests of the strings of `U` to whose first variable `λ` contributes.
-      refine (ih hc' w').trans ⟨?_, ?_⟩
-      · rintro ⟨_, hw₁, hτ, hsuffix⟩
-        obtain ⟨w, hw, hz, rfl⟩ := mem_childSet.mp hw₁
-        exact ⟨w, hw, Vertex.contributes_cons.mpr ⟨hz, hτ⟩, isSuffixFrom_succ.mpr hsuffix⟩
-      · rintro ⟨w, hw, hτ, hsuffix⟩
-        obtain ⟨hz, hτ'⟩ := Vertex.contributes_cons.mp hτ
-        exact ⟨Fin.tail w, mem_childSet.mpr ⟨w, hw, hz, rfl⟩, hτ', isSuffixFrom_succ.mp hsuffix⟩
-
-/-- **Lemma 10**, second claim.  "The leaves it visits are exactly those of Leaves(U)".  The
-hypothesis `0 < L ∨ U.Nonempty` is explained at `lemma_10`. -/
-theorem Lemma10.leaves_visited {L : ℕ} (encA encB : Leaf L → ℤ) (U : Finset (OutStr L))
-    (h : 0 < L ∨ U.Nonempty) (τ : Leaf L) : Pruned.Visits encA encB U τ ↔ τ ∈ Leaves U :=
-  -- A leaf is a vertex at depth `L`.
-  (Pruned.called_iff encA encB U h le_rfl τ).trans
-    (by simp only [mem_Leaves, Vertex.contributes_iff_leaf])
-
-/-! ### Lemma 10, third claim: the total size of the sets passed -/
-
-/-- The leaf `λ τ'` is in `Leaves(S)` if and only if `τ'` is in `Leaves(S_λ)`. -/
-theorem mem_Leaves_succ {n : ℕ} {S : Finset (OutStr (n + 1))} {τ : Leaf (n + 1)} :
-    τ ∈ Leaves S ↔ Fin.tail τ ∈ Leaves (childSet S (τ 0)) := by
-  rw [mem_Leaves, mem_Leaves]
-  constructor
-  · rintro ⟨w, hw, hcon⟩
-    obtain ⟨h0, h1⟩ := Leaf.contributes_succ.mp hcon
-    exact ⟨Fin.tail w, mem_childSet.mpr ⟨w, hw, h0, rfl⟩, h1⟩
-  · rintro ⟨w', hw', h1⟩
-    obtain ⟨w, hw, h0, rfl⟩ := mem_childSet.mp hw'
-    exact ⟨w, hw, Leaf.contributes_succ.mpr ⟨h0, h1⟩⟩
-
-/-- `Leaves(S)` is the disjoint union, over the terms `λ`, of the leaves `λ τ'` with `τ'` in
-`Leaves(S_λ)`. -/
-theorem card_Leaves_succ {n : ℕ} (S : Finset (OutStr (n + 1))) :
-    (Leaves S).card = ∑ lam, (Leaves (childSet S lam)).card := by
-  rw [card_eq_sum_card_fiberwise (f := fun τ : Leaf (n + 1) => τ 0) (t := univ)
-    (fun _ _ => mem_coe.mpr (mem_univ _))]
-  refine sum_congr rfl fun lam _ => ?_
-  rw [← card_image_of_injective (Leaves (childSet S lam))
-    (Fin.cons_right_injective (α := fun _ : Fin (n + 1) => Term) lam)]
-  congr 1
-  ext τ
-  simp only [mem_filter, mem_image]
-  constructor
-  · rintro ⟨hτ, rfl⟩
-    exact ⟨Fin.tail τ, mem_Leaves_succ.mp hτ, Fin.cons_self_tail τ⟩
-  · rintro ⟨τ', hτ', rfl⟩
-    refine ⟨mem_Leaves_succ.mpr ?_, Fin.cons_zero _ _⟩
-    simpa using hτ'
-
-/-- Different output strings have different private leaves. -/
-theorem privateLeaf_injective {L : ℕ} : Function.Injective (privateLeaf (L := L)) :=
-  have hterm : Function.Injective OutVar.privateTerm := by decide
-  fun _ _ h => funext fun ℓ => hterm (congrFun h ℓ)
-
-/-- The map of the proof of Lemma 10, at the root: an output string goes to the leaf that
-picks `P_ij` where the string has `z_ij` and `P₀` where it has `z₀`.  The leaf contributes to the
-string and determines it, so a set of output strings is no larger than its set of leaves. -/
-theorem card_le_card_Leaves {n : ℕ} (S : Finset (OutStr n)) : S.card ≤ (Leaves S).card := by
-  refine card_le_card_of_injOn privateLeaf (fun w hw => ?_) privateLeaf_injective.injOn
-  exact mem_coe.mpr (mem_Leaves.mpr
-    ⟨w, hw, fun _ => (Term.contributes_iff _ _).mpr (.inr rfl)⟩)
-
-/-- The total size of the sets passed to the calls at depth `k` in a list of calls. -/
-private def sizeAt (s : Multiset PrunedCall) (k : ℕ) : ℕ :=
-  ((s.filter fun c => c.vertex.1 = k).map fun c => c.passed.2.card).sum
-
-/-- The size at depth `k` of a list of calls with one more call. -/
-private theorem sizeAt_cons (c : PrunedCall) (s : Multiset PrunedCall) (k : ℕ) :
-    sizeAt (c ::ₘ s) k
-      = (if c.vertex.1 = k then c.passed.2.card else 0) + sizeAt s k := by
-  unfold sizeAt
-  rw [Multiset.filter_cons]
-  split_ifs <;> simp
-
-/-- The size at depth `k` of the lists of calls of the ten children together. -/
-private theorem sizeAt_bind (f : Term → Multiset PrunedCall) (k : ℕ) :
-    sizeAt (univ.val.bind f) k = ∑ lam, sizeAt (f lam) k := by
-  unfold sizeAt
-  rw [Multiset.filter_bind, Multiset.map_bind, Multiset.sum_bind]
-  rfl
-
-/-- Seen from one level higher, the calls at depth `k` are at depth `k + 1`. -/
-private theorem sizeAt_under_succ (lam : Term) (s : Multiset PrunedCall) (k : ℕ) :
-    sizeAt (s.map (PrunedCall.under lam)) (k + 1) = sizeAt s k := by
-  unfold sizeAt
-  rw [Multiset.filter_map, Multiset.map_map]
-  rw [Multiset.filter_congr (q := fun c => c.vertex.1 = k) (by simp [PrunedCall.under])]
-  rfl
-
-/-- Seen from one level higher, no call is at depth `0`. -/
-private theorem sizeAt_under_zero (lam : Term) (s : Multiset PrunedCall) :
-    sizeAt (s.map (PrunedCall.under lam)) 0 = 0 := by
-  unfold sizeAt
-  rw [Multiset.filter_map, Multiset.filter_eq_nil.mpr (by simp [PrunedCall.under])]
-  rfl
-
-/-- The total size of the sets passed is the sum, over the depths, of the sizes at each depth. -/
-private theorem sum_sizeAt (s : Multiset PrunedCall) (N : ℕ) (h : ∀ c ∈ s, c.vertex.1 < N) :
-    (s.map fun c => c.passed.2.card).sum = ∑ k ∈ range N, sizeAt s k := by
-  induction s using Multiset.induction_on with
-  | empty => simp [sizeAt]
-  | cons c s ih =>
-    simp only [sizeAt_cons, Multiset.map_cons, Multiset.sum_cons, sum_add_distrib]
-    rw [ih fun c' hc' => h c' (Multiset.mem_cons_of_mem hc'), sum_ite_eq,
-      if_pos (mem_range.mpr (h c (Multiset.mem_cons_self c s)))]
-
-/-- End of the proof of Lemma 10: "the sets passed to the vertices at each of the L+1
-depths have total size at most |Leaves(U)|." -/
-theorem Pruned.sum_card_passed_le {L : ℕ} (encA encB : Leaf L → ℤ) (U : Finset (OutStr L)) (k : ℕ) :
-    (((Pruned.calls L encA encB U).filter fun c => c.vertex.1 = k).map fun c => c.passed.2.card).sum
-      ≤ (Leaves U).card := by
-  -- The paper's injection (vertex, suffix) ↦ leaf, organised as an induction on `L`: the strings
-  -- passed to the root inject into `Leaves(U)`, and the calls at depth `k + 1` are the calls at
-  -- depth `k` of the children `λ`, whose leaves, with `λ` put in front, are pairwise disjoint parts
-  -- of `Leaves(U)`.
-  change sizeAt (Pruned.calls L encA encB U) k ≤ _
-  induction L generalizing k with
-  | zero =>
-    have hcalls : Pruned.calls 0 encA encB U = ⟨⟨0, Fin.elim0⟩, ⟨0, U⟩⟩ ::ₘ 0 := rfl
-    rw [hcalls, sizeAt_cons]
-    split_ifs
-    · simpa [sizeAt] using card_le_card_Leaves U
-    · simp [sizeAt]
-  | succ n ih =>
-    rw [Pruned.calls_succ, sizeAt_cons, sizeAt_bind]
-    cases k with
-    | zero =>
-      simp only [sizeAt_under_zero, sum_const_zero, if_true, add_zero]
-      exact card_le_card_Leaves U
-    | succ k =>
-      simp only [sizeAt_under_succ]
-      rw [if_neg (by simp), zero_add, card_Leaves_succ]
-      refine sum_le_sum fun lam _ => ?_
-      unfold Pruned.childCalls
-      split_ifs
-      · exact ih _ _ _ _
-      · simp [sizeAt]
-
-/-- **Lemma 10**, third claim.  "the sets passed to the calls it makes have total size at
-most (L+1) |Leaves(U)|." -/
-theorem Lemma10.total_size {L : ℕ} (encA encB : Leaf L → ℤ) (U : Finset (OutStr L)) :
-    Pruned.totalSize encA encB U ≤ (L + 1) * (Leaves U).card := by
-  have hdepth : ∀ c ∈ Pruned.calls L encA encB U, c.vertex.1 < L + 1 :=
-    fun c hc => by have := Pruned.depth_add_length hc; omega
-  rw [Pruned.totalSize, sum_sizeAt _ (L + 1) hdepth]
-  calc ∑ k ∈ range (L + 1), sizeAt (Pruned.calls L encA encB U) k
-      ≤ ∑ _k ∈ range (L + 1), (Leaves U).card :=
-        sum_le_sum fun k _ => Pruned.sum_card_passed_le _ _ U k
-    _ = (L + 1) * (Leaves U).card := by simp
-
-/-- **Lemma 10**, its three claims together.  "Let a and b be input arrays, and let U be a
-set of output strings of length L. Called at the root, Pruned(U) returns Mult(a, b) restricted to U.
-The leaves it visits are exactly those of Leaves(U), and the sets passed to the calls it makes have
-total size at most (L+1) |Leaves(U)|."
-
-NOTE.  The hypothesis `0 < L ∨ U.Nonempty` of the second claim is not in the paper.  It excludes
-only the case `L = 0`, `U = ∅`, in which the root is itself a leaf, so that the call at the root
-visits it, while `Leaves(∅)` is empty.  In the paper `L ≥ m ≥ 1`, and `Pruned` is run only on
-nonempty sets (Section 2.4.4). -/
-theorem lemma_10 {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (U : Finset (OutStr L)) :
-    Pruned L (encodingL a) (encodingR b) U = restrictTo U (Mult a b)
-      ∧ (0 < L ∨ U.Nonempty →
-          ∀ τ : Leaf L, Pruned.Visits (encodingL a) (encodingR b) U τ ↔ τ ∈ Leaves U)
-      ∧ Pruned.totalSize (encodingL a) (encodingR b) U ≤ (L + 1) * (Leaves U).card :=
-  ⟨Lemma10.values a b U, Lemma10.leaves_visited _ _ U, Lemma10.total_size _ _ U⟩
-
-end ThreeSumApsp
+end Light.Sec3
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Orders` -/
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.ZOrder` -/
 
 section
 
 /-!
-# Section 2.4.3, first half: the orders of the leaves and equation (5)
-
-A leaf that contributes to an output string with inner set `Q` is free at the `m` levels of `Q` and
-fixed at the other levels.  Its order is `m` minus the number of levels at which it chooses `P₀`.
-
-* One level.  A term contributes to `z` exactly if `z = z₀` or the term is the private term of `z`
-  (`Term.contributes_iff`), so a leaf contributing to a string chooses `P₀` only at levels of the
-  inner set (`P0Levels_subset`).  The numbers of terms of each kind that contribute to a variable,
-  and of variables of each kind to which a term contributes, are read off the ten terms.
-* Counts.  `10^m` leaves contribute to a string: ten terms for each level of `Q`
-  (`card_filter_contributes`).  The other counts sort strings by the set of levels at which they
-  have a letter of a given kind (`Finset.card_pi_places_card`, `Finset.card_places_card`): `α_d` of
-  the leaves contributing to a string have order `d` (`sec2_card_contributing_of_order`), the whole
-  tree has `β_d` leaves of order `d` (`card_filter_order_eq`), with `β₀ = M` (`beta_zero_eq_M`), and
-  a leaf of order `d` contributes to `binom(L-m+d, d)` strings (`sec2_card_outStr_of_leaf`). Figure
-  6 shows these numbers for `L = 6` and `m = 2` (`figure_6`).
-* Equation (5): the quotient `β_d / β_{d-1}` comes from the recurrence of the binomial coefficients
-  (`Equation5.ratio_nat`, `eq_5_ratio`); for `L = 19m` it is less than `1/2` (`eq_5_bound`); so
-  `β_d ≤ 2^{-d} M` by induction on `d` (`eq_5`).
--/
-
-public section
-
-open Finset
-
-namespace ThreeSumApsp
-
-/-! ### One level: which terms contribute to which variables -/
-
-/-- The private term of `z` is `P₀` exactly if `z = z₀`. -/
-theorem OutVar.privateTerm_eq_P0_iff (z : OutVar) : z.privateTerm = Term.P0 ↔ z.IsInner := by
-  cases z <;> simp [OutVar.IsInner, OutVar.privateTerm]
-
-/-- One term is `P₀`. -/
-private theorem card_term_P0 : (univ.filter fun lam : Term => lam = Term.P0).card = 1 := by decide
-
-/-- Nine terms are different from `P₀`. -/
-private theorem card_term_ne_P0 : (univ.filter fun lam : Term => ¬ lam = Term.P0).card = 9 := by
-  decide
-
-/-- Among the terms contributing to `z`, the number of those equal to `P₀`: one if `z = z₀`, none if
-`z = z_ij`. -/
-private theorem card_contributing_P0 (z : OutVar) :
-    ((univ.filter fun lam : Term => lam.Contributes z).filter fun lam => lam = Term.P0).card
-      = if z.IsInner then 1 else 0 := by
-  decide +revert
-
-/-- Among the terms contributing to `z`, the number of those different from `P₀`: nine if `z = z₀`,
-one if `z = z_ij`. -/
-private theorem card_contributing_ne_P0 (z : OutVar) :
-    ((univ.filter fun lam : Term => lam.Contributes z).filter fun lam => ¬ lam = Term.P0).card
-      = if z.IsInner then 9 else 1 := by
-  decide +revert
-
-/-- The number of terms contributing to `z`: ten if `z = z₀`, one if `z = z_ij`. -/
-private theorem card_contributing_term (z : OutVar) :
-    (univ.filter fun lam : Term => lam.Contributes z).card = if z.IsInner then 10 else 1 := by
-  decide +revert
-
-/-- Among the output variables to which `lam` contributes, exactly one is inner. -/
-private theorem card_contributed_inner (lam : Term) :
-    ((univ.filter fun z : OutVar => lam.Contributes z).filter fun z => z.IsInner).card = 1 := by
-  decide +revert
-
-/-- Among the output variables to which `lam` contributes, the number of outer ones: none if
-`lam = P₀`, one if `lam = P_ij`. -/
-private theorem card_contributed_outer (lam : Term) :
-    ((univ.filter fun z : OutVar => lam.Contributes z).filter fun z => ¬ z.IsInner).card
-      = if lam = Term.P0 then 0 else 1 := by
-  decide +revert
-
-/-! ### The order of a leaf -/
-
-/-- Membership in the set of levels at which a leaf chooses `P₀`. -/
-@[simp]
-theorem mem_P0Levels {L : ℕ} {τ : Leaf L} {ℓ : Fin L} : ℓ ∈ P0Levels τ ↔ τ ℓ = Term.P0 := by
-  simp [P0Levels]
-
-/-- Membership in the inner set of an output string. -/
-@[simp]
-theorem mem_innerSetO {L : ℕ} {η : OutStr L} {ℓ : Fin L} : ℓ ∈ innerSetO η ↔ (η ℓ).IsInner := by
-  simp [innerSetO]
-
-/-- Section 2.4.3: "A leaf contributing to an output string chooses P₀ only at levels of the output
-string's inner set". -/
-theorem P0Levels_subset {L : ℕ} {τ : Leaf L} {w : OutStr L} (h : Leaf.Contributes τ w) :
-    P0Levels τ ⊆ innerSetO w := by
-  intro ℓ hℓ
-  rw [mem_P0Levels] at hℓ
-  rw [mem_innerSetO]
-  rcases (Term.contributes_iff _ _).mp (h ℓ) with hinner | hprivate
-  · exact hinner
-  · exact (OutVar.privateTerm_eq_P0_iff _).mp (hprivate.symm.trans hℓ)
-
-/-- Section 2.4.3: "so its order is at least 0." -/
-theorem order_nonneg {L m : ℕ} {w : OutStr L} (hw : (innerSetO w).card = m) {τ : Leaf L}
-    (h : Leaf.Contributes τ w) : 0 ≤ order m τ := by
-  have hc := card_le_card (P0Levels_subset h)
-  unfold order
-  omega
-
-/-- In the proof of Lemma 11: "every leaf of Leaves(U) has an order 0 ≤ d ≤ m".  The upper
-bound holds for every leaf. -/
-theorem order_le {L : ℕ} (m : ℕ) (τ : Leaf L) : order m τ ≤ m := by
-  unfold order
-  omega
-
-/-- A leaf has order `d` exactly if it chooses `P₀` at `m - d` levels. -/
-theorem order_eq_iff {L : ℕ} (m d : ℕ) (τ : Leaf L) :
-    order m τ = d ↔ (P0Levels τ).card + d = m := by
-  unfold order
-  omega
-
-/-! ### The counts -/
-
-/-- Section 2.4.3: "A single output string has 10^m […] leaves contributing to it." -/
-theorem card_filter_contributes {L m : ℕ} (w : OutStr L) (hw : (innerSetO w).card = m) :
-    (univ.filter fun τ : Leaf L => Leaf.Contributes τ w).card = 10 ^ m := by
-  -- Ten terms contribute to `z₀` and one to `z_ij`.
-  simp only [Leaf.filter_contributes_eq_piFinset, Fintype.card_piFinset,
-    card_contributing_term]
-  rw [prod_ite, prod_const, prod_const_one, mul_one, ← hw]
-  rfl
-
-/-- Section 2.4.3: "exactly α_d := binom(m, d) 9^d leaves of order d contribute to an output
-string".  As everywhere in Section 2.4.3, the output strings are those whose inner sets have exactly
-m elements. -/
-theorem sec2_card_contributing_of_order {L m : ℕ} (w : OutStr L) (hw : (innerSetO w).card = m)
-    (d : ℕ) :
-    (univ.filter fun τ : Leaf L => Leaf.Contributes τ w ∧ order m τ = d).card = alpha m d := by
-  by_cases hd : d ≤ m
-  · -- Sort the strings of terms that contribute to `w` level by level and have `P₀` at exactly
-    -- `m - d` levels by the set `S` of these levels.
-    have hcount := Finset.card_pi_places_card
-      (fun ℓ => univ.filter fun lam : Term => lam.Contributes (w ℓ)) (fun lam => lam = Term.P0)
-      (m - d)
-    simp only [card_contributing_P0, card_contributing_ne_P0] at hcount
-    -- Given `S`, there is no such string unless `S ⊆ Q`.  Then there are nine choices at each of
-    -- the `|Q| - |S| = d` levels of `Q` outside `S`, and one choice at every other level.
-    have hgiven : ∀ S ∈ powersetCard (m - d) (univ : Finset (Fin L)),
-        (∏ ℓ, if ℓ ∈ S then (if (w ℓ).IsInner then 1 else 0) else (if (w ℓ).IsInner then 9 else 1))
-          = if S ⊆ innerSetO w then 9 ^ d else 0 := by
-      intro S hS
-      have hQS := prod_ite_ite_subset (innerSetO w) S 9
-      rw [hw, (mem_powersetCard.mp hS).2, Nat.sub_sub_self hd] at hQS
-      rw [← hQS]
-      exact prod_congr rfl fun ℓ _ => by simp
-    -- There are `binom(m, m - d) = binom(m, d)` sets `S ⊆ Q`.
-    rw [sum_congr rfl hgiven, sum_powersetCard_ite_subset, hw, Nat.choose_symm hd] at hcount
-    -- These strings are the leaves of order `d` that contribute to `w`.
-    rw [alpha, ← hcount]
-    refine congrArg card (Finset.ext fun τ => ?_)
-    simp only [mem_filter, mem_univ, true_and, order_eq_iff]
-    exact and_congr Iff.rfl (by unfold P0Levels; omega)
-  · -- No leaf has order more than `m`.
-    rw [alpha, Nat.choose_eq_zero_of_lt (by omega), zero_mul, card_eq_zero]
-    refine filter_eq_empty_iff.mpr fun τ _ h => ?_
-    have hle := order_le m τ
-    omega
-
-/-- Section 2.4.3: "The total number of leaves of order d in the entire recursion tree is
-β_d := binom(L, m-d) 9^{L-m+d}".
-
-NOTE.  `d ≤ m` and `m ≤ L` are left implicit in the paper. -/
-theorem card_filter_order_eq {L m : ℕ} (hmL : m ≤ L) (d : ℕ) (hd : d ≤ m) :
-    (univ.filter fun τ : Leaf L => order m τ = d).card = beta L m d := by
-  -- The leaves of order `d` are the strings of terms with `P₀` at exactly `m - d` levels.
-  have hsort : (univ.filter fun τ : Leaf L => order m τ = d)
-      = univ.filter fun τ : Leaf L => (univ.filter fun ℓ => τ ℓ = Term.P0).card = m - d := by
-    ext τ
-    simp only [mem_filter, mem_univ, true_and, order_eq_iff]
-    unfold P0Levels
-    omega
-  rw [hsort, Finset.card_places_card (fun lam : Term => lam = Term.P0) (m - d), card_term_P0,
-    card_term_ne_P0, one_pow, one_mul, Fintype.card_fin, beta,
-    show L - (m - d) = L - m + d by omega]
-
-/-- Section 2.4.3: "In particular, β₀ = binom(L, m) 9^{L-m}". -/
-theorem beta_zero (L m : ℕ) : beta L m 0 = L.choose m * 9 ^ (L - m) := by
-  simp [beta]
-
-/-- Section 2.4.3: "β₀ = binom(L, m) 9^{L-m} = M". -/
-theorem beta_zero_eq_M (L m : ℕ) : beta L m 0 = M L m := by
-  rw [beta_zero, M, K, N0, ← pow_mul, mul_comm (L - m) 2, pow_mul]
-  norm_num
-
-/-- Section 2.4.3: "A leaf of order d contributes to binom(L-m+d, d) output strings, one for each
-inner set of size m that contains the m-d levels at which it chooses P₀."  Only the number is
-stated.  As everywhere in Section 2.4.3, the output strings are those whose inner sets have exactly
-m elements.
-
-NOTE.  `m ≤ L` is left implicit in the paper. -/
-theorem sec2_card_outStr_of_leaf {L m : ℕ} (hmL : m ≤ L) (d : ℕ) (τ : Leaf L)
-    (hτ : order m τ = d) :
-    (univ.filter fun w : OutStr L => (innerSetO w).card = m ∧ Leaf.Contributes τ w).card
-      = (L - m + d).choose d := by
-  have hP0 : (P0Levels τ).card + d = m := (order_eq_iff m d τ).mp hτ
-  -- Sort the output strings to which `τ` contributes level by level, with `z₀` at exactly `m`
-  -- levels, by the set `S` of these levels, which is their inner set.
-  have hcount := Finset.card_pi_places_card
-    (fun ℓ => univ.filter fun z : OutVar => (τ ℓ).Contributes z) (fun z => z.IsInner) m
-  simp only [card_contributed_inner, card_contributed_outer] at hcount
-  -- Given `S`, there is one such string if `S` contains the levels at which `τ` chooses `P₀`, and
-  -- none otherwise.
-  have hgiven : ∀ S ∈ powersetCard m (univ : Finset (Fin L)),
-      (∏ ℓ, if ℓ ∈ S then 1 else (if τ ℓ = Term.P0 then 0 else 1))
-        = if P0Levels τ ⊆ S then 1 else 0 := by
-    intro S _
-    rw [← prod_ite_ite_superset]
-    exact prod_congr rfl fun ℓ _ => by simp
-  -- A set of `m` levels that contains these `m - d` levels is given by the `L - m` levels outside
-  -- it, among the other `L - m + d` levels.
-  rw [sum_congr rfl hgiven, ← card_filter,
-    card_powersetCard_superset _ (by simpa using hmL), Fintype.card_fin,
-    show L - (P0Levels τ).card = L - m + d by omega, Nat.choose_symm_add] at hcount
-  rw [← hcount]
-  refine congrArg card (Finset.ext fun w => ?_)
-  simp only [mem_filter, mem_univ, true_and]
-  exact and_comm
-
-/-- `β_d` is positive when `m ≤ L`. -/
-theorem beta_pos {L m : ℕ} (hmL : m ≤ L) (d : ℕ) : 0 < beta L m d :=
-  Nat.mul_pos (Nat.choose_pos (by omega)) (by positivity)
-
-/-- The equality in equation (5) without division: `β_d (L-m+d) = 9 (m-d+1) β_{d-1}` for
-`1 ≤ d ≤ m ≤ L`. -/
-theorem Equation5.ratio_nat {L m : ℕ} (hmL : m ≤ L) (d : ℕ) (hd1 : 1 ≤ d) (hd : d ≤ m) :
-    beta L m d * (L - m + d) = 9 * (m - d + 1) * beta L m (d - 1) := by
-  -- With `k = m - d` this is `binom(L, k) (L - k) = binom(L, k + 1) (k + 1)`, times a power of 9.
-  have hchoose : L.choose (m - d + 1) * (m - d + 1) = L.choose (m - d) * (L - m + d) := by
-    rw [Nat.choose_succ_right_eq, show L - (m - d) = L - m + d by omega]
-  have hpow : 9 ^ (L - m + d) = 9 * 9 ^ (L - m + (d - 1)) := by
-    rw [show L - m + d = L - m + (d - 1) + 1 by omega, pow_succ, mul_comm]
-  rw [beta, beta, show m - (d - 1) = m - d + 1 by omega, hpow]
-  calc L.choose (m - d) * (9 * 9 ^ (L - m + (d - 1))) * (L - m + d)
-      = 9 * 9 ^ (L - m + (d - 1)) * (L.choose (m - d) * (L - m + d)) := by ring
-    _ = 9 * 9 ^ (L - m + (d - 1)) * (L.choose (m - d + 1) * (m - d + 1)) := by rw [hchoose]
-    _ = 9 * (m - d + 1) * (L.choose (m - d + 1) * 9 ^ (L - m + (d - 1))) := by ring
-
-/-- Section 2.4.3, the equality in equation (5), for every `L ≥ m` (it is used again as equation (7)
-in Section 4.3): "β_d / β_{d-1} = 9(m-d+1) / (L-m+d)" for `1 ≤ d ≤ m`.
-
-NOTE.  The paper prints the equality under `L = 19m` in (5) and under `L ≥ 10m` in (7); here it is
-stated for every `L ≥ m`. -/
-theorem eq_5_ratio {L m : ℕ} (hmL : m ≤ L) (d : ℕ) (hd1 : 1 ≤ d) (hd : d ≤ m) :
-    (beta L m d : ℚ) / (beta L m (d - 1) : ℚ)
-      = 9 * ((m : ℚ) - (d : ℚ) + 1) / ((L : ℚ) - (m : ℚ) + (d : ℚ)) := by
-  have hm : (m : ℚ) ≤ L := by exact_mod_cast hmL
-  have hd0 : (1 : ℚ) ≤ d := by exact_mod_cast hd1
-  have hbeta : (0 : ℚ) < beta L m (d - 1) := by exact_mod_cast beta_pos hmL (d - 1)
-  have hnat := congrArg (Nat.cast : ℕ → ℚ) (Equation5.ratio_nat hmL d hd1 hd)
-  push_cast [Nat.cast_sub hmL, Nat.cast_sub hd] at hnat
-  rw [div_eq_div_iff hbeta.ne' (by linarith), hnat]
-
-/-- Section 2.4.3, the inequalities in equation (5): "if L = 19m, then for 1 ≤ d ≤ m we have
-β_d / β_{d-1} = 9(m-d+1)/(L-m+d) ≤ 9m/(18m+1) < 1/2". -/
-theorem eq_5_bound (m d : ℕ) (hd1 : 1 ≤ d) (hd : d ≤ m) :
-    (beta (19 * m) m d : ℚ) / (beta (19 * m) m (d - 1) : ℚ) ≤ 9 * (m : ℚ) / (18 * (m : ℚ) + 1)
-      ∧ 9 * (m : ℚ) / (18 * (m : ℚ) + 1) < 1 / 2 := by
-  have hm : (1 : ℚ) ≤ m := by exact_mod_cast hd1.trans hd
-  have hd0 : (1 : ℚ) ≤ d := by exact_mod_cast hd1
-  refine ⟨?_, ?_⟩
-  · -- The numerator is at most `9m` and the denominator at least `18m + 1`, because `d ≥ 1`.
-    rw [eq_5_ratio (by omega) d hd1 hd]
-    push_cast
-    exact div_le_div₀ (by positivity) (by linarith) (by positivity) (by linarith)
-  · rw [div_lt_div_iff₀ (by positivity) (by norm_num)]
-    linarith
-
-/-- **Equation (5)**, conclusion: if `L = 19m` then "β_d ≤ 2^{-d} M", for `0 ≤ d ≤ m`.
-The inequality is multiplied out. -/
-theorem eq_5 (m d : ℕ) (hd : d ≤ m) : 2 ^ d * beta (19 * m) m d ≤ M (19 * m) m := by
-  induction d with
-  | zero => simp [beta_zero_eq_M]
-  | succ d ih =>
-    -- By the two inequalities of (5), `β_{d+1} < β_d / 2`.
-    obtain ⟨hle, hlt⟩ := eq_5_bound m (d + 1) (by omega) hd
-    rw [Nat.add_sub_cancel] at hle
-    have hbeta : (0 : ℚ) < beta (19 * m) m d := by exact_mod_cast beta_pos (by omega) d
-    have hhalf : 2 * beta (19 * m) m (d + 1) ≤ beta (19 * m) m d := by
-      have hq := (div_lt_iff₀ hbeta).mp (hle.trans_lt hlt)
-      exact_mod_cast (by linarith : (2 * beta (19 * m) m (d + 1) : ℚ) ≤ beta (19 * m) m d)
-    calc 2 ^ (d + 1) * beta (19 * m) m (d + 1) = 2 ^ d * (2 * beta (19 * m) m (d + 1)) := by ring
-      _ ≤ 2 ^ d * beta (19 * m) m d := Nat.mul_le_mul_left _ hhalf
-      _ ≤ M (19 * m) m := ih (by omega)
-
-/-- Figure 6, for `L = 6`, `m = 2` and the output string `w = z₁₃ z₀ z₂₁ z₃₃ z₀ z₁₂` of
-Figure 4: its private leaf is `P₁₃ P₀ P₂₁ P₃₃ P₀ P₁₂`, and the numbers of the figure, evaluated:
-`α₀ = 1`, `α₁ = 18`, `α₂ = 81`, `binom(5, 1) = 5` and `binom(6, 2) = 15` (the "1 output string" of
-the private leaf, `binom(4, 0) = 1`, is left out).  That `α_d` leaves of order `d` contribute to
-`w`, and that a leaf of order `d` contributes to `binom(L-m+d, d)` output strings, is stated in
-general by `sec2_card_contributing_of_order` and `sec2_card_outStr_of_leaf`. -/
-theorem figure_6 :
-    privateLeaf (![.z 0 2, .z0, .z 1 0, .z 2 2, .z0, .z 0 1] : OutStr 6)
-        = ![.P 0 2, .P0, .P 1 0, .P 2 2, .P0, .P 0 1]
-      ∧ alpha 2 0 = 1 ∧ alpha 2 1 = 18 ∧ alpha 2 2 = 81
-      ∧ (6 - 2 + 1).choose 1 = 5 ∧ (6 - 2 + 2).choose 2 = 15 := by
-  refine ⟨?_, by decide, by decide, by decide, by decide, by decide⟩
-  funext ℓ
-  fin_cases ℓ <;> rfl
-
-end ThreeSumApsp
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.Choose` -/
-
-section
-
-/-!
-# Binomial coefficients
-
-Upper bounds. A single summand of the binomial expansion of `(a + b) ^ n` is at most the whole sum
-(`Nat.choose_mul_pow_mul_pow_le`); with `a = 1` this is `binom(n, k) * b ^ (n - k) ≤ (b + 1) ^ n`
-(`Nat.choose_mul_pow_le`), which the paper uses with `b = 9`. And `binom(n, k) ≤ (e n / k) ^ k`
-(`Nat.choose_le_exp_mul_div_pow`).
-
-A lower bound. For `k ≤ n`, the largest of the `n + 1` terms `binom(n, j) k^j (n-k)^{n-j}` of the
-expansion of `n^n = (k + (n-k))^n` is the one with `j = k`: the terms increase up to `j = k` and
-decrease from there on. This gives the standard lower bound on a binomial coefficient
-(`Nat.pow_self_le_mul_choose_mul_pow_mul_pow`), which Section 4.4 uses in the proof of Corollary 26
-and, written with the entropy function as `e^{n H(k/n)}/(n+1) ≤ binom(n, k)`, in the proof of
-Corollary 31.
--/
-
-public section
-
-namespace Nat
-
-/-! ## Upper bounds -/
-
-/-- One summand of the binomial expansion of `(a + b) ^ n` is at most `(a + b) ^ n`. -/
-theorem choose_mul_pow_mul_pow_le (a b n k : ℕ) :
-    n.choose k * a ^ k * b ^ (n - k) ≤ (a + b) ^ n := by
-  obtain hk | hk := le_or_gt k n
-  · rw [add_pow]
-    calc n.choose k * a ^ k * b ^ (n - k) = a ^ k * b ^ (n - k) * n.choose k := by ring
-      _ ≤ _ := Finset.single_le_sum (f := fun k => a ^ k * b ^ (n - k) * n.choose k)
-          (fun _ _ => Nat.zero_le _) (Finset.mem_range.2 (Nat.lt_succ_of_le hk))
-  · rw [Nat.choose_eq_zero_of_lt hk, zero_mul, zero_mul]
-    exact Nat.zero_le _
-
-/-- `binom(n, k) * b ^ (n - k) ≤ (b + 1) ^ n`. -/
-theorem choose_mul_pow_le (b n k : ℕ) : n.choose k * b ^ (n - k) ≤ (b + 1) ^ n := by
-  simpa only [one_pow, mul_one, add_comm] using choose_mul_pow_mul_pow_le 1 b n k
-
-/-- `binom(n, k) ≤ (e n / k) ^ k`: indeed `binom(n, k) ≤ n ^ k / k!`, and
-`k ^ k / k! ≤ e ^ k` is one term of the exponential series. For `k = 0` both sides are `1`. -/
-theorem choose_le_exp_mul_div_pow (n k : ℕ) :
-    (n.choose k : ℝ) ≤ (Real.exp 1 * (n : ℝ) / (k : ℝ)) ^ k := by
-  obtain rfl | hk := k.eq_zero_or_pos
-  · rw [choose_zero_right, pow_zero, cast_one]
-  have hk' : (0 : ℝ) < k := cast_pos.2 hk
-  have hfact : (0 : ℝ) < k.factorial := cast_pos.2 k.factorial_pos
-  have hexp : (k : ℝ) ^ k ≤ Real.exp k * k.factorial :=
-    (div_le_iff₀ hfact).1 (Real.pow_div_factorial_le_exp _ hk'.le k)
-  rw [div_pow, mul_pow, ← Real.exp_nat_mul, mul_one]
-  refine (choose_le_pow_div k n).trans ?_
-  rw [div_le_div_iff₀ hfact (pow_pos hk' k)]
-  calc (n : ℝ) ^ k * (k : ℝ) ^ k ≤ (n : ℝ) ^ k * (Real.exp k * k.factorial) :=
-        mul_le_mul_of_nonneg_left hexp (pow_nonneg n.cast_nonneg k)
-    _ = Real.exp k * (n : ℝ) ^ k * k.factorial := by ring
-
-/-! ## The largest term of a binomial expansion -/
-
-/-- The term number `j` of the expansion of `n^n = (k + (n-k))^n`. -/
-private def modeTerm (n k j : ℕ) : ℕ := n.choose j * k ^ j * (n - k) ^ (n - j)
-
-/-- The quotient of two consecutive terms is `(n - j) k / ((n - k) (j + 1))`. -/
-private theorem modeTerm_succ_mul {n j : ℕ} (k : ℕ) (hj : j < n) :
-    modeTerm n k (j + 1) * ((n - k) * (j + 1)) = modeTerm n k j * ((n - j) * k) := by
-  have he : n - j = n - (j + 1) + 1 := by omega
-  calc modeTerm n k (j + 1) * ((n - k) * (j + 1))
-      = n.choose (j + 1) * (j + 1) * k ^ (j + 1) * (n - k) ^ (n - (j + 1) + 1) := by
-        rw [modeTerm]; ring
-    _ = n.choose j * (n - j) * k ^ (j + 1) * (n - k) ^ (n - j) := by
-        rw [Nat.choose_succ_right_eq, ← he]
-    _ = modeTerm n k j * ((n - j) * k) := by rw [modeTerm]; ring
-
-/-- The terms increase up to `j = k`. -/
-private theorem modeTerm_le_succ {n k j : ℕ} (hjk : j < k) (hkn : k ≤ n) :
-    modeTerm n k j ≤ modeTerm n k (j + 1) := by
-  refine Nat.le_of_mul_le_mul_right ?_ (Nat.mul_pos (by omega : 0 < n - j) (by omega : 0 < k))
-  rw [← modeTerm_succ_mul k (by omega)]
-  exact Nat.mul_le_mul_left _ (Nat.mul_le_mul (by omega) (by omega))
-
-/-- The terms decrease from `j = k` on. -/
-private theorem modeTerm_succ_le {n k j : ℕ} (hkj : k ≤ j) (hjn : j < n) :
-    modeTerm n k (j + 1) ≤ modeTerm n k j := by
-  refine Nat.le_of_mul_le_mul_right ?_ (Nat.mul_pos (by omega : 0 < n - k) j.succ_pos)
-  rw [modeTerm_succ_mul k hjn]
-  exact Nat.mul_le_mul_left _ (Nat.mul_le_mul (by omega) (by omega))
-
-/-- Every term is at most the term with `j = k`. -/
-private theorem modeTerm_le_mode {n k j : ℕ} (hkn : k ≤ n) (hjn : j ≤ n) :
-    modeTerm n k j ≤ modeTerm n k k := by
-  rcases le_total j k with hjk | hkj
-  · induction hjk using Nat.decreasingInduction with
-    | self => rfl
-    | of_succ j hjk ih => exact (modeTerm_le_succ hjk hkn).trans (ih (by omega))
-  · induction j, hkj using Nat.le_induction with
-    | base => rfl
-    | succ j hkj ih => exact (modeTerm_succ_le hkj hjn).trans (ih (by omega))
-
-/-- Proof of Corollary 26: "the standard bound binom(n, k) ≥ 1/(n+1) · n^n/(k^k (n-k)^{n-k})",
-without fractions.  Of the `n + 1` terms of the expansion of `n^n = (k + (n-k))^n`, the one with
-`binom(n, k)` is the largest. -/
-theorem pow_self_le_mul_choose_mul_pow_mul_pow {n k : ℕ} (hkn : k ≤ n) :
-    n ^ n ≤ (n + 1) * (n.choose k * k ^ k * (n - k) ^ (n - k)) :=
-  calc n ^ n = (k + (n - k)) ^ n := by rw [Nat.add_sub_cancel' hkn]
-    _ = ∑ j ∈ Finset.range (n + 1), modeTerm n k j := by
-        rw [add_pow]
-        refine Finset.sum_congr rfl fun j _ => ?_
-        rw [modeTerm, Nat.cast_id]
-        ring
-    _ ≤ ∑ _j ∈ Finset.range (n + 1), modeTerm n k k :=
-        Finset.sum_le_sum fun _ hj => modeTerm_le_mode hkn (Finset.mem_range_succ_iff.1 hj)
-    _ = (n + 1) * (n.choose k * k ^ k * (n - k) ^ (n - k)) := by
-        rw [Finset.sum_const, Finset.card_range, smul_eq_mul, modeTerm]
-
-end Nat
-
-end
-end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Boxes` -/
-
-section
-
-/-!
-# Cubes and boxes (Section 4.2)
-
-A cube is a string of `L` symbols, each of them one of the ten terms or a star, and its leaves are
-obtained by replacing each star by any term. A box is a cube with at most `m - t` symbols `P₀` or
-stars whose stars are all below its symbols `P₀`. This file proves what the paper says about cubes
-and boxes before it turns to the boxes of one output string, in this order:
-
-* from "Notions from Section 2": `M ≤ 10^L` (`M_le_ten_pow`);
-* a cube with `e` stars has `10^e` leaves (`Cube.card_leaves`);
-* the leaves, the stars and the symbols `P₀` of three cubes: a leaf read as a cube (`Cube.ofLeaf`),
-  a cube with a star replaced by a term (`Cube.replace`), and a leaf with stars put at a set of
-  levels (`Cube.starAt`); every cube that Section 4.2 makes from a leaf is of this third form;
-* the leaves contributing to an output string `η` (w in the paper) are the leaves of the cube of `η`
-  (`mem_leaves_cubeOf`), so the entry `(X_Q Y_Q)[η]` is the value of that cube
-  (`mul_apply_eq_val_cubeOf`); Section 4.2 starts from this remark, and nothing else rests on it;
-* the leaf obtained by replacing the stars of a cube with `P₀` chooses `P₀` where the cube has `P₀`
-  or a star (`P0Levels_starsToP0`);
-* a box only contains leaves of order at least `t` (`le_order_of_mem_leaves`);
-* the `k` lowest levels of a set `S` lie below the other levels of `S` (`lowest_lt`), this property
-  characterizes them (`eq_lowest_of_lt`), and there are `min k |S|` of them (`card_lowest`);
-* a box is a leaf with its lowest symbols `P₀` replaced by stars (`eq_starLowest_starsToP0`), and
-  every cube obtained in this way from a leaf with at most `m - t` symbols `P₀` is a box
-  (`isBox_starLowest`).
+# Matrices over ℤ[x]/(x^p - 1) in Z-order: the table of places, and P and Q of Theorem 17's proof
+
+spreadTable(dst, N2) writes the table of `spread`: the number with the binary digits of i, read in
+base 4.  There is no division: a pointer j = ⌊i/2⌋ and the parity of i are carried along, and
+dst[i] = 4 dst[j] + parity (`spreadStep_spec`, `spreadTable_spec`).
+
+buildZ(dst, r, mort, n, N2, p, mx, my), with N2 = 2^K, writes an N2 × N2 matrix of vectors of length
+p in Z-order, 4^K p cells in all, whose entry for the pair (x, y), x, y < n, is the unit vector with
+its 1 at place r[x n + y], and whose other entries are zero vectors.  Here mort is the address of
+the table that spreadTable has written, so that mort[x] = spread x.  The place of the pair (x, y) is
+mx · spread x + my · spread y.  With (mx, my) = (2, 1) the pair is (row, column), which gives
+"P[a,c] := x^{w(a,c) mod p}"; with (1, 2) it is (column, row), which gives
+"Q[c,b] := x^{w(b,c) mod p}" from the residues of w(b,c) stored at b n + c.  (Inside the two quoted
+formulas x is the paper's indeterminate, and P and Q are the paper's matrices; in the code `P` is
+the program.)  The routine clears the matrix (`buildZClear_spec`) and marks one cell for each pair
+(`buildZMark_spec`); `markList_eq_zList` identifies the marked list with the matrix.
 -/
 
 @[expose] public section
 
-open Finset
+namespace Light.Sec3
 
-namespace ThreeSumApsp
+open ThreeSumApsp ThreeSumApsp.Spec
 
-variable {L : ℕ}
+variable {lim : Limits} {P : Program} {d : ℕ}
 
-/-- Section 4, "Notions from Section 2": "we will use that M = β₀ ≤ 10^L". The equation is
-`beta_zero_eq_M`; this is the inequality. -/
-theorem M_le_ten_pow (L m : ℕ) : M L m ≤ 10 ^ L := by
-  -- `binom(L, m) 9^{L-m}` is one summand of the binomial expansion of `(9 + 1)^L`
-  rw [← beta_zero_eq_M, beta_zero]
-  exact Nat.choose_mul_pow_le 9 L m
+/-! ## The table of places -/
 
-/-! ### Cubes and their leaves (Section 4.2) -/
+namespace SpreadTable
 
-/-- Membership in the set of leaves of a cube, level by level. -/
-@[simp]
-theorem Cube.mem_leaves {π : Cube L} {τ : Leaf L} :
-    τ ∈ Cube.leaves π ↔ ∀ ℓ, π ℓ = CubeSymbol.star ∨ π ℓ = CubeSymbol.term (τ ℓ) := by
-  simp only [Cube.leaves, mem_filter, mem_univ, true_and]
-  rfl
+/-- The local variables of spreadTable.  The arguments: Dst = dst, Rows = N2.  Then Idx = i;
+Half = j = ⌊i/2⌋; Parity, the parity of i. -/
+abbrev Dst : ℕ := 0
+@[inherit_doc Dst] abbrev Rows : ℕ := 1
+@[inherit_doc Dst] abbrev Idx : ℕ := 2
+@[inherit_doc Dst] abbrev Half : ℕ := 3
+@[inherit_doc Dst] abbrev Parity : ℕ := 4
 
-/-- Where a cube has a term, its leaves have that term. -/
-theorem Cube.eq_of_mem_leaves {π : Cube L} {τ : Leaf L} (hτ : τ ∈ Cube.leaves π) {ℓ : Fin L}
-    {lam : Term} (h : π ℓ = CubeSymbol.term lam) : τ ℓ = lam := by
-  simpa [h, eq_comm] using Cube.mem_leaves.1 hτ ℓ
+end SpreadTable
 
-/-- Membership in the set of star levels of a cube. -/
-@[simp]
-theorem Cube.mem_starLevels {π : Cube L} {ℓ : Fin L} :
-    ℓ ∈ Cube.starLevels π ↔ π ℓ = CubeSymbol.star := by
-  simp [Cube.starLevels]
+open SpreadTable in
+/-- dst[i] := 4 dst[j] + parity; then i, j and the parity go on to i + 1. -/
+def spreadStep : Stmt :=
+  .store (v Dst +' v Idx) (k 4 *' M (v Dst +' v Half) +' v Parity) ;;
+  .ite (v Parity =' k 0) (.set Parity (k 1)) (.set Parity (k 0) ;; .set Half (v Half +' k 1)) ;;
+  .set Idx (v Idx +' k 1)
 
-/-- Membership in the set of levels at which a cube has `P₀`. -/
-@[simp]
-theorem Cube.mem_P0Levels {π : Cube L} {ℓ : Fin L} :
-    ℓ ∈ Cube.P0Levels π ↔ π ℓ = CubeSymbol.term Term.P0 := by
-  simp [Cube.P0Levels]
+open SpreadTable in
+/-- spreadTable(dst, N2). -/
+def spreadTableBody : Stmt :=
+  .ite (k 0 <' v Rows) (
+    .store (v Dst) (k 0) ;;
+    .set Idx (k 1) ;;
+    .set Half (k 0) ;;
+    .set Parity (k 1) ;;
+    .while (v Idx <' v Rows) spreadStep)
+    .skip
 
-/-- No level of a cube has both a star and `P₀`. -/
-theorem Cube.disjoint_starLevels_P0Levels (π : Cube L) :
-    Disjoint (Cube.starLevels π) (Cube.P0Levels π) := by
-  rw [disjoint_left]
-  intro ℓ hstar hP0
-  rw [Cube.mem_starLevels] at hstar
-  rw [Cube.mem_P0Levels, hstar] at hP0
-  cases hP0
+section spreadTable
 
-/-- The terms that a leaf of a cube may have at a level with the given symbol. -/
-private def symbolTerms : CubeSymbol → Finset Term
-  | .term lam => {lam}
-  | .star => univ
+variable {μ μ' : ℕ → ℤ} {dst N₂ : ℕ}
 
-/-- The leaves of a cube form a product set: the choices at the levels are independent. -/
-private lemma leaves_eq_piFinset (π : Cube L) :
-    Cube.leaves π = Fintype.piFinset fun ℓ => symbolTerms (π ℓ) := by
-  ext τ
-  rw [Cube.mem_leaves, Fintype.mem_piFinset]
-  refine forall_congr' fun ℓ => ?_
-  cases h : π ℓ <;> simp [symbolTerms, eq_comm]
+open SpreadTable in
+/-- **One entry of the table.** -/
+theorem spreadStep_spec (hw : (lim.space : ℤ) ≤ lim.word) (h4 : (4 : ℤ) ≤ lim.word)
+    (hsq : ((N₂ * N₂ : ℕ) : ℤ) ≤ lim.word) (hdst : dst + N₂ ≤ lim.space) {i : ℕ} (hi0 : 0 < i)
+    (hi : i < N₂) (hseg : Seg μ' dst (spreadList i)) :
+    Ends lim P d spreadStep ⟨frame [dst, N₂, i, (i / 2 : ℕ), (i % 2 : ℕ)], μ'⟩ 26 fun σ' =>
+      σ' = ⟨frame [dst, N₂, (i + 1 : ℕ), ((i + 1) / 2 : ℕ), ((i + 1) % 2 : ℕ)],
+        Function.update μ' (dst + i) (spread i : ℕ)⟩ := by
+  have hcell : μ' (dst + i / 2) = (spread (i / 2) : ℕ) := seg_spreadList_get hseg (by omega)
+  have hspread := spread_eq i
+  have hle : spread i ≤ N₂ * N₂ := (spread_le_sq i).trans (Nat.mul_le_mul hi.le hi.le)
+  have heven : i % 2 = 0 → (i + 1) / 2 = i / 2 ∧ (i + 1) % 2 = 1 := by omega
+  have hodd : i % 2 ≠ 0 → (i + 1) / 2 = i / 2 + 1 ∧ (i + 1) % 2 = 0 := by omega
+  have hj : i / 2 < i := by omega
+  have hb : i % 2 < 2 := by omega
+  generalize i / 2 = j at *
+  generalize i % 2 = b at *
+  -- dst[i] := 4 dst[j] + parity
+  light_store (dst + i) (spread i : ℕ) using hcell
+  -- if parity = 0 then parity := 1 else parity := 0; j := j + 1
+  -- i := i + 1
+  refine Ends.iteThen (fun h0 => ?_) (fun h0 => ?_)
+  · have h0 : b = 0 := by simpa using h0
+    rw [(heven h0).1, (heven h0).2]
+    exact Ends.setToThen (1 : ℕ) (Ends.setTo (i + 1 : ℕ) rfl)
+  · have h0 : b ≠ 0 := by simpa using h0
+    rw [(hodd h0).1, (hodd h0).2]
+    exact Ends.seqAssoc
+      (Ends.setToThen (0 : ℕ) (Ends.setToThen (j + 1 : ℕ) (Ends.setTo (i + 1 : ℕ) rfl)))
 
-/-- Section 4.2: "a cube with e stars has 10^e leaves". -/
-theorem Cube.card_leaves (π : Cube L) :
-    (Cube.leaves π).card = 10 ^ (Cube.starLevels π).card := by
-  have hcard : ∀ ℓ, (symbolTerms (π ℓ)).card = if ℓ ∈ Cube.starLevels π then 10 else 1 := by
-    intro ℓ
-    cases h : π ℓ <;> simp [symbolTerms, h, card_term]
-  rw [leaves_eq_piFinset, Fintype.card_piFinset]
-  simp only [hcard]
-  rw [prod_ite_mem_const, one_pow, mul_one]
+open SpreadTable in
+/-- **spreadTable**: at most 30 N2 + 17 steps. -/
+theorem spreadTable_spec (hw : (lim.space : ℤ) ≤ lim.word) (h4 : (4 : ℤ) ≤ lim.word)
+    (hsq : ((N₂ * N₂ : ℕ) : ℤ) ≤ lim.word) (hdst : dst + N₂ ≤ lim.space) :
+    Ends lim P d spreadTableBody ⟨frame [dst, N₂], μ⟩ (30 * N₂ + 17) fun σ' =>
+      Seg σ'.mem dst (spreadList N₂) ∧ SameOutside μ σ'.mem dst N₂ := by
+  -- if 0 < N2
+  refine Ends.iteLast (fun hpos => ?_) (fun hzero => ?_)
+  swap
+  · obtain rfl : N₂ = 0 := by simpa using hzero
+    exact Ends.skip ⟨by simp [spreadList], .refl⟩
+  have hN : 0 < N₂ := by simpa using hpos
+  -- dst[0] := 0; i := 1; j := 0; parity := 1
+  light_store dst 0
+  light_set (1 : ℕ)
+  light_set (0 : ℕ)
+  light_set (1 : ℕ)
+  -- while i < N2; before round r the counter is r + 1
+  refine Ends.whileConst (fun r σ => ∃ μ' : ℕ → ℤ,
+      σ = ⟨frame [dst, N₂, (r + 1 : ℕ), ((r + 1) / 2 : ℕ), ((r + 1) % 2 : ℕ)], μ'⟩ ∧
+      Seg μ' dst (spreadList (r + 1)) ∧ SameOutside μ μ' dst N₂) (N₂ - 1) 26
+    ?start ?round ?done (by light_time)
+  case start =>
+    refine ⟨_, rfl, fun i hi => ?_, SameOutside.refl.update ⟨le_rfl, by omega⟩ _⟩
+    obtain rfl : i = 0 := by simpa [spreadList] using hi
+    simp [spreadList, spread_zero]
+  case done =>
+    rintro _ ⟨μ', rfl, hseg, hrest⟩
+    rw [show N₂ - 1 + 1 = N₂ by omega] at hseg ⊢
+    exact ⟨by light_side, by light_side, hseg, hrest⟩
+  case round =>
+    rintro r _ hr ⟨μ', rfl, hseg, hrest⟩
+    refine ⟨by light_side, by light_side,
+      (spreadStep_spec hw h4 hsq hdst (Nat.succ_pos r) (by omega) hseg).mono le_rfl ?_⟩
+    rintro _ rfl
+    refine ⟨_, rfl, ?_, hrest.update ⟨by omega, by omega⟩ _⟩
+    have hsnoc := hseg.snoc (spread (r + 1) : ℕ)
+    rw [length_spreadList] at hsnoc
+    rwa [spreadList_succ]
 
-/-! ### A leaf as a cube without stars (Section 4.2) -/
+end spreadTable
 
-/-- Section 4.2: "a cube without stars is a single leaf"; this is the cube without stars whose
-single leaf is `τ`. -/
-def Cube.ofLeaf (τ : Leaf L) : Cube L := fun ℓ => CubeSymbol.term (τ ℓ)
+/-- **spreadTable** as a procedure. -/
+theorem spreadTable_meets {μ : ℕ → ℤ} {q dst N2 : ℕ} (hP : P[q]? = some spreadTableBody)
+    (hw : (lim.space : ℤ) ≤ lim.word) (h4 : (4 : ℤ) ≤ lim.word)
+    (hsq : ((N2 * N2 : ℕ) : ℤ) ≤ lim.word) (hdst : dst + N2 ≤ lim.space) :
+    Meets lim P q d [dst, N2] μ (30 * N2 + 17) fun _ μ' =>
+      Seg μ' dst (spreadList N2) ∧ SameOutside μ μ' dst N2 :=
+  Meets.of_body hP (spreadTable_spec hw h4 hsq hdst)
 
-/-- The only leaf of the cube without stars made from `τ` is `τ`. -/
-@[simp]
-theorem Cube.leaves_ofLeaf (τ : Leaf L) : Cube.leaves (Cube.ofLeaf τ) = {τ} := by
-  ext σ
-  simp [Cube.ofLeaf, funext_iff, eq_comm]
+/-! ## The matrices -/
 
-/-- The cube made from a leaf has no stars. -/
-@[simp]
-theorem Cube.starLevels_ofLeaf (τ : Leaf L) : Cube.starLevels (Cube.ofLeaf τ) = ∅ := by
-  ext ℓ
-  simp [Cube.ofLeaf]
+namespace BuildZ
 
-/-- The cube made from a leaf has `P₀` where the leaf chooses `P₀`. -/
-@[simp]
-theorem Cube.P0Levels_ofLeaf (τ : Leaf L) :
-    Cube.P0Levels (Cube.ofLeaf τ) = ThreeSumApsp.P0Levels τ := by
-  ext ℓ
-  simp [Cube.ofLeaf]
+/-- The local variables of buildZ.  The arguments: Dst = dst, Residues = r, Places = mort, Num = n,
+Rows = N2, Prime = p, MulX = mx, MulY = my.  Then Ptr, the first cell that is still to be cleared;
+Stop, the end of the matrix; Square = n²; Idx = t = x n + y, the number of the pair; Row = x;
+Col = y. -/
+abbrev Dst : ℕ := 0
+@[inherit_doc Dst] abbrev Residues : ℕ := 1
+@[inherit_doc Dst] abbrev Places : ℕ := 2
+@[inherit_doc Dst] abbrev Num : ℕ := 3
+@[inherit_doc Dst] abbrev Rows : ℕ := 4
+@[inherit_doc Dst] abbrev Prime : ℕ := 5
+@[inherit_doc Dst] abbrev MulX : ℕ := 6
+@[inherit_doc Dst] abbrev MulY : ℕ := 7
+@[inherit_doc Dst] abbrev Ptr : ℕ := 8
+@[inherit_doc Dst] abbrev Stop : ℕ := 9
+@[inherit_doc Dst] abbrev Square : ℕ := 10
+@[inherit_doc Dst] abbrev Idx : ℕ := 11
+@[inherit_doc Dst] abbrev Row : ℕ := 12
+@[inherit_doc Dst] abbrev Col : ℕ := 13
 
-/-! ### Replacing a star by a term (proof of Lemma 29) -/
+end BuildZ
 
-/-- The leaves of `π[ℓ ← λ]`, for a star of `π` at level `ℓ`, are the leaves of `π` that choose `λ`
-at level `ℓ`. -/
-theorem Cube.mem_leaves_replace {π : Cube L} {ℓ : Fin L} (hℓ : π ℓ = CubeSymbol.star)
-    (lam : Term) (τ : Leaf L) :
-    τ ∈ Cube.leaves (Cube.replace π ℓ lam) ↔ τ ∈ Cube.leaves π ∧ τ ℓ = lam := by
-  rw [Cube.mem_leaves, Cube.mem_leaves, Cube.replace,
-    Function.forall_update_iff π fun k s => s = CubeSymbol.star ∨ s = CubeSymbol.term (τ k)]
-  constructor
-  · rintro ⟨hlam, h⟩
-    refine ⟨fun k => ?_, by simpa [eq_comm] using hlam⟩
-    by_cases hk : k = ℓ
-    · exact Or.inl (hk ▸ hℓ)
-    · exact h k hk
-  · rintro ⟨h, rfl⟩
-    exact ⟨Or.inr rfl, fun k _ => h k⟩
+open BuildZ in
+/-- The N2 N2 p cells of the matrix are cleared. -/
+def buildZClear : Stmt :=
+  .set Ptr (v Dst) ;;
+  .set Stop (v Dst +' v Rows *' v Rows *' v Prime) ;;
+  .while (v Ptr <' v Stop) (.store (v Ptr) (k 0) ;; .set Ptr (v Ptr +' k 1))
 
-/-- Replacing a star by a term removes its level from the star levels. -/
-theorem Cube.starLevels_replace (π : Cube L) (ℓ : Fin L) (lam : Term) :
-    Cube.starLevels (Cube.replace π ℓ lam) = (Cube.starLevels π).erase ℓ := by
-  ext k
-  by_cases hk : k = ℓ <;> simp [Cube.replace, hk]
+open BuildZ in
+/-- The pair (x, y) marks its cell: dst[(mx mort[x] + my mort[y]) p + r[t]] := 1. -/
+def buildZMark : Stmt :=
+  .store
+    (v Dst +' (v MulX *' M (v Places +' v Row) +' v MulY *' M (v Places +' v Col)) *' v Prime
+      +' M (v Residues +' v Idx))
+    (k 1)
 
-/-- After a star is replaced by a term, the symbols `P₀` are at the old levels and possibly at the
-level of that star. -/
-theorem Cube.P0Levels_replace_subset (π : Cube L) (ℓ : Fin L) (lam : Term) :
-    Cube.P0Levels (Cube.replace π ℓ lam) ⊆ insert ℓ (Cube.P0Levels π) := by
-  intro k hk
-  by_cases hkl : k = ℓ
-  · exact mem_insert.2 (Or.inl hkl)
-  · simpa [Cube.replace, hkl] using hk
+open BuildZ in
+/-- buildZ(dst, r, mort, n, N2, p, mx, my). -/
+def buildZBody : Stmt :=
+  buildZClear ;;
+  .set Square (v Num *' v Num) ;;
+  .set Row (k 0) ;;
+  .set Col (k 0) ;;
+  .for Idx (v Square) (buildZMark ;; nextPair Row Col Num)
 
-/-! ### Putting stars into a leaf (Section 4.2) -/
+/-- An upper bound on the number of steps of buildZ. -/
+def buildZTime (n N2 p : ℕ) : ℕ := 11 * (N2 * N2 * p) + 50 * (n * n) + 40
 
-/-- The cube that agrees with the leaf `τ` except for stars at the levels of `F`. -/
-def Cube.starAt (F : Finset (Fin L)) (τ : Leaf L) : Cube L :=
-  fun ℓ => if ℓ ∈ F then CubeSymbol.star else CubeSymbol.term (τ ℓ)
+/-- What buildZ needs: where the arrays lie, and what they hold.  The matrix has N2 = 2^K rows and
+columns, so 4^K entries of p cells each, and R is the list of the n² residues that stand at r. -/
+structure BuildZPre (lim : Limits) (μ : ℕ → ℤ) (dst r mort n K p : ℕ) (R : List ℕ) : Prop where
+  space_le : (lim.space : ℤ) ≤ lim.word
+  res : IndexAt μ r R (n * n) p lim.space
+  table : ListAt μ mort (spreadList (2 ^ K)) (2 ^ K) lim.space
+  n_le : n ≤ 2 ^ K
+  p_pos : 0 < p
+  dst_le : dst + 4 ^ K * p < lim.space
+  apartR : Apart dst (4 ^ K * p) r (n * n)
+  apartM : Apart dst (4 ^ K * p) mort (2 ^ K)
 
-/-- `τ` is a leaf of the cube obtained from `τ` by putting stars at some levels. -/
-theorem Cube.mem_leaves_starAt (F : Finset (Fin L)) (τ : Leaf L) :
-    τ ∈ Cube.leaves (Cube.starAt F τ) :=
-  Cube.mem_leaves.2 fun ℓ => (em (ℓ ∈ F)).imp (if_pos ·) (if_neg ·)
+/-! ### The pure side: a list of zeros in which places are marked one after the other -/
 
-/-- The stars of `Cube.starAt F τ` are at the levels of `F`. -/
-@[simp]
-theorem Cube.starLevels_starAt (F : Finset (Fin L)) (τ : Leaf L) :
-    Cube.starLevels (Cube.starAt F τ) = F := by
-  ext ℓ
-  by_cases h : ℓ ∈ F <;> simp [Cube.starAt, h]
+/-- The list of `len` zeros in which the places `idx 0, …, idx (t - 1)` have been set to 1. -/
+def markList (len : ℕ) (idx : ℕ → ℕ) : ℕ → List ℤ
+  | 0 => List.replicate len 0
+  | t + 1 => (markList len idx t).set (idx t) 1
 
-/-- The symbols `P₀` of `Cube.starAt F τ` are at the levels outside `F` at which `τ` chooses `P₀`.
--/
-@[simp]
-theorem Cube.P0Levels_starAt (F : Finset (Fin L)) (τ : Leaf L) :
-    Cube.P0Levels (Cube.starAt F τ) = ThreeSumApsp.P0Levels τ \ F := by
-  ext ℓ
-  by_cases h : ℓ ∈ F <;> simp [Cube.starAt, h]
+theorem length_markList (len : ℕ) (idx : ℕ → ℕ) (t : ℕ) : (markList len idx t).length = len := by
+  induction t with
+  | zero => simp [markList]
+  | succ t ih => simp [markList, ih]
 
-/-- If `τ` chooses `P₀` at the levels of `F`, then replacing the stars of `Cube.starAt F τ` with
-`P₀` gives back `τ`. -/
-theorem Cube.starsToP0_starAt {F : Finset (Fin L)} {τ : Leaf L}
-    (h : F ⊆ ThreeSumApsp.P0Levels τ) :
-    Cube.starsToP0 (Cube.starAt F τ) = τ := by
-  funext ℓ
-  unfold Cube.starsToP0 Cube.starAt
-  split_ifs with hℓ
-  · exact (ThreeSumApsp.mem_P0Levels.1 (h hℓ)).symm
-  · rfl
+open Classical in
+/-- An entry of the list is 1 if its place has been marked, and 0 if not. -/
+theorem getD_markList {len : ℕ} (idx : ℕ → ℕ) (t : ℕ) {i : ℕ} (hi : i < len) :
+    (markList len idx t).getD i 0 = if ∃ s < t, idx s = i then 1 else 0 := by
+  induction t with
+  | zero => simp [markList, List.getD_eq_getElem?_getD, hi]
+  | succ t ih =>
+    rw [markList, List.getD_eq_getElem?_getD, List.getElem?_set]
+    by_cases h : idx t = i
+    · rw [if_pos h, if_pos (by rw [length_markList, h]; exact hi), if_pos
+        ⟨t, Nat.lt_succ_self t, h⟩]
+      rfl
+    · rw [if_neg h, ← List.getD_eq_getElem?_getD, ih]
+      refine if_congr ⟨fun ⟨s, hs, e⟩ => ⟨s, by omega, e⟩, fun ⟨s, hs, e⟩ => ⟨s, ?_, e⟩⟩ rfl rfl
+      rcases Nat.lt_succ_iff_lt_or_eq.1 hs with h' | h'
+      · exact h'
+      · exact absurd (h' ▸ e) h
 
-/-! ### The cube of an output string (Section 4.2)
-
-Section 4.2 starts from this remark. Nothing else rests on it. -/
-
-/-- Section 4.2: "the cube of w, the cube π^w that has a star at each level where w has z₀ (the
-levels of Q) and the term P_ij at each level where w has z_ij". Here w is `η`, `Q` is its inner set,
-and the term P_ij is the term of the private leaf of `η`. -/
-def cubeOf (η : OutStr L) : Cube L := Cube.starAt (innerSetO η) (privateLeaf η)
-
-/-- Section 4.2: the leaves contributing to `η` "are the leaves of the cube of w". -/
-theorem mem_leaves_cubeOf (η : OutStr L) (τ : Leaf L) :
-    τ ∈ Cube.leaves (cubeOf η) ↔ Leaf.Contributes τ η := by
-  rw [Cube.mem_leaves]
-  refine forall_congr' fun ℓ => ?_
-  rw [Term.contributes_iff, ← mem_innerSetO]
-  unfold cubeOf Cube.starAt privateLeaf
-  split_ifs with h <;> simp [-mem_innerSetO, h, eq_comm]
-
-/-- Section 4.2: "Every output entry is the value of a cube": the leaves of the cube of `η` are
-those contributing to `η`, "so that (X_Q Y_Q)[w] = val(π^w)", for the input arrays `a`, `b` built
-from the matrices `X_Q`, `Y_Q` as in Section 2.3.3. -/
-theorem mul_apply_eq_val_cubeOf (m : ℕ) (X : Finset (Fin L) → LeftMat L m)
-    (Y : Finset (Fin L) → RightMat L m) (η : OutStr L) (hη : (innerSetO η).card = m) :
-    (X (innerSetO η) * Y (innerSetO η)) (rowO η hη) (colO η hη) =
-      Cube.val (arrayL m X) (arrayR m Y) (cubeOf η) := by
-  rw [← lemma_9 X Y η hη, Mult, Cube.val]
-  refine sum_congr ?_ fun _ _ => rfl
-  ext τ
-  rw [mem_leaves_cubeOf]
+theorem getD_vunit {p k s : ℕ} (hs : s < p) : (vunit p k).getD s 0 = if s = k then 1 else 0 := by
+  rw [vunit, List.getD_eq_getElem _ _ (by simpa using hs)]
   simp
 
-/-! ### Replacing the stars of a cube with `P₀` (proof of Lemma 29) -/
+theorem getD_zeros (p s : ℕ) : (zeros p).getD s 0 = 0 := by
+  rw [zeros, List.getD_eq_getElem?_getD, List.getElem?_replicate]
+  split_ifs <;> rfl
 
-/-- The leaf obtained by replacing the stars of a cube with `P₀` is a leaf of the cube. -/
-theorem Cube.starsToP0_mem_leaves (π : Cube L) : Cube.starsToP0 π ∈ Cube.leaves π := by
-  rw [Cube.mem_leaves]
-  intro ℓ
-  unfold Cube.starsToP0
-  cases π ℓ <;> simp
+/-- A unit vector and the zero vector have p entries. -/
+theorem length_unitOrZero (c : Prop) [Decidable c] (p k : ℕ) :
+    (if c then vunit p k else zeros p).length = p := by
+  split_ifs <;> simp [vunit, zeros]
 
-/-- A cube is the leaf obtained by replacing its stars with `P₀`, with stars at the star levels of
-the cube. -/
-theorem Cube.starAt_starLevels_starsToP0 (π : Cube L) :
-    Cube.starAt (Cube.starLevels π) (Cube.starsToP0 π) = π := by
-  funext ℓ
-  unfold Cube.starAt Cube.starsToP0
-  cases h : π ℓ <;> simp [h]
+/-- **A matrix of unit vectors, by marking.**  The pairs are numbered by `t < m`; pair number `t`
+stands in row `ρ t` and column `κ t`, and `τ` gives the number of the pair in a row and a column. -/
+theorem markList_eq_zList {n K p m : ℕ} (R : List ℕ) (ρ κ : ℕ → ℕ) (τ : ℕ → ℕ → ℕ)
+    (hR : ∀ t < m, R.getD t 0 < p) (hcoords : ∀ t < m, ρ t < n ∧ κ t < n ∧ τ (ρ t) (κ t) = t)
+    (hnumber : ∀ a < n, ∀ c < n, τ a c < m ∧ ρ (τ a c) = a ∧ κ (τ a c) = c) :
+    markList (4 ^ K * p) (fun t => zIdx (ρ t) (κ t) * p + R.getD t 0) m
+      = zList K fun a c => if a < n ∧ c < n then vunit p (R.getD (τ a c) 0) else zeros p := by
+  have hlenM : ∀ a c,
+      (if a < n ∧ c < n then vunit p (R.getD (τ a c) 0) else zeros p).length = p :=
+    fun _ _ => length_unitOrZero _ _ _
+  refine List.ext_getElem (by rw [length_markList, length_zList _ _ hlenM]) fun i hi₁ hi₂ => ?_
+  have hi : i < 4 ^ K * p := by rwa [length_markList] at hi₁
+  have hp : 0 < p := by
+    rcases Nat.eq_zero_or_pos p with h | h
+    · rw [h] at hi; omega
+    · exact h
+  rw [← List.getD_eq_getElem _ 0 hi₁, ← List.getD_eq_getElem _ 0 hi₂, getD_markList _ _ hi]
+  have hz : i / p < 4 ^ K := Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at hi)
+  have hs : i % p < p := Nat.mod_lt _ hp
+  have hsplit : i = i / p * p + i % p := (Nat.div_add_mod' i p).symm
+  have hget :
+      (zList K fun a c => if a < n ∧ c < n then vunit p (R.getD (τ a c) 0) else zeros p).getD i 0 =
+        (if zRow (i / p) < n ∧ zCol (i / p) < n then
+          vunit p (R.getD (τ (zRow (i / p)) (zCol (i / p))) 0) else zeros p).getD (i % p) 0 := by
+    conv_lhs => rw [hsplit]
+    exact List.getD_flatMap_range _ (fun _ _ => hlenM _ _) hz hs 0
+  rw [hget]
+  have hplace : ∀ t < m, zIdx (ρ t) (κ t) * p + R.getD t 0 = i → zIdx (ρ t) (κ t) = i / p :=
+    fun t ht e => by
+      rw [← e, Nat.mul_comm, Nat.mul_add_div hp, Nat.div_eq_of_lt (hR t ht), Nat.add_zero]
+  by_cases hac : zRow (i / p) < n ∧ zCol (i / p) < n
+  · obtain ⟨g1, g2, g3⟩ := hnumber _ hac.1 _ hac.2
+    rw [if_pos hac, getD_vunit hs]
+    refine if_congr ⟨?_, fun e => ⟨_, g1, ?_⟩⟩ rfl rfl
+    · rintro ⟨t, ht, e⟩
+      have hRt := hR t ht
+      have e1 := hplace t ht e
+      have e2 : R.getD t 0 = i % p := by
+        rw [← e, Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt hRt]
+      rw [← e1, zRow_zIdx, zCol_zIdx, (hcoords t ht).2.2, e2]
+    · rw [g2, g3, zIdx_zRow_zCol, ← e]
+      exact hsplit.symm
+  · rw [if_neg hac, getD_zeros, if_neg]
+    rintro ⟨t, ht, e⟩
+    have e1 := hplace t ht e
+    exact hac ⟨by rw [← e1, zRow_zIdx]; exact (hcoords t ht).1,
+      by rw [← e1, zCol_zIdx]; exact (hcoords t ht).2.1⟩
 
-/-- Section 4.2: "a cube without stars is a single leaf", namely the leaf `Cube.starsToP0 π`. -/
-theorem Cube.eq_ofLeaf_of_starLevels_eq_empty (π : Cube L) (hπ : Cube.starLevels π = ∅) :
-    π = Cube.ofLeaf (Cube.starsToP0 π) := by
-  conv_lhs => rw [← Cube.starAt_starLevels_starsToP0 π, hπ]
-  funext ℓ
-  simp [Cube.starAt, Cube.ofLeaf]
+/-- The first matrix of the proof of Theorem 17, P, by marking. -/
+theorem markList_eq_matPList {n K p : ℕ} (R : List ℕ) (hR : ∀ t < n * n, R.getD t 0 < p) :
+    markList (4 ^ K * p) (fun t => (2 * spread (t / n) + 1 * spread (t % n)) * p + R.getD t 0)
+      (n * n) = matPList n p K R := by
+  have h := markList_eq_zList (K := K) (m := n * n) R (fun t => t / n) (fun t => t % n)
+    (fun a c => a * n + c) hR
+    (fun t ht => ⟨Nat.div_lt_of_lt_mul' ht, Nat.mod_lt_of_lt_mul ht, Nat.div_add_mod' _ _⟩)
+      fun a ha c hc =>
+      ⟨Nat.mul_add_lt_mul ha hc, Nat.mul_add_div_of_lt hc, Nat.mul_add_mod_of_lt hc⟩
+  simpa only [zIdx, Nat.one_mul, matPList] using h
 
-/-- The leaf obtained by replacing the stars of a cube with `P₀` chooses `P₀` where the cube has a
-star or `P₀`. -/
-theorem P0Levels_starsToP0 (π : Cube L) :
-    P0Levels (Cube.starsToP0 π) = Cube.starLevels π ∪ Cube.P0Levels π := by
-  ext ℓ
-  rw [mem_P0Levels, mem_union, Cube.mem_starLevels, Cube.mem_P0Levels]
-  unfold Cube.starsToP0
-  cases h : π ℓ <;> simp
+/-- The second matrix of the proof of Theorem 17, Q, by marking. -/
+theorem markList_eq_matQList {n K p : ℕ} (R : List ℕ) (hR : ∀ t < n * n, R.getD t 0 < p) :
+    markList (4 ^ K * p) (fun t => (1 * spread (t / n) + 2 * spread (t % n)) * p + R.getD t 0)
+      (n * n) = matQList n p K R := by
+  have h := markList_eq_zList (K := K) (m := n * n) R (fun t => t % n) (fun t => t / n)
+    (fun c b => b * n + c) hR
+    (fun t ht => ⟨Nat.mod_lt_of_lt_mul ht, Nat.div_lt_of_lt_mul' ht, Nat.div_add_mod' _ _⟩)
+    fun c hc b hb => ⟨Nat.mul_add_lt_mul hb hc, Nat.mul_add_mod_of_lt hc, Nat.mul_add_div_of_lt hc⟩
+  simpa only [zIdx, Nat.one_mul, Nat.add_comm (spread (_ / n)), matQList] using h
 
-/-- Proof of Lemma 29: the leaf obtained by replacing the stars of a cube with `P₀` chooses `P₀` at
-as many levels as the cube has symbols `P₀` or stars. -/
-theorem card_P0Levels_starsToP0 (π : Cube L) :
-    (P0Levels (Cube.starsToP0 π)).card = (Cube.starLevels π).card + (Cube.P0Levels π).card := by
-  rw [P0Levels_starsToP0, card_union_of_disjoint (Cube.disjoint_starLevels_P0Levels π)]
+/-! ### The program -/
 
-/-! ### A box only contains leaves of order at least `t` (Section 4.2) -/
+section buildZ
 
-/-- Section 4.2: "the leaves of order at least t, i.e., the leaves that choose P₀ at most m - t
-times". -/
-theorem le_order_iff {m t : ℕ} (ht : t ≤ m) (τ : Leaf L) :
-    (t : ℤ) ≤ order m τ ↔ (P0Levels τ).card ≤ m - t := by
-  unfold order
-  omega
+variable {μ μ' : ℕ → ℤ} {dst r mort n K p mx my : ℕ} {R : List ℕ}
 
-/-- Section 4.2: "A leaf of π chooses P₀ at the f - e levels where π has P₀ and possibly at some of
-its e star levels", and nowhere else. -/
-theorem P0Levels_subset_of_mem_leaves {π : Cube L} {τ : Leaf L} (hτ : τ ∈ Cube.leaves π) :
-    P0Levels τ ⊆ Cube.P0Levels π ∪ Cube.starLevels π := by
-  intro ℓ hℓ
-  rw [mem_P0Levels] at hℓ
-  rw [mem_union, Cube.mem_P0Levels, Cube.mem_starLevels, ← hℓ]
-  exact (Cube.mem_leaves.1 hτ ℓ).symm
+namespace BuildZPre
 
-/-- Section 4.2: "so a box only contains leaves of order at least t". -/
-theorem le_order_of_mem_leaves {m t : ℕ} (ht : t ≤ m) {π : Cube L} (hπ : IsBox m t π)
-    {τ : Leaf L} (hτ : τ ∈ Cube.leaves π) : (t : ℤ) ≤ order m τ := by
-  rw [le_order_iff ht]
-  calc (P0Levels τ).card ≤ (Cube.P0Levels π ∪ Cube.starLevels π).card :=
-        card_le_card (P0Levels_subset_of_mem_leaves hτ)
-    _ ≤ (Cube.P0Levels π).card + (Cube.starLevels π).card := card_union_le _ _
-    _ ≤ m - t := (add_comm _ _).trans_le hπ.1
+/-- The residues lie outside the matrix, so they can be read at any time. -/
+theorem readR (pre : BuildZPre lim μ dst r mort n K p R) (h : SameOutside μ μ' dst (4 ^ K * p))
+    {t : ℕ} (ht : t < n * n) : μ' (r + t) = (R.getD t 0 : ℕ) := by
+  light_facts pre
+  exact pre.res.keep.read ht
 
-/-! ### The `k` lowest levels of a set (Section 4.2) -/
+/-- The table of places lies outside the matrix, so it can be read at any time. -/
+theorem readM (pre : BuildZPre lim μ dst r mort n K p R) (h : SameOutside μ μ' dst (4 ^ K * p))
+    {x : ℕ} (hx : x < n) : μ' (mort + x) = (spread x : ℕ) := by
+  light_facts pre
+  exact seg_spreadList_get pre.table.keep.seg (by omega)
 
-/-- The `k` lowest levels of `S` are levels of `S`. -/
-theorem lowest_subset (k : ℕ) (S : Finset (Fin L)) : lowest k S ⊆ S :=
-  filter_subset _ _
+end BuildZPre
 
-/-- Membership in the set of the `k` lowest levels of `S`. -/
-private lemma mem_lowest {k : ℕ} {S : Finset (Fin L)} {ℓ : Fin L} :
-    ℓ ∈ lowest k S ↔ ℓ ∈ S ∧ (S.filter fun ℓ' => ℓ' < ℓ).card < k := by
-  simp [lowest]
+open BuildZ in
+/-- **The matrix is cleared.** -/
+theorem buildZClear_spec (hw : (lim.space : ℤ) ≤ lim.word) {N₂ len : ℕ}
+    (hlen : N₂ * N₂ * p = len) (hsq : N₂ * N₂ ≤ len) (hspace : dst + len < lim.space) :
+    Ends lim P d buildZClear ⟨frame [dst, r, mort, n, N₂, p, mx, my], μ⟩ (11 * len + 14) fun σ' =>
+      ∃ μ' : ℕ → ℤ,
+        σ' = ⟨frame [dst, r, mort, n, N₂, p, mx, my, (dst + len : ℕ), (dst + len : ℕ)], μ'⟩ ∧
+        Seg μ' dst (List.replicate len 0) ∧ SameOutside μ μ' dst len := by
+  have hlenZ : (N₂ : ℤ) * N₂ * p = len := by exact_mod_cast hlen
+  -- ptr := dst; end := dst + N2 N2 p
+  light_set (dst : ℕ)
+  light_set (dst + len : ℕ)
+  -- while ptr < end
+  refine Ends.whileConst (fun i σ => ∃ μ' : ℕ → ℤ,
+      σ = ⟨frame [dst, r, mort, n, N₂, p, mx, my, (dst + i : ℕ), (dst + len : ℕ)], μ'⟩ ∧
+      Seg μ' dst (List.replicate i 0) ∧ SameOutside μ μ' dst len) len 7
+    ⟨μ, rfl, by simp, .refl⟩ ?round ?done (by light_time)
+  case done =>
+    rintro _ ⟨μ', rfl, hseg, hrest⟩
+    exact ⟨by light_side, by light_side, μ', rfl, hseg, hrest⟩
+  case round =>
+    rintro i _ hi ⟨μ', rfl, hseg, hrest⟩
+    refine ⟨by light_side, by light_side, ?_⟩
+    -- mem[ptr] := 0; ptr := ptr + 1
+    light_store (dst + i) 0
+    light_set (dst + (i + 1) : ℕ)
+    refine ⟨_, rfl, ?_, hrest.update ⟨by omega, by omega⟩ _⟩
+    have hsnoc := hseg.snoc 0
+    rw [List.length_replicate] at hsnoc
+    rwa [List.replicate_succ']
 
-/-- The number of levels of `S` below a level of `S` grows strictly with the level. -/
-private lemma card_below_strictMonoOn (S : Finset (Fin L)) :
-    StrictMonoOn (fun ℓ => (S.filter fun x => x < ℓ).card) S := by
-  intro ℓ hℓ ℓ' _ hlt
-  refine card_lt_card ⟨fun x hx => ?_, fun hsub => ?_⟩
-  · exact mem_filter.2 ⟨(mem_filter.1 hx).1, (mem_filter.1 hx).2.trans hlt⟩
-  · exact lt_irrefl ℓ (mem_filter.1 (hsub (mem_filter.2 ⟨hℓ, hlt⟩))).2
+open BuildZ in
+/-- **The pair number t marks its cell.** -/
+theorem buildZMark_spec (pre : BuildZPre lim μ dst r mort n K p R)
+    (hplace : ∀ x < n, ∀ y < n, mx * spread x + my * spread y < 4 ^ K) {t : ℕ} (ht : t < n * n)
+    (ptr e : ℤ) (hrest : SameOutside μ μ' dst (4 ^ K * p)) :
+    Ends lim P d buildZMark
+      ⟨frame [dst, r, mort, n, (2 ^ K : ℕ), p, mx, my, ptr, e, (n * n : ℕ), t, (t / n : ℕ),
+        (t % n : ℕ)], μ'⟩ 24 fun σ' =>
+      σ' = ⟨frame [dst, r, mort, n, (2 ^ K : ℕ), p, mx, my, ptr, e, (n * n : ℕ), t, (t / n : ℕ),
+        (t % n : ℕ)], Function.update μ'
+          (dst + ((mx * spread (t / n) + my * spread (t % n)) * p + R.getD t 0)) 1⟩ := by
+  light_facts pre pre.res pre.table
+  have hrow : t / n < n := Nat.div_lt_of_lt_mul' ht
+  have hcol : t % n < n := Nat.mod_lt_of_lt_mul ht
+  have hreadX := pre.readM hrest hrow
+  have hreadY := pre.readM hrest hcol
+  have hreadR := pre.readR hrest ht
+  have hidx := Nat.mul_add_lt_mul (hplace _ hrow _ hcol) (pre.res.getD_lt ht)
+  have hz := hplace _ hrow _ hcol
+  have h4 : 4 ^ K ≤ 4 ^ K * p := Nat.le_mul_of_pos_right _ pre.p_pos
+  generalize R.getD t 0 = rho at *
+  generalize t / n = x at *
+  generalize t % n = y at *
+  generalize spread x = sx at *
+  generalize spread y = sy at *
+  have hidxZ : ((mx : ℤ) * sx + my * sy) * p + rho < (4 ^ K * p : ℕ) := by exact_mod_cast hidx
+  have hzZ : (mx : ℤ) * sx + my * sy < (4 ^ K : ℕ) := by exact_mod_cast hz
+  have hx0 : (0 : ℤ) ≤ (mx : ℤ) * sx := by positivity
+  have hy0 : (0 : ℤ) ≤ (my : ℤ) * sy := by positivity
+  have hp0 : (0 : ℤ) ≤ ((mx : ℤ) * sx + my * sy) * p := by positivity
+  exact Ends.storeTo (dst + ((mx * sx + my * sy) * p + rho)) 1 rfl
+    (by light_side [hreadX, hreadY, hreadR])
 
-/-- Each of the `k` lowest levels of `S` is below every other level of `S`. -/
-theorem lowest_lt {k : ℕ} {S : Finset (Fin L)} {ℓ ℓ' : Fin L} (hℓ : ℓ ∈ lowest k S)
-    (hℓ' : ℓ' ∈ S \ lowest k S) : ℓ < ℓ' := by
-  obtain ⟨hS, hbelow⟩ := mem_lowest.1 hℓ
-  obtain ⟨hS', hnot⟩ := mem_sdiff.1 hℓ'
-  -- otherwise `ℓ' ≤ ℓ` would have at most as many levels of `S` below it as `ℓ`, fewer than `k`
-  by_contra hlt
-  exact hnot (mem_lowest.2
-    ⟨hS', ((card_below_strictMonoOn S).monotoneOn hS' hS (not_lt.1 hlt)).trans_lt hbelow⟩)
+open BuildZ in
+/-- **buildZ**, for any two multipliers that keep the places inside the matrix. -/
+theorem buildZ_spec (pre : BuildZPre lim μ dst r mort n K p R)
+    (hplace : ∀ x < n, ∀ y < n, mx * spread x + my * spread y < 4 ^ K) :
+    Ends lim P d buildZBody ⟨frame [dst, r, mort, n, (2 ^ K : ℕ), p, mx, my], μ⟩
+      (buildZTime n (2 ^ K) p) fun σ' =>
+      Seg σ'.mem dst (markList (4 ^ K * p)
+        (fun t => (mx * spread (t / n) + my * spread (t % n)) * p + R.getD t 0) (n * n)) ∧
+        SameOutside μ σ'.mem dst (4 ^ K * p) := by
+  light_facts pre pre.res pre.table
+  have h44 : 2 ^ K * 2 ^ K = 4 ^ K := by rw [← mul_pow]; norm_num
+  have h4 : 4 ^ K ≤ 4 ^ K * p := Nat.le_mul_of_pos_right _ pre.p_pos
+  have h44p : 2 ^ K * 2 ^ K * p = 4 ^ K * p := by rw [h44]
+  unfold buildZTime
+  rw [h44]
+  -- the matrix is cleared
+  light_piece (buildZClear_spec pre.space_le h44p (by omega) pre.dst_le)
+    with _ ⟨μ₁, rfl, hzero, hrest⟩
+  -- nn := n n; x := 0; y := 0
+  light_set (n * n : ℕ)
+  light_set (0 : ℕ)
+  light_set (0 : ℕ)
+  -- for t < nn
+  refine Ends.for (fun t σ => ∃ μ' : ℕ → ℤ,
+      σ = ⟨frame [dst, r, mort, n, (2 ^ K : ℕ), p, mx, my, (dst + 4 ^ K * p : ℕ),
+        (dst + 4 ^ K * p : ℕ), (n * n : ℕ), t, (t / n : ℕ), (t % n : ℕ)], μ'⟩ ∧
+      Seg μ' dst (markList (4 ^ K * p)
+        (fun t => (mx * spread (t / n) + my * spread (t % n)) * p + R.getD t 0) t) ∧
+      SameOutside μ μ' dst (4 ^ K * p)) (n * n) 38 ?start ?round ?done ?bound
+  case start =>
+    refine ⟨μ₁, ?_, hzero, hrest⟩
+    rw [update_frame_setLocal, Nat.zero_div, Nat.zero_mod]
+    rfl
+  case bound =>
+    rintro t _ - - ⟨μ', rfl, -⟩
+    simp
+  case done =>
+    rintro _ - ⟨μ', rfl, hseg, hr⟩
+    exact ⟨hseg, hr⟩
+  case round =>
+    rintro t _ ht - ⟨μ', rfl, hseg, hr⟩
+    have hn : 0 < n := Nat.pos_of_ne_zero fun e => by simp [e] at ht
+    have hidx :=
+      Nat.mul_add_lt_mul (hplace _ (Nat.div_lt_of_lt_mul' ht) _ (Nat.mod_lt_of_lt_mul ht))
+      (pre.res.getD_lt ht)
+    refine Ends.next 24 ((buildZMark_spec pre hplace ht _ _ hr).mono le_rfl ?_)
+    rintro _ rfl
+    refine Ends.nextPair ?_ hn (by omega) (by omega) rfl rfl rfl
+    exact ⟨by simp, _, by rw [update_frame_setLocal]; rfl,
+      hseg.update_in (by rw [length_markList]; exact hidx) 1,
+      hr.update ⟨Nat.le_add_right _ _, Nat.add_lt_add_left hidx _⟩ _⟩
 
-/-- A subset `T` of `S` all of whose levels are below all the other levels of `S` consists of the
-`|T|` lowest levels of `S`. -/
-theorem eq_lowest_of_lt {S T : Finset (Fin L)} (hT : T ⊆ S)
-    (h : ∀ ℓ ∈ T, ∀ ℓ' ∈ S \ T, ℓ < ℓ') : T = lowest T.card S := by
-  ext ℓ
-  rw [mem_lowest]
-  constructor
-  · -- The levels of `S` below a level `ℓ` of `T` are levels of `T` other than `ℓ`.
-    refine fun hℓ => ⟨hT hℓ, card_lt_card ⟨fun x hx => ?_, fun hsub => ?_⟩⟩
-    · by_contra hxT
-      exact lt_asymm (mem_filter.1 hx).2 (h ℓ hℓ x (mem_sdiff.2 ⟨(mem_filter.1 hx).1, hxT⟩))
-    · exact lt_irrefl ℓ (mem_filter.1 (hsub hℓ)).2
-  · -- All of `T` is below a level of `S` outside `T`.
-    rintro ⟨hℓS, hcard⟩
-    by_contra hℓT
-    refine absurd (card_le_card fun x hx => ?_) (not_le.2 hcard)
-    exact mem_filter.2 ⟨hT hx, h x hx ℓ (mem_sdiff.2 ⟨hℓS, hℓT⟩)⟩
+/-- **buildZ with (mx, my) = (2, 1)**: the matrix P of the proof of Theorem 17 (not the program
+`P`). -/
+theorem buildZ_P_spec (pre : BuildZPre lim μ dst r mort n K p R) :
+    Ends lim P d buildZBody ⟨frame [dst, r, mort, n, (2 ^ K : ℕ), p, 2, 1], μ⟩
+      (buildZTime n (2 ^ K) p) fun σ' =>
+      Seg σ'.mem dst (matPList n p K R) ∧ SameOutside μ σ'.mem dst (4 ^ K * p) := by
+  have h := buildZ_spec (P := P) (d := d) (mx := 2) (my := 1) pre fun x hx y hy => by
+    have := zIdx_lt (K := K) (lt_of_lt_of_le hx pre.n_le) (lt_of_lt_of_le hy pre.n_le)
+    simpa [zIdx] using this
+  rwa [markList_eq_matPList R fun t ht => pre.res.getD_lt ht] at h
 
-/-- The numbers of levels of `S` below the levels of `S` are `0, …, |S| - 1`. -/
-private lemma image_card_below (S : Finset (Fin L)) :
-    (S.image fun ℓ => (S.filter fun x => x < ℓ).card) = range S.card := by
-  refine eq_of_subset_of_card_le (fun n hn => ?_) ?_
-  · obtain ⟨ℓ, hℓ, rfl⟩ := mem_image.1 hn
-    exact mem_range.2
-      (card_lt_card ⟨filter_subset _ _, fun hsub => lt_irrefl ℓ (mem_filter.1 (hsub hℓ)).2⟩)
-  · rw [card_image_of_injOn (card_below_strictMonoOn S).injOn, card_range]
+/-- **buildZ with (mx, my) = (1, 2)**: the matrix Q of the proof of Theorem 17. -/
+theorem buildZ_Q_spec (pre : BuildZPre lim μ dst r mort n K p R) :
+    Ends lim P d buildZBody ⟨frame [dst, r, mort, n, (2 ^ K : ℕ), p, 1, 2], μ⟩
+      (buildZTime n (2 ^ K) p) fun σ' =>
+      Seg σ'.mem dst (matQList n p K R) ∧ SameOutside μ σ'.mem dst (4 ^ K * p) := by
+  have h := buildZ_spec (P := P) (d := d) (mx := 1) (my := 2) pre fun x hx y hy => by
+    have := zIdx_lt (K := K) (lt_of_lt_of_le hy pre.n_le) (lt_of_lt_of_le hx pre.n_le)
+    simp only [zIdx] at this
+    omega
+  rwa [markList_eq_matQList R fun t ht => pre.res.getD_lt ht] at h
 
-/-- The set of the `k` lowest levels of `S` has `min k |S|` elements. -/
-theorem card_lowest (k : ℕ) (S : Finset (Fin L)) : (lowest k S).card = min k S.card := by
-  -- The map from a level to the number of levels of `S` below it is injective on `S`, its image is
-  -- `{0, …, |S| - 1}`, and by definition `lowest k S` is the preimage of the numbers below `k`.
-  have hinj := (card_below_strictMonoOn S).injOn.mono (coe_subset.2 (lowest_subset k S))
-  have hrange : ((range S.card).filter fun n => n < k) = range (min k S.card) := by
-    ext n
-    simp only [mem_filter, mem_range, lt_min_iff, and_comm]
-  rw [← card_image_of_injOn hinj, ← card_range (min k S.card), ← hrange, ← image_card_below,
-    filter_image]
-  rfl
+end buildZ
 
-/-! ### Replacing the lowest symbols `P₀` of a leaf by stars (Section 4.2 and the proof of Lemma 29)
--/
+/-- **buildZ** as a procedure, for the matrix P. -/
+theorem buildZ_P_meets {μ : ℕ → ℤ} {q dst r mort n K p : ℕ} {R : List ℕ}
+    (hP : P[q]? = some buildZBody) (pre : BuildZPre lim μ dst r mort n K p R) :
+    Meets lim P q d [dst, r, mort, n, (2 ^ K : ℕ), p, 2, 1] μ (buildZTime n (2 ^ K) p) fun _ μ' =>
+      Seg μ' dst (matPList n p K R) ∧ SameOutside μ μ' dst (4 ^ K * p) :=
+  Meets.of_body hP (buildZ_P_spec pre)
 
-/-- Section 4.2: the cube "obtained from a leaf […] by replacing its e lowest symbols P₀ […] by
-stars". -/
-def starLowest (e : ℕ) (τ : Leaf L) : Cube L := Cube.starAt (lowest e (P0Levels τ)) τ
+/-- **buildZ** as a procedure, for the matrix Q. -/
+theorem buildZ_Q_meets {μ : ℕ → ℤ} {q dst r mort n K p : ℕ} {R : List ℕ}
+    (hP : P[q]? = some buildZBody) (pre : BuildZPre lim μ dst r mort n K p R) :
+    Meets lim P q d [dst, r, mort, n, (2 ^ K : ℕ), p, 1, 2] μ (buildZTime n (2 ^ K) p) fun _ μ' =>
+      Seg μ' dst (matQList n p K R) ∧ SameOutside μ μ' dst (4 ^ K * p) :=
+  Meets.of_body hP (buildZ_Q_spec pre)
 
-/-- The stars of `starLowest e τ` are at the `e` lowest levels at which `τ` chooses `P₀`. -/
-theorem starLevels_starLowest (e : ℕ) (τ : Leaf L) :
-    Cube.starLevels (starLowest e τ) = lowest e (P0Levels τ) :=
-  Cube.starLevels_starAt _ τ
+/-! ## The matrices P and Q as lists -/
 
-/-- The symbols `P₀` of `starLowest e τ` are at the other levels at which `τ` chooses `P₀`. -/
-theorem P0Levels_starLowest (e : ℕ) (τ : Leaf L) :
-    Cube.P0Levels (starLowest e τ) = P0Levels τ \ lowest e (P0Levels τ) :=
-  Cube.P0Levels_starAt _ τ
+/-- The matrix P has 4^K vectors of p numbers. -/
+theorem length_matPList (n p K : ℕ) (R : List ℕ) : (matPList n p K R).length = 4 ^ K * p :=
+  length_zList _ _ fun _ _ => length_unitOrZero _ _ _
 
-/-- Replacing the stars of `starLowest e τ` with `P₀` gives back `τ`. -/
-theorem starsToP0_starLowest (e : ℕ) (τ : Leaf L) : Cube.starsToP0 (starLowest e τ) = τ :=
-  Cube.starsToP0_starAt (lowest_subset _ _)
+/-- The matrix Q has 4^K vectors of p numbers. -/
+theorem length_matQList (n p K : ℕ) (R : List ℕ) : (matQList n p K R).length = 4 ^ K * p :=
+  length_zList _ _ fun _ _ => length_unitOrZero _ _ _
 
-/-- Section 4.2: "By (ii), a box is obtained from a leaf of order at least t by replacing its e
-lowest symbols P₀ (rather than an arbitrary subset of them) by stars." The leaf is
-`Cube.starsToP0 π`, and only condition (ii) is used. -/
-theorem eq_starLowest_starsToP0 (π : Cube L)
-    (h : ∀ ℓ ∈ Cube.starLevels π, ∀ ℓ' ∈ Cube.P0Levels π, ℓ < ℓ') :
-    π = starLowest (Cube.starLevels π).card (Cube.starsToP0 π) := by
-  have hlow : Cube.starLevels π =
-      lowest (Cube.starLevels π).card (P0Levels (Cube.starsToP0 π)) := by
-    refine eq_lowest_of_lt ?_ fun ℓ hℓ ℓ' hℓ' => h ℓ hℓ ℓ' ?_
-    · rw [P0Levels_starsToP0]
-      exact subset_union_left
-    · rw [P0Levels_starsToP0, mem_sdiff, mem_union] at hℓ'
-      tauto
-  rw [starLowest, ← hlow, Cube.starAt_starLevels_starsToP0]
+/-- The entries of a unit vector and of the zero vector are 0 or 1. -/
+theorem absLe_unitOrZero (c : Prop) [Decidable c] (p k : ℕ) :
+    AbsLe (if c then vunit p k else zeros p) 1 := by
+  intro x hx
+  split_ifs at hx
+  · obtain ⟨i, -, rfl⟩ := List.mem_map.1 hx
+    split_ifs <;> simp
+  · rw [zeros, List.mem_replicate] at hx
+    simp [hx.2]
 
-/-- The converse: replacing the `e` lowest symbols `P₀` of a leaf with at most `m - t` symbols `P₀`
-by stars gives a box. -/
-theorem isBox_starLowest (m t e : ℕ) (τ : Leaf L) (hτ : (P0Levels τ).card ≤ m - t) :
-    IsBox m t (starLowest e τ) := by
-  rw [IsBox, ← card_P0Levels_starsToP0, starsToP0_starLowest, starLevels_starLowest,
-    P0Levels_starLowest]
-  exact ⟨hτ, fun ℓ hℓ ℓ' hℓ' => lowest_lt hℓ hℓ'⟩
+/-- The entries of a matrix of unit vectors and zero vectors are 0 or 1. -/
+theorem absLe_zList_unit (K : ℕ) (M : ℕ → ℕ → List ℤ) (hM : ∀ a c, AbsLe (M a c) 1) :
+    AbsLe (zList K M) 1 := by
+  intro x hx
+  obtain ⟨z, -, hz⟩ := List.mem_flatMap.1 hx
+  exact hM _ _ x hz
 
-end ThreeSumApsp
+/-- The entries of P are 0 or 1. -/
+theorem absLe_matPList (n p K : ℕ) (R : List ℕ) : AbsLe (matPList n p K R) 1 :=
+  absLe_zList_unit _ _ fun _ _ => absLe_unitOrZero _ _ _
+
+/-- The entries of Q are 0 or 1. -/
+theorem absLe_matQList (n p K : ℕ) (R : List ℕ) : AbsLe (matQList n p K R) 1 :=
+  absLe_zList_unit _ _ fun _ _ => absLe_unitOrZero _ _ _
+
+end Light.Sec3
 
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21a.ChanHe.Definitions` -/
+/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Choice` -/
 
 section
 
 /-!
-# Theorem 21(a), the reduction of Chan and He: the problems on three sets and on arrays
+# The prime that is chosen (proof of Theorem 17)
 
-The problems between which the reduction of [CH20] passes on its way from 3SUM to Convolution-3SUM:
-3SUM on three sets (`HasSol`), Convolution-3SUM on three arrays (`ConvSol`, and `Node.Conv` for the
-arrays of a node of the recursion tree) and on one array (`ConvOne`).  An array is a function on
-`ℕ`, of which only the cells below a given length are read.  `Bdd U S` says that the elements of `S`
-have absolute value at most `U`.
+`chosenPrime n D AB BC AC` is the first prime of the window `√D/2 ≤ p < √D` at which the count,
+computed with Strassen's algorithm from the three lists of weights, is smallest.  Here
+`triOf n AB BC AC` is the instance of Exact Triangle whose weights are read from the three lists:
+`w(a,b)` at `a n + b` of `AB`, `w(b,c)` at `b n + c` of `BC`, `w(a,c)` at `a n + c` of `AC`.
+
+* The computed count is the count of the proof of Theorem 17 at every prime of the window
+  (`countOf_eq`), so the chosen prime is a selected prime in the sense of the proof of Theorem 17,
+  "We select the prime with the smallest count" (`chosenPrime_isSelected`).  It lies between 2 and
+  `⌊√D⌋` (`two_le_chosenPrime`, `chosenPrime_le_sqrt`).
+* A program finds it in one pass over the primes: `bestOf f L i` is the best of the first `i`
+  elements of a list (`bestOf_one`, `bestOf_succ`, `bestOf_length`).
+* The paper bounds the weights by `n^ν`; a program has a bound `U`.  `kappaOf n U` is the least
+  exponent `κ ≥ 1` with `U ≤ n^κ`, and with it the bound of the proof of Theorem 17 on the number
+  `F(p)` of false positives, that is, of triples with `S(a,b,c) ≠ 0` and `p ∣ S(a,b,c)`, holds for
+  the chosen prime (`F_chosenPrime_le`).
 -/
 
 @[expose] public section
 
-namespace ThreeSumApsp
+namespace ThreeSumApsp.Spec
 
-namespace ChanHe
+/-! ## The chosen prime -/
+
+/-- "We select the prime with the smallest count" (the first such prime; 0 if the window has no
+prime). -/
+def chosenPrime (n D : ℕ) (AB BC AC : List ℤ) : ℕ :=
+  ((primesList D).argmin fun p => (countOf n p AB BC AC).toNat).getD 0
+
+section Chosen
+
+variable {n D : ℕ} (AB BC AC : List ℤ)
+
+/-- **The chosen prime is a selected prime** (proof of Theorem 17: "We select the prime with the
+smallest count"). -/
+theorem chosenPrime_isSelected (hD : 16 ≤ D) :
+    (triOf n AB BC AC).IsSelectedPrime D (chosenPrime n D AB BC AC) := by
+  -- The window has a prime `p₀`, so `List.argmin` returns `some m`, and the default 0 of
+  -- `chosenPrime` is never used.
+  obtain ⟨p₀, hp₀, -⟩ := TriangleInstance.exists_isSelectedPrime (triOf n AB BC AC) D hD
+  rw [primesInRange_eq, List.mem_toFinset] at hp₀
+  obtain ⟨m, hm⟩ := Option.ne_none_iff_exists'.1
+    (mt (List.argmin_eq_none (f := fun p => (countOf n p AB BC AC).toNat)).1
+      (List.ne_nil_of_mem hp₀))
+  -- The computed count is the count of the proof of Theorem 17 at every prime of the window.
+  have hcount : ∀ q ∈ primesList D,
+      (triOf n AB BC AC).countZeroMod q = (countOf n q AB BC AC).toNat := fun q hq => by
+    rw [countOf_eq n AB BC AC (mem_primesList.1 hq).1.ne_zero, Int.toNat_natCast]
+  rw [chosenPrime, hm, Option.getD_some, TriangleInstance.IsSelectedPrime, primesInRange_eq]
+  refine ⟨List.mem_toFinset.2 (List.argmin_mem hm), fun q hq => ?_⟩
+  rw [hcount m (List.argmin_mem hm), hcount q (List.mem_toFinset.1 hq)]
+  exact List.le_of_mem_argmin (f := fun p => (countOf n p AB BC AC).toNat)
+    (List.mem_toFinset.1 hq) hm
+
+/-- The chosen prime is a prime of the window. -/
+theorem chosenPrime_mem (hD : 16 ≤ D) : chosenPrime n D AB BC AC ∈ primesInRange D :=
+  (chosenPrime_isSelected AB BC AC hD).1
+
+/-- The chosen number is in the list of the primes of the window. -/
+private theorem chosenPrime_mem_primesList (hD : 16 ≤ D) :
+    chosenPrime n D AB BC AC ∈ primesList D := by
+  have hmem := chosenPrime_mem (n := n) AB BC AC hD
+  rwa [primesInRange_eq, List.mem_toFinset] at hmem
+
+/-- The chosen prime is at least 2. -/
+theorem two_le_chosenPrime (hD : 16 ≤ D) : 2 ≤ chosenPrime n D AB BC AC :=
+  (mem_primesList.1 (chosenPrime_mem_primesList AB BC AC hD)).1.two_le
+
+/-- The chosen prime is at most `⌊√D⌋`. -/
+theorem chosenPrime_le_sqrt (hD : 16 ≤ D) : chosenPrime n D AB BC AC ≤ Nat.sqrt D :=
+  le_sqrt_of_mem_primesList (chosenPrime_mem_primesList AB BC AC hD)
+
+end Chosen
+
+/-! ## The smallest count, by one pass -/
+
+/-- The first of the first `i` elements of a list at which `f` is smallest; 0 for `i = 0`. -/
+def bestOf (f : ℕ → ℕ) (L : List ℕ) (i : ℕ) : ℕ := ((L.take i).argmin f).getD 0
+
+/-- The first element is the best of one. -/
+theorem bestOf_one (f : ℕ → ℕ) (L : List ℕ) : bestOf f L 1 = L.getD 0 0 := by
+  cases L <;> simp [bestOf]
+
+/-- One more element: it is the best so far exactly if `f` is smaller there. -/
+theorem bestOf_succ (f : ℕ → ℕ) (L : List ℕ) {i : ℕ} (hi : 1 ≤ i) (hiL : i < L.length) :
+    bestOf f L (i + 1) = if f L[i] < f (bestOf f L i) then L[i] else bestOf f L i := by
+  rw [bestOf, bestOf, List.take_succ_eq_append_getElem hiL, List.argmin_concat]
+  cases h : (L.take i).argmin f with
+  | none => exact absurd (List.argmin_eq_none.1 h) (List.ne_nil_of_length_pos (by simp; omega))
+  | some c => simp only [Option.getD_some]; split_ifs <;> rfl
+
+/-- The best of all the elements is what `List.argmin` returns. -/
+theorem bestOf_length (f : ℕ → ℕ) (L : List ℕ) : (L.argmin f).getD 0 = bestOf f L L.length := by
+  rw [bestOf, List.take_length]
+
+/-! ## False positives, in terms of a bound on the weights -/
+
+/-- The least exponent `κ ≥ 1` with `U ≤ n^κ`. -/
+noncomputable def kappaOf (n U : ℕ) : ℝ := max 1 (Real.log U / Real.log n)
+
+/-- The exponent is at least 1. -/
+theorem one_le_kappaOf (n U : ℕ) : 1 ≤ kappaOf n U := le_max_left _ _
+
+/-- `U ≤ n^κ` for this exponent. -/
+theorem le_rpow_kappaOf {n U : ℕ} (hn : 2 ≤ n) (hU : 1 ≤ U) :
+    (U : ℝ) ≤ (n : ℝ) ^ kappaOf n U := by
+  have hn1 : (1 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+  have hU0 : (0 : ℝ) < (U : ℝ) := by exact_mod_cast hU
+  calc (U : ℝ) = (n : ℝ) ^ Real.logb n U := (Real.rpow_logb (by linarith) hn1.ne' hU0).symm
+    _ ≤ (n : ℝ) ^ kappaOf n U := Real.rpow_le_rpow_of_exponent_le hn1.le (le_max_right _ _)
+
+/-- It is the least such exponent. -/
+theorem kappaOf_le {n U : ℕ} (hn : 2 ≤ n) (hU : 1 ≤ U) {κ' : ℝ} (h1 : 1 ≤ κ')
+    (h : (U : ℝ) ≤ (n : ℝ) ^ κ') : kappaOf n U ≤ κ' := by
+  have hn1 : (1 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+  have hU0 : (0 : ℝ) < (U : ℝ) := by exact_mod_cast hU
+  refine max_le h1 ?_
+  rw [div_le_iff₀ (Real.log_pos hn1), ← Real.log_rpow (by linarith)]
+  exact Real.log_le_log hU0 h
+
+/-- Weights of absolute value at most `U` are at most `n^κ`. -/
+theorem weightsPolyBounded_kappaOf {n U : ℕ} (hn : 2 ≤ n) (hU : 1 ≤ U) {AB BC AC : List ℤ}
+    (hAB : AbsLe AB U) (hBC : AbsLe BC U) (hAC : AbsLe AC U) :
+    (triOf n AB BC AC).WeightsPolyBounded (kappaOf n U) := by
+  have key : ∀ l : List ℤ, AbsLe l U → ∀ i,
+      ((|l.getD i 0| : ℤ) : ℝ) ≤ (n : ℝ) ^ kappaOf n U := fun l hl i =>
+    le_trans (by exact_mod_cast AbsLe.abs_getD_le (Int.natCast_nonneg U) hl i)
+      (le_rpow_kappaOf hn hU)
+  exact ⟨fun a b => key AB hAB _, fun b c => key BC hBC _, fun a c => key AC hAC _⟩
+
+/-- **The number of false positives of the chosen prime** (proof of Theorem 17:
+"F(p) = O(n³ log(3n^ν)/√D) = O(ν n³ log n/√D)"), with the constant `Hashing.falsePositiveConst`. -/
+theorem F_chosenPrime_le {n D U : ℕ} (hD : 16 ≤ D) (hDn : D ≤ n) (hU : 1 ≤ U) {AB BC AC : List ℤ}
+    (hAB : AbsLe AB U) (hBC : AbsLe BC U) (hAC : AbsLe AC U) :
+    ((triOf n AB BC AC).F (chosenPrime n D AB BC AC) : ℝ) ≤
+      Hashing.falsePositiveConst * (kappaOf n U * (n : ℝ) ^ 3 * Real.log n / Real.sqrt D) :=
+  Hashing.F_le_falsePositiveConst_mul hD hDn (one_le_kappaOf n U) _
+    (weightsPolyBounded_kappaOf (by omega) hU hAB hBC hAC) (chosenPrime_isSelected AB BC AC hD)
+
+end ThreeSumApsp.Spec
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Parameters.Sizes` -/
+
+section
+
+/-!
+# The parameters of Theorems 17 and 19, without division and without roots
+
+The proof of Theorem 19 chooses D as "the largest power of four with D ≤ n^{1/18}"
+and g := ⌈D^{1/36}⌉, or D := ⌊n^{1/18}⌋ and g := ⌈D^{0.0315}⌉; the reduction of Theorem 17 uses
+⌊n²/√D⌋ and quotients rounded up.  The language has neither division nor roots, so all of these are
+found by counting up.  A power is compared with a bound without forming a number above the bound
+times the base.
+
+* powLt(g, e, t), for g ≥ 1, returns 1 if g^e < t, and 0 if not (`powLt_meets`); what it holds after
+  i factors is `capPow g t i`.
+* rootCeil(e, t) returns the least g with g^e ≥ t (`rootCeil_meets`).
+* The four parameters; 5 and 26 stand for the two routes of Theorem 19, through Theorem 5 and
+  through Corollary 26.  d5(n) returns the largest power of four that is at most n^{1/18}, g5(D)
+  returns ⌈D^{1/36}⌉, d26(n) returns ⌊n^{1/18}⌋, and g26(D) returns ⌈D^{0.0315}⌉; g5 and g26
+  are for D ≥ 1 (`d5_spec`, `g5_spec`, `d26_spec`, `g26_spec`).
+* queryCapNat(n, D) returns ⌊n²/√D⌋, and ceilDiv(a, b) returns ⌈a/b⌉ (`queryCapNat_meets`,
+  `ceilDiv_meets`).
+
+No routine touches the memory.
+-/
+
+@[expose] public section
+
+namespace Light.Sec3
+
+open ThreeSumApsp ThreeSumApsp.Spec
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+/-! ## Comparing a power with a bound -/
+
+/-- The powers of g, as long as they are below t: the value stays as it is once it has reached
+t. -/
+def capPow (g t : ℕ) : ℕ → ℕ
+  | 0 => 1
+  | i + 1 => if capPow g t i < t then capPow g t i * g else capPow g t i
+
+/-- One more factor. -/
+theorem capPow_succ (g t i : ℕ) :
+    capPow g t (i + 1) = if capPow g t i < t then capPow g t i * g else capPow g t i := rfl
+
+/-- Below t the value is the power, and a value that has reached t shows that the power has. -/
+theorem capPow_spec {g : ℕ} (hg : 1 ≤ g) (t i : ℕ) :
+    (capPow g t i < t → capPow g t i = g ^ i) ∧ (t ≤ capPow g t i → t ≤ g ^ i) := by
+  induction i with
+  | zero => simp [capPow]
+  | succ i ih =>
+    rw [capPow_succ]
+    split_ifs with h
+    · rw [ih.1 h, pow_succ]
+      exact ⟨fun _ => rfl, fun h' => h'⟩
+    · exact ⟨fun h' => absurd h' h,
+        fun _ => (ih.2 (not_lt.1 h)).trans (Nat.pow_le_pow_right hg (Nat.le_succ i))⟩
+
+/-- The value is below t exactly if the power is. -/
+theorem capPow_lt_iff {g : ℕ} (hg : 1 ≤ g) (t i : ℕ) : capPow g t i < t ↔ g ^ i < t := by
+  obtain ⟨hlow, hhigh⟩ := capPow_spec hg t i
+  exact ⟨fun h => hlow h ▸ h, fun h => not_le.1 fun hc => absurd (hhigh hc) (not_le.2 h)⟩
+
+namespace PowLt
+
+/-- The local variables of powLt: the arguments g, e, t; the number of factors so far; their
+product (Acc). -/
+abbrev Base : ℕ := 0
+@[inherit_doc Base] abbrev Exp : ℕ := 1
+@[inherit_doc Base] abbrev Bound : ℕ := 2
+@[inherit_doc Base] abbrev Cnt : ℕ := 3
+@[inherit_doc Base] abbrev Acc : ℕ := 4
+
+end PowLt
+
+open PowLt in
+/-- powLt(g, e, t). -/
+def powLtBody : Stmt :=
+  .set Cnt (k 0) ;;
+  .set Acc (k 1) ;;
+  .while (v Cnt <' v Exp) (
+    .ite (v Acc <' v Bound) (.set Acc (v Acc *' v Base)) .skip ;;
+    .set Cnt (v Cnt +' k 1)) ;;
+  .ite (v Acc <' v Bound) (.set Base (k 1)) (.set Base (k 0))
+
+/-- **powLt**, for g ≥ 1, returns 1 if g^e < t and 0 if not, in at most 16 e + 14 steps.  It forms
+no number above t g + e + 1. -/
+theorem powLt_meets {μ : ℕ → ℤ} {pPow g e t : ℕ} (hP : P[pPow]? = some powLtBody) (hg : 1 ≤ g)
+    (hword : ((t * g + e + 1 : ℕ) : ℤ) ≤ lim.word) :
+    Meets lim P pPow d [g, e, t] μ (16 * e + 14) fun r μ' =>
+      r = (if g ^ e < t then 1 else 0) ∧ μ' = μ := by
+  refine .of_body hP ?_
+  push_cast at hword
+  have htg : (0 : ℤ) ≤ (t : ℤ) * g := by positivity
+  -- cnt := 0; prod := 1
+  light_set (0 : ℕ)
+  light_set (1 : ℕ)
+  -- while cnt < e.  Before round i, cnt = i and prod = capPow g t i.
+  refine Ends.next _ (Ends.whileBlock
+    (fun i σ => σ = ⟨frame [g, e, t, i, (capPow g t i : ℕ)], μ⟩) e (by simp [capPow]) ?round ?done
+    le_rfl) (by simp; omega)
+  case round =>
+    rintro i _ hi rfl
+    rw [capPow_succ]
+    generalize capPow g t i = c
+    -- if prod < t then prod := prod * g; cnt := cnt + 1
+    by_cases hlt : c < t
+    · have hmul : (c : ℤ) * g ≤ t * g := by exact_mod_cast Nat.mul_le_mul_right g hlt.le
+      have hmul0 : (0 : ℤ) ≤ (c : ℤ) * g := by positivity
+      exact ⟨by light_side, by light_side, by light_side [hlt],
+        by simp [update_frame_setLocal, hlt]⟩
+    · exact ⟨by light_side, by light_side, by simp [abs_le, hlt]; omega,
+        by simp [update_frame_setLocal, hlt]⟩
+  case done =>
+    rintro _ rfl
+    have hiff := capPow_lt_iff hg t e
+    -- return 1 if prod < t, and 0 if not
+    refine ⟨by light_side, by light_side,
+      Ends.iteLast (fun h => ?_) (fun h => ?_) (hT := by simp; omega)⟩
+    · have hlt : g ^ e < t := hiff.1 (by simpa using h)
+      exact Ends.setTo 1 (by simp [hlt]) (hT := by simp; omega)
+    · have hlt : ¬ g ^ e < t := fun h' => h (by simpa using hiff.2 h')
+      exact Ends.setTo 0 (by simp [hlt]) (hT := by simp; omega)
+
+/-! ## Roots, rounded up -/
+
+namespace RootCeil
+
+/-- The local variables of rootCeil: the arguments e, t; the candidate g; whether g^e < t. -/
+abbrev Exp : ℕ := 0
+@[inherit_doc Exp] abbrev Bound : ℕ := 1
+@[inherit_doc Exp] abbrev Cand : ℕ := 2
+@[inherit_doc Exp] abbrev More : ℕ := 3
+
+end RootCeil
+
+open RootCeil in
+/-- rootCeil(e, t), over the procedure pPow (powLt). -/
+def rootCeilBody (pPow : ℕ) : Stmt :=
+  .set Cand (k 1) ;;
+  .call pPow [v Cand, v Exp, v Bound] More ;;
+  .while (v More =' k 1) (
+    .set Cand (v Cand +' k 1) ;;
+    .call pPow [v Cand, v Exp, v Bound] More) ;;
+  .set Exp (v Cand)
+
+/-- The time of rootCeil. -/
+def tRootCeil (e t : ℕ) : ℕ := rootCeil e t * (16 * e + 27)
+
+/-- **rootCeil** returns the least g with g^e ≥ t, for e ≥ 1 and t ≥ 1.  It forms no number above t
+times the result plus e + 1. -/
+theorem rootCeil_meets {μ : ℕ → ℤ} {pRoot pPow e t : ℕ} (hR : P[pRoot]? = some (rootCeilBody pPow))
+    (hP : P[pPow]? = some powLtBody) (he : e ≠ 0) (ht : 1 ≤ t)
+    (hword : ((t * rootCeil e t + e + 1 : ℕ) : ℤ) ≤ lim.word) (hd : d < lim.depth) :
+    Meets lim P pRoot d [e, t] μ (tRootCeil e t) fun r μ' => r = (rootCeil e t : ℕ) ∧ μ' = μ := by
+  refine .of_body hR ?_
+  have key : ∀ g, g ^ e < t ↔ g < rootCeil e t := fun g => by
+    rw [← not_le, ← not_le, rootCeil_le_iff he ht]
+  have hpos : 1 ≤ rootCeil e t := Nat.succ_le_succ (Nat.zero_le _)
+  unfold tRootCeil
+  generalize rootCeil e t = G at key hpos hword
+  obtain ⟨y, rfl⟩ : ∃ y, G = y + 1 := ⟨G - 1, by omega⟩
+  have hyt : y + 1 ≤ t * (y + 1) := Nat.le_mul_of_pos_left _ ht
+  -- The test of a candidate g ≤ y + 1.
+  have test : ∀ g, 1 ≤ g → g ≤ y + 1 → Meets lim P pPow (d + 1) [g, e, t] μ (16 * e + 14)
+      fun r μ' => r = (if g < y + 1 then 1 else 0) ∧ μ' = μ := fun g hg hgy => by
+    have hle : t * g + e + 1 ≤ t * (y + 1) + e + 1 := by
+      have := Nat.mul_le_mul_left t hgy
+      omega
+    simpa only [key] using powLt_meets hP hg ((Int.ofNat_le.2 hle).trans hword)
+  -- cand := 1; more := powLt(cand, e, t)
+  light_set (1 : ℕ)
+  light_call (test 1 le_rfl hpos) with _ μ' ⟨rfl, hμ⟩
+  rw [hμ]
+  -- while more = 1.  Before round i, cand = i + 1.
+  refine Ends.next _ (Ends.whileConst
+    (fun i σ => σ = ⟨frame [e, t, (i + 1 : ℕ), if i + 1 < y + 1 then 1 else 0], μ⟩) y (16 * e + 23)
+    (by simp) ?round ?done le_rfl) (by simp; ring_nf; omega)
+  case round =>
+    rintro i _ hi rfl
+    -- cand := cand + 1; more := powLt(cand, e, t)
+    refine ⟨by light_side, by simp [hi], Ends.setToThen (i + 1 + 1 : ℕ)
+      (Ends.callTo (test (i + 1 + 1) (by omega) (by omega)) ?_)⟩
+    rintro _ μ' ⟨rfl, hμ⟩
+    simp [hμ]
+  case done =>
+    rintro _ rfl
+    -- return cand
+    exact ⟨by light_side, by simp, Ends.setTo (y + 1 : ℕ) (by simp) (hT := by simp; ring_nf; omega)⟩
+
+/-- Rounding a root down is rounding the root of the next number up, minus one. -/
+theorem rootCeil_succ {e : ℕ} (he : e ≠ 0) (t : ℕ) : rootCeil e (t + 1) = rootFloor e t + 1 := by
+  have h : ∀ g, rootCeil e (t + 1) ≤ g ↔ rootFloor e t + 1 ≤ g := fun g => by
+    rw [rootCeil_le_iff he (by omega), Nat.succ_le_iff, Nat.succ_le_iff, ← not_le, ← not_le,
+      le_rootFloor_iff he]
+  exact le_antisymm ((h _).2 le_rfl) ((h _).1 le_rfl)
+
+/-! ## The four parameters of the proof of Theorem 19 -/
+
+/-- d26(n), over the procedure pRoot (rootCeil): ⌊n^{1/18}⌋.  Local 0 is the argument, local 1 takes
+⌈(n + 1)^{1/18}⌉. -/
+def d26Body (pRoot : ℕ) : Stmt :=
+  .call pRoot [k 18, v 0 +' k 1] 1 ;;
+  .set 0 (v 1 -' k 1)
+
+/-- The time of d26. -/
+def tD26 (n : ℕ) : ℕ := (paramD₂₆Nat n + 1) * 315 + 10
+
+/-- **d26** returns ⌊n^{1/18}⌋. -/
+theorem d26_spec {μ : ℕ → ℤ} {pRoot pPow n : ℕ} (hR : P[pRoot]? = some (rootCeilBody pPow))
+    (hP : P[pPow]? = some powLtBody)
+    (hword : (((n + 1) * (paramD₂₆Nat n + 1) + 19 : ℕ) : ℤ) ≤ lim.word) (hd : d + 1 < lim.depth) :
+    Ends lim P d (d26Body pRoot) ⟨frame [n], μ⟩ (tD26 n) fun σ' =>
+      σ'.loc 0 = (paramD₂₆Nat n : ℕ) ∧ σ'.mem = μ := by
+  have hroot : rootCeil 18 (n + 1) = paramD₂₆Nat n + 1 := rootCeil_succ (by norm_num) n
+  have hn : n + 1 ≤ (n + 1) * (paramD₂₆Nat n + 1) := Nat.le_mul_of_pos_right _ (by omega)
+  have hD : paramD₂₆Nat n + 1 ≤ (n + 1) * (paramD₂₆Nat n + 1) := Nat.le_mul_of_pos_left _ (by omega)
+  -- root := rootCeil(18, n + 1)
+  refine Ends.callToThen (rootCeil_meets (e := 18) (t := n + 1) hR hP (by norm_num) (by omega)
+    (by rw [hroot]; exact hword) (by omega)) ?_ (hT := by simp [tD26, tRootCeil, hroot]; omega)
+  rintro _ μ' ⟨rfl, hμ⟩
+  -- return root - 1
+  rw [hroot, hμ]
+  exact Ends.setTo (paramD₂₆Nat n) (by simp) (hT := by simp [tD26, tRootCeil, hroot]; omega)
+
+/-- **d26** as a procedure. -/
+theorem d26_meets {μ : ℕ → ℤ} {pD26 pRoot pPow n : ℕ} (hD : P[pD26]? = some (d26Body pRoot))
+    (hR : P[pRoot]? = some (rootCeilBody pPow)) (hP : P[pPow]? = some powLtBody)
+    (hword : (((n + 1) * (paramD₂₆Nat n + 1) + 19 : ℕ) : ℤ) ≤ lim.word) (hd : d + 1 < lim.depth) :
+    Meets lim P pD26 d [n] μ (tD26 n) fun r μ' => r = (paramD₂₆Nat n : ℕ) ∧ μ' = μ :=
+  Meets.of_body hD (d26_spec hR hP hword hd)
+
+/-- d5(n), over the procedure pD26: the largest power of four that is at most n^{1/18}.  Local 0 is
+the argument, local 1 is ⌊n^{1/18}⌋, local 2 the power of four. -/
+def d5Body (pD26 : ℕ) : Stmt :=
+  .call pD26 [v 0] 1 ;;
+  .set 2 (k 1) ;;
+  .while (k 4 *' v 2 ≤' v 1) (.set 2 (k 4 *' v 2)) ;;
+  .set 0 (v 2)
+
+/-- The time of d5. -/
+def tD5 (n : ℕ) : ℕ := tD26 n + 12 * Nat.log 4 (paramD₂₆Nat n) + 15
+
+/-- The test of the loop of d5: 4^(i+1) ≤ y if and only if i < ⌊log₄ y⌋. -/
+theorem four_mul_pow_le_iff (y i : ℕ) : 4 * 4 ^ i ≤ y ↔ i < Nat.log 4 y := by
+  rcases Nat.eq_zero_or_pos y with rfl | hy
+  · simp
+  · rw [Nat.mul_comm, ← pow_succ, ← Nat.le_log_iff_pow_le (by norm_num) hy.ne', Nat.succ_le_iff]
+
+/-- **d5** returns the largest power of four that is at most n^{1/18}. -/
+theorem d5_spec {μ : ℕ → ℤ} {pD26 pRoot pPow n : ℕ} (hD : P[pD26]? = some (d26Body pRoot))
+    (hR : P[pRoot]? = some (rootCeilBody pPow)) (hP : P[pPow]? = some powLtBody)
+    (hword : (((n + 1) * (paramD₂₆Nat n + 1) + 19 : ℕ) : ℤ) ≤ lim.word)
+    (hword4 : ((4 * (paramD₂₆Nat n + 1) : ℕ) : ℤ) ≤ lim.word) (hd : d + 2 < lim.depth) :
+    Ends lim P d (d5Body pD26) ⟨frame [n], μ⟩ (tD5 n) fun σ' =>
+      σ'.loc 0 = (paramD₅Nat n : ℕ) ∧ σ'.mem = μ := by
+  rw [show paramD₅Nat n = 4 ^ Nat.log 4 (paramD₂₆Nat n) by
+    rw [paramD₅Nat, findGreatest_four_pow, paramD₂₆Nat]]
+  unfold tD5
+  -- root := d26(n)
+  light_call (d26_meets hD hR hP hword (by omega)) with _ μ' ⟨rfl, hμ⟩
+  rw [hμ]
+  have test := four_mul_pow_le_iff (paramD₂₆Nat n)
+  generalize paramD₂₆Nat n = y at hword4 test
+  generalize Nat.log 4 y = L at test
+  -- pow := 1
+  light_set (1 : ℕ)
+  -- while 4 pow ≤ root: pow := 4 pow.  Before round i, pow = 4^i.
+  refine Ends.next _ (Ends.whileBlock (fun i σ => σ = ⟨frame [n, y, (4 ^ i : ℕ)], μ⟩) L (by simp)
+    ?round ?done le_rfl)
+  case round =>
+    rintro i _ hi rfl
+    have hle := (test i).2 hi
+    rw [pow_succ, Nat.mul_comm]
+    generalize 4 ^ i = q at hle
+    exact ⟨by light_side, by light_side, by light_side, by simp [update_frame_setLocal]⟩
+  case done =>
+    rintro _ rfl
+    have hnot := mt (test L).1 (lt_irrefl L)
+    have hprev : L = 0 ∨ 4 ^ L ≤ y := by
+      rcases Nat.eq_zero_or_pos L with h | h
+      · exact Or.inl h
+      · obtain ⟨i, rfl⟩ : ∃ i, L = i + 1 := ⟨L - 1, by omega⟩
+        exact Or.inr (by rw [pow_succ, Nat.mul_comm]; exact (test i).2 (Nat.lt_succ_self i))
+    have hsmall : 4 ^ L ≤ y + 1 := by
+      rcases hprev with rfl | h
+      · simp
+      · omega
+    generalize 4 ^ L = q at hnot hsmall
+    -- return pow
+    exact ⟨by light_side, by light_side, Ends.setTo q (by simp)⟩
+
+/-- g5(D), over the procedure pRoot: ⌈D^{1/36}⌉. -/
+def g5Body (pRoot : ℕ) : Stmt := .call pRoot [k 36, v 0] 0
+
+/-- The time of g5. -/
+def tG5 (D : ℕ) : ℕ := paramG₅Nat D * 603 + 4
+
+/-- **g5** returns ⌈D^{1/36}⌉, for D ≥ 1. -/
+theorem g5_spec {μ : ℕ → ℤ} {pRoot pPow D : ℕ} (hR : P[pRoot]? = some (rootCeilBody pPow))
+    (hP : P[pPow]? = some powLtBody) (hD : 1 ≤ D)
+    (hword : ((D * paramG₅Nat D + 37 : ℕ) : ℤ) ≤ lim.word) (hd : d + 1 < lim.depth) :
+    Ends lim P d (g5Body pRoot) ⟨frame [D], μ⟩ (tG5 D) fun σ' =>
+      σ'.loc 0 = (paramG₅Nat D : ℕ) ∧ σ'.mem = μ := by
+  have hpos : (0 : ℤ) ≤ ((D * paramG₅Nat D : ℕ) : ℤ) := Int.natCast_nonneg _
+  rw [Nat.cast_add] at hword
+  refine Ends.callTo (rootCeil_meets (e := 36) (t := D) hR hP (by norm_num) hD
+    (by exact_mod_cast hword) (by omega)) (fun r μ' h => by simpa [paramG₅Nat] using h)
+    (hT := by simp [tG5, tRootCeil, paramG₅Nat]; omega)
+
+/-- g26(D), over the procedure pRoot: ⌈D^{0.0315}⌉, the least g with g^2000 ≥ D^63.  Local 0 is the
+argument, local 1 counts the factors, local 2 is their product. -/
+def g26Body (pRoot : ℕ) : Stmt :=
+  .set 1 (k 0) ;;
+  .set 2 (k 1) ;;
+  .while (v 1 <' k 63) (
+    .set 2 (v 2 *' v 0) ;;
+    .set 1 (v 1 +' k 1)) ;;
+  .call pRoot [k 2000, v 2] 0
+
+/-- The time of g26. -/
+def tG26 (D : ℕ) : ℕ := paramG₂₆Nat D * 32027 + 768
+
+/-- **g26** returns ⌈D^{0.0315}⌉, for D ≥ 1. -/
+theorem g26_spec {μ : ℕ → ℤ} {pRoot pPow D : ℕ} (hR : P[pRoot]? = some (rootCeilBody pPow))
+    (hP : P[pPow]? = some powLtBody) (hD : 1 ≤ D)
+    (hword : ((D ^ 63 * paramG₂₆Nat D + 2001 : ℕ) : ℤ) ≤ lim.word) (hd : d + 1 < lim.depth) :
+    Ends lim P d (g26Body pRoot) ⟨frame [D], μ⟩ (tG26 D) fun σ' =>
+      σ'.loc 0 = (paramG₂₆Nat D : ℕ) ∧ σ'.mem = μ := by
+  have hpos : 1 ≤ paramG₂₆Nat D := Nat.succ_le_succ (Nat.zero_le _)
+  have hfits : ((D ^ 63 + 2001 : ℕ) : ℤ) ≤ lim.word := le_trans
+    (by exact_mod_cast Nat.add_le_add_right (Nat.le_mul_of_pos_right _ hpos) 2001) hword
+  rw [Nat.cast_add] at hfits
+  have hpow0 : (0 : ℤ) ≤ ((D ^ 63 : ℕ) : ℤ) := Int.natCast_nonneg _
+  unfold tG26
+  -- cnt := 0; prod := 1
+  light_set (0 : ℕ)
+  light_set (1 : ℕ)
+  -- while cnt < 63: prod := prod * D; cnt := cnt + 1.  Before round i, prod = D^i.
+  refine Ends.next _ (Ends.whileBlock (fun i σ => σ = ⟨frame [D, i, (D ^ i : ℕ)], μ⟩) 63 (by simp)
+    ?round ?done le_rfl)
+  case round =>
+    rintro i _ hi rfl
+    have hle : ((D ^ (i + 1) : ℕ) : ℤ) ≤ ((D ^ 63 : ℕ) : ℤ) := by
+      exact_mod_cast Nat.pow_le_pow_right hD hi
+    have hmul : ((D ^ i : ℕ) : ℤ) * D = ((D ^ (i + 1) : ℕ) : ℤ) := by push_cast; ring
+    have hmul0 : (0 : ℤ) ≤ ((D ^ (i + 1) : ℕ) : ℤ) := Int.natCast_nonneg _
+    generalize ((D ^ (i + 1) : ℕ) : ℤ) = q' at hle hmul hmul0
+    generalize ((D ^ i : ℕ) : ℤ) = q at hmul
+    exact ⟨by light_side, by light_side, by light_side [hmul],
+      by simp [update_frame_setLocal, hmul]⟩
+  case done =>
+    rintro _ rfl
+    -- return rootCeil(2000, prod)
+    exact ⟨by light_side, by light_side,
+      Ends.callTo (rootCeil_meets (e := 2000) (t := D ^ 63) hR hP (by norm_num)
+        (Nat.one_le_pow _ _ hD) hword (by omega)) (fun r μ' h => by simpa [paramG₂₆Nat] using h)
+        (hT := by simp [tRootCeil, paramG₂₆Nat]; omega)⟩
+
+/-! ## ⌊n²/√D⌋ and quotients rounded up -/
+
+/-- queryCapNat(n, D).  Locals 0 and 1 are the arguments, local 2 is n⁴, local 3 the candidate. -/
+def queryCapNatBody : Stmt :=
+  .set 2 (v 0 *' v 0 *' v 0 *' v 0) ;;
+  .set 3 (k 0) ;;
+  .while ((v 3 +' k 1) *' (v 3 +' k 1) *' v 1 ≤' v 2) (.set 3 (v 3 +' k 1)) ;;
+  .set 0 (v 3)
+
+/-- The time of queryCapNat. -/
+def tQueryCapNat (n D : ℕ) : ℕ := 18 * queryCapNat n D + 26
+
+/-- The numbers that the test of queryCapNat forms for a candidate c that is at most the result
+C. -/
+private theorem queryCapNat_test_bounds {n D C c : ℕ} (hD : 1 ≤ D)
+    (hmax : (C + 1) * (C + 1) * D ≤ 4 * n ^ 4 + D) (hc : c ≤ C) :
+    (c : ℤ) + 1 ≤ ((c : ℤ) + 1) * ((c : ℤ) + 1) ∧
+      ((c : ℤ) + 1) * ((c : ℤ) + 1) ≤ ((c : ℤ) + 1) * ((c : ℤ) + 1) * D ∧
+      ((c : ℤ) + 1) * ((c : ℤ) + 1) * D ≤ 4 * ((n ^ 4 : ℕ) : ℤ) + D := by
+  have hmono : (c + 1) * (c + 1) * D ≤ (C + 1) * (C + 1) * D :=
+    Nat.mul_le_mul_right _ (Nat.mul_le_mul (by omega) (by omega))
+  exact ⟨by exact_mod_cast Nat.le_mul_of_pos_right (c + 1) (Nat.succ_pos c),
+    by exact_mod_cast Nat.le_mul_of_pos_right ((c + 1) * (c + 1)) hD,
+    by exact_mod_cast hmono.trans hmax⟩
+
+/-- **queryCapNat** returns ⌊n²/√D⌋, for D ≥ 1. -/
+theorem queryCapNat_meets {μ : ℕ → ℤ} {q n D : ℕ} (hP : P[q]? = some queryCapNatBody) (hD : 1 ≤ D)
+    (hword : ((4 * n ^ 4 + D + 2 : ℕ) : ℤ) ≤ lim.word) :
+    Meets lim P q d [n, D] μ (tQueryCapNat n D) fun r μ' => r = (queryCapNat n D : ℕ) ∧ μ' = μ := by
+  refine .of_body hP ?_
+  have test : ∀ c : ℕ, c + 1 ≤ queryCapNat n D ↔
+      ((c : ℤ) + 1) * ((c : ℤ) + 1) * D ≤ ((n ^ 4 : ℕ) : ℤ) := fun c =>
+    (queryCapNat_succ_le_iff hD c).trans (by exact_mod_cast Iff.rfl)
+  have bounds := fun c =>
+    queryCapNat_test_bounds (c := c) hD (queryCapNat_succ_sq_mul_le (n := n) hD)
+  unfold tQueryCapNat
+  generalize queryCapNat n D = C at test bounds
+  rw [show ((4 * n ^ 4 + D + 2 : ℕ) : ℤ) = 4 * ((n ^ 4 : ℕ) : ℤ) + D + 2 by push_cast; ring]
+    at hword
+  have hsq : (n : ℤ) * n ≤ ((n ^ 4 : ℕ) : ℤ) := by
+    exact_mod_cast (show n * n ≤ n ^ 4 by
+      rw [show n ^ 4 = n * n * (n * n) by ring]; exact Nat.le_mul_self (n * n))
+  have hcube : (n : ℤ) * n * n ≤ ((n ^ 4 : ℕ) : ℤ) := by
+    exact_mod_cast (show n * n * n ≤ n ^ 4 by
+      rw [show n ^ 4 = n * n * (n * n) by ring]
+      exact Nat.mul_le_mul_left _ (Nat.le_mul_self n))
+  have hfour : (n : ℤ) * n * n * n = ((n ^ 4 : ℕ) : ℤ) := by push_cast; ring
+  have hsq0 : (0 : ℤ) ≤ (n : ℤ) * n := by positivity
+  have hcube0 : (0 : ℤ) ≤ (n : ℤ) * n * n := by positivity
+  generalize ((n ^ 4 : ℕ) : ℤ) = N at *
+  -- n4 := n⁴; cand := 0
+  light_set N using hfour
+  light_set (0 : ℕ)
+  -- while (cand + 1)² D ≤ n4: cand := cand + 1
+  refine Ends.next _ (Ends.whileBlock (fun c σ => σ = ⟨frame [n, D, N, c], μ⟩) C (by simp) ?round
+    ?done le_rfl)
+  case round =>
+    rintro c _ hc rfl
+    have hb := bounds c hc.le
+    have hle := (test c).1 hc
+    exact ⟨by light_side, by light_side, by light_side, by simp [update_frame_setLocal]⟩
+  case done =>
+    rintro _ rfl
+    have hb := bounds C le_rfl
+    have hnot := mt (test C).2 (Nat.not_succ_le_self C)
+    -- return cand
+    exact ⟨by light_side, by light_side, Ends.setTo C (by simp)⟩
+
+/-- ceilDiv(a, b).  Locals 0 and 1 are the arguments, local 2 is the candidate q, local 3 is
+q b. -/
+def ceilDivBody : Stmt :=
+  .set 2 (k 0) ;;
+  .set 3 (k 0) ;;
+  .while (v 3 <' v 0) (
+    .set 3 (v 3 +' v 1) ;;
+    .set 2 (v 2 +' k 1)) ;;
+  .set 0 (v 2)
+
+/-- The time of ceilDiv. -/
+def tCeilDiv (a b : ℕ) : ℕ := 12 * (a ⌈/⌉ b) + 10
+
+/-- **ceilDiv** returns ⌈a/b⌉, for b ≥ 1. -/
+theorem ceilDiv_meets {μ : ℕ → ℤ} {q a b : ℕ} (hP : P[q]? = some ceilDivBody) (hb : 1 ≤ b)
+    (hword : ((a + b + 1 : ℕ) : ℤ) ≤ lim.word) :
+    Meets lim P q d [a, b] μ (tCeilDiv a b) fun r μ' => r = (a ⌈/⌉ b : ℕ) ∧ μ' = μ := by
+  refine .of_body hP ?_
+  have test : ∀ i, i < a ⌈/⌉ b ↔ i * b < a := fun i => Nat.lt_ceilDiv_iff hb
+  unfold tCeilDiv
+  generalize a ⌈/⌉ b = q at test
+  -- cand := 0; prod := 0
+  light_set (0 : ℕ)
+  light_set (0 : ℕ)
+  -- while prod < a: prod := prod + b; cand := cand + 1.  Before round i, prod = i b.
+  refine Ends.next _ (Ends.whileBlock (fun i σ => σ = ⟨frame [a, b, i, (i * b : ℕ)], μ⟩) q (by simp)
+    ?round ?done le_rfl)
+  case round =>
+    rintro i _ hi rfl
+    have hlt := (test i).1 hi
+    have hle : i ≤ i * b := Nat.le_mul_of_pos_right i hb
+    rw [Nat.succ_mul]
+    generalize i * b = m at hlt hle
+    exact ⟨by light_side, by light_side, by light_side, by simp [update_frame_setLocal]⟩
+  case done =>
+    rintro _ rfl
+    have hnot := mt (test q).2 (lt_irrefl q)
+    generalize q * b = m at hnot
+    -- return cand
+    exact ⟨by light_side, by light_side, Ends.setTo q (by simp)⟩
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Claim` -/
+
+section
+
+/-!
+# Theorem 17 as a claim about programs of the light language
+
+`Claim.Theorem_17 M MM D g` says: from every solver of Lop-AE-SparseTri with running time `T` there
+is a solver of Exact Triangle whose running time is at most
+`4ng (T + C n²/√D) + C (κ n³ log n/g + MM(n) D^{3/2} + n² D g)` (`bound17`, with the three terms
+`termScans`, `termPrime`, `termBuild` of the additional time).  Here `κ` is the exponent in
+`|w(e)| ≤ n^κ` (the paper's ν), `D` and `g` are the parameters of the reduction as functions of
+`n`, `MM(n)` is the number of ring operations of the matrix multiplication, and `M` says what
+"solved in time" means.
+This file reduces the claim, for the interpretation by programs of the light language, to two facts
+about a host: it turns solvers into solvers and keeps their need (word size, cells, depth of calls)
+polynomial, and its time function obeys the bound (`ObeysBound17`, `claim17_of_host`).
+-/
+
+@[expose] public section
+
+namespace Light.Sec3
+
+open ThreeSumApsp
+
+/-- The right-hand side of `Claim.Theorem_17`. -/
+noncomputable def bound17 (MM : ℕ → ℝ) (D g : ℕ → ℕ) (C : ℝ) (T : ℕ → ℕ → ℕ → ℝ) (n : ℕ)
+    (κ : ℝ) : ℝ :=
+  4 * (n : ℝ) * (g n : ℝ) * (T n (D n) (queryCap n (D n)) + C * ((n : ℝ) ^ 2 / Real.sqrt (D n))) +
+    C * (termScans n (g n) κ + termPrime MM n (D n) + termBuild n (D n) (g n))
+
+/-- The time of a host, as a function `time` of the time of the solver, obeys the bound of
+Theorem 17 with some constant: whenever `T` bounds the time `Tn` of the solver, `bound17` with `T`
+bounds `time Tn`, under the hypotheses of the theorem. -/
+def ObeysBound17 (MM : ℕ → ℝ) (D g : ℕ → ℕ) (time : (List ℕ → ℕ) → ℕ → ℕ → ℕ) : Prop :=
+  ∃ C : ℝ, 0 ≤ C ∧ ∀ (Tn : List ℕ → ℕ) (T : ℕ → ℕ → ℕ → ℝ),
+    (∀ m d w w' : ℕ, 1 ≤ m → 1 ≤ d → w ≤ w' → (Tn [m, d, w] : ℝ) ≤ T m d w') →
+    ∀ (n U : ℕ) (κ : ℝ), 16 ≤ D n → D n ≤ n → 1 ≤ g n → (g n : ℝ) ≤ Real.sqrt (D n) → 1 ≤ κ →
+      (U : ℝ) ≤ (n : ℝ) ^ κ → (time Tn n U : ℝ) ≤ bound17 MM D g C T n κ
+
+/-- **From a host to the claim.**  `time` and `need` are the host's time and need as functions of
+those of the solver.  A program has a natural number `U` as the bound on the weights and the claim a
+real number `u`; the time for `u` is the largest time for a `U ≤ u`. -/
+theorem claim17_of_host (MM : ℕ → ℝ) (D g : ℕ → ℕ) (time : (List ℕ → ℕ) → ℕ → ℕ → ℕ)
+    (need : (List ℕ → Need) → ℕ → ℕ → Need)
+    (host : ∀ (Q : Program) (pS : ℕ) (Tn : List ℕ → ℕ) (r : List ℕ → Need), PolyNeedN r →
+      SolvesN lopDetectTask Q pS Tn r →
+      ∃ (R : Program) (p' : ℕ), Solves etTask (Q ++ R) p' (time Tn) (need r) ∧ PolyNeed (need r))
+    (bound : ObeysBound17 MM D g time) :
+    Claim.Theorem_17 lightModel MM D g := by
+  obtain ⟨C, hC, bound⟩ := bound
+  refine ⟨C, hC, fun T hT => ?_⟩
+  obtain ⟨Q, pS, Tn, r, hpoly, hsolves, hle⟩ := hT
+  obtain ⟨R, p', hs, hp⟩ := host Q pS Tn r hpoly hsolves
+  exact ⟨timeUpTo (time Tn), hs.solvedIn hp, fun n κ u h16 hDn hg1 hg hκ hu =>
+    timeUpTo_le fun U hU =>
+      bound Tn T hle n U κ h16 hDn hg1 hg hκ (hU.trans (max_le hu (by positivity)))⟩
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem19.ChooseBySize` -/
+
+section
+
+/-!
+# Two algorithms for Exact Triangle and a threshold on the number of vertices
+
+For every threshold n₀ there is a constant C₀ such that, if Exact Triangle is solved in time T₁ and
+in time T₂, then it is solved in time T₁ + C₀ for n < n₀ and T₂ + C₀ for n ≥ n₀.  This is
+`Closure.ChooseBySize`, with "Exact Triangle is solved in time T" read as `SolvedIn etTask T`
+(`closure_chooseBySize`).  It is used in the proof of Theorem 19, where the bounds hold
+for large n only.
+
+Two solvers are put into one program, the second behind the first (`solves_behind`), and one more
+procedure looks at the number of vertices and calls the first solver below a fixed threshold n₀ and
+the second one from the threshold on (`bySize_spec`).  The need stays polynomial
+(`polyNeed_bySize`).
+-/
+
+@[expose] public section
+
+namespace Light.Sec3
+
+open ThreeSumApsp ThreeSumApsp.Spec
+
+variable {lim : Limits} {d : ℕ}
+
+/-- choose(n, U, ab, bc, ac, fr): calls procedure p₁ if n < n₀, and procedure p₂ if not, on the same
+arguments: the number n of vertices in a part, the bound U on the weights, the addresses ab, bc, ac
+of the three matrices of weights, and the free pointer fr. -/
+def bySizeBody (n₀ p₁ p₂ : ℕ) : Stmt :=
+  .ite (v 0 <' k n₀) (.call p₁ [v 0, v 1, v 2, v 3, v 4, v 5] 0)
+    (.call p₂ [v 0, v 1, v 2, v 3, v 4, v 5] 0)
+
+/-- The number of steps of choose. -/
+def bySizeTime (n₀ : ℕ) (T₁ T₂ : ℕ → ℕ → ℕ) (n U : ℕ) : ℕ := (if n < n₀ then T₁ n U else T₂ n U) +
+    12
+
+/-- What choose needs: a word for the threshold, one more level of calls, and what the two solvers
+need. -/
+def bySizeNeed (n₀ : ℕ) (r₁ r₂ : ℕ → ℕ → Need) (n U : ℕ) : Need :=
+  ⟨n₀ + (r₁ n U).word + (r₂ n U).word, (r₁ n U).cells + (r₂ n U).cells, 1 + (r₁ n U).depth +
+    (r₂ n U).depth⟩
+
+namespace ChooseHost
+
+/-- A solver stays a solver, with its number shifted, when its program is placed behind another
+program. -/
+theorem solves_behind {task : Task} {P : Program} {p : ℕ} {T : ℕ → ℕ → ℕ} {need : ℕ → ℕ → Need}
+    (h : Solves task P p T need)
+    (Q : Program) : Solves task (Program.behind Q P) (p + Q.length) T need := by
+  obtain ⟨body, hp, hb⟩ := h
+  refine ⟨body.shift Q.length, Program.getElem?_behind_right Q hp, fun R lim d x μ fr hpre hok =>
+    ?_⟩
+  have := hb [] lim d x μ fr hpre hok
+  rw [List.append_nil] at this
+  exact this.shift_append Q R
+
+/-- **choose** solves Exact Triangle. -/
+theorem bySize_spec {P₀ R : Program} {n₀ p₁ p₂ : ℕ} {T₁ T₂ : ℕ → ℕ → ℕ} {r₁ r₂ : ℕ → ℕ → Need}
+    (h₁ : Solves etTask P₀ p₁ T₁ r₁) (h₂ : Solves etTask P₀ p₂ T₂ r₂) {x : TriInst} {μ : ℕ → ℤ}
+    {fr : ℕ} (hpre : x.Pre μ fr) (hok : (bySizeNeed n₀ r₁ r₂ x.n x.U).Ok lim fr d) :
+    Ends lim (P₀ ++ R) d (bySizeBody n₀ p₁ p₂) ⟨frame (etTask.args x ++ [(fr : ℤ)]), μ⟩
+      (bySizeTime n₀ T₁ T₂ x.n x.U) fun σ' => etTask.Post x μ fr (σ'.loc 0) σ'.mem := by
+  have hword : ((n₀ + (r₁ x.n x.U).word + (r₂ x.n x.U).word : ℕ) : ℤ) ≤ lim.word := hok.word
+  have hdep : d + (1 + (r₁ x.n x.U).depth + (r₂ x.n x.U).depth) ≤ lim.depth := hok.depth
+  have hok₁ : (r₁ x.n x.U).Ok lim fr (d + 1) := hok.mono (by simp only [bySizeNeed]; omega)
+    (by simp only [bySizeNeed]; omega) (by simp only [bySizeNeed]; omega)
+  have hok₂ : (r₂ x.n x.U).Ok lim fr (d + 1) := hok.mono (by simp only [bySizeNeed]; omega)
+    (by simp only [bySizeNeed]; omega) (by simp only [bySizeNeed]; omega)
+  have hm₁ : Meets lim (P₀ ++ R) p₁ (d + 1) [x.n, x.U, x.ab, x.bc, x.ac, fr] μ (T₁ x.n x.U)
+      (etTask.Post x μ fr) := h₁.meets R x fr hpre hok₁
+  have hm₂ : Meets lim (P₀ ++ R) p₂ (d + 1) [x.n, x.U, x.ab, x.bc, x.ac, fr] μ (T₂ x.n x.U)
+      (etTask.Post x μ fr) := h₂.meets R x fr hpre hok₂
+  change Ends lim (P₀ ++ R) d (bySizeBody n₀ p₁ p₂) ⟨frame [x.n, x.U, x.ab, x.bc, x.ac, fr], μ⟩ _ _
+  unfold bySizeTime
+  -- if n < n₀ then the first solver else the second
+  refine Ends.iteLast (fun hc => ?_) (fun hc => ?_)
+  · rw [if_pos (show x.n < n₀ by simp at hc; omega)]
+    exact Ends.callTo hm₁ fun _ _ h => h
+  · rw [if_neg (show ¬ x.n < n₀ by simp at hc; omega)]
+    exact Ends.callTo hm₂ fun _ _ h => h
+
+/-- The need of choose is polynomially bounded if the needs of the two solvers are. -/
+theorem polyNeed_bySize (n₀ : ℕ) {r₁ r₂ : ℕ → ℕ → Need} (h₁ : PolyNeed r₁) (h₂ : PolyNeed r₂) :
+    PolyNeed (bySizeNeed n₀ r₁ r₂) := by
+  unfold bySizeNeed
+  poly_need [h₁.word, h₁.cells, h₁.depth, h₂.word, h₂.cells, h₂.depth]
+
+end ChooseHost
+
+open ChooseHost
+
+/-- **Two algorithms, chosen by the size of the instance.** -/
+theorem closure_chooseBySize : Closure.ChooseBySize lightModel := by
+  refine fun n₀ => ⟨12, fun T₁ T₂ hT₁ hT₂ => ?_⟩
+  obtain ⟨Q₁, p₁, Tn₁, r₁, hr₁, hs₁, ht₁⟩ := hT₁
+  obtain ⟨Q₂, p₂, Tn₂, r₂, hr₂, hs₂, ht₂⟩ := hT₂
+  have g₁ : Solves etTask (Program.behind Q₁ Q₂) p₁ Tn₁ r₁ := hs₁.append _
+  have g₂ : Solves etTask (Program.behind Q₁ Q₂) (p₂ + Q₁.length) Tn₂ r₂ := solves_behind hs₂ Q₁
+  refine ⟨Program.behind Q₁ Q₂ ++ [bySizeBody n₀ p₁ (p₂ + Q₁.length)],
+    (Program.behind Q₁ Q₂).length, bySizeTime n₀ Tn₁ Tn₂,
+    bySizeNeed n₀ r₁ r₂, polyNeed_bySize n₀ hr₁ hr₂, ?_, fun n U u hn hU hu => ?_⟩
+  · refine ⟨bySizeBody n₀ p₁ (p₂ + Q₁.length), by simp, fun R lim d x μ fr hpre hok => ?_⟩
+    rw [List.append_assoc]
+    exact bySize_spec g₁ g₂ hpre hok
+  · simp only [bySizeTime]
+    push_cast
+    split_ifs
+    · linarith [ht₁ n U u hn hU hu]
+    · linarith [ht₂ n U u hn hU hu]
+
+end Light.Sec3
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Sec4.ChoosingParameters` -/
+
+section
+
+/-!
+# 4.4 Choosing the parameters: the entropy function, the exponents `γ` and `q`, equation (11)
+
+Section 4.4 chooses the parameters `L` and `t` of Theorem 30. This file has the facts that its
+proofs use about `D = 4^m` and about the notions with which Corollary 31 is stated ("Other choices
+of the parameters"). The notation of the paper: `entropy` is `H`, `rhoC c` is `ρ_c = 9/(c-1)`,
+`gammaOf c θ` is `γ = θ ln(1/ρ_c)/ln 4`, `qOf θ` is `q = (H(θ) + θ ln 9)/ln 4`, `lnΛ c γ` is the
+denominator `ln Λ` of (11), `Rc c γ` is `R_c(γ) = ln 4/ln Λ`, and `D m` is `D = 4^m`.
+
+* The entropy function `H` is Mathlib's `Real.binEntropy` (`entropy_eq_binEntropy`); continuity,
+  concavity and the derivative come from there.
+* Powers and logarithms of `D = 4^m` (`cast_D_pos`, `one_le_cast_D`, `log_cast_D`,
+  `cast_le_log_cast_D`, `cast_D_rpow`).
+* The bound `binom(n, k) ≥ e^{n H(k/n)}/(n+1)` (`exp_entropy_div_le_choose`): it is the standard
+  bound `binom(n, k) ≥ 1/(n+1) · n^n/(k^k (n-k)^{n-k})`, as `e^{n H(k/n)} = n^n/(k^k (n-k)^{n-k})`.
+* One section for each of `ρ_c`, `γ`, `q`, and `ln Λ` with `R_c(γ)`: signs, monotonicity and
+  continuity, and the three facts that tie them to the costs: `ρ_c^{θm} = D^{-γ}`
+  (`rhoC_rpow_eq_D_rpow`), `e^{m(H(θ) + θ ln 9)} = D^q` (`exp_entropy_eq_D_rpow_qOf`), and
+  `Λ < 4^{1/ε}` if and only if `ε < R_c(γ)` (`eq_11_iff`).
+-/
+
+public section
 
 open Finset
 
-/-- 3SUM on three sets (Definition 2.1 of [CH20], without the requirement that the sets have the
-same size). -/
-def HasSol (S₁ S₂ S₃ : Finset ℤ) : Prop := ∃ a ∈ S₁, ∃ b ∈ S₂, ∃ c ∈ S₃, a + b + c = 0
+namespace ThreeSumApsp
 
-/-- Convolution-3SUM on three arrays of length `N` (Definition 2.2 of [CH20]).  [CH20] does not say
-where the indices start or what happens when `i + j` leaves the array: we number the cells from 0
-and ask for `i + j < N`. -/
-def ConvSol (N : ℕ) (X Y Z : ℕ → ℤ) : Prop := ∃ i j : ℕ, i + j < N ∧ X i + Y j = Z (i + j)
+/-! ### The entropy function: the link with Mathlib's `Real.binEntropy` -/
 
-/-- Convolution-3SUM on one array of length `N`: the three arrays are the same.  This is the
-`Convolution3SUM` of Section 1.2 for the first `N` cells (`convolution3SUM_iff_convOne`). -/
-def ConvOne (N : ℕ) (y : ℕ → ℤ) : Prop := ConvSol N y y y
+/-- The entropy function of Section 4.4 is Mathlib's binary entropy function. -/
+theorem entropy_eq_binEntropy : entropy = Real.binEntropy := by
+  funext x
+  rw [Real.binEntropy_eq_negMulLog_add_negMulLog_one_sub, entropy, Real.negMulLog, Real.negMulLog]
+  ring
 
-/-- The Convolution-3SUM instance of the node has a solution, at length `N`. -/
-def Node.Conv (ν : Node) (U N : ℕ) : Prop :=
-  ConvSol N (arrXY ν.S₁ ν.M U) (arrXY ν.S₂ ν.M U) (arrZ ν.S₃ ν.M U)
+/-- The entropy function is continuous on the whole real line. -/
+theorem entropy_continuous : Continuous entropy := by
+  rw [entropy_eq_binEntropy]
+  exact Real.binEntropy_continuous
 
-/-- All elements of `S` have absolute value at most `U`. -/
-def Bdd (U : ℕ) (S : Finset ℤ) : Prop := ∀ x ∈ S, |x| ≤ (U : ℤ)
+/-- `H(x) ≥ 0` for `0 ≤ x ≤ 1`. -/
+theorem entropy_nonneg {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x ≤ 1) : 0 ≤ entropy x := by
+  rw [entropy_eq_binEntropy]
+  exact Real.binEntropy_nonneg hx0 hx1
 
-end ChanHe
+/-- `H(x) ≤ ln 2`. -/
+private lemma entropy_le_log_two (x : ℝ) : entropy x ≤ Real.log 2 := by
+  rw [entropy_eq_binEntropy]
+  exact Real.binEntropy_le_log_two
+
+/-- `H(0) = 0`. -/
+theorem entropy_zero : entropy 0 = 0 := by simp [entropy]
+
+/-- The entropy function is concave on `[0, 1]`. -/
+theorem entropy_concaveOn : ConcaveOn ℝ (Set.Icc 0 1) entropy := by
+  rw [entropy_eq_binEntropy]
+  exact Real.strictConcave_binEntropy.concaveOn
+
+/-- The derivative of the entropy function, `H'(x) = ln((1-x)/x)` for `0 < x < 1`. -/
+theorem hasDerivAt_entropy (x : ℝ) (hx0 : 0 < x) (hx1 : x < 1) :
+    HasDerivAt entropy (Real.log ((1 - x) / x)) x := by
+  rw [entropy_eq_binEntropy, Real.log_div (by linarith) hx0.ne']
+  exact Real.hasDerivAt_binEntropy hx0.ne' hx1.ne
+
+/-! ### Powers and logarithms of `D = 4^m` -/
+
+/-- `ln 4 > 0`. -/
+theorem log_four_pos : 0 < Real.log 4 := Real.log_pos (by norm_num)
+
+/-- `D = 4^m` as a real number. -/
+theorem cast_D_eq (m : ℕ) : (D m : ℝ) = (4 : ℝ) ^ m := by
+  simp [D]
+
+/-- `D > 0`. -/
+theorem cast_D_pos (m : ℕ) : (0 : ℝ) < (D m : ℝ) := by
+  rw [cast_D_eq]
+  positivity
+
+/-- `D ≥ 1`. -/
+theorem one_le_cast_D (m : ℕ) : (1 : ℝ) ≤ (D m : ℝ) := by
+  rw [cast_D_eq]
+  exact one_le_pow₀ (by norm_num)
+
+/-- `ln D = m ln 4`. -/
+theorem log_cast_D (m : ℕ) : Real.log (D m : ℝ) = (m : ℝ) * Real.log 4 := by
+  rw [cast_D_eq, Real.log_pow]
+
+/-- `m ≤ ln D`. -/
+theorem cast_le_log_cast_D (m : ℕ) : (m : ℝ) ≤ Real.log (D m : ℝ) := by
+  rw [log_cast_D]
+  exact le_mul_of_one_le_right (Nat.cast_nonneg m) Real.one_le_log_four
+
+/-- `D^x = e^{x m ln 4}`. -/
+theorem cast_D_rpow (m : ℕ) (x : ℝ) :
+    (D m : ℝ) ^ x = Real.exp (x * ((m : ℝ) * Real.log 4)) := by
+  rw [Real.rpow_def_of_pos (cast_D_pos m), log_cast_D]
+  ring_nf
+
+/-! ### The lower bound on binomial coefficients by the entropy function -/
+
+/-- `x^j = e^{j ln x}` for `x ≥ 0`, provided that `x = 0` forces `j = 0`. -/
+private lemma pow_eq_exp_mul_log (x : ℝ) (j : ℕ) (hx : 0 ≤ x) (h : x = 0 → j = 0) :
+    x ^ j = Real.exp (j * Real.log x) := by
+  rcases hx.eq_or_lt with hx0 | hx'
+  · subst hx0
+    simp [h rfl]
+  · rw [Real.exp_nat_mul, Real.exp_log hx']
+
+/-- `e^{b H(a/b)} = 1 / (p^a (1-p)^{b-a})` with `p = a/b`. -/
+private lemma exp_entropy_eq (a b : ℕ) (hab : a ≤ b) (hb : 1 ≤ b) :
+    Real.exp ((b : ℝ) * entropy ((a : ℝ) / (b : ℝ)))
+      = (((a : ℝ) / b) ^ a * (1 - (a : ℝ) / b) ^ (b - a))⁻¹ := by
+  have hb0 : (b : ℝ) ≠ 0 := by exact_mod_cast (show b ≠ 0 by omega)
+  set p : ℝ := (a : ℝ) / b with hp
+  have hbp : (b : ℝ) * p = a := by rw [hp]; field_simp
+  have hpa : p ^ a = Real.exp (a * Real.log p) := by
+    refine pow_eq_exp_mul_log p a (by positivity) fun h0 => ?_
+    rw [hp, div_eq_zero_iff] at h0
+    rcases h0 with h0 | h0
+    · exact_mod_cast h0
+    · exact absurd h0 hb0
+  have h1pa : (1 - p) ^ (b - a) = Real.exp ((b - a : ℕ) * Real.log (1 - p)) := by
+    refine pow_eq_exp_mul_log (1 - p) (b - a) ?_ fun h0 => ?_
+    · rw [hp, sub_nonneg, div_le_one (by positivity)]
+      exact_mod_cast hab
+    · have hp1 : p = 1 := by linarith
+      have hab' : a = b := by exact_mod_cast (by rw [← hbp, hp1, mul_one] : (a : ℝ) = b)
+      omega
+  rw [hpa, h1pa, ← Real.exp_add, ← Real.exp_neg]
+  congr 1
+  unfold entropy
+  rw [Nat.cast_sub hab, ← hbp]
+  ring
+
+/-- Proof of Corollary 31: "the same bound on the binomial coefficient, binom(n, k) ≥ e^{n
+H(k/n)}/(n+1)", for `k ≤ n`. -/
+theorem exp_entropy_div_le_choose (k n : ℕ) (hkn : k ≤ n) :
+    Real.exp ((n : ℝ) * entropy ((k : ℝ) / (n : ℝ))) / ((n : ℝ) + 1) ≤ (Nat.choose n k : ℝ) := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · obtain rfl : k = 0 := by omega
+    simp
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  -- `e^{n H(k/n)} = 1/T` for `T = p^k (1-p)^{n-k}`, `p = k/n`, and `T n^n = k^k (n-k)^{n-k}`
+  set T : ℝ := ((k : ℝ) / n) ^ k * (1 - (k : ℝ) / n) ^ (n - k) with hTdef
+  have hexp : Real.exp ((n : ℝ) * entropy ((k : ℝ) / (n : ℝ))) = T⁻¹ := exp_entropy_eq k n hkn hn
+  have hT : 0 < T := inv_pos.1 (hexp ▸ Real.exp_pos _)
+  have hTn : T * (n : ℝ) ^ n = (k : ℝ) ^ k * ((n - k : ℕ) : ℝ) ^ (n - k) := by
+    rw [hTdef, show 1 - (k : ℝ) / n = ((n - k : ℕ) : ℝ) / n by rw [Nat.cast_sub hkn]; field_simp,
+      div_pow, div_pow, ← Nat.add_sub_cancel' hkn, pow_add, Nat.add_sub_cancel_left]
+    field_simp
+  have hstd : (n : ℝ) ^ n
+      ≤ ((n : ℝ) + 1) * ((n.choose k : ℝ) * (k : ℝ) ^ k * ((n - k : ℕ) : ℝ) ^ (n - k)) := by
+    exact_mod_cast Nat.pow_self_le_mul_choose_mul_pow_mul_pow hkn
+  rw [hexp, inv_eq_one_div, div_div, div_le_iff₀ (by positivity)]
+  refine le_of_mul_le_mul_right ?_ (pow_pos hn0 n)
+  calc 1 * (n : ℝ) ^ n
+      ≤ ((n : ℝ) + 1) * ((n.choose k : ℝ) * (k : ℝ) ^ k * ((n - k : ℕ) : ℝ) ^ (n - k)) := by
+        rwa [one_mul]
+    _ = (n.choose k : ℝ) * (T * ((n : ℝ) + 1)) * (n : ℝ) ^ n := by
+        rw [mul_assoc (n.choose k : ℝ), ← hTn]
+        ring
+
+/-! ### The decay rate `ρ_c` -/
+
+/-- `ρ_c = 9/(c-1) > 0` for `c > 10`. -/
+theorem rhoC_pos {c : ℝ} (hc : 10 < c) : 0 < rhoC c := div_pos (by norm_num) (by linarith)
+
+/-- `ρ_c = 9/(c-1) < 1` for `c > 10`. -/
+theorem rhoC_lt_one {c : ℝ} (hc : 10 < c) : rhoC c < 1 :=
+  (div_lt_one (by linarith)).2 (by linarith)
+
+/-- `1/ρ_c = (c - 1)/9`. -/
+theorem one_div_rhoC (c : ℝ) : 1 / rhoC c = (c - 1) / 9 := by
+  rw [rhoC, one_div_div]
+
+/-- `ln(1/ρ_c) = ln((c - 1)/9)` is positive for `c > 10`. -/
+theorem log_inv_rhoC_pos {c : ℝ} (hc : 10 < c) : 0 < Real.log (1 / rhoC c) :=
+  Real.log_pos (by rw [one_div_rhoC]; linarith)
+
+/-- `ln(1/ρ_c)` increases with `c`. -/
+theorem log_inv_rhoC_lt {c c' : ℝ} (hc : 10 < c) (h : c < c') :
+    Real.log (1 / rhoC c) < Real.log (1 / rhoC c') := by
+  rw [one_div_rhoC, one_div_rhoC]
+  exact Real.log_lt_log (by linarith) (by linarith)
+
+/-! ### The exponent `γ` -/
+
+/-- `γ` is proportional to `θ`. -/
+theorem gammaOf_eq_mul (c θ : ℝ) : gammaOf c θ = θ * gammaOf c 1 := by
+  unfold gammaOf
+  ring
+
+/-- Corollary 31: "γ := θ ln(1/ρ_c)/ln 4 > 0". -/
+theorem corollary_31_gamma_pos (c θ : ℝ) (hc : 10 < c) (hθ0 : 0 < θ) : 0 < gammaOf c θ :=
+  div_pos (mul_pos hθ0 (log_inv_rhoC_pos hc)) log_four_pos
+
+/-- `γ` increases with `θ` (for fixed `c > 10`). -/
+theorem gammaOf_strictMono (c : ℝ) (hc : 10 < c) : StrictMono (fun θ : ℝ => gammaOf c θ) :=
+  fun _ _ hab => div_lt_div_of_pos_right (mul_lt_mul_of_pos_right hab (log_inv_rhoC_pos hc))
+    log_four_pos
+
+/-- At a fixed `θ > 0`, `γ` increases with the ratio `c > 10`, because `1/ρ_c = (c - 1)/9`. -/
+theorem gammaOf_lt_gammaOf {θ c₁ c₂ : ℝ} (hθ : 0 < θ) (h1 : 10 < c₁) (h12 : c₁ < c₂) :
+    gammaOf c₁ θ < gammaOf c₂ θ :=
+  div_lt_div_of_pos_right (mul_lt_mul_of_pos_left (log_inv_rhoC_lt h1 h12) hθ) log_four_pos
+
+/-- Proof of Corollary 31: "ρ_c^{θm} = D^{-γ}", with `D = 4^m` and `γ = θ ln(1/ρ_c)/ln 4`. -/
+theorem rhoC_rpow_eq_D_rpow (c θ : ℝ) (hc : 10 < c) (m : ℕ) :
+    rhoC c ^ (θ * (m : ℝ)) = (D m : ℝ) ^ (-gammaOf c θ) := by
+  rw [cast_D_rpow, Real.rpow_def_of_pos (rhoC_pos hc)]
+  congr 1
+  have hfour := log_four_pos.ne'
+  unfold gammaOf
+  rw [one_div, Real.log_inv]
+  field_simp
+
+/-! ### The exponent `q` -/
+
+/-- `q` is a continuous function of `θ`. -/
+theorem continuous_qOf : Continuous qOf :=
+  (entropy_continuous.add (continuous_id.mul continuous_const)).div_const _
+
+/-- The exponent `q` is strictly increasing in `θ` on `[0, 0.9]`: the derivative of `H(θ) + θ ln 9`
+is `ln(9(1-θ)/θ)`, which is positive for `0 < θ < 0.9`. -/
+theorem qOf_strictMonoOn : StrictMonoOn qOf (Set.Icc 0 0.9) := by
+  have hnum : StrictMonoOn (fun θ : ℝ => entropy θ + θ * Real.log 9) (Set.Icc 0 0.9) := by
+    refine strictMonoOn_of_deriv_pos (convex_Icc 0 0.9)
+      (entropy_continuous.add (continuous_id.mul continuous_const)).continuousOn fun θ hθ => ?_
+    rw [interior_Icc] at hθ
+    obtain ⟨hθ0, hθ1⟩ : 0 < θ ∧ θ < 0.9 := hθ
+    have hderiv : HasDerivAt (fun θ : ℝ => entropy θ + θ * Real.log 9)
+        (Real.log ((1 - θ) / θ) + 1 * Real.log 9) θ :=
+      (hasDerivAt_entropy θ hθ0 (by linarith)).add ((hasDerivAt_id θ).mul_const (Real.log 9))
+    rw [hderiv.deriv, one_mul, ← Real.log_mul (div_pos (by linarith) hθ0).ne' (by norm_num)]
+    refine Real.log_pos ?_
+    rw [div_mul_eq_mul_div, lt_div_iff₀ hθ0]
+    linarith
+  exact fun x hx y hy hxy => div_lt_div_of_pos_right (hnum hx hy hxy) log_four_pos
+
+/-- The exponent `q` is not negative for `0 < θ < 0.9`. -/
+theorem qOf_nonneg (θ : ℝ) (hθ0 : 0 < θ) (hθ1 : θ < 0.9) : 0 ≤ qOf θ :=
+  div_nonneg (add_nonneg (entropy_nonneg hθ0.le (by linarith))
+    (mul_nonneg hθ0.le (Real.log_nonneg (by norm_num)))) log_four_pos.le
+
+/-- `q` increases with `θ` from 0 to `log_4 10` on `(0, 0.9)`: the value at `θ = 0`. That `q`
+increases is `qOf_strictMonoOn`. -/
+theorem qOf_zero : qOf 0 = 0 := by
+  simp [qOf, entropy]
+
+/-- `q` increases with `θ` from 0 to `log_4 10` on `(0, 0.9)`: the value at `θ = 0.9`. Indeed
+`H(0.9) + 0.9 ln 9 = ln 10`, because `ln 0.9 = ln 9 - ln 10` and `ln 0.1 = -ln 10`. -/
+theorem qOf_nine_tenths : qOf 0.9 = Real.logb 4 10 := by
+  have hnine : Real.log 0.9 = Real.log 9 - Real.log 10 := by
+    rw [← Real.log_div (by norm_num) (by norm_num)]
+    norm_num
+  have htenth : Real.log (1 - 0.9) = -Real.log 10 := by
+    rw [← Real.log_inv]
+    norm_num
+  rw [qOf, entropy, Real.logb, hnine, htenth]
+  congr 1
+  ring
+
+/-- The sum `γ + q`, which is `κ` at the `θ` of an entry of the right half of Table 2, is continuous
+in `θ`. -/
+theorem continuous_gammaOf_add_qOf (c : ℝ) : Continuous fun θ : ℝ => gammaOf c θ + qOf θ := by
+  refine Continuous.add ?_ continuous_qOf
+  unfold gammaOf
+  fun_prop
+
+/-- `e^{m(H(θ) + θ ln 9)} = D^q` with `D = 4^m` and `q = (H(θ) + θ ln 9)/ln 4`. -/
+theorem exp_entropy_eq_D_rpow_qOf (θ : ℝ) (m : ℕ) :
+    Real.exp ((m : ℝ) * (entropy θ + θ * Real.log 9)) = (D m : ℝ) ^ qOf θ := by
+  rw [cast_D_rpow]
+  congr 1
+  have hfour := log_four_pos.ne'
+  unfold qOf
+  field_simp
+
+/-! ### The denominator `ln Λ` of equation (11), and `R_c(γ)` -/
+
+/-- `ln Λ` depends on `γ` through the summand `γ ln 4` only. -/
+theorem lnΛ_eq_add (c γ : ℝ) : lnΛ c γ = lnΛ c 0 + γ * Real.log 4 := by
+  simp only [lnΛ]
+  ring
+
+/-- The denominator `ln Λ` of (11) is positive for `c ≥ 10` and `γ ≥ 0`. (Implicit in the paper,
+which divides by it. Here it follows from `H ≤ ln 2` and `ln 10 = ln 2 + ln 5`.) -/
+theorem lnΛ_pos (c γ : ℝ) (hc : 10 ≤ c) (hγ : 0 ≤ γ) : 0 < lnΛ c γ := by
+  have hc0 : 0 ≤ c := by linarith
+  have hthree : 0 < Real.log 3 := Real.log_pos (by norm_num)
+  have hten : Real.log 10 = Real.log 2 + Real.log 5 := by
+    rw [← Real.log_mul (by norm_num) (by norm_num)]
+    norm_num
+  have hγ4 : 0 ≤ γ * Real.log 4 := mul_nonneg hγ log_four_pos.le
+  have hcH : c * entropy (1 / c) ≤ c * Real.log 2 :=
+    mul_le_mul_of_nonneg_left (entropy_le_log_two (1 / c)) hc0
+  have hc2 : 0 ≤ c * Real.log 2 := mul_nonneg hc0 (Real.log_nonneg (by norm_num))
+  have hc53 : 0 ≤ c * (Real.log 5 - Real.log 3) :=
+    mul_nonneg hc0 (sub_nonneg.2 (Real.log_le_log (by norm_num) (by norm_num)))
+  -- `ln Λ ≥ c (ln 2 + ln 5) - c ln 2/2 - (c - 1) ln 3 = c ln 2/2 + c (ln 5 - ln 3) + ln 3`
+  unfold lnΛ
+  rw [hten]
+  linarith
+
+/-- Equation (11) defines `R_c(γ) := ln 4/ln Λ` (the definition `Rc`, where `lnΛ c γ` is `ln Λ`).
+The proof of Corollary 31 uses it in this form: "ε < R_c(γ) says that Λ < 4^{1/ε}".  Here `c ≥ 10`,
+`γ ≥ 0`, and `ε > 0`, which the hypothesis 2 ≤ D ≤ N^ε of the corollary implies; for `ε ≤ 0`,
+ε < R_c(γ) holds and Λ < 4^{1/ε} does not. -/
+theorem eq_11_iff (c γ ε : ℝ) (hc : 10 ≤ c) (hγ : 0 ≤ γ) (hε : 0 < ε) :
+    Real.exp (lnΛ c γ) < (4 : ℝ) ^ (1 / ε) ↔ ε < Rc c γ := by
+  have hB := lnΛ_pos c γ hc hγ
+  rw [Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 4), Real.exp_lt_exp, Rc, lt_div_iff₀ hB,
+    mul_one_div, lt_div_iff₀ hε, mul_comm]
+
+/-- `R_c(γ)` is continuous in `γ`, which the proof of Theorem 24 uses ("as θ → 0, the first
+expression tends to 0 and the second to R_c(0)"). -/
+theorem Rc_continuousOn (c : ℝ) (hc : 10 ≤ c) : ContinuousOn (fun γ : ℝ => Rc c γ) (Set.Ici 0) := by
+  refine ContinuousOn.div continuousOn_const ?_ fun γ hγ => (lnΛ_pos c γ hc hγ).ne'
+  unfold lnΛ
+  fun_prop
+
+/-- `R_c(γ)` decreases as `γ` increases; so in "The ε of a row of the table is the smallest R_c(γ)
+over its entries" (Section 4.4) the smallest is at the largest `γ` of the row. -/
+theorem Rc_strictAntiOn_right (c : ℝ) (hc : 10 ≤ c) :
+    StrictAntiOn (fun γ : ℝ => Rc c γ) (Set.Ici 0) := by
+  intro γ₁ h₁ γ₂ _ h
+  refine div_lt_div_of_pos_left log_four_pos (lnΛ_pos c γ₁ hc h₁) ?_
+  rw [lnΛ_eq_add c γ₁, lnΛ_eq_add c γ₂]
+  linarith [mul_lt_mul_of_pos_right h log_four_pos]
 
 end ThreeSumApsp
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Sec2.Recursion` -/
+
+section
+
+/-!
+# Strings, vertices and the coefficients of the encoding
+
+Section 2.3.1. The recursion `Full` works on arrays indexed by strings of variables. This file has
+the counts that the later cost estimates use: `7^L` left strings and `7^L` right strings of length
+`L`, `10^k` vertices at depth `k` of the recursion tree, and coefficients `φ_λ(s)` and `ψ_λ(t)` in
+`{0, ±1}`. The first three follow from the sizes of the alphabets; the last is a finite check. So is
+the sentence that each form has at most three nonzero coefficients (`card_support_phi_le`,
+`card_support_psi_le`), which no later proof uses. The example in the caption of Figure 3 is
+`figure_3`.
+-/
+
+public section
+
+open Finset
+
+namespace ThreeSumApsp
+
+/-- Section 2.3.1: an array on the left strings of length `L` "has 7^L entries in total". -/
+theorem card_leftStr (L : ℕ) : Fintype.card (LeftStr L) = 7 ^ L := by
+  rw [Fintype.card_fun, card_leftVar, Fintype.card_fin]
+
+/-- Section 2.3.1: an array on the right strings of length `L` has `7^L` entries. -/
+theorem card_rightStr (L : ℕ) : Fintype.card (RightStr L) = 7 ^ L := by
+  rw [Fintype.card_fun, card_rightVar, Fintype.card_fin]
+
+/-- Section 2.3.1: "At depth k there are 10^k vertices"; in particular there are `10^L` leaves. -/
+theorem card_vertex (k : ℕ) : Fintype.card (Vertex k) = 10 ^ k := by
+  rw [Fintype.card_fun, card_term, Fintype.card_fin]
+
+/-- Section 2.3.1: "φ_λ(s) ∈ {0, ±1}". -/
+theorem abs_phi_le_one (lam : Term) (s : LeftVar) : |phi lam s| ≤ 1 := by
+  decide +revert
+
+/-- Section 2.3.1: `ψ_λ(t) ∈ {0, ±1}`. -/
+theorem abs_psi_le_one (lam : Term) (t : RightVar) : |psi lam t| ≤ 1 := by
+  decide +revert
+
+/-- Section 2.3.1: "for each term λ, at most three of the seven values φ_λ(s) are nonzero". -/
+theorem card_support_phi_le (lam : Term) : (univ.filter fun s => phi lam s ≠ 0).card ≤ 3 := by
+  decide +revert
+
+/-- Section 2.3.1: "and similarly for the seven values ψ_λ(t)". -/
+theorem card_support_psi_le (lam : Term) : (univ.filter fun t => psi lam t ≠ 0).card ≤ 3 := by
+  decide +revert
+
+/-- A sum over the seven left variables, split into the `x` and the `p`. -/
+private theorem sum_leftVar {A : Type*} [AddCommMonoid A] (f : LeftVar → A) :
+    ∑ s, f s = ∑ i, f (.x i) + ∑ i, ∑ j, f (.p i j) := by
+  rw [← LeftVar.equiv.symm.sum_comp f, Fintype.sum_sum_type, Fintype.sum_prod_type]
+  rfl
+
+/-- Figure 3: "For instance, A_{P₃₁} = a_{x₃} - a_{p₁₁} - a_{p₂₁} and
+A_{P₀} = -a_{x₁} - a_{x₂} - a_{x₃}."  (Indices are counted from 0 in Lean.) -/
+theorem figure_3 {L : ℕ} (a : LeftStr (L + 1) → ℤ) (u' : LeftStr L) :
+    encodeStepL (.P 2 0) a u' = sliceAt a (.x 2) u' - sliceAt a (.p 0 0) u' - sliceAt a (.p 1 0) u'
+      ∧ encodeStepL .P0 a u'
+        = -sliceAt a (.x 0) u' - sliceAt a (.x 1) u' - sliceAt a (.x 2) u' := by
+  constructor
+  · simp [encodeStepL, sum_leftVar, phi, pHat, xForm, pForm, Fin.sum_univ_two, Pi.single_apply,
+      sub_eq_add_neg, add_assoc]
+  · simp [encodeStepL, sum_leftVar, phi, xForm, Fin.sum_univ_three, Pi.single_apply,
+      sub_eq_add_neg]
+
+end ThreeSumApsp
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Lang.RowMajor` -/
+
+section
+
+/-!
+# Reading the trusted layout
+
+Matrices are written row by row (`rowMajor`), and an input is a concatenation of lists.  This file
+says which number is in which cell (`getD_rowMajor`, `seg_memOf`, `matAt_of_seg`).
+-/
+
+public section
+
+namespace Light
+
+open ThreeSumApsp ThreeSumApsp.WordRam
+
+private theorem rowMajor_succ {n m : ℕ} (A : Fin (n + 1) → Fin m → ℤ) :
+    rowMajor A = (List.finRange m).map (A 0) ++ rowMajor fun i : Fin n => A i.succ := by
+  simp [rowMajor, List.finRange_succ, List.flatMap_map]
+
+theorem length_rowMajor : ∀ {n m : ℕ} (A : Fin n → Fin m → ℤ), (rowMajor A).length = n * m
+  | 0, m, A => by simp [rowMajor]
+  | n + 1, m, A => by
+    rw [rowMajor_succ, List.length_append, length_rowMajor, List.length_map, List.length_finRange]
+    ring
+
+/-- The entry `(i, j)` of an `n × m` matrix is at place `i m + j`. -/
+theorem getD_rowMajor : ∀ {n m : ℕ} (A : Fin n → Fin m → ℤ) (i : Fin n) (j : Fin m),
+    (rowMajor A).getD ((i : ℕ) * m + (j : ℕ)) 0 = A i j
+  | 0, _, _, i, _ => i.elim0
+  | n + 1, m, A, i, j => by
+    rw [rowMajor_succ]
+    refine Fin.cases ?_ (fun i' => ?_) i
+    · rw [Fin.val_zero, Nat.zero_mul, Nat.zero_add, List.getD_append _ _ _ _ (by simp)]
+      simp [List.getD_eq_getElem?_getD]
+    · rw [List.getD_append_right _ _ _ _ (by simp [Fin.val_succ, Nat.add_mul]; omega)]
+      have : ((i'.succ : Fin (n + 1)) : ℕ) * m + (j : ℕ) - ((List.finRange m).map (A 0)).length =
+          (i' : ℕ) * m + (j : ℕ) := by
+        simp [Fin.val_succ, Nat.add_mul]
+        omega
+      rw [this]
+      exact getD_rowMajor (fun i : Fin n => A i.succ) i' j
+
+theorem mem_rowMajor {n m : ℕ} {A : Fin n → Fin m → ℤ} {x : ℤ} (h : x ∈ rowMajor A) :
+    ∃ i j, A i j = x := by
+  simp only [rowMajor, List.mem_flatMap, List.mem_map, List.mem_finRange, true_and] at h
+  exact h
+
+/-- Every entry of a matrix stands in the list of its rows. -/
+theorem mem_rowMajor_self {n m : ℕ} (A : Fin n → Fin m → ℤ) (i : Fin n) (j : Fin m) :
+    A i j ∈ rowMajor A := by
+  simp only [rowMajor, List.mem_flatMap, List.mem_map, List.mem_finRange, true_and]
+  exact ⟨i, j, rfl⟩
+
+/-- A cell in the first part of a concatenation. -/
+theorem memOf_append_left {l₁ : List ℤ} (l₂ : List ℤ) {a : ℕ} (h : a < l₁.length) :
+    memOf (l₁ ++ l₂) a = memOf l₁ a := by
+  unfold memOf
+  rw [List.getD_append _ _ _ _ h]
+
+/-- A cell after the first part of a concatenation. -/
+theorem memOf_append_right (l₁ l₂ : List ℤ) (a : ℕ) :
+    memOf (l₁ ++ l₂) (l₁.length + a) = memOf l₂ a := by
+  unfold memOf
+  rw [List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left]
+
+/-- A part of a concatenation is a segment of the memory. -/
+theorem seg_memOf (l₁ l l₂ : List ℤ) : Seg (memOf (l₁ ++ l ++ l₂)) l₁.length l := by
+  intro i hi
+  rw [List.append_assoc, memOf_append_right, memOf_append_left _ hi]
+  exact List.getD_eq_getElem _ _ hi
+
+/-- The first of two lists after the size. -/
+theorem seg_first (n : ℤ) (l₁ l₂ : List ℤ) : Seg (memOf (n :: (l₁ ++ l₂))) 1 l₁ := by
+  simpa using seg_memOf [n] l₁ l₂
+
+/-- The second of two lists after the size. -/
+theorem seg_second (n : ℤ) (l₁ l₂ : List ℤ) :
+    Seg (memOf (n :: (l₁ ++ l₂))) (1 + l₁.length) l₂ := by
+  have := seg_memOf (n :: l₁) l₂ []
+  simpa [Nat.add_comm] using this
+
+/-- A matrix written row by row. -/
+theorem matAt_of_seg {n k : ℕ} {μ : ℕ → ℤ} {a : ℕ} {A : Matrix (Fin n) (Fin k) ℤ}
+    (h : Seg μ a (rowMajor A)) : MatAt μ a A := by
+  intro i j
+  have hlt : (i : ℕ) * k + (j : ℕ) < (rowMajor A).length :=
+    (Nat.mul_add_lt_mul i.isLt j.isLt).trans_eq (length_rowMajor _).symm
+  rw [Nat.add_assoc, h _ hlt, ← List.getD_eq_getElem _ 0 hlt]
+  exact getD_rowMajor A i j
+
+/-- A square matrix written row by row: the two definitions agree. -/
+theorem rowByRow_eq {n : ℕ} (w : Fin n → Fin n → ℤ) : EndStatement.rowByRow w = rowMajor w := by
+  simp [EndStatement.rowByRow, rowMajor, List.ofFn_eq_map, List.flatMap_def]
+
+end Light
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.ThinLayout` -/
+
+section
+
+/-!
+# The input of a thin matrix product in the memory
+
+The trusted layout of the data structures of Section 4 is N, D, further parameters, X, Y, written
+from cell 0 on. This file says where each part stands (`thinPair_cellN`, `thinPair_cellD`,
+`thinPair_matAt_X`, `thinPair_matAt_Y`), how long the input is
+(`length_thinPair_input`), and that all its numbers fit in a word if N, D, the parameters and the
+bound on the entries do (`abs_thinPair_input_le`).
+
+The offline problems have the layout N, D, |W|, further parameters, X, Y, the rows of the wanted
+positions, their columns. The lemmas `thinInstance_…` say the same about it.
+-/
+
+public section
+
+namespace Light.Sec4
+
+open ThreeSumApsp ThreeSumApsp.WordRam
+
+variable (x : ThinPair) (extra : List ℤ)
+
+theorem length_thinPair_input :
+    (x.input extra).length = 2 + extra.length + x.N * x.D + x.N * x.D := by
+  have lX : (rowMajor x.X).length = x.N * x.D := length_rowMajor _
+  have lY : (rowMajor x.Y).length = x.D * x.N := length_rowMajor _
+  simp only [ThinPair.input, List.length_append, List.length_cons, List.length_nil, lX, lY]
+  rw [Nat.mul_comm x.D x.N]
+
+theorem thinPair_cellN : memOf (x.input extra) 0 = x.N := rfl
+
+theorem thinPair_cellD : memOf (x.input extra) 1 = x.D := rfl
+
+/-- X stands behind the parameters. -/
+theorem thinPair_matAt_X : MatAt (memOf (x.input extra)) (2 + extra.length) x.X :=
+  matAt_of_seg (by
+    have h := seg_memOf ([(x.N : ℤ), (x.D : ℤ)] ++ extra) (rowMajor x.X) (rowMajor x.Y)
+    simp only [List.length_append, List.length_cons, List.length_nil] at h
+    exact h)
+
+/-- Y stands behind X. -/
+theorem thinPair_matAt_Y : MatAt (memOf (x.input extra)) (2 + extra.length + x.N * x.D) x.Y :=
+  matAt_of_seg (by
+    have lX : (rowMajor x.X).length = x.N * x.D := length_rowMajor _
+    have h := seg_memOf ([(x.N : ℤ), (x.D : ℤ)] ++ extra ++ rowMajor x.X) (rowMajor x.Y) []
+    simp only [List.length_append, List.length_cons, List.length_nil, lX, List.append_nil] at h
+    exact h)
+
+variable {x extra}
+
+/-- All numbers of the input fit in a word. -/
+theorem abs_thinPair_input_le {w : ℤ} (hN : (x.N : ℤ) ≤ w) (hD : (x.D : ℤ) ≤ w) (hU : (x.U : ℤ) ≤ w)
+    (hextra : ∀ v ∈ extra, |v| ≤ w) : ∀ v ∈ x.input extra, |v| ≤ w := by
+  intro v hv
+  simp only [ThinPair.input, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hv
+  rcases hv with (((rfl | rfl) | hv) | hv) | hv
+  · rwa [abs_of_nonneg (by positivity)]
+  · rwa [abs_of_nonneg (by positivity)]
+  · exact hextra v hv
+  · obtain ⟨i, j, rfl⟩ := mem_rowMajor hv
+    exact (x.boundX i j).trans hU
+  · obtain ⟨i, j, rfl⟩ := mem_rowMajor hv
+    exact (x.boundY i j).trans hU
+
+/-! ## The offline layout -/
+
+section
+variable (x : ThinInstance) (extra : List ℤ)
+
+theorem length_thinInstance_input : (x.input extra).length
+    = 3 + extra.length + x.N * x.D + x.N * x.D + x.W.length + x.W.length := by
+  have lX : (rowMajor x.X).length = x.N * x.D := length_rowMajor _
+  have lY : (rowMajor x.Y).length = x.D * x.N := length_rowMajor _
+  simp only [ThinInstance.input, List.length_append, List.length_cons, List.length_nil,
+    List.length_map, lX, lY]
+  rw [Nat.mul_comm x.D x.N]
+
+/-- X stands behind the parameters. -/
+theorem thinInstance_matAt_X : MatAt (memOf (x.input extra)) (3 + extra.length) x.X :=
+  matAt_of_seg (by
+    have h := seg_memOf ([(x.N : ℤ), (x.D : ℤ), (x.W.length : ℤ)] ++ extra) (rowMajor x.X)
+      (rowMajor x.Y ++ x.W.map (fun q => (q.1.val : ℤ)) ++ x.W.map (fun q => (q.2.val : ℤ)))
+    simp only [List.length_append, List.length_cons, List.length_nil] at h
+    simpa only [ThinInstance.input, List.append_assoc] using h)
+
+/-- Y stands behind X. -/
+theorem thinInstance_matAt_Y : MatAt (memOf (x.input extra)) (3 + extra.length + x.N * x.D) x.Y :=
+  matAt_of_seg (by
+    have lX : (rowMajor x.X).length = x.N * x.D := length_rowMajor _
+    have h := seg_memOf ([(x.N : ℤ), (x.D : ℤ), (x.W.length : ℤ)] ++ extra ++ rowMajor x.X)
+      (rowMajor x.Y) (x.W.map (fun q => (q.1.val : ℤ)) ++ x.W.map (fun q => (q.2.val : ℤ)))
+    simp only [List.length_append, List.length_cons, List.length_nil, lX] at h
+    simpa only [ThinInstance.input, List.append_assoc] using h)
+
+/-- The rows of the wanted positions stand behind Y. -/
+theorem thinInstance_seg_rows : Seg (memOf (x.input extra))
+    (3 + extra.length + x.N * x.D + x.N * x.D) (x.W.map fun q => ((q.1 : ℕ) : ℤ)) := by
+  have lX : (rowMajor x.X).length = x.N * x.D := length_rowMajor _
+  have lY : (rowMajor x.Y).length = x.N * x.D := by rw [Nat.mul_comm]; exact length_rowMajor _
+  have h := seg_memOf ([(x.N : ℤ), (x.D : ℤ), (x.W.length : ℤ)] ++ extra ++ rowMajor x.X ++
+    rowMajor x.Y) (x.W.map (fun q => (q.1.val : ℤ))) (x.W.map (fun q => (q.2.val : ℤ)))
+  simp only [List.length_append, List.length_cons, List.length_nil, lX, lY] at h
+  exact h
+
+/-- Their columns stand behind the rows. -/
+theorem thinInstance_seg_cols : Seg (memOf (x.input extra))
+    (3 + extra.length + x.N * x.D + x.N * x.D + x.W.length) (x.W.map fun q => ((q.2 : ℕ) : ℤ)) := by
+  have lX : (rowMajor x.X).length = x.N * x.D := length_rowMajor _
+  have lY : (rowMajor x.Y).length = x.N * x.D := by rw [Nat.mul_comm]; exact length_rowMajor _
+  have h := seg_memOf ([(x.N : ℤ), (x.D : ℤ), (x.W.length : ℤ)] ++ extra ++ rowMajor x.X ++
+    rowMajor x.Y ++ x.W.map (fun q => (q.1.val : ℤ))) (x.W.map (fun q => (q.2.val : ℤ))) []
+  simp only [List.length_append, List.length_cons, List.length_nil, List.length_map, lX, lY,
+    List.append_nil] at h
+  exact h
+
+variable {x extra}
+
+/-- All numbers of the input fit in a word. -/
+theorem abs_thinInstance_input_le {w : ℤ} (hN : (x.N : ℤ) ≤ w) (hD : (x.D : ℤ) ≤ w)
+    (hW : (x.W.length : ℤ) ≤ w) (hU : (x.U : ℤ) ≤ w) (hextra : ∀ v ∈ extra, |v| ≤ w) :
+    ∀ v ∈ x.input extra, |v| ≤ w := by
+  have hlt : ∀ i : Fin x.N, |((i : ℕ) : ℤ)| ≤ w := fun i => by
+    rw [abs_of_nonneg (by positivity)]
+    exact le_trans (by exact_mod_cast i.isLt.le) hN
+  intro v hv
+  simp only [ThinInstance.input, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
+    List.mem_map] at hv
+  rcases hv with (((((rfl | rfl | rfl) | hv) | hv) | hv) | ⟨q, -, rfl⟩) | ⟨q, -, rfl⟩
+  · rwa [abs_of_nonneg (by positivity)]
+  · rwa [abs_of_nonneg (by positivity)]
+  · rwa [abs_of_nonneg (by positivity)]
+  · exact hextra v hv
+  · obtain ⟨i, j, rfl⟩ := mem_rowMajor hv
+    exact (x.boundX i j).trans hU
+  · obtain ⟨i, j, rfl⟩ := mem_rowMajor hv
+    exact (x.boundY i j).trans hU
+  · exact hlt q.1
+  · exact hlt q.2
+
+end
+
+end Light.Sec4
+
+end
+end
+
+/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.SubsetTable` -/
+
+section
+
+/-!
+# The table of subsets: how a row is made from the row before it
+
+Section 2.3.4: "We fix K₀² ≤ K distinct subsets of {1, …, L} of size m, one for each block product
+of the grid, the same in every tile."  The programs keep them in a table.  Row number `s` of the
+table is the mask `Spec.unrank L m s`, as `L` cells 1 and 0 (`bit`).  No program occurs here.
+
+* The first row is `m` ones followed by zeros (`bit_unrank_zero`).
+* Two consecutive masks are `pre 1 0 0^a 1^b` and `pre 0 1 1^b 0^a` (`Spec.unrank_succ_shape`).  So
+  one pass from the end of the old row finds `b` and the length of `pre`: `scanAt` is the state of
+  this scan after a number of rounds, and `scanAt_shape` is what it has found after all rounds.
+* A second pass writes the new row: `newCell` is the cell that it writes (`bit_unrank_succ`), and
+  the numbers that it computes on the way are small (`scanAt_fits`).
+-/
+
+@[expose] public section
+
+namespace ThreeSumApsp.Spec.Subsets
+
+/-- A truth value as a cell. -/
+def bit (b : Bool) : ℤ := if b then 1 else 0
+
+/-- Row 0 of the table is `m` ones followed by `L - m` zeros. -/
+theorem bit_unrank_zero {L m q : ℕ} (hm : m ≤ L) (hq : q < L) :
+    bit ((Spec.unrank L m 0).getD q false) = if q < m then 1 else 0 := by
+  rw [Spec.unrank_zero hm]
+  grind [bit]
+
+/-- The entries of a list of the form `pre ++ x :: y :: (u^a ++ v^b)`. -/
+private theorem getD_shape (pre : List Bool) (x y u v : Bool) (a b q : ℕ) :
+    (pre ++ x :: y :: (List.replicate a u ++ List.replicate b v)).getD q false =
+      if q < pre.length then pre.getD q false
+      else if q = pre.length then x
+      else if q = pre.length + 1 then y
+      else if q < pre.length + 2 + a then u
+      else if q < pre.length + 2 + a + b then v else false := by
+  grind
+
+/-! ## The backward scan -/
+
+/-- The state of the scan: the phase (0 while the ones at the end of the row are counted, 1 while
+the zeros before them are passed, 2 when the 1 before these zeros has been found), the number of
+ones at the end of the row, and the position of the 1 that was found.  The three fields are the
+contents of three local variables of the routine, so they are integers, and `scanStep` and `newCell`
+compare them by `<`, the comparison of the language. -/
+structure Scan where
+  /-- The phase: 0, 1 or 2. -/
+  phase : ℤ
+  /-- The number of ones at the end of the row. -/
+  ones : ℤ
+  /-- The position of the last 1 that is followed by a 0. -/
+  pos : ℤ
+
+/-- The result of a scan fits into a row of `L` cells: the position `p` and the number `b` of ones
+are natural numbers with `p + 2 + b ≤ L`. -/
+def Scan.Fits (S : Scan) (L : ℕ) : Prop := 0 ≤ S.pos ∧ 0 ≤ S.ones ∧ S.pos + 2 + S.ones ≤ L
+
+/-- One round of the scan: `x` is the cell that is read, and `q` its position. -/
+def scanStep (x q : ℤ) (S : Scan) : Scan :=
+  if S.phase < 1 then (if x < 1 then { S with phase := 1 } else { S with ones := S.ones + 1 })
+  else if S.phase < 2 then (if x < 1 then S else { S with phase := 2, pos := q })
+  else S
+
+/-- The state of the scan of a row of length `L` after `j` rounds. -/
+def scanAt (row : ℕ → ℤ) (L : ℕ) : ℕ → Scan
+  | 0 => ⟨0, 0, 0⟩
+  | j + 1 => scanStep (row (L - 1 - j)) ((L : ℤ) - 1 - (j : ℤ)) (scanAt row L j)
+
+/-- One round counts at most one more 1. -/
+private theorem scanStep_ones (x q : ℤ) (S : Scan) :
+    (scanStep x q S).ones = S.ones ∨ (scanStep x q S).ones = S.ones + 1 := by
+  unfold scanStep
+  split_ifs <;> simp
+
+/-- After `j` rounds at most `j` ones have been counted. -/
+theorem scanAt_ones_le (row : ℕ → ℤ) (L j : ℕ) :
+    0 ≤ (scanAt row L j).ones ∧ (scanAt row L j).ones ≤ j := by
+  induction j with
+  | zero => simp [scanAt]
+  | succ j ih =>
+    have hstep := scanStep_ones (row (L - 1 - j)) ((L : ℤ) - 1 - (j : ℤ)) (scanAt row L j)
+    rw [scanAt]
+    push_cast
+    omega
+
+section shape
+variable {pre : List Bool} {a b L : ℕ} {row : ℕ → ℤ} (hL : L = pre.length + 2 + a + b)
+  (hrow : ∀ q < L, row q =
+    bit ((pre ++ true :: false :: (List.replicate a false ++ List.replicate b true)).getD q false))
+include hL hrow
+
+/-- The cell that round `j` reads: 1 for the `b` ones at the end of the row, 0 for the `a + 1` zeros
+before them, and 1 for the cell before these. -/
+private theorem row_sub (j : ℕ) (hj : j ≤ b + a + 1) :
+    row (L - 1 - j) = if j < b then 1 else if j < b + a + 1 then 0 else 1 := by
+  rw [hrow _ (by omega), getD_shape]
+  grind [bit]
+
+/-- Phase 0: the `b` ones at the end of the row are counted. -/
+private theorem scanAt_count (j : ℕ) (hj : j ≤ b) : scanAt row L j = ⟨0, j, 0⟩ := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    rw [scanAt, ih (by omega), row_sub hL hrow j (by omega), if_pos (by omega)]
+    simp [scanStep]
+
+/-- Phase 1: the `a + 1` zeros before the ones are passed. -/
+private theorem scanAt_pass (i : ℕ) (hi : i ≤ a) : scanAt row L (b + 1 + i) = ⟨1, b, 0⟩ := by
+  induction i with
+  | zero =>
+    rw [Nat.add_zero, scanAt, scanAt_count hL hrow b le_rfl, row_sub hL hrow b (by omega),
+      if_neg (by omega), if_pos (by omega)]
+    simp [scanStep]
+  | succ i ih =>
+    rw [← Nat.add_assoc, scanAt, ih (by omega), row_sub hL hrow _ (by omega), if_neg (by omega),
+      if_pos (by omega)]
+    simp [scanStep]
+
+/-- Phase 2: the 1 before the `a + 1` zeros is found, at the position after `pre`, and from then on
+the state stays as it is. -/
+private theorem scanAt_found (i : ℕ) (hi : i ≤ pre.length) :
+    scanAt row L (b + 1 + a + 1 + i) = ⟨2, b, pre.length⟩ := by
+  induction i with
+  | zero =>
+    rw [Nat.add_zero, scanAt, scanAt_pass hL hrow a le_rfl, row_sub hL hrow _ (by omega),
+      if_neg (by omega), if_neg (by omega),
+      show (L : ℤ) - 1 - ((b + 1 + a : ℕ) : ℤ) = pre.length by omega]
+    simp [scanStep]
+  | succ i ih =>
+    rw [← Nat.add_assoc, scanAt, ih (by omega)]
+    rfl
+
+/-- The scan of a row of the shape `pre 1 0 0^a 1^b` finds `b` and the length of `pre`. -/
+private theorem scanAt_shape : scanAt row L L = ⟨2, b, pre.length⟩ := by
+  rw [← scanAt_found hL hrow pre.length le_rfl]
+  congr 1
+  omega
+
+end shape
+
+/-! ## The writing pass -/
+
+/-- The cell number `q` of the new row, from the cell of the old row and the result of the scan. -/
+def newCell (S : Scan) (old q : ℤ) : ℤ :=
+  if q < S.pos then old else if q < S.pos + 1 then 0 else if q < S.pos + 2 + S.ones then 1 else 0
+
+section next
+variable {L m s : ℕ} (hs : s + 1 < L.choose m) {row : ℕ → ℤ}
+  (hrow : ∀ q < L, row q = bit ((Spec.unrank L m s).getD q false))
+include hs hrow
+
+/-- **From one row to the next.**  If row number `s` has a successor, the cells of row `s + 1` are
+given by `newCell`, from the cells of row `s` and the result of its scan. -/
+theorem bit_unrank_succ {q : ℕ} (hq : q < L) :
+    bit ((Spec.unrank L m (s + 1)).getD q false) = newCell (scanAt row L L) (row q) q := by
+  obtain ⟨pre, a, b, hL, hthis, hnext⟩ := Spec.unrank_succ_shape hs
+  rw [hthis] at hrow
+  rw [scanAt_shape hL hrow, hrow q hq, hnext, getD_shape, getD_shape, newCell]
+  dsimp only
+  split_ifs <;> first | rfl | (exfalso; omega)
+
+/-- The result of the scan of a row that has a successor fits into a row. -/
+theorem scanAt_fits : (scanAt row L L).Fits L := by
+  obtain ⟨pre, a, b, hL, hthis, -⟩ := Spec.unrank_succ_shape hs
+  rw [hthis] at hrow
+  rw [scanAt_shape hL hrow, Scan.Fits]
+  dsimp only
+  omega
+
+end next
+
+end ThreeSumApsp.Spec.Subsets
 
 end
 end

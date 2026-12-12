@@ -1,19 +1,19 @@
-import Submission.M100
+import Submission.M32
 import Submission.M4
-import Submission.M85
-import Submission.M86
-import Submission.M90
-import Submission.M91
-import Submission.M92
-import Submission.M93
-import Submission.M96
-import Submission.M98
-import Submission.M99
+import Submission.M6
+import Submission.M62
+import Submission.M66
+import Submission.M72
+import Submission.M73
+import Submission.M75
+import Submission.M77
+import Submission.M78
+import Submission.M83
 
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_MargM3DecBody` -/
+/-! ### merged from `FrontierL2_Build_IPairsBase` -/
 
 section
 
@@ -22,88 +22,210 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg `bidx` (M3): the decoder's body is within the side conditions
--/
+# L2 writer, index stage, pairs: forward rules with register equations
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedVariables false
-set_option linter.unusedSectionVars false
+`IPR lim σ r e z`: `e` is safe in `σ`, has value `z` and reads only live cells; `ICR` the same for
+tests. The statement rules hand the next state over as register and memory equations, so no
+nested `Function.update` term builds up.
+-/
 
 namespace APSPResearch
 namespace Frontier
 
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+open Light
 
 noncomputable section
 
-theorem m3decO1_le (a : ℕ) : m3decO1 a ≤ 3 := by unfold m3decO1; split_ifs <;> omega
+set_option linter.unusedSectionVars false
 
-theorem m3Nq_le (r c : ℕ) : m3Nq r c ≤ 5^r := by
-  unfold m3Nq; split_ifs
-  · exact Nat.zero_le _
-  · exact h2q3m3N_le _ _
+/-- Safe, with value `z`, reading live cells. -/
+def IPR (lim : Limits) (σ : State) (r : Set ℤ) (e : Expr) (z : ℤ) : Prop :=
+  e.Safe lim σ ∧ e.val σ = z ∧ OracleNativeExpressionReads σ r e
 
-section
+/-- A test that is safe, holds iff `t`, and reads only live cells. -/
+def ICR (lim : Limits) (σ : State) (r : Set ℤ) (c : Cond) (t : Prop) : Prop :=
+  c.Safe lim σ ∧ (c.Holds σ ↔ t) ∧ OracleNativeConditionReads σ r c
 
-variable {lim : Limits} {P : Program} {d B : ℕ} (E : SmEnv)
+section Rules
 
-theorem m3dec_bodyok {code n m ntab ptab : ℕ} {μ : ℕ → ℤ} {r0 : Set ℤ} (hc : M3DecCtx μ r0 code n ntab ptab)
-    (t : ℕ) (ht : t < n) (s : SlSt) (hs : M3DecInv code n m ntab ptab μ r0 t s)
-    (hsp1 : ptab+n ≤ lim.space) (hsp2 : ntab+n*(n+2)+(n+2) ≤ lim.space) (hsB : lim.space ≤ B)
-    (hw : 5^(n+1) ≤ B) : smOk E lim P d B h2q3m3DecBody s := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h12, hm, hr⟩ := hs
-  obtain ⟨b1, b2, b3⟩ := h2q3m3st_bnd n code hc.code_lt t ht.le
-  generalize hst : h2q3m3st n code t = st at *
-  obtain ⟨rest, q, acc⟩ := st
-  simp only at h6 h7 h8 b1 b2 b3
-  have hn5 : 5^(n-t) ≤ 5^n := Nat.pow_le_pow_right (by omega) (by omega)
-  have hn6 : 5^(n+1) = 5*5^n := by ring
-  have hpw : (s.μ (ptab+n-(t+1))).toNat = 5^(n-1-t) := by
-    rw [hm, show ptab+n-(t+1) = ptab+(n-1-t) by omega, hc.pow_ _ (by omega)]; exact Int.toNat_natCast _
-  have hmemA : s.μ (ptab+n-(t+1)) = ((5^(n-1-t) : ℕ) : ℤ) := by
-    rw [hm, show ptab+n-(t+1) = ptab+(n-1-t) by omega, hc.pow_ _ (by omega)]
-  have hliveA : ((ptab+n-(t+1) : ℕ) : ℤ) ∈ s.r := by
-    rw [hr, show ptab+n-(t+1) = ptab+(n-1-t) by omega]; exact hc.live_pow _ (by omega)
-  have okA := m3dec_okA (P := P) (d := d) E s n t rest ptab h1 h4 h5 h6 ht b1 hmemA hliveA hsp1 hsB hw
-  rw [h2q3m3DecBody, List.append_assoc, smOk_append, smOk_append]
-  refine ⟨okA, ?_⟩
-  rw [m3dec_segA E s n t rest ptab h1 h4 h5 h6 ht, hpw]
-  have hle := h2q3m3dig_le rest (5^(n-1-t))
-  have hmul := h2q3m3dig_mul rest (5^(n-1-t))
-  refine ⟨m3dec_okB (P := P) (d := d) E _ rest (5^(n-1-t)) (h2q3m3dig rest (5^(n-1-t))) (by simp [Function.update_apply, h6])
-    (by simp [Function.update_apply]) (by simp [Function.update_apply]) hle hmul (by omega) (by omega), ?_⟩
-  rw [m3dec_segB E _ rest (5^(n-1-t)) (h2q3m3dig rest (5^(n-1-t))) (by simp [Function.update_apply, h6])
-    (by simp [Function.update_apply]) (by simp [Function.update_apply])]
-  have hq : q ≤ t := b2
-  have hq2 : t*(n+2)+q+1 < n*(n+2) := by
-    have h1 : (t+1)*(n+2) ≤ n*(n+2) := Nat.mul_le_mul_right _ ht
-    have h2 : (t+1)*(n+2) = t*(n+2)+(n+2) := by ring
-    omega
-  have hc1 : (m3Nq t q : ℕ) ≤ 5^t := m3Nq_le t q
-  have hc2 := m3Nq_le t (q+1)
-  refine m3dec_okC (P := P) (d := d) E _ n t q (h2q3m3dig rest (5^(n-1-t))) (m3decO1 (h2q3m3dig rest (5^(n-1-t))))
-    acc ntab (m3Nq t q) (m3Nq t (q+1)) (by simp [Function.update_apply, h3]) (by simp [Function.update_apply, h5])
-    (by simp [Function.update_apply, h12]) (by simp [Function.update_apply, h7]) (by simp [Function.update_apply])
-    (by simp [Function.update_apply]) (by simp [Function.update_apply, h8]) ?_ ?_ ?_ ?_ (by omega) hsB ht hq hc1 hc2
-    (m3decO1_le _) b3 hw
-  · simp only []
-    rw [hm, show ntab+t*(n+2)+q = ntab+(t*(n+2)+q) by ring]; exact hc.tab_ t ht q (by omega)
-  · simp only []
-    rw [hm, show ntab+t*(n+2)+q+1 = ntab+(t*(n+2)+(q+1)) by ring]; exact hc.tab_ t ht (q+1) (by omega)
-  · simp only []
-    rw [hr, show ntab+t*(n+2)+q = ntab+(t*(n+2)+q) by ring]; exact hc.live_tab t ht q (by omega)
-  · simp only []
-    rw [hr, show ntab+t*(n+2)+q+1 = ntab+(t*(n+2)+(q+1)) by ring]; exact hc.live_tab t ht (q+1) (by omega)
+variable {lim : Limits} {σ : State} {r : Set ℤ}
+
+theorem IPR.var {x : ℕ} {z : ℤ} (h : σ.loc x = z) : IPR lim σ r (v x) z :=
+  ⟨trivial,h,trivial⟩
+
+theorem IPR.const {n : ℕ} (h : (n : ℤ) ≤ lim.word) : IPR lim σ r (k n) n :=
+  ⟨h,rfl,trivial⟩
+
+theorem IPR.add {a b : Expr} {za zb : ℤ} (ha : IPR lim σ r a za) (hb : IPR lim σ r b zb)
+    (h : |za+zb| ≤ lim.word) : IPR lim σ r (a +' b) (za+zb) := by
+  obtain ⟨a1,a2,a3⟩ := ha
+  obtain ⟨b1,b2,b3⟩ := hb
+  exact ⟨⟨a1,b1,by simp only [Op.eval,a2,b2]; exact h⟩,by simp only [Expr.val,Op.eval,a2,b2],⟨a3,b3⟩⟩
+
+theorem IPR.sub {a b : Expr} {za zb : ℤ} (ha : IPR lim σ r a za) (hb : IPR lim σ r b zb)
+    (h : |za-zb| ≤ lim.word) : IPR lim σ r (a -' b) (za-zb) := by
+  obtain ⟨a1,a2,a3⟩ := ha
+  obtain ⟨b1,b2,b3⟩ := hb
+  exact ⟨⟨a1,b1,by simp only [Op.eval,a2,b2]; exact h⟩,by simp only [Expr.val,Op.eval,a2,b2],⟨a3,b3⟩⟩
+
+theorem IPR.mul {a b : Expr} {za zb : ℤ} (ha : IPR lim σ r a za) (hb : IPR lim σ r b zb)
+    (h : |za*zb| ≤ lim.word) : IPR lim σ r (a *' b) (za*zb) := by
+  obtain ⟨a1,a2,a3⟩ := ha
+  obtain ⟨b1,b2,b3⟩ := hb
+  exact ⟨⟨a1,b1,by simp only [Op.eval,a2,b2]; exact h⟩,by simp only [Expr.val,Op.eval,a2,b2],⟨a3,b3⟩⟩
+
+theorem IPR.load {a : Expr} {z : ℕ} {w : ℤ} (ha : IPR lim σ r a z) (hz : z < lim.space)
+    (hm : σ.mem z = w) (hl : (z : ℤ) ∈ r) : IPR lim σ r (M a) w := by
+  obtain ⟨a1,a2,a3⟩ := ha
+  refine ⟨⟨a1,?_⟩,?_,⟨a3,?_⟩⟩
+  · rw [a2]; exact ⟨by positivity,by exact_mod_cast hz⟩
+  · simp only [Expr.val,a2,Int.toNat_natCast,hm]
+  · rw [a2]; exact hl
+
+theorem IPR.mono {e : Expr} {z : ℤ} {r' : Set ℤ} (h : IPR lim σ r e z) (hr : r ⊆ r') :
+    IPR lim σ r' e z :=
+  ⟨h.1,h.2.1,h.2.2.mono hr⟩
+
+theorem IPR.eq {e : Expr} {z z' : ℤ} (h : IPR lim σ r e z) (he : z = z') : IPR lim σ r e z' :=
+  he ▸ h
+
+/-- Natural-number forms. -/
+theorem IPR.addN {a b : Expr} {za zb : ℕ} (ha : IPR lim σ r a za) (hb : IPR lim σ r b zb)
+    (h : ((za+zb : ℕ) : ℤ) ≤ lim.word) : IPR lim σ r (a +' b) ((za+zb : ℕ) : ℤ) := by
+  have := IPR.add ha hb (by rw [abs_of_nonneg (by positivity)]; push_cast at h; exact h)
+  push_cast; exact this
+
+theorem IPR.mulN {a b : Expr} {za zb : ℕ} (ha : IPR lim σ r a za) (hb : IPR lim σ r b zb)
+    (h : ((za*zb : ℕ) : ℤ) ≤ lim.word) : IPR lim σ r (a *' b) ((za*zb : ℕ) : ℤ) := by
+  have := IPR.mul ha hb (by rw [abs_of_nonneg (by positivity)]; push_cast at h; exact h)
+  push_cast; exact this
+
+theorem IPR.subN {a b : Expr} {za zb : ℕ} (ha : IPR lim σ r a za) (hb : IPR lim σ r b zb)
+    (hle : zb ≤ za) (h : (za : ℤ) ≤ lim.word) : IPR lim σ r (a -' b) ((za-zb : ℕ) : ℤ) := by
+  have := IPR.sub ha hb (by rw [abs_of_nonneg (by omega)]; omega)
+  rw [Nat.cast_sub hle]; exact this
+
+theorem ICR.lt {a b : Expr} {za zb : ℤ} (ha : IPR lim σ r a za) (hb : IPR lim σ r b zb) :
+    ICR lim σ r (a <' b) (za < zb) := by
+  obtain ⟨a1,a2,a3⟩ := ha
+  obtain ⟨b1,b2,b3⟩ := hb
+  exact ⟨⟨a1,b1⟩,by simp only [Cond.Holds,a2,b2],⟨a3,b3⟩⟩
+
+theorem ICR.eq {a b : Expr} {za zb : ℤ} (ha : IPR lim σ r a za) (hb : IPR lim σ r b zb) :
+    ICR lim σ r (a =' b) (za = zb) := by
+  obtain ⟨a1,a2,a3⟩ := ha
+  obtain ⟨b1,b2,b3⟩ := hb
+  exact ⟨⟨a1,b1⟩,by simp only [Cond.Holds,a2,b2],⟨a3,b3⟩⟩
+
+theorem IPR.args {es : List Expr} {zs : List ℤ} (h : List.Forall₂ (IPR lim σ r) es zs) :
+    (∀ e ∈ es, e.Safe lim σ) ∧ es.map (·.val σ) = zs ∧
+      ∀ e ∈ es, OracleNativeExpressionReads σ r e := by
+  induction h with
+  | nil => simp
+  | cons h _ ih =>
+    obtain ⟨a1,a2,a3⟩ := ih
+    refine ⟨?_,?_,?_⟩
+    · intro e he; simp only [List.mem_cons] at he; rcases he with rfl|he; exact h.1; exact a1 e he
+    · simp only [List.map_cons,h.2.1,a2]
+    · intro e he; simp only [List.mem_cons] at he; rcases he with rfl|he; exact h.2.2; exact a3 e he
+
+end Rules
+
+section Stmts
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+/-- `x := e ; s`. -/
+theorem IEnds.setI {σ : State} {r : Set ℤ} {T x : ℕ} {e : Expr} {s : Stmt}
+    {Q : State → Set ℤ → Prop} {z : ℤ} (he : IPR lim σ r e z) (hT : e.cost+1 ≤ T)
+    (h : ∀ σ' : State, σ'.loc x = z → (∀ y, y ≠ x → σ'.loc y = σ.loc y) → σ'.mem = σ.mem →
+      IEnds lim P d s σ' r (T-(e.cost+1)) Q) :
+    IEnds lim P d (.set x e ;; s) σ r T Q :=
+  IEnds.setThen z he.1 he.2.1 he.2.2 hT
+    (h _ (by simp) (fun y hy => by simp [Function.update_apply,hy]) rfl)
+
+/-- `x := e` (last statement). -/
+theorem IEnds.setLP {σ : State} {r : Set ℤ} {T x : ℕ} {e : Expr} {Q : State → Set ℤ → Prop}
+    {z : ℤ} (he : IPR lim σ r e z) (hT : e.cost+1 ≤ T)
+    (h : ∀ σ' : State, σ'.loc x = z → (∀ y, y ≠ x → σ'.loc y = σ.loc y) → σ'.mem = σ.mem →
+      Q σ' r) :
+    IEnds lim P d (.set x e) σ r T Q := by
+  refine IEnds.set he.1 he.2.2 hT ?_
+  rw [he.2.1]
+  exact h _ (by simp) (fun y hy => by simp [Function.update_apply,hy]) rfl
+
+/-- `mem[a] := e ; s`. -/
+theorem IEnds.storeI {σ : State} {r : Set ℤ} {T : ℕ} {a e : Expr} {s : Stmt}
+    {Q : State → Set ℤ → Prop} {b : ℕ} {z : ℤ} (ha : IPR lim σ r a (b : ℤ)) (he : IPR lim σ r e z)
+    (hb : b < lim.space) (hT : a.cost+e.cost+1 ≤ T)
+    (h : ∀ σ' : State, σ'.loc = σ.loc → σ'.mem b = z → (∀ y, y ≠ b → σ'.mem y = σ.mem y) →
+      IEnds lim P d s σ' (insert (b : ℤ) r) (T-(a.cost+e.cost+1)) Q) :
+    IEnds lim P d (.store a e ;; s) σ r T Q :=
+  IEnds.storeThen b z ha.1 ha.2.1 he.1 he.2.1 hb ha.2.2 he.2.2 hT
+    (h _ rfl (by simp) (fun y hy => by simp [Function.update_apply,hy]))
+
+/-- `mem[a] := e` (last statement). -/
+theorem IEnds.storeLP {σ : State} {r : Set ℤ} {T : ℕ} {a e : Expr}
+    {Q : State → Set ℤ → Prop} {b : ℕ} {z : ℤ} (ha : IPR lim σ r a (b : ℤ)) (he : IPR lim σ r e z)
+    (hb : b < lim.space) (hT : a.cost+e.cost+1 ≤ T)
+    (h : ∀ σ' : State, σ'.loc = σ.loc → σ'.mem b = z → (∀ y, y ≠ b → σ'.mem y = σ.mem y) →
+      Q σ' (insert (b : ℤ) r)) :
+    IEnds lim P d (.store a e) σ r T Q := by
+  refine IEnds.store ha.1 he.1 ?_ ha.2.2 he.2.2 hT ?_
+  · rw [ha.2.1]; exact ⟨Int.natCast_nonneg b,by exact_mod_cast hb⟩
+  · rw [ha.2.1,he.2.1,Int.toNat_natCast]
+    exact h _ rfl (by simp) (fun y hy => by simp [Function.update_apply,hy])
+
+/-- `x := p(args) ; s`. -/
+theorem IEnds.callI {σ : State} {r : Set ℤ} {T p x : ℕ} {args : List Expr}
+    {vals : List ℤ} {T' : ℕ} {R : ℤ → (ℕ → ℤ) → Set ℤ → Prop} {s : Stmt}
+    {Q : State → Set ℤ → Prop}
+    (hp : IMeets lim P p (d+1) vals σ.mem r T' R) (hargs : List.Forall₂ (IPR lim σ r) args vals)
+    (hd : d < lim.depth) (hT : (args.map Expr.cost).sum+2+T' ≤ T)
+    (h : ∀ ret μ' r', R ret μ' r' → ∀ σ' : State, σ'.loc x = ret →
+      (∀ y, y ≠ x → σ'.loc y = σ.loc y) → σ'.mem = μ' →
+      IEnds lim P d s σ' r' (T-((args.map Expr.cost).sum+2+T')) Q) :
+    IEnds lim P d (.call p args x ;; s) σ r T Q := by
+  have ha := IPR.args hargs
+  exact IEnds.callThen hp ha.1 ha.2.1 ha.2.2 hd hT (fun ret μ' r' hR =>
+    h ret μ' r' hR _ (by simp) (fun y hy => by simp [Function.update_apply,hy]) rfl)
+
+/-- `if c then s₁ else s₂ ; s`, both branches with the same postcondition. -/
+theorem IEnds.iteI {σ : State} {r : Set ℤ} {T : ℕ} {c : Cond} {s₁ s₂ s : Stmt} {t : Prop}
+    {Q Q₁ : State → Set ℤ → Prop} (T₁ : ℕ) (hc : ICR lim σ r c t)
+    (h₁ : t → IEnds lim P d s₁ σ r T₁ Q₁) (h₂ : ¬ t → IEnds lim P d s₂ σ r T₁ Q₁)
+    (hT : c.cost+1+T₁ ≤ T)
+    (h : ∀ σ' r', Q₁ σ' r' → IEnds lim P d s σ' r' (T-(c.cost+1+T₁)) Q) :
+    IEnds lim P d (.ite c s₁ s₂ ;; s) σ r T Q := by
+  refine IEnds.seq (c.cost+1+T₁) (IEnds.ite hc.1 hc.2.2 (fun h' => ?_) (fun h' => ?_) (by omega)) h hT
+  · exact (h₁ (hc.2.1.mp h')).mono (by omega) (fun _ _ h => h)
+  · exact (h₂ (fun ht => h' (hc.2.1.mpr ht))).mono (by omega) (fun _ _ h => h)
+
+/-- `if c then s₁ else s₂` (last statement). -/
+theorem IEnds.iteL {σ : State} {r : Set ℤ} {T : ℕ} {c : Cond} {s₁ s₂ : Stmt} {t : Prop}
+    {Q : State → Set ℤ → Prop} (hc : ICR lim σ r c t)
+    (h₁ : t → IEnds lim P d s₁ σ r (T-(c.cost+1)) Q) (h₂ : ¬ t → IEnds lim P d s₂ σ r (T-(c.cost+1)) Q)
+    (hT : c.cost+1 ≤ T) :
+    IEnds lim P d (.ite c s₁ s₂) σ r T Q :=
+  IEnds.ite hc.1 hc.2.2 (fun h' => h₁ (hc.2.1.mp h')) (fun h' => h₂ (fun ht => h' (hc.2.1.mpr ht))) hT
+
+/-- A statement followed by more. -/
+theorem IEnds.thenI {σ : State} {r : Set ℤ} {T : ℕ} {s₁ s : Stmt} {Q Q₁ : State → Set ℤ → Prop}
+    (T₁ : ℕ) (h₁ : IEnds lim P d s₁ σ r T₁ Q₁) (hT : T₁ ≤ T)
+    (h : ∀ σ' r', Q₁ σ' r' → IEnds lim P d s σ' r' (T-T₁) Q) :
+    IEnds lim P d (s₁ ;; s) σ r T Q :=
+  IEnds.seq T₁ h₁ h hT
+
+end Stmts
 
 end
 
-end
 end Frontier
 end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3DecMeets` -/
+/-! ### merged from `FrontierL2_Build_IPairsProcs` -/
 
 section
 
@@ -112,1101 +234,890 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg `bidx` (M3): `DEC`, its `IMeets`
+# L2 writer, index stage, pairs: the leaf procedures
 
-`DEC(code, n, m, ntab, ptab)` returns `rank+1` if the word of code `code` has `m` nones, else `0`.
--/
-
-set_option linter.unusedSimpArgs false
-set_option linter.unusedVariables false
-set_option linter.unusedSectionVars false
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-
-noncomputable section
-
-/-- The value of the decoder. -/
-def m3decVal (n m code : ℕ) : ℕ :=
-  if (h2q3m3st n code n).2.1 = m then (h2q3m3st n code n).2.2+1 else 0
-
-open APSPResearch.Mix in
-theorem m3decVal_word {n : ℕ} (m : ℕ) (w : Word n) :
-    m3decVal n m (h2Q3WordCode w) = if h2q3m3cnt w = m then h2q3m3rk n w+1 else 0 := by
-  simp [m3decVal, h2q3m3st_word]
-
-section
-
-variable {lim : Limits} {P : Program} {d B : ℕ} (E : SmEnv)
-
-theorem m3dec_post (s : SlSt) :
-    (smRun E h2q3m3DecPost s).ρ 0 = (if s.ρ 7 = s.ρ 2 then s.ρ 8 + 1 else 0) ∧
-      (smRun E h2q3m3DecPost s).μ = s.μ ∧ (smRun E h2q3m3DecPost s).r = s.r := by
-  simp only [smRun, h2q3m3DecPost, Sm.step_set', Sm.step_cset', slEv, Cn.b]
-  by_cases h : s.ρ 7 = s.ρ 2 <;> simp [Function.update_apply, h]
-
-theorem h2q3m3Dec_cost (s0 : SlSt) (n : ℕ) :
-    m3cost E h2q3m3DecPre h2q3m3DecBody h2q3m3DecPost 5 (v 1) n s0 ≤ 150*n+60 := by
-  unfold m3cost
-  simp [smCost, Sm.cost, Expr.cost, Cn.cost, h2q3m3DecPre, h2q3m3DecBody, h2q3m3DecPost, h2q3m3DecSegA,
-    h2q3m3DecSegB, h2q3m3DecSegC, Finset.sum_const]
-  omega
-
-theorem h2q3m3Dec_imeets (E : SmEnv) {p : ℕ} (hB : (B : ℤ) ≤ lim.word) (hp : P[p]? = some h2q3m3Dec)
-    {code n m ntab ptab : ℕ} {μ : ℕ → ℤ} {r0 : Set ℤ} (hc : M3DecCtx μ r0 code n ntab ptab)
-    (hsp1 : ptab+n ≤ lim.space) (hsp2 : ntab+n*(n+2)+(n+2) ≤ lim.space) (hsB : lim.space ≤ B)
-    (hw : 5^(n+1) ≤ B) (hn : (n : ℤ) ≤ lim.word) :
-    IMeets lim P p d [(code : ℤ),(n : ℤ),(m : ℤ),(ntab : ℤ),(ptab : ℤ)] μ r0 (150*n+60)
-      fun ret μ' r' => ret = ((m3decVal n m code : ℕ) : ℤ) ∧ μ' = μ ∧ r0 ⊆ r' := by
-  have hit := m3dec_iter E (m := m) hc
-  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, p8, p12, pm, pr⟩ := m3dec_pre E (code := code) (n := n) (m := m)
-    (ntab := ntab) (ptab := ptab) (μ := μ) (r0 := r0)
-  have hn6 : 5^(n+1) = 5*5^n := by ring
-  have h5n : 1 ≤ 5^n := Nat.one_le_pow _ _ (by omega)
-  refine (m3proc3_imeets (d := d) E hB h2q3m3DecPre h2q3m3DecPost h2q3m3DecBody 5 (v 1) n
-    [code, n, m, ntab, ptab] μ r0 hp ?_ ?_ ?_ ?_ ?_ hn).mono (h2q3m3Dec_cost E _ n) ?_
-  · simp only [smOk, h2q3m3DecPre, Sm.ok, Sm.step_set', slRok, slEv, m3init, and_true]
-    simp [Function.update_apply]
-    omega
-  · simp [h2q3m3DecBody, h2q3m3DecSegA, h2q3m3DecSegB, h2q3m3DecSegC, Sm.dest]
-  · intro j hj
-    obtain ⟨h0, h1, -⟩ := hit j hj
-    simp [slRok, slEv, h1]
-  · intro j hj
-    exact m3dec_bodyok E hc j hj _ (hit j hj.le) hsp1 hsp2 hsB hw
-  · obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h12, hm, hr⟩ := hit n le_rfl
-    obtain ⟨-, -, b3⟩ := h2q3m3st_bnd n code hc.code_lt n le_rfl
-    generalize smIter E h2q3m3DecBody 5 (smRun E h2q3m3DecPre (m3init [code, n, m, ntab, ptab] μ r0)) n = s at *
-    simp only [smOk, h2q3m3DecPost, Sm.ok, Sm.step_set', Sm.step_cset', slRok, slEv, Cn.ok, Cn.b, h7, h2, h8,
-      and_true]
-    norm_num
-    omega
-  · rintro ret μ' r' ⟨h1, h2, h3⟩
-    obtain ⟨h0, h1', h2', h3', h4', h5', h6', h7', h8', h12', hm, hr⟩ := hit n le_rfl
-    obtain ⟨q1, q2, q3⟩ := m3dec_post E (smIter E h2q3m3DecBody 5 (smRun E h2q3m3DecPre (m3init [code, n, m, ntab, ptab] μ r0)) n)
-    simp only [m3fin] at h1 h2 h3
-    rw [q1, h7', h2', h8'] at h1
-    rw [q2, hm] at h2
-    rw [q3, hr] at h3
-    refine ⟨?_, h2, h3⟩
-    rw [h1]
-    unfold m3decVal
-    split_ifs <;> simp
-
-end
-
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Pass` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, marg `bidx` (M3): `PASS`, one unit's decoding pass over the rows
-
-Frame `[bw, F, f, count, T, n, m, ntab, ptab, stride, r, code, res, old, t14, new]`.
-Row `r`: `res = DEC(code, n, m, ntab, ptab)` for `code = mem[bw + r*F + f]`, then
-`T[r] := T[r] + (res-1)*stride` if `T[r] > 0` and `res > 0`, else `0`.
--/
-
-set_option linter.unusedSimpArgs false
-set_option linter.unusedVariables false
-set_option linter.unusedSectionVars false
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-
-noncomputable section
-
-def h2q3m3PassBody (pd : ℕ) : List Sm :=
-  [.ld 11 ((v 0 +' (v 10 *' v 1)) +' v 2), .call pd [v 11, v 5, v 6, v 7, v 8] 12,
-   .ld 13 (v 4 +' v 10), .set 14 (k 0), .cset (.lt (k 0) (v 13)) 14 (v 12), .set 15 (k 0),
-   .cset (.lt (k 0) (v 14)) 15 (v 13 +' ((v 14 -' k 1) *' v 9)), .st (v 4 +' v 10) (v 15)]
-def h2q3m3Pass (pd : ℕ) : Stmt :=
-  smStmt [] ;; (Stmt.for 10 (v 3) (smStmt (h2q3m3PassBody pd)) ;; smStmt [])
-
-/-- The decoder call. -/
-def m3EDec (pd : ℕ) : SmEnv where
-  O := fun p args _ => if p = pd then m3decVal (args.getD 1 0) (args.getD 2 0) (args.getD 0 0) else 0
-  Mf := fun _ _ μ => μ
-  Rf := fun _ _ r => r
-  Tc := fun _ args => 150*(args.getD 1 0)+60
-
-/-- The decoder's result for row `r` of unit `f`. -/
-def m3val (μ : ℕ → ℤ) (bw F f n m r : ℕ) : ℕ := m3decVal n m (μ (bw+r*F+f)).toNat
-
-/-- The new cell of row `r`. -/
-def m3newT (μ : ℕ → ℤ) (bw F f n m T stride r : ℕ) : ℕ :=
-  if 0 < (μ (T+r)).toNat ∧ 0 < m3val μ bw F f n m r then
-    (μ (T+r)).toNat+(m3val μ bw F f n m r-1)*stride else 0
-
-/-- The memory after `j` rows. -/
-def m3passMem (μ : ℕ → ℤ) (bw F f n m T stride j : ℕ) : ℕ → ℤ := fun z =>
-  if T ≤ z ∧ z < T+j then ((m3newT μ bw F f n m T stride (z-T) : ℕ) : ℤ) else μ z
-
-/-- Hypotheses of a pass. -/
-structure M3PassCtx (μ : ℕ → ℤ) (r0 : Set ℤ) (bw F f count T n ntab ptab : ℕ) : Prop where
-  codes : ∀ r < count, 0 ≤ μ (bw+r*F+f) ∧ (μ (bw+r*F+f)).toNat < 5^n
-  pow_ : ∀ j < n, μ (ptab+j) = ((5^j : ℕ) : ℤ)
-  tab_ : ∀ r < n, ∀ c < n+2, μ (ntab+(r*(n+2)+c)) = ((m3Nq r c : ℕ) : ℤ)
-  live_pow : ∀ j < n, ((ptab+j : ℕ) : ℤ) ∈ r0
-  live_tab : ∀ r < n, ∀ c < n+2, ((ntab+(r*(n+2)+c) : ℕ) : ℤ) ∈ r0
-  live_T : ∀ r < count, ((T+r : ℕ) : ℤ) ∈ r0
-  live_code : ∀ r < count, ((bw+r*F+f : ℕ) : ℤ) ∈ r0
-  nonneg : ∀ r < count, 0 ≤ μ (T+r)
-  dT_pow : T+count ≤ ptab ∨ ptab+n ≤ T
-  dT_tab : T+count ≤ ntab ∨ ntab+(n+1)*(n+2)+1 ≤ T
-  dT_code : ∀ r < count, ∀ r' < count, T+r' ≠ bw+r*F+f
-
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PassIter` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, marg `bidx` (M3): the pass's loop invariant
--/
-
-set_option linter.unusedSimpArgs false
-set_option linter.unusedVariables false
-set_option linter.unusedSectionVars false
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-
-noncomputable section
-
-theorem Sm.step_st' (E : SmEnv) (a e : Expr) (s : SlSt) :
-    (Sm.st a e).step E s = ⟨s.ρ, Function.update s.μ (slEv s.ρ a) (slEv s.ρ e), insert ((slEv s.ρ a : ℕ) : ℤ) s.r⟩ := rfl
-theorem Sm.step_call' (E : SmEnv) (p : ℕ) (args : List Expr) (x : ℕ) (s : SlSt) :
-    (Sm.call p args x).step E s = ⟨Function.update s.ρ x (E.O p (args.map (slEv s.ρ)) s.μ),
-      E.Mf p (args.map (slEv s.ρ)) s.μ, E.Rf p (args.map (slEv s.ρ)) s.r⟩ := rfl
-
-def M3PassInv (bw F f count T n m ntab ptab stride : ℕ) (μ : ℕ → ℤ) (r0 : Set ℤ) (j : ℕ) (s : SlSt) : Prop :=
-  s.ρ 0 = bw ∧ s.ρ 1 = F ∧ s.ρ 2 = f ∧ s.ρ 3 = count ∧ s.ρ 4 = T ∧ s.ρ 5 = n ∧ s.ρ 6 = m ∧ s.ρ 7 = ntab ∧
-    s.ρ 8 = ptab ∧ s.ρ 9 = stride ∧ s.ρ 10 = j ∧ s.μ = m3passMem μ bw F f n m T stride j ∧ r0 ⊆ s.r ∧
-    m3cells T j ⊆ s.r
-
-theorem m3pass_mem_code {μ : ℕ → ℤ} {r0 : Set ℤ} {bw F f count T n ntab ptab : ℕ}
-    (hc : M3PassCtx μ r0 bw F f count T n ntab ptab) (m stride j : ℕ) (hj : j < count) :
-    m3passMem μ bw F f n m T stride j (bw+j*F+f) = μ (bw+j*F+f) := by
-  simp only [m3passMem]
-  rw [if_neg]
-  intro ⟨h1, h2⟩
-  exact hc.dT_code j hj (bw+j*F+f-T) (by omega) (by omega)
-
-theorem m3pass_mem_old {μ : ℕ → ℤ} (bw F f n m T stride j : ℕ) :
-    m3passMem μ bw F f n m T stride j (T+j) = μ (T+j) := by
-  simp only [m3passMem]
-  rw [if_neg (by omega)]
-
-section
-
-variable (pd : ℕ)
-
-theorem m3pass_step {μ : ℕ → ℤ} {r0 : Set ℤ} {bw F f count T n m ntab ptab stride : ℕ}
-    (hc : M3PassCtx μ r0 bw F f count T n ntab ptab) (j : ℕ) (hj : j < count) (s : SlSt)
-    (hs : M3PassInv bw F f count T n m ntab ptab stride μ r0 j s) :
-    M3PassInv bw F f count T n m ntab ptab stride μ r0 (j+1)
-      { smRun (m3EDec pd) (h2q3m3PassBody pd) s with
-        ρ := Function.update (smRun (m3EDec pd) (h2q3m3PassBody pd) s).ρ 10 (j+1) } := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hm, hr, hcl⟩ := hs
-  have hcode := m3pass_mem_code hc m stride j hj
-  have hold := m3pass_mem_old (μ := μ) bw F f n m T stride j
-  simp only [h2q3m3PassBody, smRun, Sm.step_set', Sm.step_ld', Sm.step_cset', Sm.step_st', Sm.step_call', m3EDec,
-    slEv, Cn.b, List.map, Function.update_apply, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hm]
-  simp only [Nat.reduceEqDiff, reduceIte, ite_true, ite_false, hcode, hold, List.getD_cons_succ, List.getD_cons_zero]
-  have hnew : (if 0 < (if 0 < (μ (T+j)).toNat then m3decVal n m (μ (bw+j*F+f)).toNat else 0) then
-      (μ (T+j)).toNat+((if 0 < (μ (T+j)).toNat then m3decVal n m (μ (bw+j*F+f)).toNat else 0)-1)*stride else 0) =
-      m3newT μ bw F f n m T stride j := by
-    unfold m3newT m3val
-    by_cases h1 : 0 < (μ (T+j)).toNat <;> by_cases h2 : 0 < m3decVal n m (μ (bw+j*F+f)).toNat <;> simp [h1, h2]
-  simp only [decide_eq_true_eq, hnew]
-  refine ⟨by simp [Function.update_apply, h0], by simp [Function.update_apply, h1], by simp [Function.update_apply, h2],
-    by simp [Function.update_apply, h3], by simp [Function.update_apply, h4], by simp [Function.update_apply, h5],
-    by simp [Function.update_apply, h6], by simp [Function.update_apply, h7], by simp [Function.update_apply, h8],
-    by simp [Function.update_apply, h9], by simp [Function.update_apply], ?_, ?_, ?_⟩
-  · funext z
-    dsimp only
-    by_cases hz : z = T+j
-    · subst hz; simp [m3passMem]
-    · rw [Function.update_of_ne hz]
-      simp only [m3passMem]
-      by_cases h3 : T ≤ z ∧ z < T+(j+1)
-      · rw [if_pos ⟨h3.1, by omega⟩, if_pos h3]
-      · rw [if_neg (by omega), if_neg h3]
-  · intro z hz; exact Set.mem_insert_of_mem _ (hr hz)
-  · intro z hz
-    simp only [m3cells, Set.mem_ofPred_eq] at hz
-    by_cases h : z = ((T+j : ℕ) : ℤ)
-    · subst h; exact Set.mem_insert _ _
-    · refine Set.mem_insert_of_mem _ (hcl ?_)
-      simp only [m3cells, Set.mem_ofPred_eq]; push_cast at h hz ⊢; omega
-
-theorem m3pass_iter {μ : ℕ → ℤ} {r0 : Set ℤ} {bw F f count T n m ntab ptab stride : ℕ}
-    (hc : M3PassCtx μ r0 bw F f count T n ntab ptab) :
-    ∀ j ≤ count, M3PassInv bw F f count T n m ntab ptab stride μ r0 j
-      (smIter (m3EDec pd) (h2q3m3PassBody pd) 10 (smRun (m3EDec pd) []
-        (m3init [bw, F, f, count, T, n, m, ntab, ptab, stride] μ r0)) j) := by
-  intro j
-  induction j with
-  | zero =>
-    intro _
-    simp only [smIter, smRun, M3PassInv, m3init]
-    refine ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp,
-      ?_, Set.Subset.refl _, ?_⟩
-    · funext z; simp [m3passMem]
-    · intro z hz; simp only [m3cells, Set.mem_ofPred_eq] at hz; omega
-  | succ j ih =>
-    intro hj
-    exact m3pass_step pd hc j (by omega) _ (ih (by omega))
-
-end
-
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PassMeets` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, marg `bidx` (M3): `PASS`, its `IMeets`
--/
-
-set_option linter.unusedSimpArgs false
-set_option linter.unusedVariables false
-set_option linter.unusedSectionVars false
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-
-noncomputable section
-
-section
-
-variable {lim : Limits} {P : Program} {d B : ℕ} (pd : ℕ)
-
-theorem m3idx_lt (n r c : ℕ) (hr : r < n) (hc : c < n+2) : r*(n+2)+c < (n+1)*(n+2)+1 := by
-  have h1 : (r+1)*(n+2) ≤ n*(n+2) := Nat.mul_le_mul_right _ hr
-  have h2 : (r+1)*(n+2) = r*(n+2)+(n+2) := by ring
-  have h3 : (n+1)*(n+2) = n*(n+2)+(n+2) := by ring
-  omega
-
-theorem m3mulle (V Din stride old B : ℕ) (hV1 : 1 ≤ V) (hV : V ≤ Din) (ho : old ≤ stride)
-    (hD : Din*stride ≤ B) : (V-1)*stride ≤ B ∧ old+(V-1)*stride ≤ B := by
-  obtain ⟨V', rfl⟩ : ∃ V', V = V'+1 := ⟨V-1, by omega⟩
-  have h1 : (V'+1)*stride ≤ Din*stride := Nat.mul_le_mul_right _ hV
-  have h2 : (V'+1)*stride = V'*stride+stride := by ring
-  simp only [Nat.add_sub_cancel]
-  omega
-
-theorem m3pass_decctx {μ : ℕ → ℤ} {r0 r1 : Set ℤ} {bw F f count T n m ntab ptab stride : ℕ}
-    (hc : M3PassCtx μ r0 bw F f count T n ntab ptab) (j : ℕ) (hj : j < count) (hr : r0 ⊆ r1) :
-    M3DecCtx (m3passMem μ bw F f n m T stride j) r1 (μ (bw+j*F+f)).toNat n ntab ptab where
-  code_lt := (hc.codes j hj).2
-  pow_ := fun i hi => by
-    simp only [m3passMem]
-    rw [if_neg (by have := hc.dT_pow; omega)]; exact hc.pow_ i hi
-  tab_ := fun r hr' c hc' => by
-    simp only [m3passMem]
-    have := m3idx_lt n r c hr' hc'
-    rw [if_neg (by have := hc.dT_tab; omega)]; exact hc.tab_ r hr' c hc'
-  live_pow := fun i hi => hr (hc.live_pow i hi)
-  live_tab := fun r hr' c hc' => hr (hc.live_tab r hr' c hc')
-
-theorem m3pass_bodyok (hB : (B : ℤ) ≤ lim.word) {μ : ℕ → ℤ} {r0 : Set ℤ} {bw F f count T n m ntab ptab stride Din : ℕ}
-    (hc : M3PassCtx μ r0 bw F f count T n ntab ptab) (hpd : P[pd]? = some h2q3m3Dec)
-    (hd : d < lim.depth) (j : ℕ) (hj : j < count) (s : SlSt)
-    (hs : M3PassInv bw F f count T n m ntab ptab stride μ r0 j s)
-    (hsp1 : ptab+n ≤ lim.space) (hsp2 : ntab+n*(n+2)+(n+2) ≤ lim.space) (hsB : lim.space ≤ B)
-    (hw : 5^(n+1) ≤ B) (hn : (n : ℤ) ≤ lim.word)
-    (hf : f < F) (hspT : T+count ≤ lim.space) (hspC : bw+count*F ≤ lim.space)
-    (hold : ∀ r < count, (μ (T+r)).toNat ≤ stride) (hval : ∀ r < count, m3val μ bw F f n m r ≤ Din)
-    (hDS : Din*stride ≤ B) (hDB : Din ≤ B) :
-    smOk (m3EDec pd) lim P d B (h2q3m3PassBody pd) s := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hm, hr, hcl⟩ := hs
-  have hcode := m3pass_mem_code hc m stride j hj
-  have hold' := m3pass_mem_old (μ := μ) bw F f n m T stride j
-  simp only [h2q3m3PassBody, smOk, Sm.ok, Sm.step_set', Sm.step_ld', Sm.step_cset', Sm.step_st', Sm.step_call',
-    m3EDec, smRun, slRok, slEv, Cn.ok, Cn.b, List.map, Function.update_apply, h0, h1, h2, h3, h4, h5, h6, h7, h8,
-    h9, h10, hm]
-  simp only [Nat.reduceEqDiff, reduceIte, ite_true, ite_false, hcode, hold', List.getD_cons_succ,
-    List.getD_cons_zero]
-  have hjF : (j+1)*F ≤ count*F := Nat.mul_le_mul_right _ hj
-  have hjF2 : (j+1)*F = j*F+F := by ring
-  have lc := hc.live_code j hj
-  have lT := hc.live_T j hj
-  have hv : m3val μ bw F f n m j ≤ Din := hval j hj
-  have ho : (μ (T+j)).toNat ≤ stride := hold j hj
-  have hcodeN := (hc.codes j hj).1
-  have hnn := hc.nonneg j hj
-  simp only [decide_eq_true_eq]
-  refine ⟨⟨⟨⟨trivial, ⟨trivial, trivial, by omega⟩, by omega⟩, trivial, by omega⟩, by omega, hr lc, hcodeN⟩,
-    ⟨?_, hd, Set.Subset.rfl, fun r1 hr1 => ?_⟩, ⟨⟨trivial, trivial, by omega⟩, by omega, hr lT, hnn⟩, ?_⟩
-  · intro e he
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl | rfl | rfl | rfl <;> trivial
-  · refine (h2q3m3Dec_imeets (m3EDec pd) hB hpd (m3pass_decctx hc j hj (hr.trans hr1)) hsp1 hsp2 hsB hw hn).mono
-      le_rfl ?_
-    rintro ret μ' r' ⟨h1, h2, h3⟩
-    exact ⟨h1, h2, hr1.trans h3⟩
-  · have hv' : m3decVal n m (μ (bw+j*F+f)).toNat ≤ Din := hv
-    by_cases h : 0 < (μ (T+j)).toNat
-    · simp only [h, if_true]
-      by_cases h2 : 0 < m3decVal n m (μ (bw+j*F+f)).toNat
-      · have := m3mulle _ Din stride _ B h2 hv' ho hDS
-        and_intros <;> first | omega | trivial | (intro _; and_intros <;> first | omega | trivial)
-      · and_intros <;> first | omega | trivial | (intro h'; omega)
-    · simp only [h, if_false]
-      and_intros <;> first | omega | trivial | (intro h'; omega)
-
-theorem m3pass_bodycost {μ : ℕ → ℤ} {r0 : Set ℤ} {bw F f count T n m ntab ptab stride : ℕ} (j : ℕ) (s : SlSt)
-    (hs : M3PassInv bw F f count T n m ntab ptab stride μ r0 j s) :
-    smCost (m3EDec pd) (h2q3m3PassBody pd) s ≤ 150*n+130 := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hm, hr, hcl⟩ := hs
-  simp only [h2q3m3PassBody, smCost, Sm.cost, Sm.step_set', Sm.step_ld', Sm.step_cset', Sm.step_st', Sm.step_call',
-    m3EDec, slEv, Cn.cost, Expr.cost, List.map, Function.update_apply, h5, List.sum_cons, List.sum_nil]
-  simp only [Nat.reduceEqDiff, reduceIte, ite_true, ite_false, List.getD_cons_succ, List.getD_cons_zero]
-  omega
-
-theorem h2q3m3Pass_imeets (hB : (B : ℤ) ≤ lim.word) {p : ℕ} (hp : P[p]? = some (h2q3m3Pass pd))
-    (hpd : P[pd]? = some h2q3m3Dec) (hd : d < lim.depth)
-    {μ : ℕ → ℤ} {r0 : Set ℤ} {bw F f count T n m ntab ptab stride Din : ℕ}
-    (hc : M3PassCtx μ r0 bw F f count T n ntab ptab)
-    (hsp1 : ptab+n ≤ lim.space) (hsp2 : ntab+n*(n+2)+(n+2) ≤ lim.space) (hsB : lim.space ≤ B)
-    (hw : 5^(n+1) ≤ B) (hn : (n : ℤ) ≤ lim.word) (hf : f < F) (hspT : T+count ≤ lim.space)
-    (hspC : bw+count*F ≤ lim.space)
-    (hold : ∀ r < count, (μ (T+r)).toNat ≤ stride) (hval : ∀ r < count, m3val μ bw F f n m r ≤ Din)
-    (hDS : Din*stride ≤ B) (hDB : Din ≤ B) (hcount : (count : ℤ) ≤ lim.word) :
-    IMeets lim P p d [(bw : ℤ),(F : ℤ),(f : ℤ),(count : ℤ),(T : ℤ),(n : ℤ),(m : ℤ),(ntab : ℤ),(ptab : ℤ),
-        (stride : ℤ)] μ r0 (count*(150*n+140)+30)
-      fun ret μ' r' => ret = (bw : ℤ) ∧ μ' = m3passMem μ bw F f n m T stride count ∧ r0 ⊆ r' ∧
-        m3cells T count ⊆ r' := by
-  have hit := m3pass_iter pd (stride := stride) (m := m) hc
-  refine (m3proc3_imeets (d := d) (m3EDec pd) hB [] [] (h2q3m3PassBody pd) 10 (v 3) count
-    [bw, F, f, count, T, n, m, ntab, ptab, stride] μ r0 hp ?_ ?_ ?_ ?_ ?_ hcount).mono ?_ ?_
-  · trivial
-  · simp [h2q3m3PassBody, Sm.dest]
-  · intro j hj
-    obtain ⟨h0, h1, h2, h3, -⟩ := hit j hj
-    simp [slRok, slEv, h3]
-  · intro j hj
-    exact m3pass_bodyok pd hB hc hpd hd j hj _ (hit j hj.le) hsp1 hsp2 hsB hw hn hf hspT hspC hold hval hDS hDB
-  · trivial
-  · unfold m3cost
-    simp only [smCost, Expr.cost]
-    have hb : ∀ j ∈ Finset.range count, (1 + smCost (m3EDec pd) (h2q3m3PassBody pd)
-        (smIter (m3EDec pd) (h2q3m3PassBody pd) 10 (smRun (m3EDec pd) []
-          (m3init [bw, F, f, count, T, n, m, ntab, ptab, stride] μ r0)) j) + 7) ≤ 150*n+138 := by
-      intro j hj
-      have := m3pass_bodycost pd j _ (hit j (by simp at hj; omega))
-      omega
-    have := Finset.sum_le_card_nsmul _ _ _ hb
-    simp only [Finset.card_range, smul_eq_mul] at this
-    nlinarith
-  · rintro ret μ' r' ⟨h1, h2, h3⟩
-    obtain ⟨h0', -, -, -, -, -, -, -, -, -, -, hm, hr, hcl⟩ := hit count le_rfl
-    simp only [m3fin, smRun] at h1 h2 h3 h0' hm hr hcl
-    exact ⟨by rw [h1, h0'], by rw [h2, hm], hr.trans h3, hcl.trans h3⟩
-
-end
-
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PbDef` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, marg `bidx` (M3): `PB`, the units loop calling `PASS` (definitions)
-
-Frame `[us, F, bw, T, count, ws, a, f, stride, n, L, m, ntab, ptab, meta, Din, res]`; the loop runs
-`F*a` times (`a = allpos`). Unit `f`: context `u`, scratch `wsf` = `ntab` (`(n+1)(n+2)+1` cells),
-`ptab = wsf+(n+2)^2` (`n+1` cells), meta `ptab+n+1 = m`, `ptab+n+2 = Din`.
--/
-
-set_option linter.unusedSimpArgs false
-set_option linter.unusedVariables false
-set_option linter.unusedSectionVars false
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-
-noncomputable section
-
-def h2q3m3PbBody (pp : ℕ) : List Sm :=
-  [.ld 9 (v 0), .ld 10 (v 0 +' k 2), .set 12 (v 5),
-   .set 13 (v 5 +' ((v 9 +' k 2) *' (v 9 +' k 2))),
-   .set 14 (v 13 +' (v 9 +' k 1)), .ld 11 (v 14), .ld 15 (v 14 +' k 1),
-   .call pp [v 2, v 1, v 7, v 4, v 3, v 9, v 11, v 12, v 13, v 8] 16,
-   .set 8 (v 8 *' v 15),
-   .set 0 (v 0 +' (k 14 +' (k 3 *' v 10))),
-   .set 5 (v 5 +' (((v 9 +' k 2) *' (v 9 +' k 2)) +' ((k 4 *' ((v 9 +' v 10) +' k 4)) +' k 16)))]
-def h2q3m3Pb (pp : ℕ) : Stmt :=
-  smStmt [.set 8 (k 1)] ;; (Stmt.for 7 (v 1 *' v 6) (smStmt (h2q3m3PbBody pp)) ;; smStmt [])
-
-/-- The pass call. -/
-def m3EPass (pp : ℕ) : SmEnv where
-  O := fun _ args _ => args.getD 0 0
-  Mf := fun p args μ => if p = pp then
-    m3passMem μ (args.getD 0 0) (args.getD 1 0) (args.getD 2 0) (args.getD 5 0) (args.getD 6 0)
-      (args.getD 4 0) (args.getD 9 0) (args.getD 3 0) else μ
-  Rf := fun p args r => if p = pp then r ∪ m3cells (args.getD 4 0) (args.getD 3 0) else r
-  Tc := fun p args => if p = pp then (args.getD 3 0)*(150*(args.getD 5 0)+140)+30 else 0
-
-/-- The data of a units loop. -/
-structure PbP where
-  μ : ℕ → ℤ
-  bw : ℕ
-  F : ℕ
-  count : ℕ
-  nf : ℕ → ℕ
-  mf : ℕ → ℕ
-  Df : ℕ → ℕ
-
-def PbP.val (P : PbP) (f r : ℕ) : ℕ := m3decVal (P.nf f) (P.mf f) (P.μ (P.bw+r*P.F+f)).toNat
-def PbP.stride (P : PbP) (j : ℕ) : ℕ := ∏ g ∈ Finset.range j, P.Df g
-
-/-- The row accumulators after `j` units. -/
-def PbP.tv (P : PbP) (T : ℕ) : ℕ → ℕ → ℕ
-  | 0, r => (P.μ (T+r)).toNat
-  | j+1, r => if 0 < P.tv T j r ∧ 0 < P.val j r then P.tv T j r + (P.val j r-1)*P.stride j else 0
-
-def PbP.mem (P : PbP) (T j : ℕ) : ℕ → ℤ := fun z =>
-  if T ≤ z ∧ z < T+P.count then ((P.tv T j (z-T) : ℕ) : ℤ) else P.μ z
-
-def m3ctxW (L : ℕ) : ℕ := 14+3*L
-def m3scr (n L : ℕ) : ℕ := (n+2)^2+4*(n+L+4)+16
-def m3wsOf (nf : ℕ → ℕ) (L ws j : ℕ) : ℕ := ws+∑ g ∈ Finset.range j, m3scr (nf g) L
-
-theorem m3pb_mem_step (P : PbP) (T j : ℕ) (hF : j < P.F) (hc : P.bw+P.count*P.F ≤ T) :
-    m3passMem (P.mem T j) P.bw P.F j (P.nf j) (P.mf j) T (P.stride j) P.count = P.mem T (j+1) := by
-  funext z
-  simp only [m3passMem, PbP.mem]
-  by_cases hz : T ≤ z ∧ z < T+P.count
-  · rw [if_pos hz, if_pos hz]
-    simp only [m3newT, m3val, PbP.tv, PbP.val]
-    have h1 : P.bw+(z-T)*P.F+j < T := by
-      have : (z-T+1)*P.F ≤ P.count*P.F := Nat.mul_le_mul_right _ (by omega)
-      have : (z-T+1)*P.F = (z-T)*P.F+P.F := by ring
-      omega
-    have e1 : P.mem T j (T+(z-T)) = ((P.tv T j (z-T) : ℕ) : ℤ) := by
-      simp only [PbP.mem]; rw [if_pos (by omega)]; congr 3; omega
-    have e2 : P.mem T j (P.bw+(z-T)*P.F+j) = P.μ (P.bw+(z-T)*P.F+j) := by
-      simp only [PbP.mem]; rw [if_neg (by omega)]
-    simp only [e1, e2, Int.toNat_natCast]
-    rfl
-  · rw [if_neg hz, if_neg hz, if_neg hz]
-
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PbIter` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, marg `bidx` (M3): `PB`, the loop invariant
--/
-
-set_option linter.unusedSimpArgs false
-set_option linter.unusedVariables false
-set_option linter.unusedSectionVars false
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-
-noncomputable section
-
-/-- Hypotheses on the first `N` units. -/
-structure M3PbCtx (P : PbP) (r0 : Set ℤ) (us T ws L N : ℕ) : Prop where
-  n_ : ∀ f < N, P.μ (us+f*m3ctxW L) = P.nf f
-  L_ : ∀ f < N, P.μ (us+f*m3ctxW L+2) = L
-  m_ : ∀ f < N, P.μ (m3wsOf P.nf L ws f+(P.nf f+2)*(P.nf f+2)+(P.nf f+1)) = P.mf f
-  D_ : ∀ f < N, P.μ (m3wsOf P.nf L ws f+(P.nf f+2)*(P.nf f+2)+(P.nf f+1)+1) = P.Df f
-  pow_ : ∀ f < N, ∀ j < P.nf f, P.μ (m3wsOf P.nf L ws f+(P.nf f+2)*(P.nf f+2)+j) = ((5^j : ℕ) : ℤ)
-  tab_ : ∀ f < N, ∀ r < P.nf f, ∀ c < P.nf f+2,
-    P.μ (m3wsOf P.nf L ws f+(r*(P.nf f+2)+c)) = ((m3Nq r c : ℕ) : ℤ)
-  live_u : ∀ f < N, ((us+f*m3ctxW L : ℕ) : ℤ) ∈ r0 ∧ ((us+f*m3ctxW L+2 : ℕ) : ℤ) ∈ r0
-  live_m : ∀ f < N, ((m3wsOf P.nf L ws f+(P.nf f+2)*(P.nf f+2)+(P.nf f+1) : ℕ) : ℤ) ∈ r0 ∧
-    ((m3wsOf P.nf L ws f+(P.nf f+2)*(P.nf f+2)+(P.nf f+1)+1 : ℕ) : ℤ) ∈ r0
-  live_pow : ∀ f < N, ∀ j < P.nf f, ((m3wsOf P.nf L ws f+(P.nf f+2)*(P.nf f+2)+j : ℕ) : ℤ) ∈ r0
-  live_tab : ∀ f < N, ∀ r < P.nf f, ∀ c < P.nf f+2, ((m3wsOf P.nf L ws f+(r*(P.nf f+2)+c) : ℕ) : ℤ) ∈ r0
-  live_code : ∀ f < N, ∀ r < P.count, ((P.bw+r*P.F+f : ℕ) : ℤ) ∈ r0
-  live_T : m3cells T P.count ⊆ r0
-  codes : ∀ f < N, ∀ r < P.count, 0 ≤ P.μ (P.bw+r*P.F+f) ∧ (P.μ (P.bw+r*P.F+f)).toNat < 5^(P.nf f)
-  nonneg : ∀ r < P.count, 0 ≤ P.μ (T+r)
-  T1 : ∀ r < P.count, (P.μ (T+r)).toNat ≤ 1
-  dcode : P.bw+P.count*P.F ≤ T
-  dus : 0 < N → us+N*m3ctxW L ≤ T
-  dT : T+P.count ≤ ws
-
-def M3PbInv (P : PbP) (r0 : Set ℤ) (us T ws L a j : ℕ) (s : SlSt) : Prop :=
-  s.ρ 0 = us+j*m3ctxW L ∧ s.ρ 1 = P.F ∧ s.ρ 2 = P.bw ∧ s.ρ 3 = T ∧ s.ρ 4 = P.count ∧
-    s.ρ 5 = m3wsOf P.nf L ws j ∧ s.ρ 6 = a ∧ s.ρ 7 = j ∧ s.ρ 8 = P.stride j ∧
-    s.μ = P.mem T j ∧ r0 ⊆ s.r
-
-theorem PbP.mem_out (P : PbP) (T j z : ℕ) (h : z < T ∨ T+P.count ≤ z) : P.mem T j z = P.μ z := by
-  simp only [PbP.mem]; rw [if_neg (by omega)]
-
-theorem m3wsOf_succ (nf : ℕ → ℕ) (L ws j : ℕ) : m3wsOf nf L ws (j+1) = m3wsOf nf L ws j+m3scr (nf j) L := by
-  simp [m3wsOf, Finset.sum_range_succ]; ring
-
-theorem m3wsOf_ge (nf : ℕ → ℕ) (L ws j : ℕ) : ws ≤ m3wsOf nf L ws j := by simp [m3wsOf]
-
-section
-
-variable (pp : ℕ)
-
-theorem m3pb_step {P : PbP} {r0 : Set ℤ} {us T ws L N a : ℕ} (hc : M3PbCtx P r0 us T ws L N) (j : ℕ) (hj : j < N)
-    (hF : j < P.F) (s : SlSt) (hs : M3PbInv P r0 us T ws L a j s) :
-    M3PbInv P r0 us T ws L a (j+1)
-      { smRun (m3EPass pp) (h2q3m3PbBody pp) s with
-        ρ := Function.update (smRun (m3EPass pp) (h2q3m3PbBody pp) s).ρ 7 (j+1) } := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, hm, hr⟩ := hs
-  have hW : us+j*m3ctxW L+m3ctxW L ≤ T := by
-    have := hc.dus (by omega); have : (j+1)*m3ctxW L ≤ N*m3ctxW L := Nat.mul_le_mul_right _ hj
-    have : (j+1)*m3ctxW L = j*m3ctxW L+m3ctxW L := by ring
-    omega
-  have hw5 := m3wsOf_ge P.nf L ws j
-  have hT := hc.dT
-  have hn : P.mem T j (us+j*m3ctxW L) = P.nf j := by
-    rw [PbP.mem_out _ _ _ _ (by unfold m3ctxW at hW ⊢; omega)]; exact hc.n_ j hj
-  have hL : P.mem T j (us+j*m3ctxW L+2) = L := by
-    rw [PbP.mem_out _ _ _ _ (by unfold m3ctxW at hW ⊢; omega)]; exact hc.L_ j hj
-  have hmm : P.mem T j (m3wsOf P.nf L ws j+(P.nf j+2)*(P.nf j+2)+(P.nf j+1)) = P.mf j := by
-    rw [PbP.mem_out _ _ _ _ (Or.inr (by omega))]
-    exact hc.m_ j hj
-  have hD : P.mem T j (m3wsOf P.nf L ws j+(P.nf j+2)*(P.nf j+2)+(P.nf j+1)+1) = P.Df j := by
-    rw [PbP.mem_out _ _ _ _ (Or.inr (by omega))]
-    exact hc.D_ j hj
-  have hmem := m3pb_mem_step P T j hF hc.dcode
-  simp only [h2q3m3PbBody, smRun, Sm.step_set', Sm.step_ld', Sm.step_call', m3EPass, slEv, List.map,
-    Function.update_apply, h0, h1, h2, h3, h4, h5, h6, h7, h8, hm, hn, hL, hmm, hD, Int.toNat_natCast]
-  simp only [Nat.reduceEqDiff, reduceIte, List.getD_cons_succ, List.getD_cons_zero, ite_true, hmem, hn, hL, hmm, hD, Int.toNat_natCast]
-  have e1 : us+j*m3ctxW L+(14+3*L) = us+(j+1)*m3ctxW L := by unfold m3ctxW; ring
-  have e2 : m3wsOf P.nf L ws j+((P.nf j+2)*(P.nf j+2)+(4*(P.nf j+L+4)+16)) = m3wsOf P.nf L ws (j+1) := by
-    rw [m3wsOf_succ]; unfold m3scr; ring
-  have e3 : P.stride j*P.Df j = P.stride (j+1) := by simp [PbP.stride, Finset.prod_range_succ]
-  refine ⟨?_, by simp [h1], by simp [h2], by simp [h3], by simp [h4], ?_, by simp [h6], by simp, ?_, ?_, ?_⟩
-  · simp; rw [← e1]
-  · simp; rw [← e2]
-  · simp [e3]
-  · dsimp only
-  · intro z hz
-    exact Or.inl (hr hz)
-
-end
-
-theorem m3pb_iter {P : PbP} {r0 : Set ℤ} {us T ws L N a : ℕ} (hc : M3PbCtx P r0 us T ws L N) (hN : N ≤ P.F)
-    (s0 : SlSt) (h0 : s0.ρ 0 = us) (h1 : s0.ρ 1 = P.F) (h2 : s0.ρ 2 = P.bw) (h3 : s0.ρ 3 = T)
-    (h4 : s0.ρ 4 = P.count) (h5 : s0.ρ 5 = ws) (h6 : s0.ρ 6 = a) (hm : s0.μ = P.mem T 0) (hr : r0 ⊆ s0.r) :
-    ∀ j ≤ N, M3PbInv P r0 us T ws L a j
-      (smIter (m3EPass pp) (h2q3m3PbBody pp) 7 (smRun (m3EPass pp) [.set 8 (k 1)] s0) j) := by
-  intro j
-  induction j with
-  | zero =>
-    intro _
-    simp only [smIter, smRun, M3PbInv, Sm.step_set', slEv, Function.update_apply]
-    refine ⟨by simp [h0], by simp [h1], by simp [h2], by simp [h3], by simp [h4], by simp [h5, m3wsOf], by simp [h6],
-      by simp, by simp [PbP.stride], ?_, hr⟩
-    rw [hm]
-  | succ j ih =>
-    intro hj
-    exact m3pb_step pp hc j (by omega) (by omega) _ (ih (by omega))
-
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PbMath` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, marg `bidx` (M3): `PB`, facts for the pass calls
--/
-
-set_option linter.unusedSimpArgs false
-set_option linter.unusedVariables false
-set_option linter.unusedSectionVars false
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-
-noncomputable section
-
-/-- Numeric hypotheses of a units loop. -/
-structure M3PbNum (P : PbP) (B : ℕ) (L ws N : ℕ) (space : ℕ) : Prop where
-  hspace : m3wsOf P.nf L ws N ≤ space
-  hsB : space ≤ B
-  h100 : 100 ≤ B
-  hw : ∀ f < N, 5^(P.nf f+1) ≤ B
-  hval : ∀ f < N, ∀ r < P.count, P.val f r ≤ P.Df f
-  hDpos : ∀ f < N, 1 ≤ P.Df f
-  hDS : ∀ f < N, P.Df f*P.stride f ≤ B
-  hN : N ≤ P.F
-  hFB : P.F ≤ B
-
-theorem PbP.stride_pos (P : PbP) (j : ℕ) (h : ∀ f < j, 1 ≤ P.Df f) : 1 ≤ P.stride j := by
-  induction j with
-  | zero => simp [PbP.stride]
-  | succ j ih =>
-    have := ih (fun f hf => h f (by omega))
-    have := h j (by omega)
-    simp only [PbP.stride, Finset.prod_range_succ] at *
-    exact Nat.mul_pos ‹_› ‹_›
-
-theorem PbP.tv_le {P : PbP} {T N : ℕ} (hT1 : ∀ r < P.count, (P.μ (T+r)).toNat ≤ 1)
-    (hD : ∀ f < N, 1 ≤ P.Df f) (hv : ∀ f < N, ∀ r < P.count, P.val f r ≤ P.Df f) :
-    ∀ j ≤ N, ∀ r < P.count, P.tv T j r ≤ P.stride j := by
-  intro j
-  induction j with
-  | zero =>
-    intro _ r hr
-    show (P.μ (T+r)).toNat ≤ P.stride 0
-    rw [show P.stride 0 = 1 by simp [PbP.stride]]; exact hT1 r hr
-  | succ j ih =>
-    intro hj r hr
-    have h1 := ih (by omega) r hr
-    have h2 := hv j (by omega) r hr
-    have h3 := hD j (by omega)
-    simp only [PbP.tv]
-    split_ifs with h
-    · have : P.stride (j+1) = P.stride j*P.Df j := by simp [PbP.stride, Finset.prod_range_succ]
-      rw [this]
-      obtain ⟨D, hD'⟩ : ∃ D, P.Df j = D+1 := ⟨P.Df j-1, by omega⟩
-      have e : P.stride j*P.Df j = P.stride j*D+P.stride j := by rw [hD']; ring
-      have hm : (P.val j r-1)*P.stride j ≤ D*P.stride j := Nat.mul_le_mul_right _ (by omega)
-      rw [e, Nat.mul_comm (P.stride j) D]; omega
-    · exact Nat.zero_le _
-
-theorem PbP.val_mem (P : PbP) (T j r : ℕ) (hF : j < P.F) (hr : r < P.count) (hc : P.bw+P.count*P.F ≤ T) :
-    m3val (P.mem T j) P.bw P.F j (P.nf j) (P.mf j) r = P.val j r := by
-  have : (r+1)*P.F ≤ P.count*P.F := Nat.mul_le_mul_right _ (by omega)
-  have : (r+1)*P.F = r*P.F+P.F := by ring
-  simp only [m3val, PbP.val, PbP.mem_out _ _ _ _ (Or.inl (by omega : P.bw+r*P.F+j < T))]
-
-theorem m3pb_passctx {P : PbP} {r0 r1 : Set ℤ} {us T ws L N : ℕ} (hc : M3PbCtx P r0 us T ws L N) (j : ℕ)
-    (hj : j < N) (hF : j < P.F) (hr : r0 ⊆ r1) :
-    M3PassCtx (P.mem T j) r1 P.bw P.F j P.count T (P.nf j) (m3wsOf P.nf L ws j)
-      (m3wsOf P.nf L ws j+(P.nf j+2)*(P.nf j+2)) where
-  codes := fun r hr' => by
-    have : (r+1)*P.F ≤ P.count*P.F := Nat.mul_le_mul_right _ (by omega)
-    have : (r+1)*P.F = r*P.F+P.F := by ring
-    rw [PbP.mem_out _ _ _ _ (Or.inl (by have := hc.dcode; omega))]; exact hc.codes j hj r hr'
-  pow_ := fun i hi => by
-    have := hc.dT; have := m3wsOf_ge P.nf L ws j
-    rw [PbP.mem_out _ _ _ _ (Or.inr (by omega))]; exact hc.pow_ j hj i hi
-  tab_ := fun r hr' c hc' => by
-    have := hc.dT; have := m3wsOf_ge P.nf L ws j
-    rw [PbP.mem_out _ _ _ _ (Or.inr (by omega))]; exact hc.tab_ j hj r hr' c hc'
-  live_pow := fun i hi => hr (hc.live_pow j hj i hi)
-  live_tab := fun r hr' c hc' => hr (hc.live_tab j hj r hr' c hc')
-  live_T := fun r hr' => hr (hc.live_T (by simp only [m3cells, Set.mem_ofPred_eq]; push_cast; omega))
-  live_code := fun r hr' => hr (hc.live_code j hj r hr')
-  nonneg := fun r hr' => by
-    simp only [PbP.mem]; rw [if_pos (by omega)]; exact Int.natCast_nonneg _
-  dT_pow := Or.inl (by have := hc.dT; have := m3wsOf_ge P.nf L ws j; omega)
-  dT_tab := Or.inl (by have := hc.dT; have := m3wsOf_ge P.nf L ws j; omega)
-  dT_code := fun r hr' r' hr'' => by
-    have : (r+1)*P.F ≤ P.count*P.F := Nat.mul_le_mul_right _ (by omega)
-    have : (r+1)*P.F = r*P.F+P.F := by ring
-    have := hc.dcode
-    omega
-
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PbMeets` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, marg `bidx` (M3): `PB`, the body's side conditions
--/
-
-set_option linter.unusedSimpArgs false
-set_option linter.unusedVariables false
-set_option linter.unusedSectionVars false
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-
-noncomputable section
-
-section
-
-variable {lim : Limits} {P : Program} {d B : ℕ} (pp pd : ℕ)
-
-theorem m3pb_bodyok (hB : (B : ℤ) ≤ lim.word) {Q : PbP} {r0 : Set ℤ} {us T ws L N a : ℕ}
-    (hc : M3PbCtx Q r0 us T ws L N) (hn : M3PbNum Q B L ws N lim.space) (hd1 : d+1 < lim.depth)
-    (hpp : P[pp]? = some (h2q3m3Pass pd)) (hpd : P[pd]? = some h2q3m3Dec) (hd : d < lim.depth)
-    (j : ℕ) (hj : j < N) (s : SlSt) (hs : M3PbInv Q r0 us T ws L a j s) :
-    smOk (m3EPass pp) lim P d B (h2q3m3PbBody pp) s := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, hm, hr⟩ := hs
-  have hF : j < Q.F := by have := hn.hN; omega
-  have hW : us+j*m3ctxW L+m3ctxW L ≤ T := by
-    have := hc.dus (by omega); have : (j+1)*m3ctxW L ≤ N*m3ctxW L := Nat.mul_le_mul_right _ hj
-    have : (j+1)*m3ctxW L = j*m3ctxW L+m3ctxW L := by ring
-    omega
-  have hw5 := m3wsOf_ge Q.nf L ws j
-  have hws1 := m3wsOf_succ Q.nf L ws j
-  have hwN : m3wsOf Q.nf L ws (j+1) ≤ m3wsOf Q.nf L ws N := by
-    unfold m3wsOf
-    have : Finset.range (j+1) ⊆ Finset.range N := Finset.range_subset_range.mpr hj
-    exact Nat.add_le_add_left (Finset.sum_le_sum_of_subset this) _
-  have hT := hc.dT
-  have hn' : Q.mem T j (us+j*m3ctxW L) = Q.nf j := by
-    rw [PbP.mem_out _ _ _ _ (Or.inl (by unfold m3ctxW at hW ⊢; omega))]; exact hc.n_ j hj
-  have hL : Q.mem T j (us+j*m3ctxW L+2) = L := by
-    rw [PbP.mem_out _ _ _ _ (Or.inl (by unfold m3ctxW at hW ⊢; omega))]; exact hc.L_ j hj
-  have hmm : Q.mem T j (m3wsOf Q.nf L ws j+(Q.nf j+2)*(Q.nf j+2)+(Q.nf j+1)) = Q.mf j := by
-    rw [PbP.mem_out _ _ _ _ (Or.inr (by omega))]; exact hc.m_ j hj
-  have hD : Q.mem T j (m3wsOf Q.nf L ws j+(Q.nf j+2)*(Q.nf j+2)+(Q.nf j+1)+1) = Q.Df j := by
-    rw [PbP.mem_out _ _ _ _ (Or.inr (by omega))]; exact hc.D_ j hj
-  simp only [h2q3m3PbBody, smOk, Sm.ok, Sm.step_set', Sm.step_ld', Sm.step_call', m3EPass, slRok, slEv,
-    List.map, Function.update_apply, h0, h1, h2, h3, h4, h5, h6, h7, h8, hm, hn', hL, hmm, hD, Int.toNat_natCast]
-  simp only [Nat.reduceEqDiff, reduceIte, List.getD_cons_succ, List.getD_cons_zero, ite_true, ite_false,
-    hn', hL, hmm, hD, Int.toNat_natCast]
-  have hWd : m3ctxW L = 14+3*L := rfl
-  have hscr : m3scr (Q.nf j) L = (Q.nf j+2)*(Q.nf j+2)+(4*(Q.nf j+L+4)+16) := by unfold m3scr; ring
-  have hspc := hn.hspace
-  have hsB := hn.hsB
-  have h100 := hn.h100
-  have hDS := hn.hDS j hj
-  have lu := hc.live_u j hj
-  have lm := hc.live_m j hj
-  have hcodesum : (Q.count) ≤ Q.count := le_rfl
-  and_intros
-  all_goals first | trivial | omega | exact hd | exact Set.subset_union_left | exact hr lu.1 | exact hr lu.2 | exact hr lm.1 | exact hr lm.2 | (simp only [Int.natCast_nonneg]) | (rw [Nat.mul_comm]; exact hDS) | skip
-  · intro e he
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> trivial
-  · intro r1 hr1
-    have hctx := m3pb_passctx hc j hj hF (hr.trans hr1)
-    have hnB := hn.hw j hj
-    have hpow : Q.nf j+1 < 5^(Q.nf j+1) := Nat.lt_pow_self (by omega)
-    have hsq : Q.nf j*(Q.nf j+2)+(Q.nf j+2) ≤ (Q.nf j+2)*(Q.nf j+2) := by
-      rw [show Q.nf j*(Q.nf j+2)+(Q.nf j+2) = (Q.nf j+1)*(Q.nf j+2) by ring]
-      exact Nat.mul_le_mul_right (Q.nf j+2) (Nat.le_succ (Q.nf j+1))
-    have hDp := hn.hDpos j hj
-    have hsp := PbP.stride_pos Q j (fun f hf => hn.hDpos f (by omega))
-    have hDm : Q.Df j ≤ Q.Df j*Q.stride j := Nat.le_mul_of_pos_right _ hsp
-    have hcl := hc.dcode
-    have hcnt : Q.count ≤ T := by
-      have : Q.count ≤ Q.count*Q.F := Nat.le_mul_of_pos_right _ (by omega)
-      omega
-    have e1 : m3wsOf Q.nf L ws j+(Q.nf j+2)*(Q.nf j+2)+Q.nf j ≤ lim.space := by omega
-    have e2 : m3wsOf Q.nf L ws j+Q.nf j*(Q.nf j+2)+(Q.nf j+2) ≤ lim.space := by omega
-    have e3 : T+Q.count ≤ lim.space := by omega
-    have e4 : Q.bw+Q.count*Q.F ≤ lim.space := by omega
-    have eh : ∀ r < Q.count, (Q.mem T j (T+r)).toNat ≤ Q.stride j := by
-      intro r hr'
-      simp only [PbP.mem]; rw [if_pos (by omega), show T+r-T = r by omega, Int.toNat_natCast]
-      exact PbP.tv_le hc.T1 hn.hDpos hn.hval j (by omega) r hr'
-    have ev : ∀ r < Q.count, m3val (Q.mem T j) Q.bw Q.F j (Q.nf j) (Q.mf j) r ≤ Q.Df j := by
-      intro r hr'
-      rw [PbP.val_mem Q T j r hF hr' hcl]; exact hn.hval j hj r hr'
-    have enn : (Q.nf j : ℤ) ≤ lim.word := le_trans (by exact_mod_cast (by omega : Q.nf j ≤ B)) hB
-    have ecn : (Q.count : ℤ) ≤ lim.word := le_trans (by exact_mod_cast (by omega : Q.count ≤ B)) hB
-    have hpass := h2q3m3Pass_imeets (P := P) (lim := lim) (d := d+1) (B := B) pd hB hpp hpd hd1 hctx
-      (hn := enn) (hsp1 := e1) (hsp2 := e2) (hsB := hsB) (hw := hnB) (hf := hF) (hspT := e3) (hspC := e4)
-      (hold := eh) (hval := ev) (hDS := hn.hDS j hj) (hDB := by omega) (hcount := ecn)
-    refine hpass.mono le_rfl ?_
-    · rintro ret μ' r' ⟨h1, h2, h3, h4⟩
-      exact ⟨h1, h2, Set.union_subset (hr1.trans h3) h4⟩
-
-theorem m3pb_bodycost {Q : PbP} {r0 : Set ℤ} {us T ws L N a : ℕ} (j : ℕ) (s : SlSt)
-    (hs : M3PbInv Q r0 us T ws L a j s) (hm' : ∀ z, s.μ z = Q.mem T j z)
-    (hLm : Q.mem T j (us+j*m3ctxW L+2) = L) (hnm : Q.mem T j (us+j*m3ctxW L) = Q.nf j) :
-    smCost (m3EPass pp) (h2q3m3PbBody pp) s ≤ Q.count*(150*Q.nf j+140)+300 := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, hm, hr⟩ := hs
-  simp only [h2q3m3PbBody, smCost, Sm.cost, Sm.step_set', Sm.step_ld', Sm.step_call', m3EPass, slEv, Expr.cost,
-    List.map, Function.update_apply, h0, h1, h2, h3, h4, h5, h6, h7, h8, hm, hnm, hLm, Int.toNat_natCast,
-    List.sum_cons, List.sum_nil]
-  simp only [Nat.reduceEqDiff, reduceIte, List.getD_cons_succ, List.getD_cons_zero, ite_true, ite_false]
-  omega
-
-theorem m3pb_for_iends (hB : (B : ℤ) ≤ lim.word) {Q : PbP} {r0 : Set ℤ} {us T ws L N a : ℕ}
-    (hc : M3PbCtx Q r0 us T ws L N) (hn : M3PbNum Q B L ws N lim.space) (hd1 : d+1 < lim.depth)
-    (hpp : P[pp]? = some (h2q3m3Pass pd)) (hpd : P[pd]? = some h2q3m3Dec) (hd : d < lim.depth)
-    (hNa : N = Q.F*a) (ha : a ≤ 1) (s0 : SlSt) (h0 : s0.ρ 0 = us) (h1 : s0.ρ 1 = Q.F) (h2 : s0.ρ 2 = Q.bw)
-    (h3 : s0.ρ 3 = T) (h4 : s0.ρ 4 = Q.count) (h5 : s0.ρ 5 = ws) (h6 : s0.ρ 6 = a)
-    (hm : s0.μ = Q.mem T 0) (hr : r0 ⊆ s0.r) (r1 : Set ℤ) (hr1 : (smRun (m3EPass pp) [.set 8 (k 1)] s0).r ⊆ r1)
-    (hNB : N ≤ B) :
-    IEnds lim P d (Stmt.for 7 (v 1 *' v 6) (smStmt (h2q3m3PbBody pp)))
-      (smRun (m3EPass pp) [.set 8 (k 1)] s0).σ r1
-      (∑ j ∈ Finset.range N, ((v 1 *' v 6).cost+smCost (m3EPass pp) (h2q3m3PbBody pp)
-          (smIter (m3EPass pp) (h2q3m3PbBody pp) 7 (smRun (m3EPass pp) [.set 8 (k 1)] s0) j)+7)+
-        (v 1 *' v 6).cost+5)
-      fun σ' r' => σ' = (smIter (m3EPass pp) (h2q3m3PbBody pp) 7 (smRun (m3EPass pp) [.set 8 (k 1)] s0) N).σ ∧
-        (smIter (m3EPass pp) (h2q3m3PbBody pp) 7 (smRun (m3EPass pp) [.set 8 (k 1)] s0) N).r ⊆ r' := by
-  have hit := m3pb_iter (pp := pp) hc hn.hN (s0 := s0) h0 h1 h2 h3 h4 h5 h6 hm hr
-  refine smFor_iends (m3EPass pp) hB 7 (v 1 *' v 6) N (h2q3m3PbBody pp) _ r1 hr1 ?_ ?_ ?_ ?_
-  · intro x hx; simp only [h2q3m3PbBody, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [Sm.dest]
-  · intro j hj
-    obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, gm, gr⟩ := hit j hj
-    simp only [slRok, slEv, g1, g6]
-    have : Q.F*a ≤ B := by rw [← hNa]; exact hNB
-    exact ⟨⟨trivial, trivial, this⟩, by omega⟩
-  · intro j hj
-    exact m3pb_bodyok pp pd hB hc hn hd1 hpp hpd hd j hj _ (hit j hj.le)
-  · exact le_trans (by exact_mod_cast hNB) hB
-
-end
-
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_MargParts` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, b2' `marg` fill: the parts (stubs)
-
-One theorem per part of `FrontierH2_Q3_MargFmt` (the specs and the call graph are there), and
-the three math parts. The assembly `FrontierH2_Q3_Marg` (proved) links them. The reused samples
-parts `h2Q3S_p3b_consts` and `h2Q3S_p7a_class` enter through `H2Q3SPart.toM`.
-
-| part | size | notes |
-|---|---|---|
-| `h2Q3M_m1_glob` | S | header, `nTab` from the partition rows (`H2MGeomAt`), the other tables of the record |
-| `h2Q3M_m2_bases` | M | bank rows in rank order (`H2ADictNat`), restricted to the unit sites (`partTab`) |
-| `h2Q3M_m3_bidx` | M | binomial ranking among the profile words |
-| `h2Q3M_m4_keyTab` | L | sampled words from `H2Q3MSmpAt`; enumerate keys below each |
-| `h2Q3M_m5_umap` | M | `rawKey`, `KeyFits` via the slot table and the canonical counts |
-| `h2Q3M_m6_agg` | S | |
-| `h2Q3M_m7_kpass` | M | mixed-radix strides |
-| `h2Q3M_m8_kron` | M | sort by ratio (cross-multiplied), `h2Q3_sorted_prefix_sum_le` |
-| `h2Q3M_m9_copy` | M | |
-| `h2Q3M_m10_run` | L | value lemma + `H2Q3ODescOK`; early returns |
-| `h2Q3M_m11_driver` | M | odometer as in the samples driver; frames (`FrontierH2_Q3_DictFrames`) |
-| `h2Q3M_value` | L | math: Kronecker sums are the owner sums (profile from `SmpGood`) |
-| `h2Q3M_cost` | M | math: regular-set cost (`ng ≤ Σ keys` by `h2Q3Owner_keys_pos`, `cols ≥ 1` from the pack) |
-| `h2Q3M_caps` | M | math: every-input caps (`H2MGeoCap`, `n_f ≤ sites`, bank values) |
+`emod` (bridge), division, bit decoding, complement columns, signs and one key code.
 -/
 
 namespace APSPResearch
 namespace Frontier
 
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
 
 noncomputable section
 
-/-! ## Native parts -/
+/-- One binary digit: `v mod 2^(b+1) = v mod 2^b + 2^b·bit_b(v)`. -/
+theorem l2wp_bitStep (v b : ℕ) : v%2^(b+1) = v%2^b+2^b*l2wpBit v b := by
+  rw [Nat.mod_pow_succ]
+  unfold l2wpBit
+  rw [Nat.testBit_eq_decide_div_mod_eq]
+  rcases Nat.mod_two_eq_zero_or_one (v/2^b) with h|h <;> simp [h]
 
-/-- (M1, S) -/
-theorem h2Q3M_m1_glob (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.glob) (fun _ _ => True) (H2Q3MGlobSpec C Q Nb M ε ps c)) := by
-  sorry
+/-- Time side conditions. -/
+macro "l2t" : tactic => `(tactic| first
+  | omega
+  | (simp only [Expr.cost,Cond.cost,l2wpDivTime,l2wpBitsTime,l2wpColsTime,l2wpSignsTime,
+      l2wpKeyTime] at *; done)
+  | (simp only [Expr.cost,Cond.cost,l2wpDivTime,l2wpBitsTime,l2wpColsTime,l2wpSignsTime,
+      l2wpKeyTime] at *; omega))
 
-/-- (M2, M) -/
-theorem h2Q3M_m2_bases (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.bases) (fun _ _ => True)
-      (H2Q3MBasesSpec C Q Nb M ε ps c)) := by
-  sorry
+/-- The descending prefix filter of the complement columns, one column further. -/
+theorem l2wp_colsStep (m W j : ℕ) (hj : j < W) :
+    ((List.range W).reverse.take (j+1)).filter (fun c => !m.testBit c) =
+      ((List.range W).reverse.take j).filter (fun c => !m.testBit c) ++
+        (if m.testBit (W-1-j) then [] else [W-1-j]) := by
+  rw [List.take_succ,List.filter_append]
+  congr 1
+  rw [List.getElem?_eq_getElem (by simpa using hj)]
+  simp only [List.getElem_reverse,List.getElem_range,List.length_range,Option.toList_some]
+  rw [show W-1-j = W-1-j from rfl]
+  by_cases h : m.testBit (W-1-j) <;> simp [h,List.filter_cons]
 
-/-- (M3, M) -/
-theorem h2Q3M_m3_bidx : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.bidx) (fun _ _ => True) (H2Q3MBidxSpec c)) := by
-  sorry
+theorem l2wp_colsLen (m W j : ℕ) :
+    (((List.range W).reverse.take j).filter (fun c => !m.testBit c)).length ≤ min j W := by
+  refine (List.length_filter_le _ _).trans ?_
+  simp
 
-/-- (M4, L) -/
-theorem h2Q3M_m4_keyTab : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.keyTab) (fun _ _ => True) (H2Q3MKeyTabSpec c)) := by
-  sorry
+/-- The layout equations of a configuration. -/
+theorem L2wpCfg.lay (c : L2wpCfg) : c.A1 = c.pw+c.LP ∧ c.A2 = c.A1+3*c.G.k ∧
+    c.B2 = c.A2+3*c.G.k ∧ c.MB = c.B2+2*c.G.k ∧ c.CB = c.MB+2*c.G.W ∧ c.pt = c.CB+c.G.k+c.G.W ∧
+    c.S = 4+4*c.G.k ∧ c.rc = c.pt+c.G.n*c.G.n*c.S ∧ c.E = c.rc+6 :=
+  ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
-/-- (M5, M) -/
-theorem h2Q3M_m5_umap : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.umap) (fun _ _ => True) (H2Q3MUmapSpec c)) := by
-  sorry
+theorem L2wpCfg.sk_le (c : L2wpCfg) (sd : Bool) : c.sk sd ≤ c.G.k := by
+  cases sd <;> simp [L2wpCfg.sk]
 
-/-- (M6, S) -/
-theorem h2Q3M_m6_agg : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.agg) (fun _ _ => True) (H2Q3MAggSpec c)) := by
-  sorry
+theorem L2wpCfg.sW_le (c : L2wpCfg) (sd : Bool) : c.sW sd ≤ c.G.W := by
+  cases sd <;> simp [L2wpCfg.sW]
 
-/-- (M7, M) -/
-theorem h2Q3M_m7_kpass : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.kpass) (fun _ _ => True) (H2Q3MKpassSpec c)) := by
-  sorry
+section Procs
 
-/-- (M8, M) -/
-theorem h2Q3M_m8_kron (c7 : ℕ) : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.kron) (fun A P => H2Q3MKpassSpec c7 A P)
-      (H2Q3MKronSpec c)) := by
-  sorry
+variable {lim : Limits} {P : Program} {d : ℕ}
 
-/-- (M9, M) -/
-theorem h2Q3M_m9_copy : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.copy) (fun _ _ => True) (H2Q3MCopySpec c)) := by
-  sorry
+/-- (part) `emod` as an initialized run. -/
+theorem l2wp_emod_imeets {p : ℕ} (hP : P[p]? = some emodBody) {μ : ℕ → ℤ} {r : Set ℤ}
+    {xv : ℤ} {Mo V fr : ℕ} (F : Emod.Pre lim Mo V fr) (hx : |xv| ≤ (V : ℤ)) :
+    IMeets lim P p d [xv,(Mo : ℤ),(fr : ℤ)] μ r (emodTime xv.natAbs Mo)
+      (fun ret μ' r' => ret = xv%(Mo : ℤ) ∧ Kept μ μ' fr ∧ r ⊆ r') := by
+  exact emod_imeets hP F hx
 
-/-- (M10, L) -/
-theorem h2Q3M_m10_run (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) (c2 c3 c4 c5 c6 c8 c9 : ℕ) : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.run)
-      (fun A P => H2Q3MBasesSpec C Q Nb M ε ps c2 A P ∧ H2Q3MBidxSpec c3 A P ∧
-        H2Q3MKeyTabSpec c4 A P ∧ H2Q3MUmapSpec c5 A P ∧ H2Q3MAggSpec c6 A P ∧
-        H2Q3MKronSpec c8 A P ∧ H2Q3MCopySpec c9 A P)
-      (H2Q3MRunSpec C Q Nb M ε ps c)) := by
-  sorry
+/-- (part) Division over the powers table. -/
+theorem l2wp_div_imeets {p : ℕ} (hP : P[p]? = some l2wpDivBody) {μ : ℕ → ℤ} {r : Set ℤ}
+    {a m pw L : ℕ} (hm : 1 ≤ m) (ha : a < m*2^L)
+    (hpw : ∀ b < L, μ (pw+b) = ((2^b : ℕ) : ℤ) ∧ ((pw+b : ℕ) : ℤ) ∈ r)
+    (hroom : pw+L ≤ lim.space) (hsp : (lim.space : ℤ) ≤ lim.word)
+    (hw : ((m*2^L : ℕ) : ℤ) ≤ lim.word) :
+    IMeets lim P p d [(a : ℤ),(m : ℤ),(pw : ℤ),(L : ℤ)] μ r (l2wpDivTime L)
+      (fun ret μ' r' => ret = ((a/m : ℕ) : ℤ) ∧ μ' = μ ∧ r' = r) := by
+  refine IMeets.of_body hP ?_
+  have h2L : 2^L ≤ m*2^L := Nat.le_mul_of_pos_left _ hm
+  have h1L : 1 ≤ 2^L := Nat.one_le_two_pow
+  have hwL : ∀ z : ℕ, z ≤ m*2^L → (z : ℤ) ≤ lim.word := fun z hz => le_trans (by exact_mod_cast hz) hw
+  have hLs : (L : ℤ) ≤ lim.word := by
+    have : ((L : ℕ) : ℤ) ≤ lim.space := by exact_mod_cast (show L ≤ lim.space by omega)
+    omega
+  have hpws : ∀ z : ℕ, z ≤ pw+L → (z : ℤ) ≤ lim.word := fun z hz => by
+    have : ((z : ℕ) : ℤ) ≤ lim.space := by exact_mod_cast (show z ≤ lim.space by omega)
+    omega
+  set σ0 : State := ⟨frame [(a : ℤ),(m : ℤ),(pw : ℤ),(L : ℤ)],μ⟩ with hσ0
+  have f0 : σ0.loc 0 = a := by simp [hσ0,frame]
+  have f1 : σ0.loc 1 = m := by simp [hσ0,frame]
+  have f2 : σ0.loc 2 = pw := by simp [hσ0,frame]
+  have f3 : σ0.loc 3 = L := by simp [hσ0,frame]
+  unfold l2wpDivBody
+  refine IEnds.setI (IPR.const (n := 0) (hwL 0 (by omega))) (by l2t)
+    fun σ1 a1 o1 n1 => ?_
+  refine IEnds.setI (IPR.var (r := r) (lim := lim) (z := (a : ℤ)) (by rw [o1 0 (by omega)]; exact f0))
+    (by l2t) fun σ2 a2 o2 n2 => ?_
+  have g : ∀ y < 4, σ2.loc y = σ0.loc y := fun y hy => by
+    rw [o2 y (by omega),o1 y (by omega)]
+  refine IEnds.thenI (L*(1+30+7)+1+5) (IEnds.for (i := 6) (hi := v 3) (b := 30) (n := L)
+    (Q := fun σ' r' => σ'.mem = μ ∧ r' = r ∧ σ'.loc 4 = ((a/m : ℕ) : ℤ))
+    (fun j σ' r' => σ'.mem = μ ∧ r' = r ∧ (∀ y < 4, σ'.loc y = σ0.loc y) ∧ ∃ q : ℕ,
+      σ'.loc 4 = q ∧ m*q ≤ a ∧ σ'.loc 5 = ((a-m*q : ℕ) : ℤ) ∧ a < m*q+m*2^(L-j)) ?_ ?_ ?_ ?_
+    hLs (by l2t)) (by l2t) ?_
+  · refine ⟨by simp [n2,n1,hσ0],rfl,fun y hy => by simp [Function.update_apply,
+      show y ≠ 6 by omega,g y hy],0,?_,by simp,?_,by simpa using ha⟩
+    · simp [Function.update_apply,o2 4 (by omega),a1]
+    · simp [Function.update_apply,a2]
+  · rintro j σ' r' hj hc ⟨hm',rfl,hy,q,h4,hq,h5,hlt⟩
+    have l1 : σ'.loc 1 = m := by rw [hy 1 (by omega),f1]
+    have l2 : σ'.loc 2 = pw := by rw [hy 2 (by omega),f2]
+    have l3 : σ'.loc 3 = L := by rw [hy 3 (by omega),f3]
+    set bb := L-1-j with hbb
+    have hb : bb < L := by omega
+    have hpow : 2^(L-j) = 2*2^bb := by
+      rw [show L-j = bb+1 by omega,pow_succ]; ring
+    have hmb : m*2^bb ≤ m*2^L := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) (by omega))
+    have mkL : ∀ σx : State, σx.loc 2 = pw → σx.loc 3 = L → σx.loc 6 = j → σx.mem = μ →
+        IPR lim σx r' (M (v 2 +' (v 3 -' k 1 -' v 6))) ((2^bb : ℕ) : ℤ) := by
+      intro σx x2 x3 x6 xm
+      have e1 := IPR.subN (r := r') (IPR.var (lim := lim) (σ := σx) x3)
+        (IPR.const (n := 1) (hwL 1 (by omega))) (by omega) hLs
+      have e2 := IPR.subN e1 (IPR.var (lim := lim) (σ := σx) (r := r') x6) (by omega)
+        (le_trans (by exact_mod_cast Nat.sub_le L 1) hLs)
+      have eA := IPR.addN (IPR.var x2) e2 (hpws _ (by omega))
+      exact IPR.load eA (by omega) (by rw [xm]; exact (hpw bb hb).1) (hpw bb hb).2
+    have e7 : IPR lim σ' r' (v 1 *' M (v 2 +' (v 3 -' k 1 -' v 6))) ((m*2^bb : ℕ) : ℤ) :=
+      IPR.mulN (IPR.var l1) (mkL σ' l2 l3 hc hm') (hwL _ hmb)
+    refine IEnds.setI e7 (by l2t) fun σa b7 ob nb => ?_
+    have b5 : σa.loc 5 = ((a-m*q : ℕ) : ℤ) := by rw [ob 5 (by omega),h5]
+    have b4 : σa.loc 4 = q := by rw [ob 4 (by omega),h4]
+    have hc' : σa.loc 6 = j := by rw [ob 6 (by omega),hc]
+    refine IEnds.iteL (ICR.lt (IPR.var (r := r') (lim := lim) b5) (IPR.var b7)) ?_ ?_
+      (by l2t)
+    · intro hlt'
+      have hlt'' : a-m*q < m*2^bb := by exact_mod_cast hlt'
+      refine IEnds.skip ⟨hc',by simp [nb,hm'],rfl,fun y hy4 => ?_,q,?_,hq,?_,?_⟩
+      · simp only [Function.update_apply,show y ≠ 6 by omega,ite_false]
+        rw [ob y (by omega),hy y hy4]
+      · simp [Function.update_apply,b4]
+      · simp [Function.update_apply,b5]
+      · rw [show L-(j+1) = bb by omega]; omega
+    · intro hge
+      have hge' : m*2^bb ≤ a-m*q := by
+        have : ¬ ((a-m*q : ℕ) : ℤ) < ((m*2^bb : ℕ) : ℤ) := hge
+        exact_mod_cast not_lt.mp this
+      have hq' : m*(q+2^bb) ≤ a := by rw [Nat.mul_add]; omega
+      refine IEnds.setI (IPR.subN (IPR.var (r := r') (lim := lim) b5) (IPR.var b7) hge'
+        (hwL _ (by omega))) (by l2t) fun σb c5 oc nc => ?_
+      have c4 : σb.loc 4 = q := by rw [oc 4 (by omega),b4]
+      have eq4 : IPR lim σb r' (v 4 +' M (v 2 +' (v 3 -' k 1 -' v 6))) (((q+2^bb : ℕ)) : ℤ) :=
+        IPR.addN (IPR.var c4) (mkL σb (by rw [oc 2 (by omega),ob 2 (by omega),l2])
+          (by rw [oc 3 (by omega),ob 3 (by omega),l3]) (by rw [oc 6 (by omega),hc'])
+          (by rw [nc,nb,hm'])) (hwL _ (by
+            have : 2^bb*1 ≤ 2^bb*m := Nat.mul_le_mul_left _ hm
+            nlinarith))
+      refine IEnds.setLP eq4 (by l2t) fun σc d4 od nd => ?_
+      refine ⟨by rw [od 6 (by omega),oc 6 (by omega),hc'],by simp [nd,nc,nb,hm'],rfl,
+        fun y hy4 => ?_,q+2^bb,?_,hq',?_,?_⟩
+      · simp only [Function.update_apply,show y ≠ 6 by omega,ite_false]
+        rw [od y (by omega),oc y (by omega),ob y (by omega),hy y hy4]
+      · simp [Function.update_apply,d4]
+      · simp only [Function.update_apply,show (5 : ℕ) ≠ 6 by omega,ite_false]
+        rw [od 5 (by omega),c5]
+        congr 1
+        rw [Nat.mul_add]; omega
+      · have : m*2^(L-j) = m*2^bb+m*2^bb := by rw [hpow]; ring
+        rw [show L-(j+1) = bb by omega,Nat.mul_add]; omega
+  · rintro σ' r' hc ⟨hm',rfl,hy,q,h4,hq,h5,hlt⟩
+    refine ⟨hm',rfl,?_⟩
+    rw [h4]
+    have hlt' : a < m*q+m := by simpa using hlt
+    have hd : a/m = q := Nat.div_eq_of_lt_le (by nlinarith) (by nlinarith)
+    rw [hd]
+  · rintro j σ' r' - - ⟨-,-,hy,-⟩
+    exact ⟨trivial,by simp [Expr.val,hy 3 (by omega),f3],trivial⟩
+  · rintro σ' r' ⟨hm',rfl,h4⟩
+    exact IEnds.setLP (IPR.var h4) (by l2t)
+      fun σx x0 ox nx => ⟨x0,by rw [nx,hm'],rfl⟩
 
-/-- (M11, M) -/
-theorem h2Q3M_m11_driver (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) (c1 c7a c10 : ℕ) : ∃ c : ℕ,
-    Nonempty (H2Q3MPart 1 (fun A _ => A.driver)
-      (fun A P => H2Q3MGlobSpec C Q Nb M ε ps c1 A P ∧ H2Q3SClassSpec C c7a A.toS P ∧
-        H2Q3MRunSpec C Q Nb M ε ps c10 A P)
-      (H2Q3MDriverSpec C Q Nb M ε ps c)) := by
-  sorry
+/-- (part) The bits of `val < 2^L`. -/
+theorem l2wp_bits_imeets {p : ℕ} (hP : P[p]? = some l2wpBitsBody) {μ : ℕ → ℤ} {r : Set ℤ}
+    {val L pw dst : ℕ} (hv : val < 2^L)
+    (hpw : ∀ b < L, μ (pw+b) = ((2^b : ℕ) : ℤ) ∧ ((pw+b : ℕ) : ℤ) ∈ r)
+    (hroom : pw+L ≤ lim.space) (hdst : dst+L ≤ lim.space) (hsep : pw+L ≤ dst ∨ dst+L ≤ pw)
+    (hsp : (lim.space : ℤ) ≤ lim.word) (hw : ((2^L : ℕ) : ℤ) ≤ lim.word) :
+    IMeets lim P p d [(val : ℤ),(L : ℤ),(pw : ℤ),(dst : ℤ)] μ r (l2wpBitsTime L)
+      (fun _ μ' r' => (∀ b < L, μ' (dst+b) = (l2wpBit val b : ℤ)) ∧
+        (∀ z, Outside dst L z → μ' z = μ z) ∧ r ⊆ r' ∧ ∀ b < L, ((dst+b : ℕ) : ℤ) ∈ r') := by
+  refine IMeets.of_body hP ?_
+  have hwL : ∀ z : ℕ, z ≤ 2^L → (z : ℤ) ≤ lim.word := fun z hz => le_trans (by exact_mod_cast hz) hw
+  have hsps : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => by
+    have : ((z : ℕ) : ℤ) ≤ lim.space := by exact_mod_cast hz
+    omega
+  have hLs : (L : ℤ) ≤ lim.word := hsps L (by omega)
+  have h1L : 1 ≤ 2^L := Nat.one_le_two_pow
+  set σ0 : State := ⟨frame [(val : ℤ),(L : ℤ),(pw : ℤ),(dst : ℤ)],μ⟩ with hσ0
+  have f0 : σ0.loc 0 = val := by simp [hσ0,frame]
+  have f1 : σ0.loc 1 = L := by simp [hσ0,frame]
+  have f2 : σ0.loc 2 = pw := by simp [hσ0,frame]
+  have f3 : σ0.loc 3 = dst := by simp [hσ0,frame]
+  unfold l2wpBitsBody
+  refine IEnds.setI (IPR.var (r := r) (lim := lim) (z := (val : ℤ)) f0) (by l2t)
+    fun σ1 a1 o1 n1 => ?_
+  refine IEnds.thenI (L*(1+25+7)+1+5) (IEnds.for (i := 5) (hi := v 1) (b := 25) (n := L)
+    (Q := fun σ' r' => (∀ b < L, σ'.mem (dst+b) = (l2wpBit val b : ℤ) ∧ ((dst+b : ℕ) : ℤ) ∈ r') ∧
+      (∀ z, Outside dst L z → σ'.mem z = μ z) ∧ r ⊆ r')
+    (fun j σ' r' => (∀ y < 4, σ'.loc y = σ0.loc y) ∧ σ'.loc 4 = ((val%2^(L-j) : ℕ) : ℤ) ∧
+      (∀ b < L, L-j ≤ b → σ'.mem (dst+b) = (l2wpBit val b : ℤ) ∧ ((dst+b : ℕ) : ℤ) ∈ r') ∧
+      (∀ z, Outside dst L z → σ'.mem z = μ z) ∧ r ⊆ r') ?_ ?_ ?_ ?_ hLs (by l2t))
+    (by l2t) ?_
+  · refine ⟨fun y hy4 => ?_,?_,fun b hb hb' => by omega,fun z _ => by simp [n1,hσ0],subset_rfl⟩
+    · simp only [Function.update_apply,show y ≠ 5 by omega,ite_false]; rw [o1 y (by omega)]
+    · simp only [Function.update_apply,show (4 : ℕ) ≠ 5 by omega,ite_false,a1,Nat.sub_zero]
+      rw [Nat.mod_eq_of_lt hv]
+  · rintro j σ' r' hj hc ⟨hy,h4,hmem,hout,hsub⟩
+    have l1 : σ'.loc 1 = L := by rw [hy 1 (by omega),f1]
+    have l2 : σ'.loc 2 = pw := by rw [hy 2 (by omega),f2]
+    have l3 : σ'.loc 3 = dst := by rw [hy 3 (by omega),f3]
+    set bb := L-1-j with hbb
+    have hb : bb < L := by omega
+    have hLj : L-j = bb+1 := by omega
+    have hLj' : L-(j+1) = bb := by omega
+    have e6 := IPR.subN (IPR.subN (r := r') (IPR.var (lim := lim) (σ := σ') l1)
+      (IPR.const (n := 1) (hwL 1 h1L)) (by omega) hLs) (IPR.var (lim := lim) (σ := σ') (r := r') hc)
+      (by omega) (hsps _ (by omega))
+    rw [← hbb] at e6
+    refine IEnds.setI e6 (by l2t) fun σa b6 ob nb => ?_
+    have a2 : σa.loc 2 = pw := by rw [ob 2 (by omega),l2]
+    have a3 : σa.loc 3 = dst := by rw [ob 3 (by omega),l3]
+    have hpwv : σa.mem (pw+bb) = ((2^bb : ℕ) : ℤ) := by
+      rw [nb,hout _ (by unfold Outside; omega)]; exact (hpw bb hb).1
+    have mkP : ∀ σx : State, σx.loc 2 = pw → σx.loc 6 = bb → σx.mem (pw+bb) = ((2^bb : ℕ) : ℤ) →
+        IPR lim σx r' (M (v 2 +' v 6)) ((2^bb : ℕ) : ℤ) := fun σx x2 x6 xm =>
+      IPR.load (IPR.addN (IPR.var x2) (IPR.var x6) (hsps _ (by omega))) (by omega) xm
+        (hsub (hpw bb hb).2)
+    have rest : σa.loc 4 = ((val%2^(bb+1) : ℕ) : ℤ) := by rw [ob 4 (by omega),h4,hLj]
+    have hstep := l2wp_bitStep val bb
+    have hmb : val%2^bb < 2^bb := Nat.mod_lt _ (by positivity)
+    have hbit1 : l2wpBit val bb ≤ 1 := by unfold l2wpBit; split <;> omega
+    have eA : IPR lim σa r' (v 3 +' v 6) ((dst+bb : ℕ) : ℤ) :=
+      IPR.addN (IPR.var a3) (IPR.var b6) (hsps _ (by omega))
+    refine IEnds.iteL (ICR.lt (IPR.var (r := r') (lim := lim) rest) (mkP σa a2 b6 hpwv)) ?_ ?_
+      (by l2t)
+    · intro hlt
+      have hlt' : val%2^(bb+1) < 2^bb := by exact_mod_cast hlt
+      have hbit : l2wpBit val bb = 0 := by
+        rcases Nat.eq_zero_or_pos (l2wpBit val bb) with h|h
+        · exact h
+        · exfalso; rw [hstep] at hlt'
+          have := Nat.mul_le_mul_left (2^bb) (show 1 ≤ l2wpBit val bb from h)
+          rw [Nat.mul_one] at this; omega
+      refine IEnds.storeLP eA (IPR.const (n := 0) (hwL 0 (by omega))) (by omega)
+        (by l2t) fun σb ol hb1 hb2 => ?_
+      refine ⟨by rw [ol,ob 5 (by omega),hc],fun y hy4 => ?_,?_,fun b' hb' hb'' => ?_,
+        fun z hz => ?_,hsub.trans ((Set.subset_insert _ _))⟩
+      · simp only [Function.update_apply,show y ≠ 5 by omega,if_false,ol]
+        rw [ob y (by omega),hy y hy4]
+      · simp only [Function.update_apply,show (4 : ℕ) ≠ 5 by omega,if_false,ol,rest,hLj']
+        rw [hstep,hbit]; simp
+      · by_cases he : b' = bb
+        · subst he; rw [hb1,hbit]; exact ⟨rfl,Set.mem_insert _ _⟩
+        · rw [hb2 _ (by omega),nb]
+          obtain ⟨m1,m2⟩ := hmem b' hb' (by omega)
+          exact ⟨m1,Set.mem_insert_of_mem _ m2⟩
+      · rw [hb2 _ (by unfold Outside at hz; omega),nb]; exact hout z hz
+    · intro hge
+      have hge' : 2^bb ≤ val%2^(bb+1) := by exact_mod_cast not_lt.mp hge
+      have hbit : l2wpBit val bb = 1 := by
+        rcases Nat.eq_zero_or_pos (l2wpBit val bb) with h|h
+        · exfalso; rw [hstep,h] at hge'; omega
+        · omega
+      refine IEnds.storeI eA (IPR.const (n := 1) (hwL 1 h1L)) (by omega)
+        (by l2t) fun σb ol hb1 hb2 => ?_
+      have rest' : σb.loc 4 = ((val%2^(bb+1) : ℕ) : ℤ) := by rw [ol,rest]
+      have hpwv' : σb.mem (pw+bb) = ((2^bb : ℕ) : ℤ) := by rw [hb2 _ (by omega),hpwv]
+      refine IEnds.setLP (IPR.subN (IPR.var (r := insert ((dst+bb : ℕ) : ℤ) r') (lim := lim) rest')
+        ((mkP σb (by rw [ol,a2]) (by rw [ol,b6]) hpwv').mono (Set.subset_insert _ _)) hge'
+        (hwL _ (by have := Nat.mod_lt val (show 0 < 2^(bb+1) by positivity)
+                   have : 2^(bb+1) ≤ 2^L := Nat.pow_le_pow_right (by norm_num) (by omega)
+                   omega)))
+        (by l2t) fun σc d4 od nd => ?_
+      refine ⟨by rw [od 5 (by omega),ol,ob 5 (by omega),hc],fun y hy4 => ?_,?_,
+        fun b' hb' hb'' => ?_,fun z hz => ?_,hsub.trans ((Set.subset_insert _ _))⟩
+      · simp only [Function.update_apply,show y ≠ 5 by omega,ite_false]
+        rw [od y (by omega),ol,ob y (by omega),hy y hy4]
+      · simp only [Function.update_apply,show (4 : ℕ) ≠ 5 by omega,if_false,d4,hLj']
+        rw [hstep,hbit]; congr 1; omega
+      · by_cases he : b' = bb
+        · subst he; rw [nd,hb1,hbit]; exact ⟨rfl,Set.mem_insert _ _⟩
+        · rw [nd,hb2 _ (by omega),nb]
+          obtain ⟨m1,m2⟩ := hmem b' hb' (by omega)
+          exact ⟨m1,Set.mem_insert_of_mem _ m2⟩
+      · rw [nd,hb2 _ (by unfold Outside at hz; omega),nb]; exact hout z hz
+  · rintro σ' r' hc ⟨hy,h4,hmem,hout,hsub⟩
+    exact ⟨fun b hb => hmem b hb (by omega),hout,hsub⟩
+  · rintro j σ' r' - - ⟨hy,-⟩
+    exact ⟨trivial,by simp [Expr.val,hy 1 (by omega),f1],trivial⟩
+  · rintro σ' r' ⟨hmem,hout,hsub⟩
+    exact IEnds.setLP (IPR.const (n := 0) (hwL 0 (by omega))) (by l2t)
+      fun σx x0 ox nx => ⟨fun b hb => by rw [nx]; exact (hmem b hb).1,fun z hz => by rw [nx]; exact hout z hz,
+        hsub,fun b hb => (hmem b hb).2⟩
 
-/-! ## Math parts -/
+/-- (part) The complement columns of a bit array, descending. -/
+theorem l2wp_cols_imeets {p : ℕ} (hP : P[p]? = some l2wpColsBody) {μ : ℕ → ℤ} {r : Set ℤ}
+    {mb W cb : ℕ} (m : ℕ)
+    (hmb : ∀ c < W, μ (mb+c) = (l2wpBit m c : ℤ) ∧ ((mb+c : ℕ) : ℤ) ∈ r)
+    (hroom : mb+W ≤ lim.space) (hcb : cb+W ≤ lim.space) (hsep : mb+W ≤ cb ∨ cb+W ≤ mb)
+    (hsp : (lim.space : ℤ) ≤ lim.word) (hc : (2 : ℤ) ≤ lim.word) :
+    IMeets lim P p d [(mb : ℤ),(W : ℤ),(cb : ℤ)] μ r (l2wpColsTime W)
+      (fun ret μ' r' =>
+        ret = (((List.range W).reverse.filter fun c => !m.testBit c).length : ℤ) ∧
+        (∀ t (ht : t < ((List.range W).reverse.filter fun c => !m.testBit c).length),
+          μ' (cb+t) = (((List.range W).reverse.filter fun c => !m.testBit c)[t] : ℤ)) ∧
+        (∀ z, Outside cb ((List.range W).reverse.filter fun c => !m.testBit c).length z →
+          μ' z = μ z) ∧ r ⊆ r' ∧
+        ∀ t < ((List.range W).reverse.filter fun c => !m.testBit c).length,
+          ((cb+t : ℕ) : ℤ) ∈ r') := by
+  refine IMeets.of_body hP ?_
+  set CP : ℕ → List ℕ := fun j => ((List.range W).reverse.take j).filter (fun c => !m.testBit c)
+    with hCP
+  have hLW : ((List.range W).reverse.filter fun c => !m.testBit c) = CP W := by
+    simp only [hCP,List.take_of_length_le (show (List.range W).reverse.length ≤ W by simp)]
+  rw [hLW]
+  have hsps : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => by
+    have : ((z : ℕ) : ℤ) ≤ lim.space := by exact_mod_cast hz
+    omega
+  have hWs : W ≤ lim.space := by omega
+  have hlen : ∀ j, (CP j).length ≤ min j W := fun j => l2wp_colsLen m W j
+  set σ0 : State := ⟨frame [(mb : ℤ),(W : ℤ),(cb : ℤ)],μ⟩ with hσ0
+  have f0 : σ0.loc 0 = mb := by simp [hσ0,frame]
+  have f1 : σ0.loc 1 = W := by simp [hσ0,frame]
+  have f2 : σ0.loc 2 = cb := by simp [hσ0,frame]
+  unfold l2wpColsBody
+  refine IEnds.setI (IPR.const (r := r) (σ := σ0) (n := 0) (hsps 0 (by omega))) (by l2t)
+    fun σ1 a1 o1 n1 => ?_
+  refine IEnds.thenI (W*(1+25+7)+1+5) (IEnds.for (i := 4) (hi := v 1) (b := 25) (n := W)
+    (Q := fun σ' r' => σ'.loc 3 = (CP W).length ∧
+      (∀ t < (CP W).length, σ'.mem (cb+t) = ((CP W).getD t 0 : ℤ) ∧ ((cb+t : ℕ) : ℤ) ∈ r') ∧
+      (∀ z, Outside cb (CP W).length z → σ'.mem z = μ z) ∧ r ⊆ r')
+    (fun j σ' r' => (∀ y < 3, σ'.loc y = σ0.loc y) ∧ σ'.loc 3 = (CP j).length ∧
+      (∀ t < (CP j).length, σ'.mem (cb+t) = ((CP j).getD t 0 : ℤ) ∧ ((cb+t : ℕ) : ℤ) ∈ r') ∧
+      (∀ z, Outside cb (CP j).length z → σ'.mem z = μ z) ∧ r ⊆ r') ?_ ?_ ?_ ?_
+    (hsps W hWs) (by l2t)) (by l2t) ?_
+  · refine ⟨fun y hy4 => ?_,?_,fun t ht => by simp [hCP] at ht,fun z _ => by simp [n1,hσ0],
+      subset_rfl⟩
+    · simp only [Function.update_apply,show y ≠ 4 by omega,ite_false]; rw [o1 y (by omega)]
+    · simp only [Function.update_apply,show (3 : ℕ) ≠ 4 by omega,ite_false,a1]
+      simp [hCP]
+  · rintro j σ' r' hj hc ⟨hy,h3,hmem,hout,hsub⟩
+    have l0 : σ'.loc 0 = mb := by rw [hy 0 (by omega),f0]
+    have l1 : σ'.loc 1 = W := by rw [hy 1 (by omega),f1]
+    have l2 : σ'.loc 2 = cb := by rw [hy 2 (by omega),f2]
+    have hlj := hlen j
+    have e5 := IPR.subN (IPR.subN (r := r') (IPR.var (lim := lim) (σ := σ') l1)
+      (IPR.const (n := 1) (hsps 1 (by omega))) (by omega) (hsps W hWs))
+      (IPR.var (lim := lim) (σ := σ') (r := r') hc) (by omega) (hsps _ (by omega))
+    rw [show W-1-j = W-1-j from rfl] at e5
+    refine IEnds.setI e5 (by l2t) fun σa b5 ob nb => ?_
+    have hc' : σa.loc 4 = j := by rw [ob 4 (by omega),hc]
+    have hcell : σa.mem (mb+(W-1-j)) = (l2wpBit m (W-1-j) : ℤ) := by
+      rw [nb,hout _ (by unfold Outside; omega)]; exact (hmb _ (by omega)).1
+    have eM : IPR lim σa r' (M (v 0 +' v 5)) (l2wpBit m (W-1-j) : ℤ) :=
+      IPR.load (IPR.addN (IPR.var (by rw [ob 0 (by omega),l0])) (IPR.var b5) (hsps _ (by omega)))
+        (by omega) hcell (hsub (hmb _ (by omega)).2)
+    have hstep := l2wp_colsStep m W j hj
+    refine IEnds.iteL (ICR.eq eM (IPR.const (n := 0) (hsps 0 (by omega)))) ?_ ?_ (by l2t)
+    · intro h0
+      have hb : m.testBit (W-1-j) = false := by
+        unfold l2wpBit at h0; split at h0 <;> simp_all
+      have hCPs : CP (j+1) = CP j ++ [W-1-j] := by simp only [hCP] at hstep ⊢; rw [hstep,hb]; rfl
+      have b3 : σa.loc 3 = (CP j).length := by rw [ob 3 (by omega),h3]
+      refine IEnds.storeI (b := cb+(CP j).length)
+        (IPR.addN (IPR.var (by rw [ob 2 (by omega),l2])) (IPR.var b3) (hsps _ (by omega)))
+        (IPR.var b5) (by omega) (by l2t) fun σb ol hb1 hb2 => ?_
+      have c3 : σb.loc 3 = (CP j).length := by rw [ol,b3]
+      refine IEnds.setLP (IPR.addN (IPR.var c3) (IPR.const (n := 1) (hsps 1 (by omega)))
+        (hsps _ (by omega))) (by l2t) fun σc d3 od nd => ?_
+      refine ⟨by rw [od 4 (by omega),ol,hc'],fun y hy4 => ?_,?_,fun t ht => ?_,fun z hz => ?_,
+        hsub.trans (Set.subset_insert _ _)⟩
+      · simp only [Function.update_apply,show y ≠ 4 by omega,ite_false]
+        rw [od y (by omega),ol,ob y (by omega),hy y hy4]
+      · simp only [Function.update_apply,show (3 : ℕ) ≠ 4 by omega,ite_false,d3,hCPs,
+          List.length_append,List.length_singleton]
+      · rw [hCPs,List.length_append,List.length_singleton] at ht
+        rw [nd,hCPs]
+        by_cases he : t = (CP j).length
+        · subst he
+          rw [hb1]
+          refine ⟨?_,Set.mem_insert _ _⟩
+          simp
+        · rw [hb2 _ (by omega),nb]
+          obtain ⟨m1,m2⟩ := hmem t (by omega)
+          refine ⟨?_,Set.mem_insert_of_mem _ m2⟩
+          rw [m1,List.getD_append _ _ _ _ (by omega)]
+      · rw [hCPs,List.length_append,List.length_singleton] at hz
+        rw [nd,hb2 _ (by unfold Outside at hz; omega),nb]
+        exact hout z (by unfold Outside at hz ⊢; omega)
+    · intro h0
+      have hb : m.testBit (W-1-j) = true := by
+        unfold l2wpBit at h0; split at h0 <;> simp_all
+      have hCPs : CP (j+1) = CP j := by simp only [hCP] at hstep ⊢; rw [hstep,hb]; simp
+      refine IEnds.skip ⟨by rw [hc'],fun y hy4 => ?_,?_,fun t ht => ?_,fun z hz => ?_,hsub⟩
+      · simp only [Function.update_apply,show y ≠ 4 by omega,ite_false]
+        rw [ob y (by omega),hy y hy4]
+      · simp only [Function.update_apply,show (3 : ℕ) ≠ 4 by omega,ite_false,hCPs]
+        rw [ob 3 (by omega),h3]
+      · rw [hCPs] at ht ⊢; simp only; rw [nb]; exact hmem t ht
+      · rw [hCPs] at hz; simp only; rw [nb]; exact hout z hz
+  · rintro σ' r' hc ⟨-,h3,hmem,hout,hsub⟩
+    exact ⟨h3,hmem,hout,hsub⟩
+  · rintro j σ' r' - - ⟨hy,-⟩
+    exact ⟨trivial,by simp [Expr.val,hy 1 (by omega),f1],trivial⟩
+  · rintro σ' r' ⟨h3,hmem,hout,hsub⟩
+    exact IEnds.setLP (IPR.var h3) (by l2t) fun σx x0 ox nx => ⟨x0,
+      fun t ht => by rw [nx,(hmem t ht).1,List.getD_eq_getElem],
+      fun z hz => by rw [nx]; exact hout z hz,hsub,fun t ht => (hmem t ht).2⟩
 
-open Classical in
-/-- (L) **The value lemma.** For a valid class with shaped samples, the sum of a bank column over
-the bases whose raw keys (at the prefixes `p`) are `κ`, all fitting a sampled word, is the
-Kronecker sum of the padded input at the slots of `κ`. (Bases with these keys have the class
-profile, so the padding loses nothing; `h2Q3MMats` is `0/1`.) -/
-theorem h2Q3M_value (C : MixCert) (Nb : ℕ) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
-    {D : H2ADict x hp} {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G)
-    (smp : SmpAll C G sel) (hS : H2Q3OSmpGood C Nb G sel smp) (τ : Fin T) (c : (G.fam τ).Cls)
-    (hv : (G.fam τ).ValidCls D.anchor c)
-    (p : ∀ f, ((G.fam τ).uact (selPolicy C (sel τ)) c f).Pre)
-    (κ : ∀ f, Mix.UnitAct.RawKey ((G.fam τ).U f))
-    (hκ : ∀ f, ∃ ω ∈ smp τ c f (p f), ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits
-      ((G.fam τ).clsρ c f) (p f) ω (κ f))
-    (val : D.Base → ℤ) :
-    (∑ β ∈ Finset.univ.filter (fun β => ∀ f,
-        ((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f) = κ f), val β) =
-      h2Q3MKr (h2Q3MDin (G.fam τ) c) (h2Q3MMats (G.fam τ) (selPolicy C (sel τ)) (smp τ) c)
-        Finset.univ
-        (fun i => ∑ β ∈ Finset.univ.filter (fun β =>
-          h2Q3MBIdx (G.fam τ) c (G.bw τ β) = (h2Q3MRad (h2Q3MDin (G.fam τ) c) i : ℤ)), val β)
-        (fun f => (h2Q3MSlots ((G.fam τ).U f) ((G.fam τ).uact (selPolicy C (sel τ)) c f)
-          ((G.fam τ).clsρ c f) (smp τ c f)).idxOf ((p f).val, h2Q3WordCode (κ f).1)) := by
-  sorry
+/-- The sign procedure on explicit addresses. -/
+theorem l2wp_signs_gen {p : ℕ} (hP : P[p]? = some l2wpSignsBody) {μ : ℕ → ℤ} {r : Set ℤ}
+    {xi W kk cbA bbA d1 d2 : ℕ} (gg : ℕ → ℕ → ℕ) (cl bb : ℕ → ℕ)
+    (hG : ∀ i < kk, ∀ c < W, μ (xi+i*W+c) = (gg i c : ℤ) ∧ gg i c ≤ 1 ∧
+      ((xi+i*W+c : ℕ) : ℤ) ∈ r)
+    (hcl : ∀ j < kk, μ (cbA+j) = (cl j : ℤ) ∧ cl j < W ∧ ((cbA+j : ℕ) : ℤ) ∈ r)
+    (hbb : ∀ i < kk, μ (bbA+i) = (bb i : ℤ) ∧ bb i ≤ 1 ∧ ((bbA+i : ℕ) : ℤ) ∈ r)
+    (hD : ∀ y, (d1 ≤ y ∧ y < d1+kk) ∨ (d2 ≤ y ∧ y < d2+kk) →
+      (y < xi ∨ xi+kk*W ≤ y) ∧ (y < cbA ∨ cbA+kk ≤ y) ∧ (y < bbA ∨ bbA+kk ≤ y))
+    (hdd : d1 = d2 ∨ d1+kk ≤ d2 ∨ d2+kk ≤ d1)
+    (hxs : xi+kk*W ≤ lim.space) (hd1 : d1+kk ≤ lim.space) (hd2 : d2+kk ≤ lim.space)
+    (hcs : cbA+kk ≤ lim.space) (hbs : bbA+kk ≤ lim.space)
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h2 : (2 : ℤ) ≤ lim.word) :
+    IMeets lim P p d [(xi : ℤ),(W : ℤ),(kk : ℤ),(cbA : ℤ),(bbA : ℤ),(d1 : ℤ),(d2 : ℤ)] μ r
+      (l2wpSignsTime kk) (fun _ μ' r' =>
+        (∀ j < kk, μ' (d1+j) = (((∑ i ∈ Finset.range kk, gg i (cl j)*bb i)%2 : ℕ) : ℤ) ∧
+          μ' (d2+j) = (((∑ i ∈ Finset.range kk, gg i (cl j)*bb i)%2 : ℕ) : ℤ)) ∧
+        (∀ y, ¬ ((d1 ≤ y ∧ y < d1+kk) ∨ (d2 ≤ y ∧ y < d2+kk)) → μ' y = μ y) ∧ r ⊆ r' ∧
+        ∀ j < kk, ((d1+j : ℕ) : ℤ) ∈ r' ∧ ((d2+j : ℕ) : ℤ) ∈ r') := by
+  refine IMeets.of_body hP ?_
+  have hsps : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => by
+    have : ((z : ℕ) : ℤ) ≤ lim.space := by exact_mod_cast hz
+    omega
+  have hwk : ∀ z : ℕ, z ≤ 2 → (z : ℤ) ≤ lim.word := fun z hz => by
+    have : (z : ℤ) ≤ 2 := by exact_mod_cast hz
+    omega
+  set s : ℕ → ℕ → ℕ := fun j i => (∑ t ∈ Finset.range i, gg t (cl j)*bb t)%2 with hs
+  have hs1 : ∀ j i, s j i ≤ 1 := fun j i => by simp only [hs]; omega
+  have hsucc : ∀ j i, s j (i+1) = (s j i+gg i (cl j)*bb i)%2 := fun j i => by
+    simp only [hs,Finset.sum_range_succ]; omega
+  have hxiW : ∀ i < kk, ∀ c < W, xi+i*W+c < xi+kk*W := fun i hi c hc => by
+    have : (i+1)*W ≤ kk*W := Nat.mul_le_mul_right _ hi
+    nlinarith
+  set Dst : ℕ → Prop := fun y => (d1 ≤ y ∧ y < d1+kk) ∨ (d2 ≤ y ∧ y < d2+kk) with hDst
+  set σ0 : State := ⟨frame [(xi : ℤ),(W : ℤ),(kk : ℤ),(cbA : ℤ),(bbA : ℤ),(d1 : ℤ),(d2 : ℤ)],μ⟩
+    with hσ0
+  have f0 : σ0.loc 0 = xi := by simp [hσ0,frame]
+  have f1 : σ0.loc 1 = W := by simp [hσ0,frame]
+  have f2 : σ0.loc 2 = kk := by simp [hσ0,frame]
+  have f3 : σ0.loc 3 = cbA := by simp [hσ0,frame]
+  have f4 : σ0.loc 4 = bbA := by simp [hσ0,frame]
+  have f5 : σ0.loc 5 = d1 := by simp [hσ0,frame]
+  have f6 : σ0.loc 6 = d2 := by simp [hσ0,frame]
+  unfold l2wpSignsBody
+  have htime : 30*kk*kk+33*kk+6+2 ≤ l2wpSignsTime kk := by unfold l2wpSignsTime; nlinarith
+  refine IEnds.thenI (30*kk*kk+33*kk+6) (IEnds.for (i := 7) (hi := v 2) (b := 30*kk+25)
+    (n := kk)
+    (Q := fun σ' r' => (∀ j < kk, σ'.mem (d1+j) = (s j kk : ℤ) ∧ σ'.mem (d2+j) = (s j kk : ℤ) ∧
+        ((d1+j : ℕ) : ℤ) ∈ r' ∧ ((d2+j : ℕ) : ℤ) ∈ r') ∧
+      (∀ y, ¬ Dst y → σ'.mem y = μ y) ∧ r ⊆ r')
+    (fun j σ' r' => (∀ y < 7, σ'.loc y = σ0.loc y) ∧
+      (∀ j' < j, σ'.mem (d1+j') = (s j' kk : ℤ) ∧ σ'.mem (d2+j') = (s j' kk : ℤ) ∧
+        ((d1+j' : ℕ) : ℤ) ∈ r' ∧ ((d2+j' : ℕ) : ℤ) ∈ r') ∧
+      (∀ y, ¬ Dst y → σ'.mem y = μ y) ∧ r ⊆ r') ?_ ?_ ?_ ?_ (hsps kk (by omega))
+    (by simp only [Expr.cost]; nlinarith)) (by omega) ?_
+  · refine ⟨fun y hy => ?_,fun j' hj' => by omega,fun y _ => rfl,subset_rfl⟩
+    simp only [Function.update_apply,show y ≠ 7 by omega,ite_false]
+  · rintro j σ' r' hj hc ⟨hy,hdone,hout,hsub⟩
+    have l : ∀ y < 7, σ'.loc y = σ0.loc y := hy
+    have hcj := hcl j hj
+    have hcm : σ'.mem (cbA+j) = (cl j : ℤ) := by
+      rw [hout _ (fun h => by have := (hD _ h).2.1; omega)]; exact hcj.1
+    have e10 : IPR lim σ' r' (M (v 3 +' v 7)) (cl j : ℤ) :=
+      IPR.load (IPR.addN (IPR.var (by rw [l 3 (by omega),f3])) (IPR.var hc) (hsps _ (by omega)))
+        (by omega) hcm (hsub hcj.2.2)
+    refine IEnds.setI e10 (by simp only [Expr.cost,Cond.cost]; omega) fun σa a10 oa na => ?_
+    refine IEnds.setI (IPR.const (r := r') (σ := σa) (n := 0) (hwk 0 (by omega)))
+      (by simp only [Expr.cost,Cond.cost]; omega) fun σb b8 ob nb => ?_
+    have lb : ∀ y < 7, σb.loc y = σ0.loc y := fun y hy' => by
+      rw [ob y (by omega),oa y (by omega),l y hy']
+    have lb7 : σb.loc 7 = j := by rw [ob 7 (by omega),oa 7 (by omega),hc]
+    have lb10 : σb.loc 10 = cl j := by rw [ob 10 (by omega),a10]
+    have mb : σb.mem = σ'.mem := by rw [nb,na]
+    refine IEnds.thenI (30*kk+6) (IEnds.for (i := 9) (hi := v 2) (b := 22) (n := kk)
+      (Q := fun σ'' r'' => (∀ y < 7, σ''.loc y = σ0.loc y) ∧ σ''.loc 7 = j ∧
+        σ''.loc 8 = (s j kk : ℤ) ∧ σ''.mem = σ'.mem ∧ r'' = r')
+      (fun i σ'' r'' => (∀ y < 7, σ''.loc y = σ0.loc y) ∧ σ''.loc 7 = j ∧ σ''.loc 10 = cl j ∧
+        σ''.loc 8 = (s j i : ℤ) ∧ σ''.mem = σ'.mem ∧ r'' = r') ?_ ?_ ?_ ?_ (hsps kk (by omega))
+      (by simp only [Expr.cost,Cond.cost]; omega)) (by simp only [Expr.cost,Cond.cost]; omega) ?_
+    · refine ⟨fun y hy' => ?_,?_,?_,?_,mb,rfl⟩
+      · simp only [Function.update_apply,show y ≠ 9 by omega,ite_false]; exact lb y hy'
+      · simp only [Function.update_apply,show (7 : ℕ) ≠ 9 by omega,ite_false]; exact lb7
+      · simp only [Function.update_apply,show (10 : ℕ) ≠ 9 by omega,ite_false]; exact lb10
+      · simp only [Function.update_apply,show (8 : ℕ) ≠ 9 by omega,ite_false,b8]
+        simp [hs]
+    · rintro i σ'' r'' hi hci ⟨ly,l7,l10,l8,lm,hr⟩
+      subst r''
+      obtain ⟨g1,g2,g3⟩ := hG i hi (cl j) hcj.2.1
+      obtain ⟨c1,c2,c3⟩ := hbb i hi
+      have hgm : σ''.mem (xi+i*W+cl j) = (gg i (cl j) : ℤ) := by
+        rw [lm,hout _ (fun h => by have := (hD _ h).1; have := hxiW i hi _ hcj.2.1; omega)]
+        exact g1
+      have hbm : σ''.mem (bbA+i) = (bb i : ℤ) := by
+        rw [lm,hout _ (fun h => by have := (hD _ h).2.2; omega)]; exact c1
+      have hgb : gg i (cl j)*bb i ≤ 1 := by nlinarith
+      have hiW : i*W ≤ kk*W := Nat.mul_le_mul_right _ hi.le
+      have eA : IPR lim σ'' r' (v 0 +' v 9 *' v 1 +' v 10) ((xi+i*W+cl j : ℕ) : ℤ) :=
+        IPR.addN (IPR.addN (IPR.var (by rw [ly 0 (by omega),f0]))
+          (IPR.mulN (IPR.var hci) (IPR.var (by rw [ly 1 (by omega),f1])) (hsps _ (by omega)))
+          (hsps _ (by omega))) (IPR.var l10) (hsps _ (by have := hxiW i hi _ hcj.2.1; omega))
+      have eP : IPR lim σ'' r' (M (v 0 +' v 9 *' v 1 +' v 10) *' M (v 4 +' v 9))
+          ((gg i (cl j)*bb i : ℕ) : ℤ) :=
+        IPR.mulN (IPR.load eA (by have := hxiW i hi _ hcj.2.1; omega) hgm (hsub g3))
+          (IPR.load (IPR.addN (IPR.var (by rw [ly 4 (by omega),f4])) (IPR.var hci)
+            (hsps _ (by omega))) (by omega) hbm (hsub c3)) (hwk _ (by omega))
+      refine IEnds.iteL (ICR.lt (IPR.const (n := 0) (hwk 0 (by omega))) eP) ?_ ?_
+        (by simp only [Cond.cost,Expr.cost]; omega)
+      · intro hpos
+        have hpos' : gg i (cl j)*bb i = 1 := by
+          have : 0 < gg i (cl j)*bb i := by exact_mod_cast hpos
+          omega
+        have hsj := hs1 j i
+        refine IEnds.setLP (IPR.subN (IPR.const (n := 1) (hwk 1 (by omega))) (IPR.var l8)
+          hsj (hwk 1 (by omega))) (by simp only [Expr.cost,Cond.cost]; omega) fun σc c8 oc nc => ?_
+        refine ⟨by rw [oc 9 (by omega),hci],fun y hy' => ?_,?_,?_,?_,by rw [nc,lm],rfl⟩
+        · simp only [Function.update_apply,show y ≠ 9 by omega,ite_false]
+          rw [oc y (by omega),ly y hy']
+        · simp only [Function.update_apply,show (7 : ℕ) ≠ 9 by omega,ite_false]
+          rw [oc 7 (by omega),l7]
+        · simp only [Function.update_apply,show (10 : ℕ) ≠ 9 by omega,ite_false]
+          rw [oc 10 (by omega),l10]
+        · simp only [Function.update_apply,show (8 : ℕ) ≠ 9 by omega,ite_false,c8]
+          rw [hsucc,hpos']; congr 1; omega
+      · intro hz
+        have hz' : gg i (cl j)*bb i = 0 := by
+          have : ¬ (0 : ℤ) < ((gg i (cl j)*bb i : ℕ) : ℤ) := hz
+          omega
+        refine IEnds.skip ⟨hci,fun y hy' => ?_,?_,?_,?_,lm,rfl⟩
+        · simp only [Function.update_apply,show y ≠ 9 by omega,ite_false]; exact ly y hy'
+        · simp only [Function.update_apply,show (7 : ℕ) ≠ 9 by omega,ite_false]; exact l7
+        · simp only [Function.update_apply,show (10 : ℕ) ≠ 9 by omega,ite_false]; exact l10
+        · simp only [Function.update_apply,show (8 : ℕ) ≠ 9 by omega,ite_false,l8]
+          rw [hsucc,hz']; congr 1; have := hs1 j i; omega
+    · rintro σ'' r'' - ⟨ly,l7,-,l8,lm,rfl⟩
+      exact ⟨ly,l7,l8,lm,rfl⟩
+    · rintro i σ'' r'' - - ⟨ly,-⟩
+      exact ⟨trivial,by simp [Expr.val,ly 2 (by omega),f2],trivial⟩
+    · rintro σc rc ⟨ly,l7,l8,lm,hr⟩
+      subst rc
+      have l5 : σc.loc 5 = ((d1 : ℕ) : ℤ) := by rw [ly 5 (by omega),f5]
+      have l6 : σc.loc 6 = ((d2 : ℕ) : ℤ) := by rw [ly 6 (by omega),f6]
+      have hDj1 : Dst (d1+j) := Or.inl ⟨by omega,by omega⟩
+      have hDj2 : Dst (d2+j) := Or.inr ⟨by omega,by omega⟩
+      refine IEnds.storeI (b := d1+j) (IPR.addN (IPR.var l5)
+        (IPR.var l7) (hsps _ (by omega))) (IPR.var l8) (by omega)
+        (by simp only [Expr.cost,Cond.cost]; omega) fun σd od d1m d1o => ?_
+      have l6' : σd.loc 6 = ((d2 : ℕ) : ℤ) := by rw [od,l6]
+      have l7' : σd.loc 7 = ((j : ℕ) : ℤ) := by rw [od,l7]
+      have l8' : σd.loc 8 = ((s j kk : ℕ) : ℤ) := by rw [od,l8]
+      refine IEnds.storeLP (b := d2+j) (IPR.addN (IPR.var l6')
+        (IPR.var l7') (hsps _ (by omega))) (IPR.var l8') (by omega)
+        (by simp only [Expr.cost,Cond.cost]; omega) fun σe oe d2m d2o => ?_
+      have hne : ∀ j' < j, d1+j ≠ d1+j' ∧ d1+j ≠ d2+j' ∧ d2+j ≠ d1+j' ∧ d2+j ≠ d2+j' :=
+        fun j' hj' => by rcases hdd with h|h|h <;> refine ⟨?_,?_,?_,?_⟩ <;> omega
+      refine ⟨by rw [oe,od,l7],fun y hy' => ?_,fun j' hj' => ?_,fun y hy' => ?_,
+        hsub.trans ((Set.subset_insert _ _).trans (Set.subset_insert _ _))⟩
+      · simp only [Function.update_apply,show y ≠ 7 by omega,ite_false]
+        rw [oe,od,ly y hy']
+      · by_cases he : j' = j
+        · subst he
+          have hv2 : σe.mem (d2+j') = (s j' kk : ℤ) := d2m
+          have hv1 : σe.mem (d1+j') = (s j' kk : ℤ) := by
+            by_cases h12 : d1 = d2
+            · rw [h12]; exact hv2
+            · rw [d2o _ (by omega),d1m]
+          exact ⟨hv1,hv2,Set.mem_insert_of_mem _ (Set.mem_insert _ _),Set.mem_insert _ _⟩
+        · have hj'' : j' < j := by omega
+          obtain ⟨n1,n2,n3,n4⟩ := hne j' hj''
+          obtain ⟨m1,m2,m3,m4⟩ := hdone j' hj''
+          refine ⟨?_,?_,Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ m3),
+            Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ m4)⟩
+          · rw [d2o _ (Ne.symm n3),d1o _ (Ne.symm n1),lm]; exact m1
+          · rw [d2o _ (Ne.symm n4),d1o _ (Ne.symm n2),lm]; exact m2
+      · have a1 : y ≠ d1+j := fun h => hy' (h ▸ hDj1)
+        have a2 : y ≠ d2+j := fun h => hy' (h ▸ hDj2)
+        rw [d2o _ a2,d1o _ a1,lm]; exact hout y hy'
+  · rintro σ' r' - ⟨-,hdone,hout,hsub⟩
+    exact ⟨hdone,hout,hsub⟩
+  · rintro j σ' r' - - ⟨hy,-⟩
+    exact ⟨trivial,by simp [Expr.val,hy 2 (by omega),f2],trivial⟩
+  · rintro σ' r' ⟨hdone,hout,hsub⟩
+    refine IEnds.setLP (IPR.const (n := 0) (hwk 0 (by omega))) (by simp only [Expr.cost,Cond.cost]; omega)
+      fun σx _ _ nx => ⟨fun j hj => ?_,fun y hy => by rw [nx]; exact hout y hy,
+      hsub,fun j hj => ⟨(hdone j hj).2.2.1,(hdone j hj).2.2.2⟩⟩
+    rw [nx]; exact ⟨(hdone j hj).1,(hdone j hj).2.1⟩
 
-/-- (M) **The regular-set cost.** Above the threshold, the fill work is within the marg budget:
-`(L+2)^3 ≤ |sizes|^3` (`UnitMatches`), `ng ≤ groups ≤ Σ keys` (`h2Q3Owner_keys_pos`, `gs`
-injective), `cols ≥ 1` (pack), `T·NC ≤ n+sites+1` (`H2MGeoCap`), and
-the samples cost `h2Q3S_cost` for the term `h2Q3SmpWork` of the fill work (G3; it needs `hε`,
-`hε1`, `hFε`), and `H2Q3OMargCost` for `h2Q3MargWork` (with `PolGood`, `SmpGood` and `H2ADictedAt'` on the
-regular set). It must also absorb the extra `(sites+1)` factor of `bases` (`H2Q3MBasesSpec`'s cost
-is `(count+1)(sites+1)²`): a log factor paid by the slack. -/
-theorem h2Q3M_cost (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) (hε : 0 < ε) (hε1 : ε ≤ 1/10^11) (hFε : h2Q3MargConst C ≤ ε*Q.F) :
-    ∃ K₁ N₁ : ℕ, ∀ KM N₀ : ℕ, H2Q3OMargCost C Q.Cp Q.Cs M Q.F Q.Nh ε KM N₀ →
-    Q.U = M.U → Q.η = ε/4 →
-    ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
-      (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
-      (hb : b < plan.shiftsL.length*plan.shiftsR.length) (mem : ℕ → ℤ) (live : Set ℤ)
-      (o : H2Q3MObj C x hp), o.Rec Q Nb M ε ps lim hn source plan b hb mem live →
-      h2Regular (max N₁ (max Q.N (max Nb (max M.N N₀)))) (foldedScratchOracleTask.pars x) →
-      h2Q3MFillWork C o.G o.sel o.smp o.O o.L o.ng o.NC ≤
-        K₁*(KM+1)*(h2Env (foldedScratchOracleTask.pars x)+1) := by
-  sorry
+/-- (part) The signs of side `sd`: columns of `sd`, second labels of `!sd`. -/
+theorem l2wp_signs_imeets {p : ℕ} (hP : P[p]? = some l2wpSignsBody) (c : L2wpCfg) (ok : c.Ok lim)
+    {μ : ℕ → ℤ} {r : Set ℤ} (hM : c.Mem μ r) (sd : Bool) (cl bb : ℕ → ℕ)
+    (hcl : ∀ j < c.G.k, μ (c.CB+c.sk sd+j) = (cl j : ℤ) ∧ cl j < c.G.W ∧
+      ((c.CB+c.sk sd+j : ℕ) : ℤ) ∈ r)
+    (hbb : ∀ i < c.G.k, μ (c.B2+c.sk (!sd)+i) = (bb i : ℤ) ∧ bb i ≤ 1 ∧
+      ((c.B2+c.sk (!sd)+i : ℕ) : ℤ) ∈ r) :
+    IMeets lim P p d (c.sgnVals sd) μ r (l2wpSignsTime c.G.k) (fun _ μ' r' =>
+      (∀ j < c.G.k,
+        μ' (c.A2+c.sk sd+j) = (((∑ i ∈ Finset.range c.G.k, c.G.g i (cl j)*bb i)%2 : ℕ) : ℤ) ∧
+        (sd = false →
+          μ' (c.A2+2*c.G.k+j) = (((∑ i ∈ Finset.range c.G.k, c.G.g i (cl j)*bb i)%2 : ℕ) : ℤ))) ∧
+      (∀ y, ¬ c.SgnW sd y → μ' y = μ y) ∧ r ⊆ r' ∧ ∀ y, c.SgnW sd y → (y : ℤ) ∈ r') := by
+  obtain ⟨e1,e2,e3,e4,e5,e6,e7,e8,e9⟩ := c.lay
+  have hsk := c.sk_le sd
+  have hsk' := c.sk_le (!sd)
+  have hroom := ok.room
+  have hxi := ok.xi
+  have hkW := ok.kW
+  have hd2 : c.A2+c.G.k ≤ c.A2+(if sd then c.G.k else 2*c.G.k) ∧
+      c.A2+(if sd then c.G.k else 2*c.G.k) ≤ c.A2+2*c.G.k := by split <;> omega
+  have hrc : c.pt ≤ c.rc := by omega
+  have hmain := l2wp_signs_gen (p := p) (d := d) hP (μ := μ) (r := r) (xi := c.xi) (W := c.G.W)
+    (kk := c.G.k) (cbA := c.CB+c.sk sd) (bbA := c.B2+c.sk (!sd)) (d1 := c.A2+c.sk sd)
+    (d2 := c.A2+(if sd then c.G.k else 2*c.G.k)) c.G.g cl bb
+    (fun i hi j hj => ⟨(hM.2.1 i hi j hj).1,ok.g i j,(hM.2.1 i hi j hj).2⟩) hcl hbb
+    (fun y hy => by omega) (by cases sd <;> simp [L2wpCfg.sk] <;> omega) (by omega) (by omega) (by omega)
+    (by omega) (by omega) ok.sp (by have := ok.big; omega)
+  refine hmain.mono le_rfl fun _ μ' r' ⟨h1,h2,h3,h4⟩ => ⟨fun j hj => ⟨(h1 j hj).1,fun hs => ?_⟩,
+    fun y hy => h2 y ?_,h3,fun y hy => ?_⟩
+  · subst hs; simpa using (h1 j hj).2
+  · intro hy'; apply hy
+    cases sd <;> simp only [L2wpCfg.SgnW,L2wpCfg.sk,Bool.false_eq_true,if_false,if_true,
+      Bool.not_true,Bool.not_false,true_and,false_and,or_false] at hy' ⊢ <;> omega
+  · cases sd
+    · simp only [L2wpCfg.SgnW,L2wpCfg.sk,Bool.false_eq_true,if_false,true_and] at hy
+      rcases hy with hy|hy
+      · have := (h4 (y-c.A2) (by omega)).1
+        simp only [L2wpCfg.sk,Bool.false_eq_true,if_false] at this
+        rwa [show c.A2+0+(y-c.A2) = y by omega] at this
+      · have := (h4 (y-(c.A2+2*c.G.k)) (by omega)).2
+        simp only [Bool.false_eq_true,if_false] at this
+        rwa [show c.A2+2*c.G.k+(y-(c.A2+2*c.G.k)) = y by omega] at this
+    · simp only [L2wpCfg.SgnW,L2wpCfg.sk,if_true,Bool.true_eq_false,false_and,or_false] at hy
+      have := (h4 (y-(c.A2+c.G.k)) (by omega)).1
+      simp only [L2wpCfg.sk,if_true] at this
+      rwa [show c.A2+c.G.k+(y-(c.A2+c.G.k)) = y by omega] at this
 
-/-- (M) **The every-input caps**: work, cells and the word needs of the driver are
-`polyBound s k pars`, and the operand volume is `polyBound h2Q3VolK h2Q3VolK [n]`. -/
-theorem h2Q3M_caps (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) : ∃ s k : ℕ,
-    ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
-      (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
-      (hb : b < plan.shiftsL.length*plan.shiftsR.length) (mem : ℕ → ℤ) (live : Set ℤ)
-      (o : H2Q3MObj C x hp), o.Rec Q Nb M ε ps lim hn source plan b hb mem live →
-      h2Q3MFillWork C o.G o.sel o.smp o.O o.L o.ng o.NC ≤ polyBound s k (foldedScratchOracleTask.pars x) ∧
-      h2Q3MFillCells o.G C o.sel o.smp o.O o.ng ≤ polyBound s k (foldedScratchOracleTask.pars x) ∧
-      5^(h2QSites x hp+1) ≤ polyBound s k (foldedScratchOracleTask.pars x) ∧
-      (0 < o.T → h2Q3SOwnW C*h2Q3SUnitWord (h2QSites x hp) o.L ≤
-        polyBound s k (foldedScratchOracleTask.pars x)) ∧
-      (∀ t < o.D.tags, ∀ r < o.D.count, ∀ k' < o.D.cols,
-        (o.D.count+1)*((mem (o.D.cell t r k')).natAbs+1) ≤
-          polyBound s k (foldedScratchOracleTask.pars x)) ∧
-      (∑ s', o.O.keys (o.gs s')*o.D.cols) ≤ polyBound h2Q3VolK h2Q3VolK [x.n] := by
-  sorry
+/-- The window test. -/
+theorem l2wp_inside_iends {σ : State} {r : Set ℤ} {T : ℕ} {te : Expr} {s : Stmt}
+    {Q : State → Set ℤ → Prop} {u st kk Win : ℕ} (hte : IPR lim σ r te (u : ℤ))
+    (h6 : σ.loc 6 = st) (h2 : σ.loc 2 = kk) (h3 : σ.loc 3 = Win) (hu : u < kk) (hst : st < kk)
+    (hw : ((2*kk : ℕ) : ℤ) ≤ lim.word) (hT : 2*te.cost+12 ≤ T)
+    (hin : (u+kk-st)%kk < Win → IEnds lim P d s σ r (T-(2*te.cost+12)) Q)
+    (hout : ¬ (u+kk-st)%kk < Win → Q σ r) :
+    IEnds lim P d (l2wpInside te s) σ r T Q := by
+  unfold l2wpInside
+  have hwk : ∀ z : ℕ, z ≤ 2*kk → (z : ℤ) ≤ lim.word := fun z hz =>
+    le_trans (by exact_mod_cast hz) hw
+  refine IEnds.iteL (ICR.lt hte (IPR.var h6)) (fun hlt => ?_) (fun hge => ?_)
+    (by simp only [Cond.cost,Expr.cost]; omega)
+  · have hlt' : u < st := by exact_mod_cast hlt
+    have hm : (u+kk-st)%kk = u+kk-st := Nat.mod_eq_of_lt (by omega)
+    refine IEnds.iteL (ICR.lt (IPR.subN (IPR.addN hte (IPR.var h2) (hwk _ (by omega)))
+      (IPR.var h6) (by omega) (hwk _ (by omega))) (IPR.var h3)) (fun hin' => ?_)
+      (fun hout' => IEnds.skip (hout ?_)) (by simp only [Cond.cost,Expr.cost]; omega)
+    · have : u+kk-st < Win := by exact_mod_cast hin'
+      exact (hin (by rw [hm]; exact this)).mono (by simp only [Cond.cost,Expr.cost]; omega)
+        (fun _ _ h => h)
+    · rw [hm]; intro h; exact hout' (by exact_mod_cast h)
+  · have hge' : st ≤ u := by have := not_lt.mp hge; exact_mod_cast this
+    have hm : (u+kk-st)%kk = u-st := by
+      rw [show u+kk-st = (u-st)+kk by omega,Nat.add_mod_right,Nat.mod_eq_of_lt (by omega)]
+    refine IEnds.iteL (ICR.lt (IPR.subN hte (IPR.var h6) hge' (hwk _ (by omega))) (IPR.var h3))
+      (fun hin' => ?_) (fun hout' => IEnds.skip (hout ?_))
+      (by simp only [Cond.cost,Expr.cost]; omega)
+    · have : u-st < Win := by exact_mod_cast hin'
+      exact (hin (by rw [hm]; exact this)).mono (by simp only [Cond.cost,Expr.cost]; omega)
+        (fun _ _ h => h)
+    · rw [hm]; intro h; exact hout' (by exact_mod_cast h)
+
+/-- One digit of a key code. -/
+theorem l2wp_dig_iends {σ : State} {r : Set ℤ} {T : ℕ} {F S : ℕ → ℕ} {kk Win st t : ℕ}
+    (opp : Bool) (h2 : σ.loc 2 = kk) (h3 : σ.loc 3 = Win)
+    (h5 : σ.loc 5 = ((if opp then 1 else 0 : ℕ) : ℤ)) (h6 : σ.loc 6 = st)
+    (h9 : σ.loc 9 = t) (h10 : σ.loc 10 = F t) (h11 : σ.loc 11 = S t)
+    (h12 : σ.loc 12 = ((F t+2*S t : ℕ) : ℤ)) (ht : t < 2*kk) (hst : st < kk)
+    (hw : ((2*kk : ℕ) : ℤ) ≤ lim.word) (hS : S t ≤ 1) (h4 : (4 : ℤ) ≤ lim.word) (hT : 40 ≤ T) :
+    IEnds lim P d (.ite (v 9 <' v 2)
+      (.ite (v 5 =' k 0) (l2wpInside (v 9) (.set 12 (v 10))) .skip)
+      (.ite (v 5 =' k 1) (l2wpInside (v 9 -' v 2) (.set 12 (k 2 *' v 11))) .skip)) σ r T
+      (fun σ' r' => σ'.loc 12 = (l2wpDig F S kk Win opp st t : ℤ) ∧
+        (∀ y, y ≠ 12 → σ'.loc y = σ.loc y) ∧ σ'.mem = σ.mem ∧ r' = r) := by
+  have hstm : st%kk = st := Nat.mod_eq_of_lt hst
+  have hwk : ∀ z : ℕ, z ≤ 4 → (z : ℤ) ≤ lim.word := fun z hz => by
+    have : (z : ℤ) ≤ 4 := by exact_mod_cast hz
+    omega
+  have hwk2 : ∀ z : ℕ, z ≤ 2*kk → (z : ℤ) ≤ lim.word := fun z hz =>
+    le_trans (by exact_mod_cast hz) hw
+  refine IEnds.iteL (ICR.lt (IPR.var h9) (IPR.var h2)) (fun hlt => ?_) (fun hge => ?_)
+    (by simp only [Cond.cost,Expr.cost]; omega)
+  · have hlt' : t < kk := by exact_mod_cast hlt
+    refine IEnds.iteL (ICR.eq (IPR.var h5) (IPR.const (n := 0) (hwk 0 (by omega))))
+      (fun he => ?_) (fun hne => ?_) (by simp only [Cond.cost,Expr.cost]; omega)
+    · have hopp : opp = false := by cases opp <;> simp_all
+      subst hopp
+      refine l2wp_inside_iends (IPR.var h9) h6 h2 h3 hlt' hst hw
+        (by simp only [Cond.cost,Expr.cost]; omega) (fun hin => ?_)
+        (fun hout => ⟨?_,fun y _ => rfl,rfl,rfl⟩)
+      · refine IEnds.setLP (IPR.var h10) (by simp only [Cond.cost,Expr.cost]; omega)
+          fun σ' a o n => ⟨?_,o,n,rfl⟩
+        rw [a]; simp [l2wpDig,hlt',hstm,hin]
+      · rw [h12]; simp [l2wpDig,hlt',hstm,hout]
+    · have hopp : opp = true := by cases opp <;> simp_all
+      subst hopp
+      refine IEnds.skip ⟨?_,fun y _ => rfl,rfl,rfl⟩
+      rw [h12]; simp [l2wpDig,hlt']
+  · have hge' : kk ≤ t := by have := not_lt.mp hge; exact_mod_cast this
+    refine IEnds.iteL (ICR.eq (IPR.var h5) (IPR.const (n := 1) (hwk 1 (by omega))))
+      (fun he => ?_) (fun hne => ?_) (by simp only [Cond.cost,Expr.cost]; omega)
+    · have hopp : opp = true := by cases opp <;> simp_all
+      subst hopp
+      refine l2wp_inside_iends (u := t-kk) (IPR.subN (IPR.var h9) (IPR.var h2) hge'
+        (hwk2 _ (by omega))) h6 h2 h3 (by omega) hst hw
+        (by simp only [Cond.cost,Expr.cost]; omega) (fun hin => ?_)
+        (fun hout => ⟨?_,fun y _ => rfl,rfl,rfl⟩)
+      · refine IEnds.setLP (IPR.mulN (IPR.const (n := 2) (hwk 2 (by omega))) (IPR.var h11)
+          (hwk _ (by omega))) (by simp only [Cond.cost,Expr.cost]; omega)
+          fun σ' a o n => ⟨?_,o,n,rfl⟩
+        rw [a]; simp [l2wpDig,show ¬ t < kk by omega,hstm,hin]
+      · rw [h12]; simp [l2wpDig,show ¬ t < kk by omega,hstm,hout]
+    · have hopp : opp = false := by cases opp <;> simp_all
+      subst hopp
+      refine IEnds.skip ⟨?_,fun y _ => rfl,rfl,rfl⟩
+      rw [h12]; simp [l2wpDig,show ¬ t < kk by omega]
+
+set_option maxHeartbeats 1000000 in
+/-- (part) One key code by Horner's rule. -/
+theorem l2wp_key_imeets {p : ℕ} (hP : P[p]? = some l2wpKeyBody) {μ : ℕ → ℤ} {r : Set ℤ}
+    {A1 A2 kk Win st : ℕ} (sd opp : Bool) (F S : ℕ → ℕ)
+    (hF : ∀ t < 2*kk, μ (A1+(if sd then kk else 0)+t) = (F t : ℤ) ∧ F t ≤ 1 ∧
+      ((A1+(if sd then kk else 0)+t : ℕ) : ℤ) ∈ r)
+    (hS : ∀ t < 2*kk, μ (A2+(if sd then kk else 0)+t) = (S t : ℤ) ∧ S t ≤ 1 ∧
+      ((A2+(if sd then kk else 0)+t : ℕ) : ℤ) ∈ r)
+    (hst : st < kk) (hroom : A1+3*kk ≤ lim.space ∧ A2+3*kk ≤ lim.space)
+    (hsp : (lim.space : ℤ) ≤ lim.word) (hw : ((4^(2*kk) : ℕ) : ℤ) ≤ lim.word)
+    (hc : (4 : ℤ) ≤ lim.word) :
+    IMeets lim P p d [(A1 : ℤ),(A2 : ℤ),(kk : ℤ),(Win : ℤ),(if sd then 1 else 0),
+        (if opp then 1 else 0),(st : ℤ)] μ r (l2wpKeyTime kk)
+      (fun ret μ' r' => ret = (l2wpKeyOf F S kk Win opp st : ℤ) ∧ μ' = μ ∧ r' = r) := by
+  refine IMeets.of_body hP ?_
+  have h4w : (4 : ℤ) ≤ lim.word := hc
+  set sdn : ℕ := if sd then 1 else 0 with hsdn
+  set opn : ℕ := if opp then 1 else 0 with hopn
+  have hsk : (if sd then kk else 0) = sdn*kk := by cases sd <;> simp [hsdn]
+  have hsdn1 : sdn ≤ 1 := by cases sd <;> simp [hsdn]
+  have hsdk : sdn*kk ≤ kk := by cases sd <;> simp [hsdn]
+  set dig : ℕ → ℕ := fun t => l2wpDig F S kk Win opp st t with hdig
+  set acc : ℕ → ℕ := fun j => ∑ i ∈ Finset.range j, dig (2*kk-j+i)*4^i with hacc
+  have hdig3 : ∀ t < 2*kk, dig t ≤ 3 := fun t ht => by
+    have := (hF t ht).2.1; have := (hS t ht).2.1
+    simp only [hdig,l2wpDig]; split_ifs <;> omega
+  have hacc_succ : ∀ j < 2*kk, acc (j+1) = 4*acc j+dig (2*kk-1-j) := by
+    intro j hj
+    simp only [hacc]
+    rw [Finset.sum_range_succ',Finset.mul_sum]
+    congr 1
+    · refine Finset.sum_congr rfl fun i _ => ?_
+      rw [show 2*kk-(j+1)+(i+1) = 2*kk-j+i by omega,pow_succ]; ring
+    · simp [show 2*kk-(j+1) = 2*kk-1-j by omega]
+  have hacc_lt : ∀ j ≤ 2*kk, acc j < 4^j := by
+    intro j
+    induction j with
+    | zero => intro _; simp [hacc]
+    | succ j ih =>
+      intro hj
+      rw [hacc_succ j (by omega),pow_succ]
+      have := ih (by omega); have := hdig3 (2*kk-1-j) (by omega)
+      omega
+  have hacc_fin : acc (2*kk) = l2wpKeyOf F S kk Win opp st := by
+    simp [hacc,hdig,l2wpKeyOf]
+  have h4m : ∀ j ≤ 2*kk, 4^j ≤ 4^(2*kk) := fun j hj => Nat.pow_le_pow_right (by norm_num) hj
+  have hsps : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => by
+    have : ((z : ℕ) : ℤ) ≤ lim.space := by exact_mod_cast hz
+    omega
+  have hwk : ∀ z : ℕ, z ≤ 4 → (z : ℤ) ≤ lim.word := fun z hz => by
+    have : (z : ℤ) ≤ 4 := by exact_mod_cast hz
+    omega
+  have hkw : ∀ z : ℕ, z ≤ 4^(2*kk) → (z : ℤ) ≤ lim.word := fun z hz =>
+    le_trans (by exact_mod_cast hz) hw
+  have h2k : ((2*kk : ℕ) : ℤ) ≤ lim.word := hsps _ (by omega)
+  set σ0 : State := ⟨frame [(A1 : ℤ),(A2 : ℤ),(kk : ℤ),(Win : ℤ),(if sd then 1 else 0),
+    (if opp then 1 else 0),(st : ℤ)],μ⟩ with hσ0
+  have f0 : σ0.loc 0 = A1 := by simp [hσ0,frame]
+  have f1 : σ0.loc 1 = A2 := by simp [hσ0,frame]
+  have f2 : σ0.loc 2 = kk := by simp [hσ0,frame]
+  have f3 : σ0.loc 3 = Win := by simp [hσ0,frame]
+  have f4 : σ0.loc 4 = ((sdn : ℕ) : ℤ) := by cases sd <;> simp [hσ0,frame,hsdn]
+  have f5 : σ0.loc 5 = ((opn : ℕ) : ℤ) := by cases opp <;> simp [hσ0,frame,hopn]
+  have f6 : σ0.loc 6 = st := by simp [hσ0,frame]
+  unfold l2wpKeyBody
+  refine IEnds.setI (IPR.const (r := r) (σ := σ0) (n := 0) (hwk 0 (by omega)))
+    (by simp only [Expr.cost,l2wpKeyTime]; omega) fun σ1 a1 o1 n1 => ?_
+  have htime : 2*kk*(3+80+7)+3+5+4 ≤ l2wpKeyTime kk := by unfold l2wpKeyTime; omega
+  refine IEnds.thenI (2*kk*(3+80+7)+3+5) (IEnds.for (i := 8) (hi := k 2 *' v 2) (b := 80)
+    (n := 2*kk)
+    (Q := fun σ' r' => σ'.loc 7 = (acc (2*kk) : ℤ) ∧ σ'.mem = μ ∧ r' = r)
+    (fun j σ' r' => (∀ y < 7, σ'.loc y = σ0.loc y) ∧ σ'.loc 7 = (acc j : ℤ) ∧ σ'.mem = μ ∧
+      r' = r) ?_ ?_ ?_ ?_ h2k (by simp only [Expr.cost]; omega))
+    (by simp only [Expr.cost]; omega) ?_
+  · refine ⟨fun y hy => ?_,?_,by simp [n1,hσ0],rfl⟩
+    · simp only [Function.update_apply,show y ≠ 8 by omega,ite_false]; rw [o1 y (by omega)]
+    · simp only [Function.update_apply,show (7 : ℕ) ≠ 8 by omega,ite_false,a1]; simp [hacc]
+  · rintro j σ' r' hj hcj ⟨hy,h7,hm,hr⟩
+    subst r'
+    have l : ∀ y < 7, σ'.loc y = σ0.loc y := hy
+    have l2 : σ'.loc 2 = kk := by rw [l 2 (by omega),f2]
+    set t := 2*kk-1-j with ht
+    have htk : t < 2*kk := by omega
+    have e9 := IPR.subN (IPR.subN (r := r) (IPR.mulN (IPR.const (n := 2) (hwk 2 (by omega)))
+      (IPR.var (lim := lim) (σ := σ') l2) h2k) (IPR.const (n := 1) (hwk 1 (by omega)))
+      (by omega) h2k) (IPR.var (lim := lim) (σ := σ') (r := r) hcj) (by omega)
+      (hsps _ (by omega))
+    rw [← ht] at e9
+    refine IEnds.setI e9 (by simp only [Expr.cost]; omega) fun σa a9 oa na => ?_
+    have la : ∀ y < 7, σa.loc y = σ0.loc y := fun y hy' => by rw [oa y (by omega),l y hy']
+    obtain ⟨F1,F2,F3⟩ := hF t htk
+    obtain ⟨S1,S2,S3⟩ := hS t htk
+    have eF : IPR lim σa r (M (v 0 +' v 4 *' v 2 +' v 9)) (F t : ℤ) := by
+      refine IPR.load (z := A1+sdn*kk+t) (IPR.addN (IPR.addN (IPR.var (by rw [la 0 (by omega),f0]))
+        (IPR.mulN (IPR.var (by rw [la 4 (by omega),f4])) (IPR.var (by rw [la 2 (by omega),f2]))
+        (hsps _ (by omega))) (hsps _ (by omega))) (IPR.var a9) (hsps _ (by omega)))
+        (by omega) (by rw [na,hm,← hsk]; exact F1) (by rw [← hsk]; exact F3)
+    refine IEnds.setI eF (by simp only [Expr.cost]; omega) fun σb b10 ob nb => ?_
+    have lb : ∀ y < 7, σb.loc y = σ0.loc y := fun y hy' => by rw [ob y (by omega),la y hy']
+    have eS : IPR lim σb r (M (v 1 +' v 4 *' v 2 +' v 9)) (S t : ℤ) := by
+      refine IPR.load (z := A2+sdn*kk+t) (IPR.addN (IPR.addN (IPR.var (by rw [lb 1 (by omega),f1]))
+        (IPR.mulN (IPR.var (by rw [lb 4 (by omega),f4])) (IPR.var (by rw [lb 2 (by omega),f2]))
+        (hsps _ (by omega))) (hsps _ (by omega))) (IPR.var (by rw [ob 9 (by omega),a9]))
+        (hsps _ (by omega))) (by omega) (by rw [nb,na,hm,← hsk]; exact S1)
+        (by rw [← hsk]; exact S3)
+    refine IEnds.setI eS (by simp only [Expr.cost]; omega) fun σc c11 oc nc => ?_
+    have lc : ∀ y < 7, σc.loc y = σ0.loc y := fun y hy' => by rw [oc y (by omega),lb y hy']
+    have c10 : σc.loc 10 = F t := by rw [oc 10 (by omega),b10]
+    refine IEnds.setI (IPR.addN (IPR.var c10) (IPR.mulN (IPR.const (n := 2) (hwk 2 (by omega)))
+      (IPR.var c11) (hwk _ (by omega))) (hwk _ (by omega))) (by simp only [Expr.cost]; omega)
+      fun σd d12 od nd => ?_
+    have ld : ∀ y < 7, σd.loc y = σ0.loc y := fun y hy' => by rw [od y (by omega),lc y hy']
+    refine IEnds.thenI 40 (l2wp_dig_iends (F := F) (S := S) (Win := Win) opp
+      (by rw [ld 2 (by omega),f2]) (by rw [ld 3 (by omega),f3]) (by rw [ld 5 (by omega),f5])
+      (by rw [ld 6 (by omega),f6]) (by rw [od 9 (by omega),oc 9 (by omega),ob 9 (by omega),a9])
+      (by rw [od 10 (by omega),c10]) (by rw [od 11 (by omega),c11]) d12 htk hst h2k S2
+      h4w le_rfl) (by simp only [Expr.cost]; omega) fun σe re ⟨e12,oe,ne,hre⟩ => ?_
+    subst re
+    have le7 : σe.loc 7 = (acc j : ℤ) := by
+      rw [oe 7 (by omega),od 7 (by omega),oc 7 (by omega),ob 7 (by omega),oa 7 (by omega),h7]
+    have hnext := hacc_succ j hj
+    have hlt := hacc_lt (j+1) (by omega)
+    have hval : 4*acc j+l2wpDig F S kk Win opp st t < 4^(2*kk) := by
+      have := h4m (j+1) (by omega)
+      have e : acc (j+1) = 4*acc j+l2wpDig F S kk Win opp st t := hnext
+      omega
+    refine IEnds.setLP (IPR.addN (IPR.mulN (IPR.const (n := 4) (hwk 4 le_rfl)) (IPR.var le7)
+      (hkw _ (by omega))) (IPR.var e12) (hkw _ (by omega)))
+      (by simp only [Expr.cost]; omega) fun σf f7 of nf => ?_
+    refine ⟨by rw [of 8 (by omega),oe 8 (by omega),od 8 (by omega),oc 8 (by omega),
+      ob 8 (by omega),oa 8 (by omega),hcj],fun y hy' => ?_,?_,by rw [nf,ne,nd,nc,nb,na,hm],rfl⟩
+    · simp only [Function.update_apply,show y ≠ 8 by omega,ite_false]
+      rw [of y (by omega),oe y (by omega),ld y hy']
+    · simp only [Function.update_apply,show (7 : ℕ) ≠ 8 by omega,ite_false,f7]
+      rw [hnext]
+  · rintro σ' r' - ⟨-,h7,hm,hr⟩
+    exact ⟨h7,hm,hr⟩
+  · rintro j σ' r' - - ⟨hy,-⟩
+    have h := IPR.mulN (r := r') (IPR.const (σ := σ') (n := 2) (hwk 2 (by omega)))
+      (IPR.var (lim := lim) (by rw [hy 2 (by omega),f2])) h2k
+    exact ⟨h.1,h.2.1,h.2.2⟩
+  · rintro σ' r' ⟨h7,hm,hr⟩
+    exact IEnds.setLP (IPR.var h7) (by simp only [Expr.cost]; omega)
+      fun σx x0 _ nx => ⟨by rw [x0,hacc_fin],by rw [nx,hm],hr⟩
+
+end Procs
 
 end
 
@@ -1215,7 +1126,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Step` -/
+/-! ### merged from `FrontierL2_Build_IPairsPre` -/
 
 section
 
@@ -1224,87 +1135,3023 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg `umap` (M5) and `keyTab` (M4): step rules for the leaf procedures
+# L2 writer, index stage, pairs: the entry prelude
 
-Status: leaves `pw`, `dec`, `dot` (files `MargM5Pw`, `MargM5Dec`, `MargM5Dot`) are the shared
-digit library; see the status note at the top of the latest `MargM5*` / `MargM4*` file.
+The entry reads the setup record and the pass context and computes the layout registers
+`3 … 33` (`l2wpRegs`). The register file is carried as one `L2wpRegsAt` statement (a `∀`), so
+`omega` never sees the register equations.
 -/
-
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-set_option linter.unusedVariables false
 
 namespace APSPResearch
 namespace Frontier
 
-open Light ThreeSumApsp.WordRam APSPResearch.Mix H2q3s5
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 
 noncomputable section
+
+/-- The entry registers `0 … 33`. -/
+def l2wpRegs (c : L2wpCfg) (rr lay stop s Mm a L : ℕ) : List ℕ :=
+  [0,rr,c.pw,lay,stop,c.srt,c.xi,c.Bc,c.G.n,c.ab,s,c.p,Mm,c.G.W,c.G.k,a,c.G.side,c.G.K2,
+    c.G.K4,c.G.width,c.G.Win,L,c.LP,c.pw,c.A1,c.A2,c.B2,c.MB,c.CB,c.pt,c.S,c.G.n*c.G.n,c.rc,c.E]
+
+/-- Registers `1 … m-1` hold `vals`. -/
+def L2wpRegsAt (vals : List ℕ) (m : ℕ) (loc : ℕ → ℤ) : Prop :=
+  ∀ y, 1 ≤ y → y < m → loc y = ((vals.getD y 0 : ℕ) : ℤ)
+
+theorem L2wpRegsAt.step {vals : List ℕ} {m : ℕ} {loc loc' : ℕ → ℤ} (h : L2wpRegsAt vals m loc)
+    (hx : loc' m = ((vals.getD m 0 : ℕ) : ℤ)) (ho : ∀ y, y ≠ m → loc' y = loc y) :
+    L2wpRegsAt vals (m+1) loc' := by
+  intro y h1 h2
+  by_cases hy : y = m
+  · subst hy; exact hx
+  · rw [ho y hy]; exact h y h1 (by omega)
+
+theorem L2wpRegsAt.mono {vals : List ℕ} {m m' : ℕ} {loc : ℕ → ℤ} (h : L2wpRegsAt vals m loc)
+    (hm : m' ≤ m) : L2wpRegsAt vals m' loc := fun y h1 h2 => h y h1 (by omega)
+
+theorem L2wpRegsAt.frame {vals : List ℕ} {m : ℕ} {loc loc' : ℕ → ℤ} (h : L2wpRegsAt vals m loc)
+    (ho : ∀ y, y < m → loc' y = loc y) : L2wpRegsAt vals m loc' := fun y h1 h2 => by
+  rw [ho y h2]; exact h y h1 h2
+
+theorem L2wpRegsAt.reg {vals : List ℕ} {m : ℕ} {loc : ℕ → ℤ} (h : L2wpRegsAt vals m loc)
+    (y : ℕ) (h1 : 1 ≤ y) (h2 : y < m) {w : ℕ} (hw : vals.getD y 0 = w) : loc y = (w : ℤ) := by
+  rw [h y h1 h2, hw]
+
+section Rules
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+theorem L2wpRegsAt.ipr {vals : List ℕ} {m : ℕ} {σ : State} {r : Set ℤ}
+    (h : L2wpRegsAt vals m σ.loc) (y : ℕ) (h1 : 1 ≤ y) (h2 : y < m) {w : ℕ}
+    (hw : vals.getD y 0 = w) : IPR lim σ r (v y) (w : ℤ) :=
+  IPR.var (h.reg y h1 h2 hw)
+
+/-- `m := e ; rest` extends the register file. -/
+theorem l2wp_setR {vals : List ℕ} {m : ℕ} {σ : State} {r : Set ℤ} {rest : Stmt}
+    {Q : State → Set ℤ → Prop} {T : ℕ} {e : Expr} {w : ℕ} (hR : L2wpRegsAt vals m σ.loc)
+    (he : IPR lim σ r e (w : ℤ)) (hv : vals.getD m 0 = w) (hT : e.cost+1 ≤ T)
+    (h : ∀ σ' : State, L2wpRegsAt vals (m+1) σ'.loc → σ'.mem = σ.mem →
+      IEnds lim P d rest σ' r (T-(e.cost+1)) Q) :
+    IEnds lim P d (.set m e ;; rest) σ r T Q :=
+  IEnds.setI he hT fun σ' a o n => h σ' (hR.step (by rw [a,hv]) o) n
+
+/-- `m := call p args ; rest` extends the register file. -/
+theorem l2wp_callR {vals : List ℕ} {m : ℕ} {σ : State} {r : Set ℤ} {rest : Stmt}
+    {Q : State → Set ℤ → Prop} {T p T' : ℕ} {args : List Expr} {vs : List ℤ}
+    {R : ℤ → (ℕ → ℤ) → Set ℤ → Prop} {w : ℕ} (hR : L2wpRegsAt vals m σ.loc)
+    (hp : IMeets lim P p (d+1) vs σ.mem r T' R)
+    (hRet : ∀ ret μ' r', R ret μ' r' → ret = (w : ℤ) ∧ μ' = σ.mem ∧ r ⊆ r')
+    (hargs : List.Forall₂ (IPR lim σ r) args vs) (hd : d < lim.depth) (hv : vals.getD m 0 = w)
+    (hT : (args.map Expr.cost).sum+2+T' ≤ T)
+    (h : ∀ (σ' : State) (r' : Set ℤ), L2wpRegsAt vals (m+1) σ'.loc → σ'.mem = σ.mem → r ⊆ r' →
+      IEnds lim P d rest σ' r' (T-((args.map Expr.cost).sum+2+T')) Q) :
+    IEnds lim P d (.call p args m ;; rest) σ r T Q :=
+  IEnds.callI hp hargs hd hT fun ret μ' r' hR' σ' a o n => by
+    obtain ⟨h1,h2,h3⟩ := hRet _ _ _ hR'
+    exact h σ' r' (hR.step (by rw [a,h1,hv]) o) (by rw [n,h2]) h3
+
+/-! ## Bridges for the layout primitives -/
+
+theorem l2wp_clog_imeets {p s q B : ℕ} {μ : ℕ → ℤ} {r : Set ℤ} (hP : P[p]? = some pcClog4Body)
+    (hB : (B : ℤ) ≤ lim.word) (hB4 : 4^Nat.clog 4 (s*q) ≤ B) (hB1 : 4 ≤ B) :
+    IMeets lim P p d [(s : ℤ),q] μ r (12*Nat.clog 4 (s*q)+20)
+      (fun ret μ' r' => ret = (Nat.clog 4 (s*q) : ℤ) ∧ μ' = μ ∧ r ⊆ r') := by
+  have hM : Meets lim P p d [(s : ℤ),q] μ (12*Nat.clog 4 (s*q)+20)
+      (fun ret μ' => ret = (Nat.clog 4 (s*q) : ℤ) ∧ μ' = μ) :=
+    ⟨_,hP,pcClog4_ends hB hB4 hB1⟩
+  refine (IMeets.of_meets (Rl := fun _ r' => r ⊆ r') hM ?_).mono le_rfl
+    (fun _ _ _ h => ⟨h.1.1,h.1.2,h.2⟩)
+  intro body out t hb he
+  rw [hP,Option.some.injEq] at hb
+  subst hb
+  obtain ⟨r',h⟩ := oracleNativeInitializedExec_of_noHeapReads (allowed := fun _ => false) he
+    (by intro p b h; simp at h) pcLayout_noHeap.1 r
+  exact ⟨r',h,h.keeps⟩
+
+theorem l2wp_ceil_imeets {p M T B : ℕ} {μ : ℕ → ℤ} {r : Set ℤ} (hP : P[p]? = some pcCeilBody)
+    (hB : (B : ℤ) ≤ lim.word) (hT : ∀ j, j < T ↔ 1000*j < 10107*M)
+    (hBT : 1000*T+1000 ≤ B) (hBN : 10107*M ≤ B) (hB1 : 10107 ≤ B) :
+    IMeets lim P p d [(M : ℤ)] μ r (10*T+20)
+      (fun ret μ' r' => ret = (T : ℤ) ∧ μ' = μ ∧ r ⊆ r') := by
+  have hM : Meets lim P p d [(M : ℤ)] μ (10*T+20) (fun ret μ' => ret = (T : ℤ) ∧ μ' = μ) :=
+    ⟨_,hP,pcCeil_ends hB hT hBT hBN hB1⟩
+  refine (IMeets.of_meets (Rl := fun _ r' => r ⊆ r') hM ?_).mono le_rfl
+    (fun _ _ _ h => ⟨h.1.1,h.1.2,h.2⟩)
+  intro body out t hb he
+  rw [hP,Option.some.injEq] at hb
+  subst hb
+  obtain ⟨r',h⟩ := oracleNativeInitializedExec_of_noHeapReads (allowed := fun _ => false) he
+    (by intro p b h; simp at h) pcLayout_noHeap.2.1 r
+  exact ⟨r',h,h.keeps⟩
+
+theorem l2wp_pow2_imeets {p e B : ℕ} {μ : ℕ → ℤ} {r : Set ℤ} (hP : P[p]? = some pcPow2Body)
+    (hB : (B : ℤ) ≤ lim.word) (hBe : 2^e ≤ B) (hB2 : 2 ≤ B) :
+    IMeets lim P p d [(e : ℤ)] μ r (12*e+20)
+      (fun ret μ' r' => ret = ((2^e : ℕ) : ℤ) ∧ μ' = μ ∧ r ⊆ r') := by
+  have hM : Meets lim P p d [(e : ℤ)] μ (12*e+20)
+      (fun ret μ' => ret = ((2^e : ℕ) : ℤ) ∧ μ' = μ) :=
+    ⟨_,hP,pcPow2_ends hB hBe hB2⟩
+  refine (IMeets.of_meets (Rl := fun _ r' => r ⊆ r') hM ?_).mono le_rfl
+    (fun _ _ _ h => ⟨h.1.1,h.1.2,h.2⟩)
+  intro body out t hb he
+  rw [hP,Option.some.injEq] at hb
+  subst hb
+  obtain ⟨r',h⟩ := oracleNativeInitializedExec_of_noHeapReads (allowed := fun _ => false) he
+    (by intro p b h; simp at h) pcLayout_noHeap.2.2.1 r
+  exact ⟨r',h,h.keeps⟩
+
+theorem l2wp_log_imeets {p n B : ℕ} {μ : ℕ → ℤ} {r : Set ℤ} (hP : P[p]? = some pcLogBody)
+    (hn : 0 < n) (hB : (B : ℤ) ≤ lim.word) (hBn : 2*n+2 ≤ B) :
+    IMeets lim P p d [(n : ℤ)] μ r (14*(Nat.log 2 n+1)+20)
+      (fun ret μ' r' => ret = ((Nat.log 2 n+1 : ℕ) : ℤ) ∧ μ' = μ ∧ r ⊆ r') := by
+  have hM : Meets lim P p d [(n : ℤ)] μ (14*(Nat.log 2 n+1)+20)
+      (fun ret μ' => ret = ((Nat.log 2 n+1 : ℕ) : ℤ) ∧ μ' = μ) :=
+    ⟨_,hP,pcLog_ends hn hB hBn⟩
+  refine (IMeets.of_meets (Rl := fun _ r' => r ⊆ r') hM ?_).mono le_rfl
+    (fun _ _ _ h => ⟨h.1.1,h.1.2,h.2⟩)
+  intro body out t hb he
+  rw [hP,Option.some.injEq] at hb
+  subst hb
+  obtain ⟨r',h⟩ := oracleNativeInitializedExec_of_noHeapReads (allowed := fun _ => false) he
+    (by intro p b h; simp at h) pcLayout_noHeap.2.2.2.1 r
+  exact ⟨r',h,h.keeps⟩
+
+/-! ## The loads -/
+
+set_option maxHeartbeats 1000000 in
+/-- Registers `3 … 11`: the record and the pass context. -/
+theorem l2wp_pre_loads {c : L2wpCfg} {rr lay stop s Mm a L : ℕ} {σ : State} {r0 : Set ℤ}
+    {rest : Stmt} {Q : State → Set ℤ → Prop} {T : ℕ}
+    (hR : L2wpRegsAt (l2wpRegs c rr lay stop s Mm a L) 3 σ.loc)
+    (m1 : σ.mem (rr+1) = c.srt) (m2 : σ.mem (rr+2) = c.xi) (m3 : σ.mem (rr+3) = lay)
+    (m4 : σ.mem (rr+4) = c.Bc) (m10 : σ.mem (lay+10) = stop) (c0 : σ.mem stop = c.G.n)
+    (c2 : σ.mem (stop+2) = c.ab) (c5 : σ.mem (stop+5) = s) (c6 : σ.mem (stop+6) = c.p)
+    (l1 : ((rr+1 : ℕ) : ℤ) ∈ r0) (l2 : ((rr+2 : ℕ) : ℤ) ∈ r0) (l3 : ((rr+3 : ℕ) : ℤ) ∈ r0)
+    (l4 : ((rr+4 : ℕ) : ℤ) ∈ r0) (l10 : ((lay+10 : ℕ) : ℤ) ∈ r0) (k0 : ((stop : ℕ) : ℤ) ∈ r0)
+    (k2 : ((stop+2 : ℕ) : ℤ) ∈ r0) (k5 : ((stop+5 : ℕ) : ℤ) ∈ r0) (k6 : ((stop+6 : ℕ) : ℤ) ∈ r0)
+    (hs1 : rr+4 < lim.space) (hs2 : lay+10 < lim.space) (hs3 : stop+6 < lim.space)
+    (hw : ∀ y : ℕ, y ≤ lim.space → (y : ℤ) ≤ lim.word) (hT : 45 ≤ T)
+    (h : ∀ σ' : State, L2wpRegsAt (l2wpRegs c rr lay stop s Mm a L) 12 σ'.loc → σ'.mem = σ.mem →
+      IEnds lim P d rest σ' r0 (T-45) Q) :
+    IEnds lim P d (.set 3 (M (v 1 +' k 3)) ;; .set 4 (M (v 3 +' k 10)) ;; .set 5 (M (v 1 +' k 1)) ;;
+      .set 6 (M (v 1 +' k 2)) ;; .set 7 (M (v 1 +' k 4)) ;; .set 8 (M (v 4)) ;;
+      .set 9 (M (v 4 +' k 2)) ;; .set 10 (M (v 4 +' k 5)) ;; .set 11 (M (v 4 +' k 6)) ;; rest)
+      σ r0 T Q := by
+  have hc (n : ℕ) (hn : n ≤ 10) : (n : ℤ) ≤ lim.word := hw n (by omega)
+  refine l2wp_setR hR (IPR.load (IPR.addN (hR.ipr 1 (by decide) (by decide) (w := rr) rfl)
+    (IPR.const (hc 3 (by norm_num))) (hw _ (by omega))) (by omega) m3 l3) rfl
+    (by simp only [Expr.cost]; omega) fun σ1 R1 n1 => ?_
+  refine l2wp_setR (w := stop) R1 (IPR.load (IPR.addN (R1.ipr 3 (by decide) (by decide) (w := lay) rfl)
+    (IPR.const (hc 10 (by norm_num))) (hw _ (by omega))) (by omega) (by rw [n1,m10]) l10) rfl
+    (by simp only [Expr.cost]; omega) fun σ2 R2 n2 => ?_
+  refine l2wp_setR (w := c.srt) R2 (IPR.load (IPR.addN (R2.ipr 1 (by decide) (by decide) (w := rr) rfl)
+    (IPR.const (hc 1 (by norm_num))) (hw _ (by omega))) (by omega) (by rw [n2,n1,m1]) l1) rfl
+    (by simp only [Expr.cost]; omega) fun σ3 R3 n3 => ?_
+  refine l2wp_setR (w := c.xi) R3 (IPR.load (IPR.addN (R3.ipr 1 (by decide) (by decide) (w := rr) rfl)
+    (IPR.const (hc 2 (by norm_num))) (hw _ (by omega))) (by omega) (by rw [n3,n2,n1,m2]) l2) rfl
+    (by simp only [Expr.cost]; omega) fun σ4 R4 n4 => ?_
+  refine l2wp_setR (w := c.Bc) R4 (IPR.load (IPR.addN (R4.ipr 1 (by decide) (by decide) (w := rr) rfl)
+    (IPR.const (hc 4 (by norm_num))) (hw _ (by omega))) (by omega) (by rw [n4,n3,n2,n1,m4]) l4)
+    rfl (by simp only [Expr.cost]; omega) fun σ5 R5 n5 => ?_
+  refine l2wp_setR (w := c.G.n) R5 (IPR.load (R5.ipr 4 (by decide) (by decide) (w := stop) rfl) (by omega)
+    (by rw [n5,n4,n3,n2,n1,c0]) k0) rfl (by simp only [Expr.cost]; omega) fun σ6 R6 n6 => ?_
+  refine l2wp_setR (w := c.ab) R6 (IPR.load (IPR.addN (R6.ipr 4 (by decide) (by decide) (w := stop) rfl)
+    (IPR.const (hc 2 (by norm_num))) (hw _ (by omega))) (by omega)
+    (by rw [n6,n5,n4,n3,n2,n1,c2]) k2) rfl (by simp only [Expr.cost]; omega) fun σ7 R7 n7 => ?_
+  refine l2wp_setR (w := s) R7 (IPR.load (IPR.addN (R7.ipr 4 (by decide) (by decide) (w := stop) rfl)
+    (IPR.const (hc 5 (by norm_num))) (hw _ (by omega))) (by omega)
+    (by rw [n7,n6,n5,n4,n3,n2,n1,c5]) k5) rfl (by simp only [Expr.cost]; omega) fun σ8 R8 n8 => ?_
+  refine l2wp_setR (w := c.p) R8 (IPR.load (IPR.addN (R8.ipr 4 (by decide) (by decide) (w := stop) rfl)
+    (IPR.const (hc 6 (by norm_num))) (hw _ (by omega))) (by omega)
+    (by rw [n8,n7,n6,n5,n4,n3,n2,n1,c6]) k6) rfl (by simp only [Expr.cost]; omega)
+    fun σ9 R9 n9 => ?_
+  refine (h σ9 R9 (by rw [n9,n8,n7,n6,n5,n4,n3,n2,n1])).mono (by simp only [Expr.cost]; omega)
+    (fun _ _ h => h)
+
+/-- Cost arithmetic of straight-line code. -/
+macro "pcost" : tactic => `(tactic| (simp only [Expr.cost,Cond.cost,List.map_cons,List.map_nil,
+  List.sum_cons,List.sum_nil,Nat.reduceAdd,Nat.reduceMul]; omega))
+
+set_option maxHeartbeats 4000000 in
+/-- Registers `12 … 21`: `M`, `W`, `k`, `a`, `side`, `2^k`, `4^k`, `width`, `l2Win`, `log₂ n+1`. -/
+theorem l2wp_pre_calls {b : ℕ} (hInst : Installed P b (l2wipLib b)) (hd : d < lim.depth)
+    {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (hn : 0 < x.n) (hs : 1 ≤ x.s)
+    (hFit : oracleLightPhysicalTrialFits 4 x.n x.s x.p) {fr srt xi rr lay stop : ℕ}
+    (ok : (l2wpCfgOf x hp fr srt xi).Ok lim) (hwN : (((2*x.n)^132 : ℕ) : ℤ) ≤ lim.word)
+    {σ : State} {r0 : Set ℤ} {rest : Stmt} {Q : State → Set ℤ → Prop} {T : ℕ}
+    (hR : L2wpRegsAt (l2wpRegs (l2wpCfgOf x hp fr srt xi) rr lay stop x.s (mid x hp) (l2wpA x)
+      (Nat.log 2 x.n+1)) 12 σ.loc)
+    (hT : 400*(pcW x hp+l2wpLP x hp+10) ≤ T)
+    (h : ∀ (σ' : State) (r' : Set ℤ), L2wpRegsAt (l2wpRegs (l2wpCfgOf x hp fr srt xi) rr lay stop
+      x.s (mid x hp) (l2wpA x) (Nat.log 2 x.n+1)) 22 σ'.loc → σ'.mem = σ.mem → r0 ⊆ r' →
+      IEnds lim P d rest σ' r' (T-400*(pcW x hp+l2wpLP x hp+10)) Q) :
+    IEnds lim P d (.call (b+1) [v 10,v 11] 12 ;; .call (b+2) [v 12] 13 ;; .set 14 (v 13 -' v 12) ;;
+      .call (b+1) [k 1,v 11] 15 ;; .call (b+3) [v 15] 16 ;; .call (b+3) [v 14] 17 ;;
+      .set 18 (v 17 *' v 17) ;; .set 19 (v 7 *' v 18) ;; .set 20 (k 0) ;;
+      .while (k 25 *' v 20 +' k 25 <' k 36 *' v 12 +' k 25) (.set 20 (v 20 +' k 1)) ;;
+      .call (b+4) [v 8] 21 ;; rest) σ r0 T Q := by
+  obtain ⟨-,hClog,hCeil,hPow,hLog,-⟩ := l2wipLib_get hInst
+  obtain ⟨e1,e2,e3,e4,e5,e6,e7,e8,e9⟩ := (l2wpCfgOf x hp fr srt xi).lay
+  have hroom := ok.room
+  have hsp := ok.sp
+  have hw : ∀ y : ℕ, y ≤ lim.space → (y : ℤ) ≤ lim.word := fun y hy => by
+    have : ((y : ℕ) : ℤ) ≤ lim.space := by exact_mod_cast hy
+    omega
+  obtain ⟨hMid,hWM,hMW,h4M,h2W4,hsp2n,-,-⟩ := pcLayout_size x hp hn hs hFit
+  obtain ⟨hTiff,-,-⟩ := pcCeil_facts (mid x hp) _ (pcW_eq x hp)
+  have hWT := (hTiff (pcW x hp)).not.mp (lt_irrefl _)
+  obtain ⟨hside0,hsidep,hpside,hside4⟩ := oracleUnitSide_bounds hp
+  have hNB1 : 2^20*(2*x.n) ≤ (2*x.n)^132 := by
+    calc 2^20*(2*x.n) ≤ (2*x.n)^20*(2*x.n) := Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (by omega) 20)
+      _ = (2*x.n)^21 := by ring
+      _ ≤ (2*x.n)^132 := Nat.pow_le_pow_right (by omega) (by norm_num)
+  have hNB4 : (2*x.n)^4 ≤ (2*x.n)^132 := Nat.pow_le_pow_right (by omega) (by norm_num)
+  have hwN' : ∀ y : ℕ, y ≤ (2*x.n)^132 → (y : ℤ) ≤ lim.word := fun y hy =>
+    le_trans (by exact_mod_cast hy) hwN
+  have hgW : (l2wpCfgOf x hp fr srt xi).G.W = pcW x hp := rfl
+  have hgk : (l2wpCfgOf x hp fr srt xi).G.k = outer x hp := rfl
+  have hgn : (l2wpCfgOf x hp fr srt xi).G.n = x.n := rfl
+  have hgL : (l2wpCfgOf x hp fr srt xi).LP = l2wpLP x hp := rfl
+  have hWk : pcW x hp = mid x hp+outer x hp := rfl
+  have hA4 : 4^l2wpA x = oracleUnitSide x.p*oracleUnitSide x.p := by
+    show 4^l2wpA x = 2^l2wpA x*2^l2wpA x
+    rw [← mul_pow]; norm_num
+  have hpsp : x.p ≤ x.s*x.p := Nat.le_mul_of_pos_left _ (by omega)
+  have hLP : l2wpLP x hp = pcW x hp+l2wpA x+(Nat.log 2 x.n+1) := rfl
+  have hAM : l2wpA x ≤ mid x hp := by
+    show Nat.clog 4 x.p ≤ Nat.clog 4 (x.s*x.p)
+    exact Nat.clog_mono_right 4 hpsp
+  have hmidE : Nat.clog 4 (x.s*x.p) = mid x hp := rfl
+  have hclog1 : Nat.clog 4 (1*x.p) = l2wpA x := by rw [Nat.one_mul]; rfl
+  have hmid4 : mid x hp < 4^mid x hp := Nat.lt_pow_self (by norm_num)
+  have hWin : l2Win x hp = (36*mid x hp+24)/25 := rfl
+  have hWink : l2Win x hp ≤ outer x hp := by omega
+  have hlogn : Nat.log 2 x.n < x.n := Nat.log_lt_self 2 hn.ne'
+  have h2k : 2^outer x hp ≤ 2^pcW x hp := Nat.pow_le_pow_right (by norm_num) (by omega)
+  have hK2 := ok.K2
+  have hK4 := ok.K4
+  have hwd := ok.width
+  have hBc1 := ok.Bc1
+  have hwide : ∀ y : ℕ, y ≤ (l2wpCfgOf x hp fr srt xi).G.width → (y : ℤ) ≤ lim.word := by
+    intro y hy
+    have h1 : 1 ≤ 2^(l2wpCfgOf x hp fr srt xi).LP := Nat.one_le_two_pow
+    have h2 : (l2wpCfgOf x hp fr srt xi).G.width ≤
+        ((l2wpCfgOf x hp fr srt xi).G.width+(l2wpCfgOf x hp fr srt xi).G.side)*
+          2^(l2wpCfgOf x hp fr srt xi).LP :=
+      le_trans (Nat.le_add_right _ _) (Nat.le_mul_of_pos_right _ h1)
+    exact le_trans (by exact_mod_cast hy.trans h2) ok.wDiv
+  have hK4w : (l2wpCfgOf x hp fr srt xi).G.K4 ≤ (l2wpCfgOf x hp fr srt xi).G.width := by
+    rw [hwd]; exact Nat.le_mul_of_pos_left _ hBc1
+  -- `M`
+  refine l2wp_callR (w := mid x hp) hR (l2wp_clog_imeets (d := d+1) hClog hwN
+    (by rw [hmidE]; omega) (by omega)) (fun _ _ _ h => h)
+    (.cons (hR.ipr 10 (by decide) (by decide) (w := x.s) rfl)
+      (.cons (hR.ipr 11 (by decide) (by decide) (w := x.p) rfl) .nil)) hd rfl (by pcost)
+    fun σ1 r1 R1 n1 s1 => ?_
+  -- `W`
+  refine l2wp_callR (w := pcW x hp) R1 (l2wp_ceil_imeets (d := d+1) hCeil hwN hTiff
+    (by omega) (by omega) (by omega)) (fun _ _ _ h => h)
+    (.cons (R1.ipr 12 (by decide) (by decide) (w := mid x hp) rfl) .nil) hd rfl (by pcost)
+    fun σ2 r2 R2 n2 s2 => ?_
+  -- `k`
+  refine l2wp_setR (w := outer x hp) R2 (IPR.eq (IPR.subN (R2.ipr 13 (by decide) (by decide)
+    (w := pcW x hp) rfl) (R2.ipr 12 (by decide) (by decide) (w := mid x hp) rfl) hMW
+    (hw _ (by omega))) (by rw [hWk,Nat.add_sub_cancel_left])) rfl (by pcost) fun σ3 R3 n3 => ?_
+  -- `a`
+  refine l2wp_callR (w := l2wpA x) R3 (l2wp_clog_imeets (d := d+1) (s := 1) (q := x.p) hClog hwN
+    (by rw [hclog1,hA4]; omega) (by omega)) (fun _ _ _ h => ⟨by rw [h.1,hclog1],h.2⟩)
+    (.cons (IPR.const (n := 1) (hw 1 (by omega)))
+      (.cons (R3.ipr 11 (by decide) (by decide) (w := x.p) rfl) .nil)) hd rfl (by pcost)
+    fun σ4 r4 R4 n4 s4 => ?_
+  -- `side`
+  refine l2wp_callR (w := oracleUnitSide x.p) R4 (l2wp_pow2_imeets (d := d+1) (e := l2wpA x) hPow
+    hwN (by show oracleUnitSide x.p ≤ _; omega) (by omega)) (fun _ _ _ h => h)
+    (.cons (R4.ipr 15 (by decide) (by decide) (w := l2wpA x) rfl) .nil) hd rfl (by pcost)
+    fun σ5 r5 R5 n5 s5 => ?_
+  -- `2^k`
+  refine l2wp_callR (w := 2^outer x hp) R5 (l2wp_pow2_imeets (d := d+1) (e := outer x hp) hPow
+    hwN (by omega) (by omega)) (fun _ _ _ h => h)
+    (.cons (R5.ipr 14 (by decide) (by decide) (w := outer x hp) rfl) .nil) hd rfl (by pcost)
+    fun σ6 r6 R6 n6 s6 => ?_
+  -- `4^k`, `width`
+  refine l2wp_setR (w := (l2wpCfgOf x hp fr srt xi).G.K4) R6 (IPR.eq (IPR.mulN
+    (R6.ipr 17 (by decide) (by decide) (w := (l2wpCfgOf x hp fr srt xi).G.K2) rfl)
+    (R6.ipr 17 (by decide) (by decide) (w := (l2wpCfgOf x hp fr srt xi).G.K2) rfl)
+    (hwide _ (by rw [← hK4]; exact hK4w))) (by rw [hK4])) rfl (by pcost) fun σ7 R7 n7 => ?_
+  refine l2wp_setR (w := (l2wpCfgOf x hp fr srt xi).G.width) R7 (IPR.eq (IPR.mulN
+    (R7.ipr 7 (by decide) (by decide) (w := (l2wpCfgOf x hp fr srt xi).Bc) rfl)
+    (R7.ipr 18 (by decide) (by decide) (w := (l2wpCfgOf x hp fr srt xi).G.K4) rfl)
+    (hwide _ (by rw [hwd]))) (by rw [hwd])) rfl (by pcost) fun σ8 R8 n8 => ?_
+  -- `l2Win`
+  refine IEnds.setI (IPR.const (n := 0) (hw 0 (by omega))) (by pcost) fun σ9 a9 o9 n9 => ?_
+  have R9 : L2wpRegsAt (l2wpRegs (l2wpCfgOf x hp fr srt xi) rr lay stop x.s (mid x hp) (l2wpA x)
+      (Nat.log 2 x.n+1)) 20 σ9.loc := R8.frame fun y hy => o9 y (by omega)
+  have h25 : ((25 : ℕ) : ℤ) ≤ lim.word := hwN' 25 (by omega)
+  have h36 : ((36 : ℕ) : ℤ) ≤ lim.word := hwN' 36 (by omega)
+  refine IEnds.thenI (16*l2Win x hp+12) ((IEnds.while (lim := lim) (P := P) (d := d)
+    (Q := fun σ' r' => L2wpRegsAt (l2wpRegs (l2wpCfgOf x hp fr srt xi) rr lay stop x.s (mid x hp)
+      (l2wpA x) (Nat.log 2 x.n+1)) 21 σ'.loc ∧ σ'.mem = σ.mem ∧ r' = r6)
+    (fun j σ' r' => L2wpRegsAt (l2wpRegs (l2wpCfgOf x hp fr srt xi) rr lay stop x.s (mid x hp)
+      (l2wpA x) (Nat.log 2 x.n+1)) 20 σ'.loc ∧ σ'.loc 20 = ((j : ℕ) : ℤ) ∧ σ'.mem = σ.mem ∧ r' = r6)
+    (l2Win x hp) 4 ⟨R9,by rw [a9],by rw [n9,n8,n7,n6,n5,n4,n3,n2,n1],rfl⟩ ?_ ?_).mono
+    (by pcost) (fun _ _ h => h)) (by pcost) ?_
+  · rintro j σw rw' hj ⟨Rw,lw,mw,hr6⟩
+    have hc := ICR.lt (σ := σw) (r := rw') (lim := lim)
+      (IPR.addN (IPR.mulN (IPR.const (n := 25) h25) (IPR.var lw) (hwN' _ (by omega)))
+        (IPR.const (n := 25) h25) (hwN' _ (by omega)))
+      (IPR.addN (IPR.mulN (IPR.const (n := 36) h36)
+        (Rw.ipr 12 (by decide) (by decide) (w := mid x hp) rfl) (hwN' _ (by omega)))
+        (IPR.const (n := 25) h25) (hwN' _ (by omega)))
+    refine ⟨hc.1,hc.2.1.mpr (by push_cast; omega),hc.2.2,?_⟩
+    refine IEnds.setLP (IPR.addN (IPR.var lw) (IPR.const (n := 1) (hw 1 (by omega)))
+      (hwN' _ (by omega))) (by pcost) fun σb ab ob nb => ?_
+    exact ⟨Rw.frame fun y hy => ob y (by omega),by rw [ab],by rw [nb,mw],hr6⟩
+  · rintro σw rw' ⟨Rw,lw,mw,hr6⟩
+    have hc := ICR.lt (σ := σw) (r := rw') (lim := lim)
+      (IPR.addN (IPR.mulN (IPR.const (n := 25) h25) (IPR.var lw) (hwN' _ (by omega)))
+        (IPR.const (n := 25) h25) (hwN' _ (by omega)))
+      (IPR.addN (IPR.mulN (IPR.const (n := 36) h36)
+        (Rw.ipr 12 (by decide) (by decide) (w := mid x hp) rfl) (hwN' _ (by omega)))
+        (IPR.const (n := 25) h25) (hwN' _ (by omega)))
+    refine ⟨hc.1,fun hh => ?_,hc.2.2,Rw.step (by rw [lw]; rfl) (fun _ _ => rfl),mw,hr6⟩
+    have := hc.2.1.mp hh
+    push_cast at this
+    omega
+  rintro σw rw' ⟨Rw,mw,rfl⟩
+  -- `log₂ n+1`
+  refine l2wp_callR (w := Nat.log 2 x.n+1) Rw (l2wp_log_imeets (d := d+1) hLog hn hwN (by omega))
+    (fun _ _ _ h => h) (.cons (Rw.ipr 8 (by decide) (by decide) (w := x.n) rfl) .nil) hd rfl
+    (by pcost) fun σ10 r10 R10 n10 s10 => ?_
+  refine (h σ10 r10 R10 (by rw [n10,mw])
+    ((((s1.trans s2).trans s4).trans s5).trans (s6.trans s10))).mono (by pcost) (fun _ _ h => h)
+
+set_option maxHeartbeats 2000000 in
+/-- Registers `22 … 33`: `LP`, `pw` and the scratch layout. -/
+theorem l2wp_pre_arith {c : L2wpCfg} {rr lay stop s Mm a L : ℕ} {σ : State} {r0 : Set ℤ}
+    {rest : Stmt} {Q : State → Set ℤ → Prop} {T : ℕ}
+    (hR : L2wpRegsAt (l2wpRegs c rr lay stop s Mm a L) 22 σ.loc)
+    (hLP : c.LP = c.G.W+a+L) (hE : c.E ≤ lim.space)
+    (hw : ∀ y : ℕ, y ≤ lim.space → (y : ℤ) ≤ lim.word) (hT : 100 ≤ T)
+    (h : ∀ σ' : State, L2wpRegsAt (l2wpRegs c rr lay stop s Mm a L) 34 σ'.loc → σ'.mem = σ.mem →
+      IEnds lim P d rest σ' r0 (T-100) Q) :
+    IEnds lim P d (.set 22 (v 13 +' v 15 +' v 21) ;; .set 23 (v 2) ;; .set 24 (v 23 +' v 22) ;;
+      .set 25 (v 24 +' k 3 *' v 14) ;; .set 26 (v 25 +' k 3 *' v 14) ;;
+      .set 27 (v 26 +' k 2 *' v 14) ;; .set 28 (v 27 +' k 2 *' v 13) ;;
+      .set 29 (v 28 +' v 14 +' v 13) ;; .set 30 (k 4 +' k 4 *' v 14) ;; .set 31 (v 8 *' v 8) ;;
+      .set 32 (v 29 +' v 31 *' v 30) ;; .set 33 (v 32 +' k 6) ;; rest) σ r0 T Q := by
+  obtain ⟨e1,e2,e3,e4,e5,e6,e7,e8,e9⟩ := c.lay
+  have hnS : c.G.n*c.G.n ≤ c.G.n*c.G.n*c.S := Nat.le_mul_of_pos_right _ (by omega)
+  have hc (n : ℕ) (hn : n ≤ 6) : (n : ℤ) ≤ lim.word := by
+    have := hw 0 (by omega); have : (0 : ℤ) ≤ lim.word := by exact_mod_cast this
+    have h6 : ((6 : ℕ) : ℤ) ≤ lim.word := hw 6 (by omega)
+    have : (n : ℤ) ≤ 6 := by exact_mod_cast hn
+    push_cast at h6; omega
+  refine l2wp_setR (w := c.LP) hR (IPR.eq (IPR.addN (IPR.addN
+    (hR.ipr 13 (by decide) (by decide) (w := c.G.W) rfl)
+    (hR.ipr 15 (by decide) (by decide) (w := a) rfl) (hw _ (by omega)))
+    (hR.ipr 21 (by decide) (by decide) (w := L) rfl) (hw _ (by omega))) (by rw [hLP])) rfl
+    (by pcost) fun σ1 R1 n1 => ?_
+  refine l2wp_setR (w := c.pw) R1 (R1.ipr 2 (by decide) (by decide) (w := c.pw) rfl) rfl
+    (by pcost) fun σ2 R2 n2 => ?_
+  refine l2wp_setR (w := c.A1) R2 (IPR.addN (R2.ipr 23 (by decide) (by decide) (w := c.pw) rfl)
+    (R2.ipr 22 (by decide) (by decide) (w := c.LP) rfl) (hw _ (by omega))) rfl
+    (by pcost) fun σ3 R3 n3 => ?_
+  refine l2wp_setR (w := c.A2) R3 (IPR.addN (R3.ipr 24 (by decide) (by decide) (w := c.A1) rfl)
+    (IPR.mulN (IPR.const (hc 3 (by norm_num))) (R3.ipr 14 (by decide) (by decide) (w := c.G.k) rfl)
+      (hw _ (by omega))) (hw _ (by omega))) rfl (by pcost) fun σ4 R4 n4 => ?_
+  refine l2wp_setR (w := c.B2) R4 (IPR.addN (R4.ipr 25 (by decide) (by decide) (w := c.A2) rfl)
+    (IPR.mulN (IPR.const (hc 3 (by norm_num))) (R4.ipr 14 (by decide) (by decide) (w := c.G.k) rfl)
+      (hw _ (by omega))) (hw _ (by omega))) rfl (by pcost) fun σ5 R5 n5 => ?_
+  refine l2wp_setR (w := c.MB) R5 (IPR.addN (R5.ipr 26 (by decide) (by decide) (w := c.B2) rfl)
+    (IPR.mulN (IPR.const (hc 2 (by norm_num))) (R5.ipr 14 (by decide) (by decide) (w := c.G.k) rfl)
+      (hw _ (by omega))) (hw _ (by omega))) rfl (by pcost) fun σ6 R6 n6 => ?_
+  refine l2wp_setR (w := c.CB) R6 (IPR.addN (R6.ipr 27 (by decide) (by decide) (w := c.MB) rfl)
+    (IPR.mulN (IPR.const (hc 2 (by norm_num))) (R6.ipr 13 (by decide) (by decide) (w := c.G.W) rfl)
+      (hw _ (by omega))) (hw _ (by omega))) rfl (by pcost) fun σ7 R7 n7 => ?_
+  refine l2wp_setR (w := c.pt) R7 (IPR.addN (IPR.addN
+    (R7.ipr 28 (by decide) (by decide) (w := c.CB) rfl)
+    (R7.ipr 14 (by decide) (by decide) (w := c.G.k) rfl) (hw _ (by omega)))
+    (R7.ipr 13 (by decide) (by decide) (w := c.G.W) rfl) (hw _ (by omega))) rfl
+    (by pcost) fun σ8 R8 n8 => ?_
+  refine l2wp_setR (w := c.S) R8 (IPR.addN (IPR.const (hc 4 (by norm_num)))
+    (IPR.mulN (IPR.const (hc 4 (by norm_num))) (R8.ipr 14 (by decide) (by decide) (w := c.G.k) rfl)
+      (hw _ (by omega))) (hw _ (by omega))) rfl (by pcost) fun σ9 R9 n9 => ?_
+  refine l2wp_setR (w := c.G.n*c.G.n) R9 (IPR.mulN
+    (R9.ipr 8 (by decide) (by decide) (w := c.G.n) rfl)
+    (R9.ipr 8 (by decide) (by decide) (w := c.G.n) rfl) (hw _ (by omega))) rfl
+    (by pcost) fun σ10 R10 n10 => ?_
+  refine l2wp_setR (w := c.rc) R10 (IPR.addN (R10.ipr 29 (by decide) (by decide) (w := c.pt) rfl)
+    (IPR.mulN (R10.ipr 31 (by decide) (by decide) (w := c.G.n*c.G.n) rfl)
+      (R10.ipr 30 (by decide) (by decide) (w := c.S) rfl) (hw _ (by omega))) (hw _ (by omega)))
+    rfl (by pcost) fun σ11 R11 n11 => ?_
+  refine l2wp_setR (w := c.E) R11 (IPR.addN (R11.ipr 32 (by decide) (by decide) (w := c.rc) rfl)
+    (IPR.const (hc 6 (by norm_num))) (hw _ (by omega))) rfl (by pcost) fun σ12 R12 n12 => ?_
+  exact (h σ12 R12 (by rw [n12,n11,n10,n9,n8,n7,n6,n5,n4,n3,n2,n1])).mono (by pcost)
+    (fun _ _ h => h)
+
+end Rules
+
+end
+
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitTilesValueRoot` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit tiles: the channel root coefficients are bounded
+
+`ev_root_abs_le`: a coefficient of the channel root at one outer word is the coefficient of the
+channel polynomial of the operand masked to that outer word, so
+`selectorLowRunChannelCoeff_abs_le` bounds it.
+-/
+
+namespace APSPResearch
+open Polynomial
+
+noncomputable section
+
+/-- Outer word and inner word, joined. -/
+def evOuterEquiv (M k : ℕ) :
+    LowRunOuterLetters k × ((Fin M → Fin 4) × (Fin M → Fin 3)) ≃ AlignedRawHalf M k where
+  toFun p := lowRunJoinOuter p.2 p.1
+  invFun w := (selectorLowCyclicRootOuter w, (fun i => w.1 (.inl i), fun i => w.2 (.inl i)))
+  left_inv p := Prod.ext (selectorLowCyclicRootOuter_join _ _) (Prod.ext rfl rfl)
+  right_inv w := by
+    refine Prod.ext ?_ ?_ <;> funext i <;> rcases i with i | j <;> rfl
+
+open Classical in
+theorem ev_root_eq {M k : ℕ} (right : Bool) (raw : AlignedRawHalf M k → ℤ)
+    (channel : Finset (LowRunSite M)) (o : LowRunOuterLetters k) :
+    lowRunChannelRoot right raw channel o =
+      lowRunChannelPolynomial right (selectorLowCyclicMaskedRaw (fun o' => o' = o) raw) channel := by
+  unfold lowRunChannelPolynomial
+  rw [← Equiv.sum_comp (evOuterEquiv M k), Fintype.sum_prod_type]
+  unfold lowRunChannelRoot
+  rw [Finset.sum_eq_single o]
+  · apply Finset.sum_congr rfl
+    intro inner _
+    simp [selectorLowCyclicMaskedRaw, evOuterEquiv, selectorLowCyclicRootOuter_join]
+  · intro o' _ ho'
+    apply Finset.sum_eq_zero
+    intro inner _
+    simp [selectorLowCyclicMaskedRaw, evOuterEquiv, selectorLowCyclicRootOuter_join, ho']
+  · simp
+
+theorem ev_root_abs_le {M k : ℕ} (right : Bool) (raw : AlignedRawHalf M k → ℤ)
+    (channel : Finset (LowRunSite M)) (o : LowRunOuterLetters k) (degree : ℕ) (B : ℤ)
+    (hB : ∀ a, |raw a| ≤ B) :
+    |(lowRunChannelRoot right raw channel o).coeff degree| ≤ (12 : ℤ)^(M+k)*B*2^(2*M) := by
+  classical
+  have hB0 : 0 ≤ B := (abs_nonneg _).trans (hB (fun _ => 0, fun _ => 0))
+  rw [ev_root_eq]
+  have h := selectorLowRunChannelCoeff_abs_le right
+    (selectorLowCyclicMaskedRaw (fun o' => o' = o) raw) channel degree B (fun a => by
+      unfold selectorLowCyclicMaskedRaw
+      split_ifs
+      · exact hB a
+      · simpa using hB0)
+  have hCard : (Fintype.card (AlignedRawHalf M k) : ℤ) = (12 : ℤ)^(M+k) := by
+    simp only [AlignedRawHalf,Fintype.card_prod,Fintype.card_fun,Fintype.card_sum,Fintype.card_fin]
+    push_cast
+    rw [← mul_pow]
+    norm_num
+  rw [hCard] at h
+  exact h
+
+end
+
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitTilesValueRaw` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit tiles: the raw operands, the components and the stored panel are bounded
+
+`ev_raw_abs_le`: the raw half of a request is at most `2^(M+k)·2^k` (the source-gated regional
+operands of the physical bands). `ev_comp_abs_le`: every coefficient of a cyclic component is at
+most the root bound. `ev_bentry_abs_le`: every entry of `l2wBEntry` is at most `16^k` times it.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+open scoped Matrix Polynomial
+
+noncomputable section
+
+theorem ev_gated_abs_le {M k : ℕ} {Region : Type*}
+    (good : Finset (WalshBandBlock M k))
+    (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Ξ : Matrix (Fin k) (Fin (M+k)) (ZMod 2))
+    (left right : WalshBandTransform ℤ M k)
+    (hL : ∀ Q n f h, |left Q n f h| ≤ 1) (hR : ∀ Q n f h, |right Q n f h| ≤ 1)
+    (shiftsL shiftsR : List (Fin M → ZMod 2)) (regions : Finset Region)
+    (sites : Region → Finset (Fin (M+k))) (capL capR : Region → ℕ)
+    (i : Fin shiftsL.length) (j : Fin shiftsR.length) (run : ℤ) (w : WalshOperandWords (M+k)) :
+    |(walshRegionalSourceGatedOperands good Γ Ξ left right shiftsL shiftsR regions sites capL capR
+      i j run).1 w| ≤ (2 : ℤ)^(M+k)*2^k ∧
+    |(walshRegionalSourceGatedOperands good Γ Ξ left right shiftsL shiftsR regions sites capL capR
+      i j run).2 w| ≤ (2 : ℤ)^(M+k)*2^k := by
+  have hShiftBound (band : WalshBandTransform ℤ M k)
+      (hBand : ∀ Q n f h, |band Q n f h| ≤ (1 : ℤ)) (Q : WalshBandBlock M k) n f h :
+      |walshTransformBand (walshTranslatedBand band (shiftsL.get i) (shiftsR.get j)) Q n f h| ≤ (2 : ℤ)^k := by
+    unfold walshTransformBand
+    simpa only [Nat.mul_one,Nat.cast_pow,Nat.cast_ofNat] using
+      walshCoefficient_abs_le (fun a => walshTranslatedBand band (shiftsL.get i) (shiftsR.get j) Q n a h)
+        f (B := 1) (fun a => hBand _ _ _ _)
+  have hGateBound (side : Bool) (band : WalshBandTransform ℤ M k)
+      (hBand : ∀ Q n f h, |band Q n f h| ≤ (1 : ℤ)) (cap : Region → ℕ)
+      (Q : WalshBandBlock M k) n f h :
+      |walshRegionalSourceGatedBand side band Γ shiftsL shiftsR i j regions sites cap Q n f h| ≤ (2 : ℤ)^k := by
+    unfold walshRegionalSourceGatedBand walshMaskBandByBlock
+    split_ifs <;> first
+      | exact hShiftBound band hBand Q n f h
+      | simpa only [abs_zero] using (pow_nonneg (by decide : (0 : ℤ) ≤ 2) k)
+  have hPos : 0 ≤ (2 : ℤ)^k := by positivity
+  constructor
+  · exact selectorWalshRegionalOperand_abs_le false good Γ Ξ _ run regions sites capL capR
+      _ hPos (hGateBound false left hL capL) w
+  · exact selectorWalshRegionalOperand_abs_le true good Γ Ξ _ run regions sites capR capL
+      _ hPos (hGateBound true right hR capR) w
+
+variable {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ}
+  {plan : Plan x hp}
+
+theorem ev_band_le {x : OracleInst} [NeZero x.p] {index k : ℕ} (layout : OraclePackedLayout x index)
+    (right : Bool) (μ : ℕ → ℤ) (good : Finset (WalshBandBlock layout.middleBits k))
+    (e : SelectorPhysicalSuffix good ≃ Fin (selectorPhysicalBandWidth good)) (band : ℕ) :
+    ∀ Q n f h, |layout.physicalWalshBand right μ good e band Q n f h| ≤ 1 := by
+  intro Q n f h
+  rcases layout.physicalWalshBand_zero_or_one right μ good e band Q n f h with h0 | h1
+  · simp [h0]
+  · simp [h1]
+
+theorem ev_gated_layout {x : OracleInst} [NeZero x.p] {index k : ℕ} {Region : Type*}
+    (layout : OraclePackedLayout x index) (source : ℕ → ℤ)
+    (good : Finset (WalshBandBlock layout.middleBits k))
+    (order : SelectorPhysicalSuffix good ≃ Fin (selectorPhysicalBandWidth good))
+    (bandL bandR : ℕ)
+    (Γ : Matrix (Fin layout.middleBits) (Fin (layout.middleBits+k)) (ZMod 2))
+    (Ξ : Matrix (Fin k) (Fin (layout.middleBits+k)) (ZMod 2))
+    (shiftsL shiftsR : List (Fin layout.middleBits → ZMod 2)) (regions : Finset Region)
+    (sites : Region → Finset (Fin (layout.middleBits+k))) (capL capR : Region → ℕ)
+    (i : Fin shiftsL.length) (j : Fin shiftsR.length) (run : ℤ)
+    (w : WalshOperandWords (layout.middleBits+k)) :
+    |(walshRegionalSourceGatedOperands good Γ Ξ (layout.physicalWalshBand false source good order bandL)
+      (layout.physicalWalshBand true source good order bandR) shiftsL shiftsR regions sites capL capR
+      i j run).1 w| ≤ (2 : ℤ)^(layout.middleBits+k)*2^k ∧
+    |(walshRegionalSourceGatedOperands good Γ Ξ (layout.physicalWalshBand false source good order bandL)
+      (layout.physicalWalshBand true source good order bandR) shiftsL shiftsR regions sites capL capR
+      i j run).2 w| ≤ (2 : ℤ)^(layout.middleBits+k)*2^k :=
+  ev_gated_abs_le good Γ Ξ _ _ (ev_band_le layout false source good order bandL)
+    (ev_band_le layout true source good order bandR) shiftsL shiftsR regions sites capL capR i j run w
+
+/-- The raw operand bound `2^(M+k)·2^k`. -/
+def evRawB (x : OracleInst) (hp : 0 < x.p) : ℤ := (2 : ℤ)^(mid x hp+outer x hp)*2^(outer x hp)
+
+/-- The component bound. -/
+def evCompB (x : OracleInst) (hp : 0 < x.p) : ℤ :=
+  (12 : ℤ)^(mid x hp+outer x hp)*evRawB x hp*2^(2*mid x hp)
+
+theorem ev_raw_abs_le (ρ : L2Req x hp plan) (a : AlignedRawHalf (mid x hp) (outer x hp)) :
+    |l2Raw x hp hn source plan ρ a| ≤ evRawB x hp := by
+  have key : ∀ w, |(l2Ops x hp hn source plan ρ).1.1 w| ≤ evRawB x hp ∧
+      |(l2Ops x hp hn source plan ρ).1.2 w| ≤ evRawB x hp := by
+    intro w
+    unfold l2Ops
+    simp only []
+    exact ev_gated_layout (oracleUnitPackedLayout x
+      ((finProdFinEquiv (m := x.len) (n := 2*(mid x hp+outer x hp)+1)).symm ρ.endpoint).1.val hp)
+      source _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ w
+  by_cases hs : ρ.1.2.1 = true
+  · simp only [l2Raw, hs, ite_true]
+    exact (key _).2
+  · simp only [l2Raw, hs]
+    exact (key _).1
+
+theorem ev_comp_abs_le [NeZero (outer x hp)] {hW : l2Win x hp ≤ outer x hp} (ρ : L2Req x hp plan)
+    (s : Fin (outer x hp)) (word : LowRunOuterLetters (outer x hp)) (n : ℕ) :
+    |(l2Comp x hp hn source plan hW ρ s word).coeff n| ≤ evCompB x hp := by
+  have hB0 : 0 ≤ evCompB x hp := by unfold evCompB evRawB; positivity
+  unfold l2Comp selectorLowCyclicComponent
+  dsimp only
+  split_ifs
+  · exact ev_root_abs_le _ _ _ _ _ _ (fun a => ev_raw_abs_le ρ a)
+  · simpa using hB0
+  · simpa using hB0
+
+theorem ev_compOf_abs_le [NeZero (outer x hp)] {hW : l2Win x hp ≤ outer x hp}
+    (g : L2WGroup (mid x hp) (outer x hp)) (row : ℕ) (col : ℕ × ℕ × ℕ)
+    (word : LowRunOuterLetters (outer x hp)) (n : ℕ) :
+    |(l2wCompOf x hp hn source plan hW g row col word).coeff n| ≤ evCompB x hp := by
+  have hB0 : 0 ≤ evCompB x hp := by unfold evCompB evRawB; positivity
+  unfold l2wCompOf
+  rcases l2wDec x hp plan g row col with _ | ρ
+  · simpa using hB0
+  · exact ev_comp_abs_le ρ _ word n
+
+theorem ev_bentry_abs_le [NeZero (outer x hp)] {hW : l2Win x hp ≤ outer x hp}
+    (J : L2WJob (mid x hp) (outer x hp)) (c v : ℕ) :
+    |l2wBEntry x hp hn source plan hW J c v| ≤ 4^(outer x hp+outer x hp)*evCompB x hp := by
+  have hB0 : 0 ≤ 4^(outer x hp+outer x hp)*evCompB x hp := by
+    unfold evCompB evRawB; positivity
+  unfold l2wBEntry
+  split_ifs with h
+  · have h2 := ev_stored_abs_le (N := Fin (outer x hp)) (O := Fin (outer x hp))
+      (l2wInside x hp hW J.grp) (l2wCapOf x hp J.grp.rem) (l2wCoord x hp hW J.grp)
+      (lowWindowMixedGroupKey (l2wInside x hp hW J.grp) J.grp.key)
+      (fun b : Fin J.cols.length => l2wCompOf x hp hn source plan hW J.grp (J.rows.headD 0) J.cols[b])
+      (fun b : Fin J.cols.length => J.cols[b].2.2) (evCompB x hp)
+      (fun b w n => ev_compOf_abs_le _ _ _ w n) ⟨c,h.1⟩ ⟨v,h.2⟩
+    rw [Fintype.card_fin] at h2
+    exact h2
+  · simpa using hB0
+
+end
+
+end Frontier
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_BKVecRes` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, B2 vector: the residue procedure `L2WBVRes`
+
+The program and its generic run are in `FrontierL2_Build_BKVecResCode`. Here the run is
+instantiated from `L2LaidAt`. The pass context at `stop = mem (lay+10)` gives `n, U, bc, ac, p`.
+The input matrices lie below `fr₀ ≤ stop < e` and agree with `source` (`InputFacts.kept`).
+
+* clock `300·(h2EnvU+1)`: `n²` rounds of two `emod`s (`≤ 43·(log₂(U+1)+1)+34` each) and one
+  `log2`;
+* scratch `2n²+log₂(U+1)+3`: the table `[e, e+1+2n²)`, then the `emod` scratch;
+* word `4U+4p+16` (`Emod.Pre`).
+-/
+
+set_option linter.unusedSimpArgs false
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+
+noncomputable section
+
+/-! ## Resource functions -/
+
+def l2wbvResScratch (pars : List ℕ) : ℕ := 2*(parN pars*parN pars)+Nat.log 2 (parU pars+1)+3
+
+def l2wbvResWord (pars : List ℕ) : ℕ := 4*parU pars+4*(pars[3]?.getD 0)+16
+
+theorem l2wbvr_get_le (pars : List ℕ) (i : ℕ) : (pars[i]?.getD 0)+1 ≤ (pars.map (·+1)).prod := by
+  induction pars generalizing i with
+  | nil => simp
+  | cons a ps ih =>
+    have hpos : 0 < (ps.map (·+1)).prod := List.prod_pos (by simp)
+    cases i with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.getD_some, List.map_cons, List.prod_cons]
+      exact Nat.le_mul_of_pos_right _ hpos
+    | succ i =>
+      simp only [List.getElem?_cons_succ, List.map_cons, List.prod_cons]
+      exact (ih i).trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos a))
+
+theorem l2wbvResScratch_poly : ∃ s k : ℕ, ∀ pars, l2wbvResScratch pars ≤ polyBound s k pars := by
+  refine ⟨3, 2, fun pars => ?_⟩
+  have hN := l2wbvr_get_le pars 0
+  have hU := l2wbvr_get_le pars 1
+  have hl := Nat.log_le_self 2 (parU pars+1)
+  change parN pars+1 ≤ _ at hN
+  change parU pars+1 ≤ _ at hU
+  unfold l2wbvResScratch polyBound
+  generalize (pars.map (·+1)).prod = Q at hN hU
+  generalize parN pars = N at hN
+  generalize Nat.log 2 (parU pars+1) = L at hl
+  generalize parU pars = U at hU hl
+  norm_num
+  nlinarith
+
+theorem l2wbvResWord_poly : ∃ s k : ℕ, ∀ pars, l2wbvResWord pars ≤ polyBound s k pars := by
+  refine ⟨5, 1, fun pars => ?_⟩
+  have hU := l2wbvr_get_le pars 1
+  have hP := l2wbvr_get_le pars 3
+  change parU pars+1 ≤ _ at hU
+  unfold l2wbvResWord polyBound
+  norm_num
+  omega
+
+/-! ## The procedure -/
+
+set_option maxHeartbeats 8000000 in
+/-- (res, native) The residue table. -/
+theorem frontierL2WBV_res_of (ps : PlanStage) : Nonempty (L2WBVRes ps) := by
+  refine ⟨{
+    lib := l2wbvResLib
+    entry := 0
+    C := 300
+    depth := 1
+    scratch := l2wbvResScratch
+    scratch_poly := l2wbvResScratch_poly
+    word := l2wbvResWord
+    word_poly := l2wbvResWord_poly
+    spec := ?_ }⟩
+  intro base P hInst lim d x _ hp source plan gh mem live e hLaid hle hdep hsp hsw hw
+  have hb0 : P[base+0]? = some (l2wbvResBody (base+1) (base+2)) := by
+    rw [hInst 0 (by simp [l2wbvResLib])]; simp [l2wbvResLib]
+  have hb1 : P[base+1]? = some log2Body := by
+    rw [hInst 1 (by simp [l2wbvResLib])]; simp [l2wbvResLib]
+  have hb2 : P[base+2]? = some emodBody := by
+    rw [hInst 2 (by simp [l2wbvResLib])]; simp [l2wbvResLib]
+  obtain ⟨hIn, hCtx, hCtxL, hStopLay, hLayL, hdr, ragged, lengths, h1, h2, h9, h10, -⟩ := hLaid
+  obtain ⟨hF, -, -, hFS⟩ := hIn
+  have hTri := hF.pre.1
+  have hp1 : 1 ≤ x.p := hF.pre.2.2.2
+  have hfr : gh.fr₀ ≤ freeBase x hp gh.fr₀ := by
+    simp only [freeBase, descBase, powersBase, loBase]; omega
+  have hloB : gh.fr₀ ≤ loBase x gh.fr₀ := by simp only [loBase]; omega
+  -- the pass context
+  have cx : ∀ i (hi : i < 14), mem (gh.stop+i) = (passContext x hp gh.fr₀ gh.stop)[i]'(by
+      simpa [passContext, slabArgVals, foldedScratchOracleTask] using hi) := fun i hi => hCtx i _
+  have c0 : mem gh.stop = (x.n : ℤ) := by
+    simpa [passContext, slabArgVals, foldedScratchOracleTask] using cx 0 (by norm_num)
+  have c1 : mem (gh.stop+1) = (x.U : ℤ) := by
+    simpa [passContext, slabArgVals, foldedScratchOracleTask] using cx 1 (by norm_num)
+  have c3 : mem (gh.stop+3) = (x.bc : ℤ) := by
+    simpa [passContext, slabArgVals, foldedScratchOracleTask] using cx 3 (by norm_num)
+  have c4 : mem (gh.stop+4) = (x.ac : ℤ) := by
+    simpa [passContext, slabArgVals, foldedScratchOracleTask] using cx 4 (by norm_num)
+  have c6 : mem (gh.stop+6) = (x.p : ℤ) := by
+    simpa [passContext, slabArgVals, foldedScratchOracleTask] using cx 6 (by norm_num)
+  have lc : ∀ i < 14, ((gh.stop+i : ℕ) : ℤ) ∈ live := fun i hi => by
+    have := hCtxL i (by positivity) (by exact_mod_cast hi); push_cast; exact this
+  have l10 : ((gh.lay+10 : ℕ) : ℤ) ∈ live := by
+    have := hLayL 10 (by norm_num) (by norm_num); push_cast; exact this
+  -- the input matrices
+  have hIL : ∀ z < gh.fr₀, ((z : ℕ) : ℤ) ∈ live := fun z hz =>
+    hF.input_live ⟨by positivity, by exact_mod_cast hz⟩
+  have hBC : ∀ i < x.n*x.n, mem (x.bc+i) = source (x.bc+i) ∧ ((x.bc+i : ℕ) : ℤ) ∈ live ∧
+      x.bc+i < e ∧ |source (x.bc+i)| ≤ (x.U : ℤ) := by
+    intro i hi
+    have hb := hTri.belowBC
+    refine ⟨hF.kept _ (by omega), hIL _ (by omega), by omega, ?_⟩
+    have hl : i < x.BC.length := by rw [hTri.lenBC]; exact hi
+    rw [hTri.segBC i hl]
+    exact hTri.leBC _ (List.getElem_mem hl)
+  have hAC : ∀ i < x.n*x.n, mem (x.ac+i) = source (x.ac+i) ∧ ((x.ac+i : ℕ) : ℤ) ∈ live ∧
+      x.ac+i < e ∧ |source (x.ac+i)| ≤ (x.U : ℤ) := by
+    intro i hi
+    have hb := hTri.belowAC
+    refine ⟨hF.kept _ (by omega), hIL _ (by omega), by omega, ?_⟩
+    have hl : i < x.AC.length := by rw [hTri.lenAC]; exact hi
+    rw [hTri.segAC i hl]
+    exact hTri.leAC _ (List.getElem_mem hl)
+  -- resources
+  have hW : (4*x.U+4*x.p+16 : ℤ) ≤ lim.word := by
+    have : ((l2wbvResWord (foldedScratchOracleTask.pars x) : ℕ) : ℤ) ≤ lim.word := hw
+    simp [l2wbvResWord, foldedScratchOracleTask, oracleTask, parU] at this
+    exact_mod_cast this
+  have hSc : l2wbvResScratch (foldedScratchOracleTask.pars x) =
+      2*(x.n*x.n)+Nat.log 2 (x.U+1)+3 := rfl
+  have hf : e+1+2*(x.n*x.n)+(Nat.log 2 (x.U+1)+2) ≤ lim.space := by
+    have := hsp; rw [hSc] at this; omega
+  have key := l2wbvResBody_iends (P := P) (d := d) (lay := gh.lay) (stop := gh.stop)
+    (B := fun i => source (x.bc+i)) (A := fun i => source (x.ac+i)) hb1 hb2 (by omega) hsw hW
+    hp1 h10 l10 (by omega) c0 c1 c3 c4 c6 (lc 0 (by norm_num)) (lc 1 (by norm_num))
+    (lc 3 (by norm_num)) (lc 4 (by norm_num)) (lc 6 (by norm_num)) (by omega) hBC hAC hf
+  -- the clock
+  have hn1 : 1 ≤ x.n := hTri.n_pos
+  have hEnv : h2EnvU (foldedScratchOracleTask.pars x) =
+      x.n*x.n*Nat.log 2 (x.U+1)+x.n*x.n := by
+    simp only [h2EnvU, parN, parU, foldedScratchOracleTask, oracleTask, List.getElem?_cons_zero,
+      List.getElem?_cons_succ, Option.getD_some]
+    ring
+  have hT : l2wbvResTime (x.n*x.n) (Nat.log 2 (x.U+1)) ≤
+      300*(h2EnvU (foldedScratchOracleTask.pars x)+1) := by
+    rw [hEnv]
+    unfold l2wbvResTime
+    have hN : 1 ≤ x.n*x.n := Nat.one_le_iff_ne_zero.mpr (by positivity)
+    generalize x.n*x.n = N at hN ⊢
+    generalize Nat.log 2 (x.U+1) = L
+    have : L ≤ N*L := Nat.le_mul_of_pos_left L hN
+    nlinarith
+  refine IMeets.of_body hb0 (key.mono hT ?_)
+  rintro σ' live' ⟨r0, rL, rM, rE, rEl, rD⟩
+  refine ⟨e, e+1+2*(x.n*x.n)+(Nat.log 2 (x.U+1)+2), r0, by omega, by rw [hSc]; omega, rL, rM,
+    le_rfl, by omega, rE, ?_, fun a ha b hb => ?_⟩
+  · intro i h0 hi
+    obtain ⟨t, rfl⟩ : ∃ t : ℕ, i = (t : ℤ) := ⟨i.toNat, by omega⟩
+    have hi' : t < 1+2*(x.n*x.n) := by exact_mod_cast hi
+    rcases Nat.eq_zero_or_pos t with rfl|ht
+    · simpa using rEl
+    · by_cases htn : t ≤ x.n*x.n
+      · have := (rD (t-1) (by omega)).2.2.1
+        rw [show ((e : ℕ) : ℤ)+(t : ℤ) = ((e+1+(t-1) : ℕ) : ℤ) by push_cast; omega]; exact this
+      · have := (rD (t-1-x.n*x.n) (by omega)).2.2.2
+        rw [show ((e : ℕ) : ℤ)+(t : ℤ) = ((e+1+x.n*x.n+(t-1-x.n*x.n) : ℕ) : ℤ) by push_cast; omega]
+        exact this
+  · have hab : a*x.n+b < x.n*x.n := by nlinarith
+    obtain ⟨d1, d2, -, -⟩ := rD (a*x.n+b) hab
+    refine ⟨?_, ?_⟩
+    · rw [d1, Nat.add_assoc]
+    · rw [d2, Nat.add_assoc]
+
+/-- `frontierL2WBV_res`, proved. -/
+theorem frontierL2WBV_res_done : stub_pi% @frontierL2WBV_res.stmt := frontierL2WBV_res_of
+
+end
+
+end Frontier
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_BKVecRootsMathPf` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam Polynomial
+
+noncomputable section
+
+theorem l2wbr_prog_eq_pf (right α β : Bool) (x x' : ℕ → ℤ) (g : ℕ) :
+    (∑ d : Fin 12, (l2wbrC0 right α β d*x d.val+
+      if 1 ≤ g then l2wbrC1 right α β d*x' d.val else 0)) =
+    l2wbrProg right α β x
+      (if 1 ≤ g then x' (6+(if (if right then α else β) then 2 else 0)) else 0) := by
+  by_cases hg : 1 ≤ g <;>
+  cases right <;> cases α <;> cases β <;>
+  simp [hg, Fin.sum_univ_succ, l2wbrC0, l2wbrC1, l2wbrF, l2wbrN, l2wbrO, alignedChannelNormal, alignedChannelOpposite,
+    alignedChannelForms, alignedNormalForm, alignedOppositeForm, l2wbrProg, finProdFinEquiv, Fin.divNat, Fin.modNat, Polynomial.coeff_one] <;> ring
+
+theorem l2wbrF_eq (right α β : Bool) (d : Fin 12) :
+    l2wbrF right α β d = C (l2wbrC0 right α β d) + X * C (l2wbrC1 right α β d) := by
+  cases right <;> cases α <;> cases β <;> fin_cases d <;>
+  (ext n; rcases n with _ | _ | n <;>
+  simp [l2wbrC0, l2wbrC1, l2wbrF, l2wbrN, l2wbrO, alignedChannelNormal, alignedChannelOpposite,
+    alignedChannelForms, alignedNormalForm, alignedOppositeForm, finProdFinEquiv, Fin.divNat, Fin.modNat, Polynomial.coeff_one, Polynomial.coeff_X, Polynomial.coeff_C, Polynomial.coeff_C_mul, Polynomial.coeff_X_mul])
+
+theorem l2wbrF_coeff (right α β : Bool) (d : Fin 12) (T : ℤ[X]) (g : ℕ) :
+    (l2wbrF right α β d * T).coeff g =
+      l2wbrC0 right α β d * T.coeff g + if 1 ≤ g then l2wbrC1 right α β d * T.coeff (g-1) else 0 := by
+  rw [l2wbrF_eq]
+  rcases g with _ | g
+  · simp [add_mul, coeff_C_mul]
+  · simp [add_mul, coeff_C_mul, mul_assoc, coeff_X_mul]
+
+theorem l2wbrT_congr (right : Bool) (rawN : ℕ → ℤ) (A B A' B' : ℕ → Bool) (t : ℕ)
+    (hA : ∀ s < t, A s = A' s) (hB : ∀ s < t, B s = B' s) (h : ℕ) :
+    l2wbrT right rawN A B t h = l2wbrT right rawN A' B' t h := by
+  induction t generalizing h with
+  | zero => rfl
+  | succ t ih =>
+    simp only [l2wbrT]
+    refine Finset.sum_congr rfl fun d _ => ?_
+    rw [hA t (by omega), hB t (by omega), ih (fun s hs => hA s (by omega)) (fun s hs => hB s (by omega))]
+
+theorem testBit_lt_two_pow_succ (a t : ℕ) (ha : a < 2^(t+1)) : Nat.testBit a t = decide (2^t ≤ a) := by
+  rw [Nat.testBit_eq_decide_div_mod_eq]
+  rw [pow_succ] at ha
+  have hp : 0 < 2^t := by positivity
+  generalize 2^t = p at *
+  have h1 : a / p < 2 := by rw [Nat.div_lt_iff_lt_mul hp]; omega
+  have h2 := (by omega : ∀ q : ℕ, q < 2 → q = 1 ∨ q = 0) _ h1
+  rcases h2 with h | h
+  · have : p ≤ a := by have := Nat.div_pos_iff.1 (by omega : 0 < a / p); exact this.2
+    simp [h, this]
+  · have : ¬ p ≤ a := fun hh => by have := Nat.div_pos hh hp; omega
+    simp [h, this]
+
+
+theorem l2wbrV_T_pf (right : Bool) (rawN : ℕ → ℤ) (D t h b a g : ℕ) (hb : b < 2^t) (ha : a < 2^t)
+    (hg : g < D) :
+    l2wbrV right rawN D t (l2wbrEnc (2^t) D h b a g) =
+      (l2wbrT right rawN (Nat.testBit a) (Nat.testBit b) t h).coeff g := by
+  induction t generalizing h b a g with
+  | zero =>
+    have hb0 : b = 0 := by simpa using hb
+    have ha0 : a = 0 := by simpa using ha
+    subst hb0 ha0
+    have h1 : (h*D+g) % D = g := by
+      rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt hg]
+    have h2 : (h*D+g) / D = h := by
+      rw [Nat.mul_comm, Nat.mul_add_div (by omega), Nat.div_eq_of_lt hg]; simp
+    simp only [l2wbrV, l2wbrEnc, l2wbrT, coeff_C, pow_zero, mul_one, add_zero, h1, h2]
+  | succ t ih =>
+    have hP : 0 < 2^t := by positivity
+    rw [pow_succ'] at hb ha ⊢
+    generalize hPdef : 2^t = P at *
+    have hD : 0 < D := by omega
+    have e1 : l2wbrEnc (2*P) D h b a g % D = g := by
+      unfold l2wbrEnc; rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt hg]
+    have e2 : l2wbrEnc (2*P) D h b a g / D = (h*(2*P)+b)*(2*P)+a := by
+      unfold l2wbrEnc; rw [Nat.mul_comm, Nat.mul_add_div hD, Nat.div_eq_of_lt hg]; simp
+    have e3 : ((h*(2*P)+b)*(2*P)+a) % (2*P) = a := by
+      rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt ha]
+    have e4 : ((h*(2*P)+b)*(2*P)+a) / (2*P) = h*(2*P)+b := by
+      rw [Nat.mul_comm, Nat.mul_add_div (by omega), Nat.div_eq_of_lt ha]; simp
+    have e5 : (h*(2*P)+b) % (2*P) = b := by
+      rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt hb]
+    have e6 : (h*(2*P)+b) / (2*P) = h := by
+      rw [Nat.mul_comm, Nat.mul_add_div (by omega), Nat.div_eq_of_lt hb]; simp
+    have hbp : b % P < P := Nat.mod_lt _ hP
+    have hap : a % P < P := Nat.mod_lt _ hP
+    have tA : decide (P ≤ a) = Nat.testBit a t := by rw [← hPdef, testBit_lt_two_pow_succ a t (by rw [pow_succ', hPdef]; exact ha)]
+    have tB : decide (P ≤ b) = Nat.testBit b t := by rw [← hPdef, testBit_lt_two_pow_succ b t (by rw [pow_succ', hPdef]; exact hb)]
+    simp only [l2wbrV, l2wbrStep, hPdef, e1, e2, e3, e4, e5, e6, tA, tB]
+    simp only [l2wbrT]
+    rw [Polynomial.finsetSum_coeff]
+    refine Finset.sum_congr rfl fun d _ => ?_
+    rw [l2wbrF_coeff, ih _ _ _ _ hbp hap hg]
+    have hg' : 1 ≤ g → g - 1 < D := fun _ => by omega
+    have hcA : ∀ s < t, Nat.testBit (a % P) s = Nat.testBit a s := fun s hs => by
+      rw [← hPdef, Nat.testBit_mod_two_pow]; simp [hs]
+    have hcB : ∀ s < t, Nat.testBit (b % P) s = Nat.testBit b s := fun s hs => by
+      rw [← hPdef, Nat.testBit_mod_two_pow]; simp [hs]
+    rw [l2wbrT_congr right rawN _ _ _ _ t hcA hcB]
+    by_cases h1 : 1 ≤ g
+    · rw [if_pos h1, if_pos h1, ih _ _ _ _ hbp hap (hg' h1), l2wbrT_congr right rawN _ _ _ _ t hcA hcB]
+    · rw [if_neg h1, if_neg h1]
+
+theorem l2wbr_sizes_pf (K M D : ℕ) :
+    2*∑ t ∈ Finset.range M, l2wbrSize K M D (t+1) ≤ l2wbrSize K M D 0 := by
+  have key : ∀ M : ℕ, 2*(∑ t ∈ Finset.range M, 12^(M-(t+1))*4^(t+1)) + 4^M = 12^M := by
+    intro M
+    induction M with
+    | zero => simp
+    | succ M ih =>
+      rw [Finset.sum_range_succ]
+      have : ∑ t ∈ Finset.range M, 12^(M+1-(t+1))*4^(t+1) =
+          12*∑ t ∈ Finset.range M, 12^(M-(t+1))*4^(t+1) := by
+        rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl fun t ht => ?_
+        have := Finset.mem_range.1 ht
+        have e : M+1-(t+1) = (M-(t+1))+1 := by omega
+        rw [e, pow_succ]; ring
+      rw [this]
+      simp only [Nat.sub_self, pow_zero, one_mul, pow_succ] at ih ⊢
+      omega
+  have e : ∑ t ∈ Finset.range M, l2wbrSize K M D (t+1) =
+      K*D*∑ t ∈ Finset.range M, 12^(M-(t+1))*4^(t+1) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun t _ => ?_
+    unfold l2wbrSize; ring
+  rw [e]
+  have := key M
+  unfold l2wbrSize
+  simp only [Nat.sub_zero, pow_zero, mul_one]
+  calc 2*(K*D*∑ t ∈ Finset.range M, 12^(M-(t+1))*4^(t+1))
+      = K*D*(2*∑ t ∈ Finset.range M, 12^(M-(t+1))*4^(t+1)) := by ring
+    _ ≤ K*D*12^M := Nat.mul_le_mul_left _ (le_trans (Nat.le_add_right _ _) (key M).le)
+    _ = K*12^M*D := by ring
+
+theorem abs_prog_le (right α β : Bool) (x x' : ℕ → ℤ) (g : ℕ) (B : ℤ) (hB : 0 ≤ B)
+    (hx : ∀ j < 12, |x j| ≤ B) (hx' : ∀ j < 12, |x' j| ≤ B) :
+    |l2wbrProg right α β x
+      (if 1 ≤ g then x' (6+(if (if right then α else β) then 2 else 0)) else 0)| ≤ 8*B := by
+  have hy : |(if 1 ≤ g then x' (6+(if (if right then α else β) then 2 else 0)) else 0)| ≤ B := by
+    by_cases hg1 : 1 ≤ g
+    · rw [if_pos hg1]
+      refine hx' _ ?_
+      have : (if (if right then α else β) then 2 else 0) ≤ 2 := by split_ifs <;> norm_num
+      omega
+    · rw [if_neg hg1]; simpa using hB
+  generalize (if 1 ≤ g then x' (6+(if (if right then α else β) then 2 else 0)) else 0) = y at hy
+  have h0 := abs_le.1 (hx 0 (by norm_num))
+  have h2 := abs_le.1 (hx 2 (by norm_num))
+  have h3 := abs_le.1 (hx 3 (by norm_num))
+  have h5 := abs_le.1 (hx 5 (by norm_num))
+  have h6 := abs_le.1 (hx 6 (by norm_num))
+  have h8 := abs_le.1 (hx 8 (by norm_num))
+  have h9 := abs_le.1 (hx 9 (by norm_num))
+  have h11 := abs_le.1 (hx 11 (by norm_num))
+  have hy' := abs_le.1 hy
+  unfold l2wbrProg
+  simp only []
+  split_ifs <;> (rw [abs_le]; constructor <;> linarith)
+
+theorem enc_lt (P D H h b a g : ℕ) (hh : h < H) (hb : b < P) (ha : a < P) (hg : g < D) :
+    l2wbrEnc P D h b a g < H*P*P*D := by
+  have s : ∀ x Y c : ℕ, x < Y → c < P → x*P+c < Y*P := fun x Y c hx hc => by
+    calc x*P+c < x*P+P := by omega
+      _ = (x+1)*P := by ring
+      _ ≤ Y*P := Nat.mul_le_mul_right _ hx
+  have h1 := s h H b hh hb
+  have h2 := s _ _ a h1 ha
+  unfold l2wbrEnc
+  have h3 : ((h*P+b)*P+a)*D+g < (H*P*P)*D := by
+    calc ((h*P+b)*P+a)*D+g < ((h*P+b)*P+a)*D+D := by omega
+      _ = (((h*P+b)*P+a)+1)*D := by ring
+      _ ≤ (H*P*P)*D := Nat.mul_le_mul_right _ h2
+  exact h3
+
+theorem l2wbrV_bound_pf (right : Bool) (rawN : ℕ → ℤ) (K M D B : ℕ)
+    (hB : ∀ c < K*12^M, |rawN c| ≤ (B : ℤ)) (t : ℕ) (ht : t ≤ M) (i : ℕ) (hi : i < l2wbrSize K M D t) :
+    |l2wbrV right rawN D t i| ≤ ((8^t*B : ℕ) : ℤ) := by
+  induction t generalizing i with
+  | zero =>
+    have hD : 0 < D := by
+      rcases Nat.eq_zero_or_pos D with h | h
+      · subst h; simp [l2wbrSize] at hi
+      · exact h
+    simp only [l2wbrV]
+    split_ifs
+    · have : i / D < K*12^M := by
+        rw [Nat.div_lt_iff_lt_mul hD]; unfold l2wbrSize at hi; simpa [mul_comm, mul_assoc, mul_left_comm] using hi
+      simpa using hB _ this
+    · simp
+  | succ t ih =>
+    have hD : 0 < D := by
+      rcases Nat.eq_zero_or_pos D with h | h
+      · subst h; simp [l2wbrSize] at hi
+      · exact h
+    have hP : 0 < 2^t := by positivity
+    have iht := ih (by omega)
+    have hlt : t < M := by omega
+    have h4 : (4:ℕ)^t = 2^t*2^t := by rw [← mul_pow]; norm_num
+    simp only [l2wbrV, l2wbrStep]
+    generalize hPdef : 2^t = P at *
+    have hq : i / D < K*12^(M-(t+1))*(2*P)*(2*P) := by
+      rw [Nat.div_lt_iff_lt_mul hD]
+      have : l2wbrSize K M D (t+1) = K*12^(M-(t+1))*(2*P)*(2*P)*D := by
+        unfold l2wbrSize
+        rw [pow_succ, h4]
+        ring
+      rw [← this]; exact hi
+    have hh : i / D / (2*P) / (2*P) < K*12^(M-(t+1)) := by
+      rw [Nat.div_lt_iff_lt_mul (by omega), Nat.div_lt_iff_lt_mul (by omega)]
+      exact hq
+    have hg : i % D < D := Nat.mod_lt _ hD
+    have hbp : i / D / (2*P) % (2*P) % P < P := Nat.mod_lt _ hP
+    have hap : i / D % (2*P) % P < P := Nat.mod_lt _ hP
+    have valid : ∀ j g', j < 12 → g' < D →
+        l2wbrEnc P D (12*(i / D / (2*P) / (2*P))+j) (i / D / (2*P) % (2*P) % P) (i / D % (2*P) % P) g'
+          < l2wbrSize K M D t := by
+      intro j g' hj hg'
+      have e12 : 12*(i / D / (2*P) / (2*P))+j < K*12^(M-t) := by
+        have : 12^(M-t) = 12*12^(M-(t+1)) := by
+          rw [show M-t = (M-(t+1))+1 by omega, pow_succ]; ring
+        rw [this]; nlinarith
+      have := enc_lt P D _ _ _ _ _ e12 hbp hap hg'
+      have e : l2wbrSize K M D t = K*12^(M-t)*P*P*D := by
+        unfold l2wbrSize
+        rw [h4]; ring
+      rw [e]; exact this
+    have hB' : (0:ℤ) ≤ ((8^t*B : ℕ) : ℤ) := by positivity
+    let Xf : ℕ → ℕ → ℤ := fun g' j => l2wbrV right rawN D t (l2wbrEnc P D (12*(i / D / (2*P) / (2*P))+j) (i / D / (2*P) % (2*P) % P) (i / D % (2*P) % P) g')
+    have hx : ∀ j < 12, |Xf (i % D) j| ≤ ((8^t*B : ℕ) : ℤ) := fun j hj => iht _ (valid j _ hj hg)
+    have hx' : ∀ j < 12, |Xf (i % D - 1) j| ≤ ((8^t*B : ℕ) : ℤ) := fun j hj => iht _ (valid j _ hj (by omega))
+    rw [l2wbr_prog_eq_pf right _ _ (Xf (i % D)) (Xf (i % D - 1)) (i % D)]
+    have := abs_prog_le right (decide (P ≤ i / D % (2*P))) (decide (P ≤ i / D / (2*P) % (2*P))) (Xf (i % D)) (Xf (i % D - 1)) (i % D) _ hB' hx hx'
+    refine this.trans ?_
+    push_cast
+    rw [pow_succ]; push_cast; linarith
+
+end
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_BKVecRootsMathPf2` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam Polynomial
+
+noncomputable section
+
+theorem l2wbrT_expand (right : Bool) (rawN : ℕ → ℤ) (A B : ℕ → Bool) (t h : ℕ) :
+    l2wbrT right rawN A B t h =
+      ∑ dd : Fin t → Fin 12, (∏ s : Fin t, l2wbrF right (A s) (B s) (dd s)) *
+        C (rawN (h*12^t + ∑ s : Fin t, (dd s).val*12^s.val)) := by
+  induction t generalizing h with
+  | zero => simp [l2wbrT]
+  | succ t ih =>
+    simp only [l2wbrT, ih]
+    refine Eq.trans ?_ (Equiv.sum_comp (Fin.snocEquiv fun _ => Fin 12) _)
+    rw [Fintype.sum_prod_type]
+    refine Finset.sum_congr rfl fun d _ => ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun dd _ => ?_
+    simp only [Fin.snocEquiv, Equiv.coe_fn_mk, Fin.prod_univ_castSucc, Fin.sum_univ_castSucc,
+      Fin.snoc_castSucc, Fin.snoc_last, Fin.val_castSucc]
+    have : h*12^(t+1) + (∑ s : Fin t, (dd s).val*12^s.val + d.val*12^t) = (12*h+d.val)*12^t + ∑ s : Fin t, (dd s).val*12^s.val := by ring
+    simp only [Fin.val_last]
+    rw [this]; ring
+
+theorem bits_exists (M : ℕ) (f : Fin M → Bool) :
+    (∑ j : Fin M, if f j then 2^j.val else 0) < 2^M ∧
+      ∀ j : Fin M, Nat.testBit (∑ j : Fin M, if f j then 2^j.val else 0) j.val = f j := by
+  induction M with
+  | zero => simp
+  | succ M ih =>
+    obtain ⟨h1, h2⟩ := ih (fun j => f j.succ)
+    set a' := ∑ j : Fin M, if f j.succ then 2^j.val else 0 with ha'
+    have hs : (∑ j : Fin (M+1), if f j then 2^j.val else 0) = (if f 0 then 1 else 0) + 2*a' := by
+      rw [Fin.sum_univ_succ, ha', Finset.mul_sum]
+      congr 1
+      refine Finset.sum_congr rfl fun j _ => ?_
+      simp only [Fin.val_succ, pow_succ]
+      split_ifs <;> ring
+    rw [hs]
+    have hc : (if f 0 then 1 else 0) < 2 := by split_ifs <;> norm_num
+    refine ⟨by rw [pow_succ]; omega, fun j => ?_⟩
+    refine Fin.cases ?_ (fun j => ?_) j
+    · simp only [Fin.val_zero, Nat.testBit_zero]
+      cases f 0 <;> simp
+    · simp only [Fin.val_succ, Nat.testBit_succ]
+      have : ((if f 0 then 1 else 0) + 2*a') / 2 = a' := by split_ifs <;> omega
+      rw [this]; exact h2 j
+
+theorem l2wbvChMask_split {M : ℕ} (ch : Finset (LowRunSite M)) :
+    l2wbvChMask ch = (∑ j : Fin M, if decide (Sum.inl j ∈ ch) then 2^j.val else 0) +
+      2^M*(∑ j : Fin M, if decide (Sum.inr j ∈ ch) then 2^j.val else 0) := by
+  unfold l2wbvChMask
+  have : ∑ i ∈ ch, 2^l2wbvSiteBit i = ∑ i : LowRunSite M, if i ∈ ch then 2^l2wbvSiteBit i else 0 := by
+    rw [← Finset.sum_filter]; congr 1; ext i; simp
+  rw [this, Fintype.sum_sum_type, Finset.mul_sum]
+  congr 1
+  · refine Finset.sum_congr rfl fun j _ => ?_
+    by_cases hj : Sum.inl j ∈ ch <;> simp [l2wbvSiteBit, hj]
+  · refine Finset.sum_congr rfl fun j _ => ?_
+    by_cases hj : Sum.inr j ∈ ch <;> simp [l2wbvSiteBit, hj, pow_add]
+
+theorem l2wbvRawIdx_split {M k : ℕ} (w : AlignedRawHalf M k) :
+    l2wbvRawIdx w = (∑ j : Fin M, (3*(w.1 (.inl j)).val+(w.2 (.inl j)).val)*12^j.val) +
+      12^M*∑ j : Fin k, (3*(w.1 (.inr j)).val+(w.2 (.inr j)).val)*12^j.val := by
+  unfold l2wbvRawIdx
+  rw [Fin.sum_univ_add, Finset.mul_sum]
+  congr 1
+  · refine Finset.sum_congr rfl fun j _ => ?_
+    simp [finSumFinEquiv_symm_apply_castAdd]
+  · refine Finset.sum_congr rfl fun j _ => ?_
+    simp [finSumFinEquiv_symm_apply_natAdd, pow_add]; ring
+
+theorem l2wbr_root_pf {M k : ℕ} (right : Bool) (raw : AlignedRawHalf M k → ℤ) (rawN : ℕ → ℤ)
+    (hraw : ∀ w, rawN (l2wbvRawIdx w) = raw w) (ch : Finset (LowRunSite M)) (o : LowRunOuterLetters k) :
+    ∃ a b : ℕ, a < 2^M ∧ b < 2^M ∧ l2wbvChMask ch = a+2^M*b ∧
+      l2wbrT right rawN (Nat.testBit a) (Nat.testBit b) M (l2wbvOuterIdx o) =
+        lowRunChannelRoot right raw ch o := by
+  obtain ⟨ha, hta⟩ := bits_exists M (fun j => decide (Sum.inl j ∈ ch))
+  obtain ⟨hb, htb⟩ := bits_exists M (fun j => decide (Sum.inr j ∈ ch))
+  refine ⟨_, _, ha, hb, l2wbvChMask_split ch, ?_⟩
+  rw [l2wbrT_expand]
+  unfold lowRunChannelRoot
+  let e : (Fin M → Fin 4) × (Fin M → Fin 3) ≃ (Fin M → Fin 12) :=
+    (Equiv.arrowProdEquivProdArrow _ _ _).symm.trans (Equiv.piCongrRight fun _ => finProdFinEquiv)
+  symm
+  refine Fintype.sum_equiv e _ _ fun inner => ?_
+  have hidx : l2wbvOuterIdx o*12^M + ∑ s : Fin M, (e inner s).val*12^s.val =
+      l2wbvRawIdx (lowRunJoinOuter inner o) := by
+    rw [l2wbvRawIdx_split]
+    unfold l2wbvOuterIdx
+    have : ∀ s : Fin M, (e inner s).val = (3*(inner.1 s).val+(inner.2 s).val) := by
+      intro s
+      simp [e, finProdFinEquiv]; ring
+    simp only [this]
+    dsimp only [lowRunJoinOuter, Sum.elim]
+    ring
+  rw [hidx, hraw]
+  rw [mul_comm]
+  congr 1
+  rw [Fintype.prod_sum_type, ← Finset.prod_mul_distrib]
+  refine Finset.prod_congr rfl fun j _ => ?_
+  rw [hta j, htb j]
+  show _ = l2wbrF right _ _ (finProdFinEquiv (inner.1 j, inner.2 j))
+  simp only [l2wbrF, Equiv.symm_apply_apply]
+  cases right <;> rfl
+
+theorem l2wbr_prog_eq_done : stub_pi% @l2wbr_prog_eq.stmt := @l2wbr_prog_eq_pf
+theorem l2wbrV_T_done : stub_pi% @l2wbrV_T.stmt := @l2wbrV_T_pf
+theorem l2wbr_root_done : stub_pi% @l2wbr_root.stmt := @l2wbr_root_pf
+theorem l2wbrV_bound_done : stub_pi% @l2wbrV_bound.stmt := @l2wbrV_bound_pf
+theorem l2wbr_sizes_done : stub_pi% @l2wbr_sizes.stmt := @l2wbr_sizes_pf
+
+end
+end Frontier
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_BKVecSortLoops` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, vec, sort: the key, table, fix and compare loops
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
+
+section Loops
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+theorem l2vs_natw (hsw : (lim.space : ℤ) ≤ lim.word) {z : ℕ} (hz : z ≤ lim.space) : (z : ℤ) ≤ lim.word := by
+  have : (z : ℤ) ≤ lim.space := by exact_mod_cast hz
+  omega
+
+theorem l2vs_off_lt {t : ℕ} (ht : t < 8) : l2vsOff t < 12 := by unfold l2vsOff; split_ifs <;> omega
+
+set_option maxHeartbeats 4000000 in
+/-- The key loop: the raw digits of every key into `kt`, and their maximum in `v 11`. -/
+theorem l2vsKeys_iends {σ : State} {r : Set ℤ} {m dk kt : ℕ} (raw : ℕ → ℕ → ℤ)
+    (h5 : σ.loc 5 = m) (h6 : σ.loc 6 = dk) (h7 : σ.loc 7 = kt)
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h100 : (100 : ℤ) ≤ lim.word)
+    (hsp : kt+8*m ≤ lim.space) (hdk : dk+15*m ≤ kt)
+    (hraw : ∀ i < m, ∀ t < 8, σ.mem (dk+15*i+l2vsOff t) = raw i t ∧
+      ((dk+15*i+l2vsOff t : ℕ) : ℤ) ∈ r) :
+    IEnds lim P d (Stmt.for 13 (v 5) l2vsKey) σ r (300*m+6) fun σ' r' =>
+      (∀ y, y ≠ 11 → y ≠ 12 → y ≠ 13 → y ≠ 14 → y ≠ 15 → y ≠ 19 → σ'.loc y = σ.loc y) ∧
+      (∀ i < m, ∀ t < 8, σ'.mem (kt+8*i+t) = raw i t ∧ ((kt+8*i+t : ℕ) : ℤ) ∈ r') ∧
+      (∀ z, (z < kt ∨ kt+8*m ≤ z) → σ'.mem z = σ.mem z) ∧ r ⊆ r' ∧
+      (∀ i < m, ∀ t < 8, raw i t ≤ σ'.loc 11) ∧
+      (∀ K : ℤ, σ.loc 11 ≤ K → (∀ i < m, ∀ t < 8, raw i t ≤ K) → σ'.loc 11 ≤ K) ∧
+      σ.loc 11 ≤ σ'.loc 11 := by
+  have hW : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => l2vs_natw hsw hz
+  refine IEnds.for (fun j σ' r' =>
+      (∀ y, y ≠ 11 → y ≠ 12 → y ≠ 13 → y ≠ 14 → y ≠ 15 → y ≠ 19 → σ'.loc y = σ.loc y) ∧
+      (∀ i < j, ∀ t < 8, σ'.mem (kt+8*i+t) = raw i t ∧ ((kt+8*i+t : ℕ) : ℤ) ∈ r') ∧
+      (∀ z, (z < kt ∨ kt+8*j ≤ z) → σ'.mem z = σ.mem z) ∧ r ⊆ r' ∧
+      (∀ i < j, ∀ t < 8, raw i t ≤ σ'.loc 11) ∧
+      (∀ K : ℤ, σ.loc 11 ≤ K → (∀ i < j, ∀ t < 8, raw i t ≤ K) → σ'.loc 11 ≤ K) ∧
+      σ.loc 11 ≤ σ'.loc 11)
+    m 290 ?_ ?_ ?_ ?_ (hW m (by omega)) ?_
+  · refine ⟨fun y _ _ h3 _ _ _ => Function.update_of_ne h3 _ _,fun i hi => absurd hi (by omega),
+      fun z _ => rfl,subset_rfl,fun i hi => absurd hi (by omega),fun K hK _ => ?_,?_⟩
+    · simpa [Function.update_apply] using hK
+    · simp [Function.update_apply]
+  · rintro j σ1 r1 hj h13 ⟨i1,i2,i3,i4,i5,i6,i7⟩
+    have l6 : σ1.loc 6 = dk := by rw [i1 6 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h6
+    have l7 : σ1.loc 7 = kt := by rw [i1 7 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h7
+    unfold l2vsKey
+    have hE14 : ESR lim σ1 r1 (v 6 +' k 15 *' v 13) ((dk+15*j : ℕ) : ℤ) :=
+      ESR.addN (ESR.var l6) (ESR.mulN (ESR.const (by omega)) (ESR.var h13) (hW _ (by omega)))
+        (hW _ (by omega))
+    refine IEnds.setG hE14 (by simp only [Expr.cost]; omega) fun σ2 h14 hl2 hm2 => ?_
+    have hE15 : ESR lim σ2 r1 (v 7 +' k 8 *' v 13) ((kt+8*j : ℕ) : ℤ) :=
+      ESR.addN (ESR.var (by rw [hl2 7 (by omega)]; exact l7))
+        (ESR.mulN (ESR.const (by omega)) (ESR.var (by rw [hl2 13 (by omega)]; exact h13)) (hW _ (by omega)))
+        (hW _ (by omega))
+    refine IEnds.setG hE15 (by simp only [Expr.cost]; omega) fun σ3 h15 hl3 hm3 => ?_
+    have h14' : σ3.loc 14 = ((dk+15*j : ℕ) : ℤ) := by rw [hl3 14 (by omega)]; exact h14
+    have hm31 : σ3.mem = σ1.mem := hm3.trans hm2
+    have hl31 : ∀ y, y ≠ 14 → y ≠ 15 → σ3.loc y = σ1.loc y := fun y a b => by rw [hl3 y b,hl2 y a]
+    -- the first six digits
+    refine IEnds.l2vsSeq (T₁ := 33*6+6) (l2vsPuts_iends (σ := σ3) (r := r1) (n := 6) (b0 := kt+8*j) (A := kt)
+      (fun t => raw j t) (by omega) (by omega) (by omega) ?_ (by simp [Expr.cost]) (by simp [Expr.cost]))
+      (fun σ4 r4 h4 => ?_) (by simp only [Expr.cost]; omega)
+    · intro t σ' r' ht h12 hl hm hr
+      have hl14 : σ'.loc 14 = ((dk+15*j : ℕ) : ℤ) := by rw [hl 14 (by omega) (by omega) (by omega)]; exact h14'
+      have hl15 : σ'.loc 15 = ((kt+8*j : ℕ) : ℤ) := by rw [hl 15 (by omega) (by omega) (by omega)]; exact h15
+      obtain ⟨hv,hlv⟩ := hraw j hj t (by omega)
+      have ho : l2vsOff t = t := if_pos ht
+      rw [ho] at hv hlv
+      refine ⟨ESR.load (ESR.addN (ESR.var hl14) (ESR.var h12) (hW _ (by omega))) (by omega) ?_ ?_,
+        ESR.addN (ESR.var hl15) (ESR.var h12) (hW _ (by omega))⟩
+      · rw [hm _ (by omega),hm31,i3 _ (Or.inl (by omega))]; exact hv
+      · exact hr (i4 hlv)
+    obtain ⟨p1,p2,p3,p4,p5,p6,p7,p8⟩ := h4
+    -- the last two digits
+    refine IEnds.mono (l2vsPuts_iends (σ := σ4) (r := r4) (n := 2) (b0 := kt+8*j+6) (A := kt)
+      (fun t => raw j (6+t)) (by omega) (by omega) (by omega) ?_ (by simp [Expr.cost]) (by simp [Expr.cost]))
+      (by simp only [Expr.cost]; omega) ?_
+    · intro t σ' r' ht h12 hl hm hr
+      have hl14 : σ'.loc 14 = ((dk+15*j : ℕ) : ℤ) := by
+        rw [hl 14 (by omega) (by omega) (by omega),p1 14 (by omega) (by omega) (by omega)]; exact h14'
+      have hl15 : σ'.loc 15 = ((kt+8*j : ℕ) : ℤ) := by
+        rw [hl 15 (by omega) (by omega) (by omega),p1 15 (by omega) (by omega) (by omega)]; exact h15
+      obtain ⟨hv,hlv⟩ := hraw j hj (6+t) (by omega)
+      have ho : l2vsOff (6+t) = 10+t := by unfold l2vsOff; rw [if_neg (by omega)]; omega
+      rw [ho,← Nat.add_assoc] at hv hlv
+      refine ⟨ESR.load (ESR.addN (ESR.addN (ESR.var hl14) (ESR.const (by omega)) (hW _ (by omega)))
+        (ESR.var h12) (hW _ (by omega))) (by omega) ?_ ?_,
+        ESR.addN (ESR.addN (ESR.var hl15) (ESR.const (by omega)) (hW _ (by omega))) (ESR.var h12)
+          (hW _ (by omega))⟩
+      · rw [hm _ (by omega),p3 _ (Or.inl (by omega)),hm31,i3 _ (Or.inl (by omega))]; exact hv
+      · exact hr (p4 (i4 hlv))
+    rintro σ5 r5 ⟨q1,q2,q3,q4,q5,q6,q7,q8⟩
+    have hloc : ∀ y, y ≠ 11 → y ≠ 12 → y ≠ 14 → y ≠ 15 → y ≠ 19 → σ5.loc y = σ1.loc y := fun y a b c e f => by
+      rw [q1 y a b f,p1 y a b f,hl31 y c e]
+    refine ⟨by rw [hloc 13 (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h13,
+      fun y a b c e f g => ?_,fun i hi t ht => ?_,fun z hz => ?_,i4.trans (p4.trans q4),
+      fun i hi t ht => ?_,fun K hK hR => ?_,?_⟩
+    · simp only [Function.update_apply,if_neg c]
+      rw [hloc y a b e f g,i1 y a b c e f g]
+    · simp only
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi|rfl
+      · rw [q3 _ (Or.inl (by omega)),p3 _ (Or.inl (by omega)),hm31]
+        exact ⟨(i2 i hi t ht).1,q4 (p4 (i2 i hi t ht).2)⟩
+      · by_cases h6 : t < 6
+        · rw [q3 _ (Or.inl (by omega))]
+          exact ⟨p2 t h6,q4 (p5 t h6)⟩
+        · obtain ⟨u,rfl⟩ : ∃ u, t = 6+u := ⟨t-6,by omega⟩
+          have e : kt+8*i+(6+u) = kt+8*i+6+u := by omega
+          rw [e]
+          exact ⟨q2 u (by omega),q5 u (by omega)⟩
+    · simp only
+      rw [q3 _ (by omega),p3 _ (by omega),hm31,i3 _ (by omega)]
+    · simp only [Function.update_apply,if_neg (show (11 : ℕ) ≠ 13 by omega)]
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi|rfl
+      · have : σ3.loc 11 = σ1.loc 11 := hl31 11 (by omega) (by omega)
+        have := i5 i hi t ht
+        have := p6; have := q6
+        omega
+      · by_cases h6 : t < 6
+        · have := p7 t h6; have := q6; omega
+        · obtain ⟨u,rfl⟩ : ∃ u, t = 6+u := ⟨t-6,by omega⟩
+          exact q7 u (by omega)
+    · simp only [Function.update_apply,if_neg (show (11 : ℕ) ≠ 13 by omega)]
+      refine q8 K (p8 K ?_ fun t ht => hR j (by omega) t (by omega)) fun t ht => hR j (by omega) (6+t) (by omega)
+      rw [hl31 11 (by omega) (by omega)]
+      exact i6 K hK fun i hi t ht => hR i (by omega) t ht
+    · simp only [Function.update_apply,if_neg (show (11 : ℕ) ≠ 13 by omega)]
+      have : σ3.loc 11 = σ1.loc 11 := hl31 11 (by omega) (by omega)
+      have := p6; have := q6
+      omega
+  · rintro σ' r' - ⟨i1,i2,i3,i4,i5,i6,i7⟩
+    exact ⟨i1,i2,i3,i4,i5,i6,i7⟩
+  · rintro j σ' r' hj - ⟨i1,-⟩
+    exact ⟨trivial,by simp only [Expr.val]; rw [i1 5 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h5,trivial⟩
+  · simp only [Expr.cost]; omega
+
+set_option maxHeartbeats 4000000 in
+/-- The table `mt[t] = t % sh` for `t < nb`. -/
+theorem l2vsTab_iends {σ : State} {r : Set ℤ} {nb mt sh : ℕ}
+    (h4 : σ.loc 4 = sh) (h10 : σ.loc 10 = nb) (h16 : σ.loc 16 = mt) (h18 : σ.loc 18 = 0)
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h100 : (100 : ℤ) ≤ lim.word) (hsp : mt+nb+1 ≤ lim.space) :
+    IEnds lim P d (Stmt.for 12 (v 10) l2vsTabStep) σ r (30*nb+6) fun σ' r' =>
+      (∀ y, y ≠ 12 → y ≠ 18 → σ'.loc y = σ.loc y) ∧
+      (∀ t < nb, σ'.mem (mt+t) = ((t % sh : ℕ) : ℤ) ∧ ((mt+t : ℕ) : ℤ) ∈ r') ∧
+      (∀ z, (z < mt ∨ mt+nb ≤ z) → σ'.mem z = σ.mem z) ∧ r ⊆ r' := by
+  have hW : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => l2vs_natw hsw hz
+  refine IEnds.for (fun j σ' r' =>
+      (∀ y, y ≠ 12 → y ≠ 18 → σ'.loc y = σ.loc y) ∧ σ'.loc 18 = ((j % sh : ℕ) : ℤ) ∧
+      (∀ t < j, σ'.mem (mt+t) = ((t % sh : ℕ) : ℤ) ∧ ((mt+t : ℕ) : ℤ) ∈ r') ∧
+      (∀ z, (z < mt ∨ mt+j ≤ z) → σ'.mem z = σ.mem z) ∧ r ⊆ r') nb 16 ?_ ?_ ?_ ?_ (hW nb (by omega)) ?_
+  · refine ⟨fun y h1 _ => Function.update_of_ne h1 _ _,?_,fun t ht => absurd ht (by omega),fun z _ => rfl,
+      subset_rfl⟩
+    simp [Function.update_apply,h18]
+  · rintro j σ1 r1 hj h12 ⟨i1,i18,i2,i3,i4⟩
+    have l16 : σ1.loc 16 = mt := by rw [i1 16 (by omega) (by omega)]; exact h16
+    have l4 : σ1.loc 4 = sh := by rw [i1 4 (by omega) (by omega)]; exact h4
+    have hjm : j % sh ≤ j := Nat.mod_le _ _
+    unfold l2vsTabStep
+    refine IEnds.storeG (b := mt+j) (ESR.addN (ESR.var l16) (ESR.var h12) (hW _ (by omega))) (ESR.var i18)
+      (by omega) (by simp only [Expr.cost]; omega) fun σ2 hl2 hm2 ho2 => ?_
+    refine IEnds.setG (ESR.addN (ESR.var (by rw [hl2]; exact i18)) (ESR.const (by omega)) (hW (j % sh+1) (by omega)))
+      (by simp only [Expr.cost]; omega) fun σ3 h18' hl3 hm3 => ?_
+    have l4' : σ3.loc 4 = sh := by rw [hl3 4 (by omega),hl2]; exact l4
+    have hpost : ∀ σ4 : State, σ4.loc 18 = (((j+1) % sh : ℕ) : ℤ) → (∀ y, y ≠ 18 → σ4.loc y = σ3.loc y) →
+        σ4.mem = σ3.mem → σ4.loc 12 = j ∧
+          (∀ y, y ≠ 12 → y ≠ 18 → Function.update σ4.loc 12 ((j : ℤ)+1) y = σ.loc y) ∧
+          Function.update σ4.loc 12 ((j : ℤ)+1) 18 = (((j+1) % sh : ℕ) : ℤ) ∧
+          (∀ t < j+1, σ4.mem (mt+t) = ((t % sh : ℕ) : ℤ) ∧ ((mt+t : ℕ) : ℤ) ∈ insert ((mt+j : ℕ) : ℤ) r1) ∧
+          (∀ z, (z < mt ∨ mt+(j+1) ≤ z) → σ4.mem z = σ.mem z) ∧ r ⊆ insert ((mt+j : ℕ) : ℤ) r1 := by
+      intro σ4 a1 a2 a3
+      refine ⟨by rw [a2 12 (by omega),hl3 12 (by omega),hl2]; exact h12,fun y b1 b2 => ?_,?_,fun t ht => ?_,
+        fun z hz => ?_,i4.trans (Set.subset_insert _ _)⟩
+      · rw [Function.update_of_ne b1,a2 y b2,hl3 y b2,hl2]; exact i1 y b1 b2
+      · rw [Function.update_of_ne (by omega)]; exact a1
+      · rw [a3,hm3]
+        rcases Nat.lt_succ_iff_lt_or_eq.mp ht with ht|rfl
+        · rw [ho2 _ (by omega)]; exact ⟨(i2 t ht).1,Set.mem_insert_of_mem _ (i2 t ht).2⟩
+        · exact ⟨hm2,Set.mem_insert _ _⟩
+      · rw [a3,hm3,ho2 _ (by omega)]; exact i3 z (by omega)
+    have hms := l2vs_mod_succ j sh
+    refine IEnds.l2vsIteEq (ESR.var h18') (ESR.var l4') (fun he => ?_) (fun he => ?_)
+      (by simp only [Expr.cost]; omega)
+    · have he' : j % sh+1 = sh := by exact_mod_cast he
+      refine IEnds.l2vsSetL (ESR.const (by omega)) (by simp only [Expr.cost]; omega) fun σ4 a1 a2 a3 => ?_
+      obtain ⟨b1,b2,b3,b4,b5,b6⟩ := hpost σ4 (by rw [a1,hms,if_pos he']) a2 a3
+      exact ⟨b1,b2,b3,b4,b5,b6⟩
+    · have he' : ¬ j % sh+1 = sh := fun h => he (by exact_mod_cast h)
+      obtain ⟨b1,b2,b3,b4,b5,b6⟩ := hpost σ3 (by rw [h18',hms,if_neg he']) (fun _ _ => rfl) rfl
+      exact IEnds.skip ⟨b1,b2,b3,b4,b5,b6⟩
+  · rintro σ' r' - ⟨i1,-,i2,i3,i4⟩
+    exact ⟨i1,i2,i3,i4⟩
+  · rintro j σ' r' hj - ⟨i1,-⟩
+    exact ⟨trivial,by simp only [Expr.val]; rw [i1 10 (by omega) (by omega)]; exact h10,trivial⟩
+  · simp only [Expr.cost]; omega
+
+set_option maxHeartbeats 4000000 in
+/-- Digit 7 of every key through the table: `c7 i ↦ c7 i % sh`. -/
+theorem l2vsFix_iends {σ : State} {r : Set ℤ} {m kt mt sh nb : ℕ} (c7 : ℕ → ℕ)
+    (h5 : σ.loc 5 = m) (h7 : σ.loc 7 = kt) (h16 : σ.loc 16 = mt)
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h100 : (100 : ℤ) ≤ lim.word)
+    (hlay : kt+8*m ≤ mt) (hsp : mt+nb ≤ lim.space)
+    (hc : ∀ i < m, σ.mem (kt+8*i+7) = (c7 i : ℤ) ∧ ((kt+8*i+7 : ℕ) : ℤ) ∈ r ∧ c7 i < nb)
+    (htab : ∀ t < nb, σ.mem (mt+t) = ((t % sh : ℕ) : ℤ) ∧ ((mt+t : ℕ) : ℤ) ∈ r) :
+    IEnds lim P d (Stmt.for 13 (v 5) l2vsFix) σ r (30*m+6) fun σ' r' =>
+      (∀ y, y ≠ 13 → y ≠ 15 → σ'.loc y = σ.loc y) ∧
+      (∀ i < m, σ'.mem (kt+8*i+7) = ((c7 i % sh : ℕ) : ℤ)) ∧
+      (∀ z, (∀ i < m, z ≠ kt+8*i+7) → σ'.mem z = σ.mem z) ∧ r ⊆ r' := by
+  have hW : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => l2vs_natw hsw hz
+  refine IEnds.for (fun j σ' r' =>
+      (∀ y, y ≠ 13 → y ≠ 15 → σ'.loc y = σ.loc y) ∧
+      (∀ i < j, σ'.mem (kt+8*i+7) = ((c7 i % sh : ℕ) : ℤ)) ∧
+      (∀ z, (∀ i < j, z ≠ kt+8*i+7) → σ'.mem z = σ.mem z) ∧ r ⊆ r') m 20 ?_ ?_ ?_ ?_ (hW m (by omega)) ?_
+  · exact ⟨fun y h1 _ => Function.update_of_ne h1 _ _,fun i hi => absurd hi (by omega),fun z _ => rfl,subset_rfl⟩
+  · rintro j σ1 r1 hj h13 ⟨i1,i2,i3,i4⟩
+    have l7 : σ1.loc 7 = kt := by rw [i1 7 (by omega) (by omega)]; exact h7
+    have l16 : σ1.loc 16 = mt := by rw [i1 16 (by omega) (by omega)]; exact h16
+    obtain ⟨c1,c2,c3⟩ := hc j hj
+    obtain ⟨t1,t2⟩ := htab (c7 j) c3
+    unfold l2vsFix
+    refine IEnds.setG (ESR.addN (ESR.var l7) (ESR.mulN (ESR.const (by omega)) (ESR.var h13) (hW _ (by omega)))
+      (hW _ (by omega))) (by simp only [Expr.cost]; omega) fun σ2 h15 hl2 hm2 => ?_
+    have hA : ESR lim σ2 r1 (v 15 +' k 7) ((kt+8*j+7 : ℕ) : ℤ) :=
+      ESR.addN (ESR.var h15) (ESR.const (by omega)) (hW _ (by omega))
+    have hin : ESR lim σ2 r1 (M (v 15 +' k 7)) ((c7 j : ℕ) : ℤ) := by
+      refine ESR.load hA (by omega) ?_ (i4 c2)
+      rw [hm2,i3 _ (fun i hi => by omega)]; exact c1
+    have hout : ESR lim σ2 r1 (M (v 16 +' M (v 15 +' k 7))) ((c7 j % sh : ℕ) : ℤ) := by
+      refine ESR.load (ESR.addN (ESR.var (by rw [hl2 16 (by omega)]; exact l16)) hin (hW _ (by omega)))
+        (by omega) ?_ (i4 t2)
+      rw [hm2,i3 _ (fun i hi => by omega)]; exact t1
+    refine IEnds.l2vsStoreL hA hout (by omega) (by simp only [Expr.cost]; omega) fun σ3 hl3 hm3 ho3 => ?_
+    refine ⟨by rw [hl3,hl2 13 (by omega)]; exact h13,fun y a b => ?_,fun i hi => ?_,fun z hz => ?_,
+      i4.trans (Set.subset_insert _ _)⟩
+    · show Function.update σ3.loc 13 ((j : ℤ)+1) y = σ.loc y
+      rw [Function.update_of_ne a,hl3,hl2 y b]; exact i1 y a b
+    · simp only
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi|rfl
+      · rw [ho3 _ (by omega),hm2]; exact i2 i hi
+      · exact hm3
+    · simp only
+      rw [ho3 _ (hz j (by omega)),hm2]; exact i3 z fun i hi => hz i (by omega)
+  · rintro σ' r' - ⟨i1,i2,i3,i4⟩
+    exact ⟨i1,i2,i3,i4⟩
+  · rintro j σ' r' hj - ⟨i1,-⟩
+    exact ⟨trivial,by simp only [Expr.val]; rw [i1 5 (by omega) (by omega)]; exact h5,trivial⟩
+  · simp only [Expr.cost]; omega
+
+set_option maxHeartbeats 4000000 in
+/-- Compare the 8 digits of the records at `a` and `b`: flag `v 20` stays `0` iff they agree. -/
+theorem l2vsCmps_iends {σ : State} {r : Set ℤ} {a b : ℕ}
+    (h14 : σ.loc 14 = a) (h15 : σ.loc 15 = b) (h20 : σ.loc 20 = 0)
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h100 : (100 : ℤ) ≤ lim.word)
+    (hrd : ∀ t < 8, ((a+t : ℕ) : ℤ) ∈ r ∧ ((b+t : ℕ) : ℤ) ∈ r ∧ a+t < lim.space ∧ b+t < lim.space) :
+    IEnds lim P d (Stmt.for 12 (k 8) l2vsCmp) σ r 200 fun σ' r' =>
+      (∀ y, y ≠ 12 → y ≠ 20 → σ'.loc y = σ.loc y) ∧ σ'.mem = σ.mem ∧ r' = r ∧
+      (σ'.loc 20 = 0 ↔ ∀ t < 8, σ.mem (a+t) = σ.mem (b+t)) := by
+  have hW : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => l2vs_natw hsw hz
+  refine IEnds.for (fun j σ' r' =>
+      (∀ y, y ≠ 12 → y ≠ 20 → σ'.loc y = σ.loc y) ∧ σ'.mem = σ.mem ∧ r' = r ∧
+      (σ'.loc 20 = 0 ↔ ∀ t < j, σ.mem (a+t) = σ.mem (b+t))) 8 13 ?_ ?_ ?_ ?_ (by omega) ?_
+  · refine ⟨fun y h1 _ => Function.update_of_ne h1 _ _,rfl,rfl,?_⟩
+    simp [Function.update_apply,h20]
+  · rintro j σ1 r1 hj h12 ⟨i1,i2,rfl,i3⟩
+    obtain ⟨a1,a2,a3,a4⟩ := hrd j hj
+    have l14 : σ1.loc 14 = a := by rw [i1 14 (by omega) (by omega)]; exact h14
+    have l15 : σ1.loc 15 = b := by rw [i1 15 (by omega) (by omega)]; exact h15
+    have hA := ESR.load (r := r1) (w := σ.mem (a+j)) (ESR.addN (ESR.var l14) (ESR.var h12) (hW _ (by omega)))
+      (by omega) (by rw [i2]) a1
+    have hB := ESR.load (r := r1) (w := σ.mem (b+j)) (ESR.addN (ESR.var l15) (ESR.var h12) (hW _ (by omega)))
+      (by omega) (by rw [i2]) a2
+    unfold l2vsCmp
+    refine IEnds.l2vsIteEq hA hB (fun he => ?_) (fun he => ?_) (by simp only [Expr.cost]; omega)
+    · refine IEnds.skip ⟨h12,fun y y1 y2 => ?_,i2,rfl,?_⟩
+      · dsimp only; rw [Function.update_of_ne y1]; exact i1 y y1 y2
+      · dsimp only; rw [Function.update_of_ne (by omega),i3]
+        constructor
+        · intro h t ht
+          rcases Nat.lt_succ_iff_lt_or_eq.mp ht with ht|rfl
+          · exact h t ht
+          · exact he
+        · intro h t ht; exact h t (by omega)
+    · refine IEnds.l2vsSetL (ESR.const (by omega)) (by simp only [Expr.cost]; omega) fun σ2 a5 a6 a7 => ?_
+      refine ⟨by rw [a6 12 (by omega)]; exact h12,fun y y1 y2 => ?_,a7.trans i2,rfl,?_⟩
+      · dsimp only; rw [Function.update_of_ne y1,a6 y y2]; exact i1 y y1 y2
+      · dsimp only; rw [Function.update_of_ne (by omega),a5]
+        constructor
+        · intro h; norm_num at h
+        · intro h; exact absurd (h j (by omega)) he
+  · rintro σ' r' - ⟨i1,i2,i3,i4⟩
+    exact ⟨i1,i2,i3,i4⟩
+  · intro j σ' r' _ _ _
+    exact ⟨by simp [Expr.Safe]; omega,rfl,trivial⟩
+  · simp only [Expr.cost]; omega
+
+end Loops
+
+end
+
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_BKVecSortScan` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, vec, sort: the break scan
+
+`l2vsScan` writes the bucket starts of the sorted keys at `sb`: the break list
+`l2vsBrk f m` of the sorted codes `f`, then `m` (`l2vsScan_iends`).
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
+
+section Scan
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+/-- The invariant of the scan loop. -/
+def L2vsScanInv (f : ℕ → ℕ) (σ0 : State) (r0 : Set ℤ) (m sb : ℕ) (j : ℕ) (σ : State) (r : Set ℤ) : Prop :=
+  (∀ y, y ≠ 12 → y ≠ 13 → y ≠ 14 → y ≠ 15 → y ≠ 18 → y ≠ 20 → σ.loc y = σ0.loc y) ∧
+  σ.loc 18 = ((l2wBrk f j).length : ℤ) ∧
+  (∀ z, (z < sb ∨ sb+m+1 ≤ z) → σ.mem z = σ0.mem z) ∧
+  (∀ b (h : b < (l2wBrk f j).length), σ.mem (sb+b) = ((l2wBrk f j)[b] : ℤ) ∧ ((sb+b : ℕ) : ℤ) ∈ r) ∧
+  r0 ⊆ r
+
+set_option maxHeartbeats 16000000 in
+theorem l2vsScan_iends {σ : State} {r : Set ℤ} {m kt ord sb : ℕ} (π : List ℕ) (f : ℕ → ℕ)
+    (h5 : σ.loc 5 = m) (h7 : σ.loc 7 = kt) (h8 : σ.loc 8 = ord) (h17 : σ.loc 17 = sb)
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h100 : (100 : ℤ) ≤ lim.word)
+    (hlen : π.length = m) (hlt : ∀ i ∈ π, i < m) (hseg : SegN σ.mem ord π)
+    (hpl : OracleWalshInitializedRange r ord m)
+    (hrec : ∀ i < m, ∀ t < 8, ((kt+8*i+t : ℕ) : ℤ) ∈ r)
+    (hlay : kt+8*m ≤ ord) (hlay2 : ord+m ≤ sb) (hsp : sb+m+1 ≤ lim.space)
+    (hf : ∀ j, j+1 < m → (f (j+1) = f j ↔
+      ∀ t < 8, σ.mem (kt+8*π.getD (j+1) 0+t) = σ.mem (kt+8*π.getD j 0+t))) :
+    IEnds lim P d l2vsScan σ r (250*m+50) fun σ' r' =>
+      (∀ y, y ≠ 12 → y ≠ 13 → y ≠ 14 → y ≠ 15 → y ≠ 18 → y ≠ 20 → σ'.loc y = σ.loc y) ∧
+      σ'.loc 18 = ((l2vsBrk f m).length : ℤ) ∧
+      (∀ z, (z < sb ∨ sb+m+1 ≤ z) → σ'.mem z = σ.mem z) ∧
+      (∀ b ≤ (l2vsBrk f m).length, σ'.mem (sb+b) = (l2wOff (l2vsBrk f m) m b : ℤ) ∧
+        ((sb+b : ℕ) : ℤ) ∈ r') ∧ r ⊆ r' := by
+  have hW : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => l2vs_natw hsw hz
+  have hgl : ∀ i < m, π.getD i 0 < m := fun i hi => by
+    rw [List.getD_eq_getElem _ _ (by omega)]; exact hlt _ (List.getElem_mem _)
+  unfold l2vsScan
+  refine IEnds.l2vsIteEq (ESR.var h5) (ESR.const (n := 0) (by omega)) (fun hm0 => ?_) (fun hm0 => ?_)
+    (by simp only [Expr.cost]; omega)
+  · -- no keys
+    have hm : m = 0 := by exact_mod_cast hm0
+    subst hm
+    refine IEnds.storeG (b := sb) (ESR.var h17) (ESR.const (n := 0) (by omega)) (by omega)
+      (by simp only [Expr.cost]; omega) fun σ1 hl1 hm1 ho1 => ?_
+    refine IEnds.l2vsSetL (ESR.const (n := 0) (by omega)) (by simp only [Expr.cost]; omega)
+      fun σ2 a1 a2 a3 => ?_
+    have hB : l2vsBrk f 0 = [] := by simp [l2vsBrk]
+    rw [hB]
+    refine ⟨fun y _ _ _ _ y5 _ => by rw [a2 y y5,hl1],by rw [a1]; simp,
+      fun z hz => by rw [a3,ho1 z (by omega)],fun b hb => ?_,Set.subset_insert _ _⟩
+    simp only [List.length_nil,Nat.le_zero] at hb
+    subst hb
+    refine ⟨by rw [a3]; simpa [l2wOff] using hm1,Set.mem_insert _ _⟩
+  · have hm : 0 < m := by
+      have : (m : ℤ) ≠ ((0 : ℕ) : ℤ) := hm0
+      have : m ≠ 0 := by exact_mod_cast this
+      omega
+    have hB : l2vsBrk f m = l2wBrk f (m-1) := if_neg (by omega)
+    rw [hB]
+    refine IEnds.storeG (b := sb) (ESR.var h17) (ESR.const (n := 0) (by omega)) (by omega)
+      (by simp only [Expr.cost]; omega) fun σ1 hl1 hm1 ho1 => ?_
+    refine IEnds.setG (x := 18) (ESR.const (n := 1) (by omega)) (by simp only [Expr.cost]; omega)
+      fun σ2 h18 hl2 hm2 => ?_
+    have hBrkLen : ∀ j, (l2wBrk f j).length ≤ j+1 := l2wBrk_length_le
+    refine IEnds.l2vsSeq (T₁ := (m-1)*250+8) (Q₁ := L2vsScanInv f σ (insert ((sb : ℕ) : ℤ) r) m sb (m-1))
+      ?_ ?_ (by simp only [Expr.cost]; omega)
+    · refine IEnds.forVar (L2vsScanInv f σ (insert ((sb : ℕ) : ℤ) r) m sb) (m-1) (fun _ => 240) ?_ ?_
+        (fun σ' r' _ h => h) ?_ (hW _ (by omega)) ?_
+      · refine ⟨fun y y1 y2 y3 y4 y5 y6 => ?_,?_,fun z hz => ?_,fun b hb => ?_,subset_rfl⟩
+        · show Function.update σ2.loc 13 0 y = σ.loc y
+          rw [Function.update_of_ne y2,hl2 y y5,hl1]
+        · show Function.update σ2.loc 13 0 18 = _
+          rw [Function.update_of_ne (by omega),h18]; simp [l2wBrk]
+        · show σ2.mem z = σ.mem z
+          rw [hm2,ho1 z (by omega)]
+        · simp only [l2wBrk,List.length_singleton] at hb
+          obtain rfl : b = 0 := by omega
+          show σ2.mem (sb+0) = _ ∧ _
+          rw [hm2]
+          simp only [Nat.add_zero]
+          exact ⟨by rw [hm1]; simp [l2wBrk],Set.mem_insert _ _⟩
+      · intro j σ1' r1 hj h13 hI
+        obtain ⟨i1,i18,i2,i3,i4⟩ := hI
+        have l7 : σ1'.loc 7 = kt := by rw [i1 7 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h7
+        have l8 : σ1'.loc 8 = ord := by rw [i1 8 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h8
+        have l17 : σ1'.loc 17 = sb := by rw [i1 17 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h17
+        have hmem : ∀ z < sb, σ1'.mem z = σ.mem z := fun z hz => i2 z (Or.inl hz)
+        have hr' : r ⊆ r1 := (Set.subset_insert _ _).trans i4
+        have hseg' : SegN σ1'.mem ord π := fun i hi => by
+          have : i < m := by simpa [hlen] using hi
+          rw [hmem _ (by omega)]; exact hseg i hi
+        have hpl' : OracleWalshInitializedRange r1 ord π.length := by rw [hlen]; exact hpl.mono hr'
+        have hj1 : j+1 < π.length := by omega
+        have hA1 : ESR lim σ1' r1 (v 8 +' v 13 +' k 1) ((ord+(j+1) : ℕ) : ℤ) :=
+          ESR.addN (za := ord+j) (zb := 1) (ESR.addN (ESR.var l8) (ESR.var h13) (hW _ (by omega)))
+            (ESR.const (by omega)) (hW _ (by omega))
+        have hq1 := l2wbk_permload_esr hA1 hj1 hseg' hpl' (by omega)
+        have hg1 := hgl (j+1) (by omega)
+        have hg0 := hgl j (by omega)
+        refine IEnds.setG (ESR.addN (ESR.var l7) (ESR.mulN (ESR.const (by omega)) hq1 (hW _ (by omega)))
+          (hW _ (by omega))) (by simp only [Expr.cost]; omega) fun σ2' h14 hl2' hm2' => ?_
+        have hseg2 : SegN σ2'.mem ord π := by rw [hm2']; exact hseg'
+        have hA0 : ESR lim σ2' r1 (v 8 +' v 13) ((ord+j : ℕ) : ℤ) :=
+          ESR.addN (ESR.var (by rw [hl2' 8 (by omega)]; exact l8)) (ESR.var (by rw [hl2' 13 (by omega)]; exact h13))
+            (hW _ (by omega))
+        have hq0 := l2wbk_permload_esr hA0 (by omega) hseg2 hpl' (by omega)
+        refine IEnds.setG (ESR.addN (ESR.var (by rw [hl2' 7 (by omega)]; exact l7))
+          (ESR.mulN (ESR.const (by omega)) hq0 (hW _ (by omega))) (hW _ (by omega)))
+          (by simp only [Expr.cost]; omega) fun σ3 h15 hl3 hm3 => ?_
+        refine IEnds.setG (x := 20) (ESR.const (n := 0) (by omega)) (by simp only [Expr.cost]; omega)
+          fun σ4 h20 hl4 hm4 => ?_
+        have h14' : σ4.loc 14 = ((kt+8*π.getD (j+1) 0 : ℕ) : ℤ) := by
+          rw [hl4 14 (by omega),hl3 14 (by omega)]; exact h14
+        have h15' : σ4.loc 15 = ((kt+8*π.getD j 0 : ℕ) : ℤ) := by rw [hl4 15 (by omega)]; exact h15
+        have hm41 : σ4.mem = σ1'.mem := by rw [hm4,hm3,hm2']
+        refine IEnds.l2vsSeq (T₁ := 200) (l2vsCmps_iends (σ := σ4) (r := r1) h14' h15' (by rw [h20]; rfl) hsw h100
+          (fun t ht => ⟨hr' (hrec _ hg1 t ht),hr' (hrec _ hg0 t ht),by omega,by omega⟩))
+          (fun σ5 r5 h5' => ?_) (by simp only [Expr.cost]; omega)
+        obtain ⟨c1,c2,rfl,c3⟩ := h5'
+        have hloc5 : ∀ y, y ≠ 12 → y ≠ 14 → y ≠ 15 → y ≠ 20 → σ5.loc y = σ1'.loc y := fun y a b c e => by
+          rw [c1 y a e,hl4 y e,hl3 y c,hl2' y b]
+        have hiff : σ5.loc 20 = 0 ↔ f (j+1) = f j := by
+          rw [c3,hf j (by omega),hm41]
+          constructor
+          · intro h t ht
+            rw [← hmem _ (by omega),← hmem _ (by omega)]; exact h t ht
+          · intro h t ht
+            rw [hmem _ (by omega),hmem _ (by omega)]; exact h t ht
+        have l18 : σ5.loc 18 = ((l2wBrk f j).length : ℤ) := by
+          rw [hloc5 18 (by omega) (by omega) (by omega) (by omega)]; exact i18
+        have l13 : σ5.loc 13 = j := by rw [hloc5 13 (by omega) (by omega) (by omega) (by omega)]; exact h13
+        refine IEnds.l2vsIteEq (ESR.var rfl) (ESR.const (n := 0) (by omega)) (fun he => ?_) (fun he => ?_)
+          (by simp only [Expr.cost]; omega)
+        · have hfe : f (j+1) = f j := hiff.1 (by exact_mod_cast he)
+          have hB' : l2wBrk f (j+1) = l2wBrk f j := by rw [l2wBrk_succ,if_pos hfe,List.append_nil]
+          refine IEnds.skip ⟨l13,?_⟩
+          simp only [L2vsScanInv]
+          rw [hB']
+          refine ⟨fun y y1 y2 y3 y4 y5 y6 => ?_,?_,fun z hz => ?_,fun b hb => ?_,i4⟩
+          · rw [Function.update_of_ne y2,hloc5 y y1 y3 y4 y6]; exact i1 y y1 y2 y3 y4 y5 y6
+          · rw [Function.update_of_ne (by omega)]; exact l18
+          · rw [c2,hm41]; exact i2 z hz
+          · rw [c2,hm41]; exact i3 b hb
+        · have hfe : ¬ f (j+1) = f j := fun h => he (by rw [hiff.2 h]; rfl)
+          have hB' : l2wBrk f (j+1) = l2wBrk f j ++ [j+1] := by rw [l2wBrk_succ,if_neg hfe]
+          have hLj := hBrkLen j
+          generalize hL : l2wBrk f j = L at i18 i3 hB' hLj l18
+          have hS1 : ESR lim σ5 r5 (v 17 +' v 18) ((sb+L.length : ℕ) : ℤ) :=
+            ESR.addN (ESR.var (by rw [hloc5 17 (by omega) (by omega) (by omega) (by omega)]; exact l17))
+              (ESR.var l18) (hW _ (by omega))
+          have hS2 : ESR lim σ5 r5 (v 13 +' k 1) ((j+1 : ℕ) : ℤ) :=
+            ESR.addN (ESR.var l13) (ESR.const (by omega)) (hW _ (by omega))
+          refine IEnds.storeG hS1 hS2 (by omega) (by simp only [Expr.cost]; omega) fun σ6 hl6 hm6 ho6 => ?_
+          refine IEnds.l2vsSetL (ESR.addN (ESR.var (by rw [hl6]; exact l18)) (ESR.const (n := 1) (by omega))
+            (hW _ (by omega))) (by simp only [Expr.cost]; omega) fun σ7 a1 a2 a3 => ?_
+          refine ⟨by rw [a2 13 (by omega),hl6]; exact l13,?_⟩
+          simp only [L2vsScanInv]
+          rw [hB']
+          refine ⟨fun y y1 y2 y3 y4 y5 y6 => ?_,?_,fun z hz => ?_,fun b hb => ?_,
+            i4.trans (Set.subset_insert _ _)⟩
+          · rw [Function.update_of_ne y2,a2 y y5,hl6,hloc5 y y1 y3 y4 y6]; exact i1 y y1 y2 y3 y4 y5 y6
+          · rw [Function.update_of_ne (by omega),a1]; simp
+          · rw [a3,ho6 _ (by omega),c2,hm41]; exact i2 z hz
+          · simp only [List.length_append,List.length_singleton] at hb
+            rw [a3]
+            rcases Nat.lt_succ_iff_lt_or_eq.mp hb with hb|rfl
+            · rw [ho6 _ (by omega),c2,hm41,List.getElem_append_left hb]
+              exact ⟨(i3 b hb).1,Set.mem_insert_of_mem _ (i3 b hb).2⟩
+            · rw [hm6]; simp
+      · rintro j σ' r' hj - ⟨i1,-⟩
+        have l5 : σ'.loc 5 = ((m : ℕ) : ℤ) := by
+          rw [i1 5 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h5
+        have := ESR.subN (r := r') (ESR.var l5) (ESR.const (n := 1) (by omega)) hm (hW _ (by omega))
+        exact ⟨this.1,this.2.1,this.2.2⟩
+      · simp only [Finset.sum_const,Finset.card_range,smul_eq_mul,Expr.cost]
+        have : (m-1)*(1+1+1+240+7) = (m-1)*250 := by ring
+        omega
+    · rintro σ' r' ⟨i1,i18,i2,i3,i4⟩
+      have l17 : σ'.loc 17 = sb := by rw [i1 17 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h17
+      have l5 : σ'.loc 5 = m := by rw [i1 5 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact h5
+      have hLl := hBrkLen (m-1)
+      generalize hL : l2wBrk f (m-1) = L at i18 i3 hLl ⊢
+      have hS1 : ESR lim σ' r' (v 17 +' v 18) ((sb+L.length : ℕ) : ℤ) :=
+        ESR.addN (ESR.var l17) (ESR.var i18) (hW _ (by omega))
+      refine IEnds.l2vsStoreL hS1 (ESR.var l5) (by omega) (by simp only [Expr.cost]; omega) fun σ'' a1 a2 a3 => ?_
+      refine ⟨fun y y1 y2 y3 y4 y5 y6 => by rw [a1]; exact i1 y y1 y2 y3 y4 y5 y6,by rw [a1]; exact i18,
+        fun z hz => by rw [a3 _ (by omega)]; exact i2 z hz,fun b hb => ?_,
+        (Set.subset_insert _ _).trans (i4.trans (Set.subset_insert _ _))⟩
+      rcases Nat.lt_or_ge b L.length with hb'|hb'
+      · rw [a3 _ (by omega),l2wOff_lt_of hb']
+        exact ⟨(i3 b hb').1,Set.mem_insert_of_mem _ (i3 b hb').2⟩
+      · obtain rfl : b = L.length := by omega
+        rw [a2,l2wOff_len]
+        exact ⟨rfl,Set.mem_insert _ _⟩
+
+end Scan
+
+end
+
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_BKVecSortTail` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, vec, sort: the tail of the body
+
+`l2vsTail_iends`: after the keys, the table and digit 7 are in place, the radix sort, the bucket
+scan and the record finish the body.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
+
+theorem ESR.l2vsTo {lim : Limits} {σ : State} {r : Set ℤ} {e : Expr} {z z' : ℤ} (h : ESR lim σ r e z)
+    (hz : z = z') : ESR lim σ r e z' := hz ▸ h
+
+/-- The cells of key `i` only read the words `< 12` of its record. -/
+theorem l2vs_cell_congr {sh : ℕ} {μ μ' : ℕ → ℤ} {dk i : ℕ}
+    (h : ∀ t < 12, μ' (dk+15*i+t) = μ (dk+15*i+t)) : l2wbvCellAt sh μ' dk i = l2wbvCellAt sh μ dk i := by
+  have h0 := h 0 (by norm_num)
+  simp only [Nat.add_zero] at h0
+  simp only [l2wbvCellAt,h0,h 1 (by norm_num),h 2 (by norm_num),h 3 (by norm_num),h 10 (by norm_num),
+    h 4 (by norm_num),h 11 (by norm_num),h 5 (by norm_num)]
+
+def l2vsTime (m K : ℕ) : ℕ := 1300*m+500*K+2000
+
+set_option maxHeartbeats 32000000 in
+theorem l2vsTail_iends {lim : Limits} {P : Program} {d base : ℕ} {μ : ℕ → ℤ} {live : Set ℤ}
+    {e sh m dk K kt ord cnt nb mt sb T : ℕ} {σ4 : State} {r4 : Set ℤ}
+    (hR : P[base+1]? = some (l2bkRadixBody 8 (base+2) (base+3)))
+    (hC : P[base+2]? = some countSortBody) (hCp : P[base+3]? = some copyBody)
+    (hd : d+2 ≤ lim.depth) (hsw : (lim.space : ℤ) ≤ lim.word) (h100 : (100 : ℤ) ≤ lim.word)
+    (hdk : dk+15*m ≤ e)
+    (hraw : ∀ i < m, ∀ t < 12, 0 ≤ μ (dk+15*i+t) ∧ μ (dk+15*i+t) < K ∧ ((dk+15*i+t : ℕ) : ℤ) ∈ live)
+    (hK : 1 ≤ K) (hroom : e+11*m+2*K+6 ≤ lim.space)
+    (hkt : kt = e+4) (hord : ord = kt+8*m) (hcnt : cnt = ord+2*m) (hmt : mt = cnt+nb+1) (hsb : sb = mt+nb)
+    (hnb1 : 1 ≤ nb) (hnbK : nb ≤ K)
+    (hT : l2vsTime m K ≤ T+40+(300*m+6)+16+(30*nb+6)+(30*m+6))
+    (u3 : σ4.loc 3 = e) (u5 : σ4.loc 5 = m) (u7 : σ4.loc 7 = kt) (u8 : σ4.loc 8 = ord)
+    (u9 : σ4.loc 9 = cnt) (u10 : σ4.loc 10 = nb) (u17 : σ4.loc 17 = sb)
+    (hdig : ∀ i < m, ∀ t < 8, σ4.mem (kt+8*i+t) = (l2vsDig sh μ dk i t : ℤ) ∧
+      ((kt+8*i+t : ℕ) : ℤ) ∈ r4 ∧ l2vsDig sh μ dk i t < nb)
+    (hmem4 : ∀ z < kt, σ4.mem z = μ z) (hhi : ∀ z, sb+m+1 ≤ z → σ4.mem z = μ z)
+    (hlive0 : live ⊆ r4) :
+    IEnds lim P d (.call (base+1) [v 5, v 7, k 8, v 9, v 10, v 8] 21 ;; l2vsScan ;; l2vsRec) σ4 r4 T
+      fun σ' r' => ∃ f : ℕ, σ'.loc 0 = (e : ℤ) ∧ e ≤ f ∧ f ≤ e+11*m+2*K+6 ∧ live ⊆ r' ∧
+        (∀ z, (z < e ∨ f ≤ z) → σ'.mem z = μ z) ∧ L2WBVSortAt sh σ'.mem r' dk m e e f := by
+  have hW : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => l2vs_natw hsw hz
+  unfold l2vsTime at hT
+  -- the radix sort
+  have hRad := l2bkRadix_imeets (lim := lim) (P := P) (d := d+1) (p := base+1) (pCount := base+2)
+    (pCopy := base+3) (np := 8) (n := m) (key := kt) (stride := 8) (cnt := cnt) (nb := nb) (perm := ord)
+    (μ := σ4.mem) (r := r4) (l2vsDig sh μ dk) hR hC hCp (by omega) hsw (by omega) le_rfl (by omega)
+    (by rw [hord]; omega) (by omega) (by omega)
+    (fun i hi t ht => by rw [show kt+i*8+t = kt+8*i+t by ring]; exact (hdig i hi t ht).1)
+    (fun i hi t ht => (hdig i hi t ht).2.2)
+    (fun i hi t ht => by rw [show kt+i*8+t = kt+8*i+t by ring]; exact (hdig i hi t ht).2.1)
+  refine IEnds.callG hRad (.cons (ESR.var u5) (.cons (ESR.var u7) (.cons (ESR.const (by omega))
+    (.cons (ESR.var u9) (.cons (ESR.var u10) (.cons (ESR.var u8) .nil)))))) (by omega)
+    (by simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Expr.cost]; unfold l2bkRadixTime; linarith)
+    fun ret μ5 r5 hRet σ5 h21 hl5 hm5 => ?_
+  obtain ⟨-,⟨π,hπ,hseg,hsort⟩,y1,y2,y3,y4⟩ := hRet
+  have hlen : π.length = m := by rw [hπ.length_eq,List.length_range]
+  have hπlt : ∀ i ∈ π, i < m := fun i hi => List.mem_range.mp (hπ.mem_iff.mp hi)
+  have v5 : σ5.loc 5 = m := by rw [hl5 5 (by omega)]; exact u5
+  have v7 : σ5.loc 7 = kt := by rw [hl5 7 (by omega)]; exact u7
+  have v8 : σ5.loc 8 = ord := by rw [hl5 8 (by omega)]; exact u8
+  have v17 : σ5.loc 17 = sb := by rw [hl5 17 (by omega)]; exact u17
+  have v3 : σ5.loc 3 = e := by rw [hl5 3 (by omega)]; exact u3
+  have hmem5 : ∀ z < ord, σ5.mem z = σ4.mem z := fun z hz => by rw [hm5]; exact y1 z hz
+  -- the sorted codes
+  set dg : ℕ → ℕ → ℕ := fun i t => if t < 8 then l2vsDig sh μ dk i t else 0 with hdg
+  set f : ℕ → ℕ := fun j => l2bkCode dg nb 8 (π.getD j 0) with hf
+  have hgl : ∀ j < m, π.getD j 0 < m := fun j hj => by
+    rw [List.getD_eq_getElem _ _ (by omega)]; exact hπlt _ (List.getElem_mem _)
+  have hfiff : ∀ j < m, ∀ j' < m, f j = f j' ↔
+      ∀ t < 8, l2vsDig sh μ dk (π.getD j 0) t = l2vsDig sh μ dk (π.getD j' 0) t := fun j hj j' hj' =>
+    l2vs_code_iff (fun t ht => (hdig _ (hgl j hj) t ht).2.2) (fun t ht => (hdig _ (hgl j' hj') t ht).2.2)
+  have hmono : ∀ i j, i ≤ j → j < m → f i ≤ f j := fun i j hij hj =>
+    l2bk_pairwise_mono hsort hij (by omega)
+  -- the scan
+  refine IEnds.l2vsSeq (T₁ := 250*m+50) (l2vsScan_iends (σ := σ5) (r := r5) π f v5 v7 v8 v17 hsw h100 hlen hπlt
+    (by rw [hm5]; exact hseg) (by simpa using y4) (fun i hi t ht => y3 (hdig i hi t ht).2.1) (by omega) (by omega)
+    (by omega) ?_) (fun σ6 r6 hsc => ?_)
+    (by simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Expr.cost]; unfold l2bkRadixTime; omega)
+  · intro j hj
+    rw [hfiff (j+1) hj j (by omega)]
+    have hg1 := hgl (j+1) hj
+    have hg0 := hgl j (by omega)
+    constructor
+    · intro h t ht
+      rw [hmem5 _ (by omega),hmem5 _ (by omega),(hdig _ hg1 t ht).1,(hdig _ hg0 t ht).1,h t ht]
+    · intro h t ht
+      have := h t ht
+      rw [hmem5 _ (by omega),hmem5 _ (by omega),(hdig _ hg1 t ht).1,(hdig _ hg0 t ht).1] at this
+      exact_mod_cast this
+  obtain ⟨w1,w18,w2,w3,w4⟩ := hsc
+  obtain ⟨b0,bLen,bLe,bInc,bIn,bDist⟩ := l2vs_brk hmono
+  have hoffle := l2vs_off_le hmono
+  generalize hLdef : l2vsBrk f m = L at w18 w3 b0 bLen bLe bInc bIn bDist hoffle
+  have z3 : σ6.loc 3 = e := by rw [w1 3 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact v3
+  have z5 : σ6.loc 5 = m := by rw [w1 5 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact v5
+  have z8 : σ6.loc 8 = ord := by rw [w1 8 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact v8
+  have z17 : σ6.loc 17 = sb := by rw [w1 17 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact v17
+  have hzz : True → σ6.loc 3 = e ∧ σ6.loc 5 = m ∧ σ6.loc 8 = ord ∧ σ6.loc 17 = sb ∧ σ6.loc 18 = L.length :=
+    fun _ => ⟨z3,z5,z8,z17,w18⟩
+  clear z3 z5 z8 z17 w18 u3 u5 u7 u8 u9 u10 u17 v3 v5 v7 v8 v17 h21
+  -- the record
+  unfold l2vsRec
+  refine IEnds.storeG (b := e) (ESR.var (hzz trivial).1) ((ESR.addN (ESR.addN (ESR.var (hzz trivial).2.2.2.1) (ESR.var (hzz trivial).2.1) (hW _ (by omega)))
+    (ESR.const (n := 1) (by omega)) (hW _ (by omega)))) (by omega) (by simp only [Expr.cost,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]; unfold l2bkRadixTime; omega)
+    fun σ7 a7 b7 c7 => ?_
+  refine IEnds.storeG (b := e+1) (ESR.addN (ESR.var (show σ7.loc 3 = ((e : ℕ) : ℤ) by rw [a7]; exact (hzz trivial).1)) (ESR.const (n := 1) (by omega))
+    (hW _ (by omega))) (ESR.var (show σ7.loc 18 = ((L.length : ℕ) : ℤ) by rw [a7]; exact (hzz trivial).2.2.2.2)) (by omega) (by simp only [Expr.cost,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]; unfold l2bkRadixTime; omega)
+    fun σ8 a8 b8 c8 => ?_
+  refine IEnds.storeG (b := e+2) (ESR.addN (ESR.var (show σ8.loc 3 = ((e : ℕ) : ℤ) by rw [a8,a7]; exact (hzz trivial).1)) (ESR.const (n := 2) (by omega))
+    (hW _ (by omega))) (ESR.var (show σ8.loc 8 = ((ord : ℕ) : ℤ) by rw [a8,a7]; exact (hzz trivial).2.2.1)) (by omega) (by simp only [Expr.cost,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]; unfold l2bkRadixTime; omega)
+    fun σ9 a9 b9 c9 => ?_
+  refine IEnds.storeG (b := e+3) (ESR.addN (ESR.var (show σ9.loc 3 = ((e : ℕ) : ℤ) by rw [a9,a8,a7]; exact (hzz trivial).1)) (ESR.const (n := 3) (by omega))
+    (hW _ (by omega))) (ESR.var (show σ9.loc 17 = ((sb : ℕ) : ℤ) by rw [a9,a8,a7]; exact (hzz trivial).2.2.2.1)) (by omega) (by simp only [Expr.cost,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]; unfold l2bkRadixTime; omega)
+    fun σ10 a10 b10 c10 => ?_
+  refine IEnds.l2vsSetL (x := 0) (ESR.var (show σ10.loc 3 = ((e : ℕ) : ℤ) by rw [a10,a9,a8,a7]; exact (hzz trivial).1)) (by simp only [Expr.cost,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil]; unfold l2bkRadixTime; omega)
+    fun σ11 a11 b11 c11 => ?_
+  -- the final memory
+  have hfin : ∀ z, z ≠ e → z ≠ e+1 → z ≠ e+2 → z ≠ e+3 → σ11.mem z = σ6.mem z := fun z h1 h2 h3 h4 => by
+    rw [c11,c10 z h4,c9 z h3,c8 z h2,c7 z h1]
+  have hfin6 : ∀ z, kt ≤ z → σ11.mem z = σ6.mem z := fun z hz => hfin z (by omega) (by omega) (by omega) (by omega)
+  have hlow : ∀ z < kt, e+3 < z ∨ z < e → σ11.mem z = μ z := fun z hz hz' => by
+    rw [hfin z (by omega) (by omega) (by omega) (by omega),w2 z (Or.inl (by omega)),hmem5 z (by omega),
+      hmem4 z hz]
+  have hdkμ : ∀ z < e, σ11.mem z = μ z := fun z hz => hlow z (by omega) (Or.inr hz)
+  have hlive : live ⊆ r6 := hlive0.trans (y3.trans w4)
+  have hins : r6 ⊆ insert ((e+3 : ℕ) : ℤ) (insert ((e+2 : ℕ) : ℤ) (insert ((e+1 : ℕ) : ℤ) (insert ((e : ℕ) : ℤ) r6))) :=
+    fun z hz => Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ hz)))
+  have hcellμ : ∀ i < m, l2wbvCellAt sh σ11.mem dk i = l2wbvCellAt sh μ dk i := fun i hi =>
+    l2vs_cell_congr fun t ht => hdkμ _ (by omega)
+  have hcell : ∀ i < m, ∀ i' < m, l2wbvCellAt sh σ11.mem dk i = l2wbvCellAt sh σ11.mem dk i' ↔
+      ∀ t < 8, l2vsDig sh μ dk i t = l2vsDig sh μ dk i' t := fun i hi i' hi' => by
+    rw [hcellμ i hi,hcellμ i' hi']
+    exact l2vs_cell_iff (fun t ht => (hraw i hi t ht).1) (fun t ht => (hraw i' hi' t ht).1)
+  have hnodup : π.Nodup := hπ.nodup_iff.mpr List.nodup_range
+  refine ⟨sb+m+1,a11,by omega,by omega,hlive.trans hins,fun z hz => ?_,L.length,ord,sb,fun t => π.getD t 0,
+    l2wOff L m,?_⟩
+  · rcases hz with hz|hz
+    · exact hdkμ z hz
+    · rw [hfin6 z (by omega),w2 z (Or.inr hz),hm5,y2 z (by omega),hhi z (by omega)]
+  refine ⟨fun i hi => ?_,fun i h0 h4 => ?_,le_rfl,by omega,by omega,by omega,fun i h0 h4 => ?_,by omega,by omega,
+    fun i h0 h4 => ?_,fun t ht => ?_,fun t ht t' ht' h => ?_,fun s hs => ?_,b0,bLen,bInc,
+    fun s hs t h1 h2 => ?_,fun s hs s' hs' h => ?_⟩
+  · simp only [List.length_cons,List.length_nil] at hi
+    have e0 : σ11.mem e = ((sb+m+1 : ℕ) : ℤ) := by rw [c11,c10 e (by omega),c9 e (by omega),c8 e (by omega),b7]
+    have e1 : σ11.mem (e+1) = (L.length : ℤ) := by rw [c11,c10 _ (by omega),c9 _ (by omega),b8]
+    have e2 : σ11.mem (e+2) = (ord : ℤ) := by rw [c11,c10 _ (by omega),b9]
+    have e3 : σ11.mem (e+3) = (sb : ℤ) := by rw [c11,b10]
+    interval_cases i
+    · simpa using e0
+    · simpa using e1
+    · simpa using e2
+    · simpa using e3
+  · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
+    rcases this with rfl|rfl|rfl|rfl <;> simp
+  · have := y4 i h0 h4
+    exact hins (w4 this)
+  · obtain ⟨n,rfl⟩ := Int.eq_ofNat_of_zero_le h0
+    have hn : n ≤ L.length := by omega
+    exact hins (by simpa using (w3 n hn).2)
+  · refine ⟨?_,hgl t ht⟩
+    rw [hfin6 _ (by omega),w2 _ (Or.inl (by omega)),hm5]
+    exact hseg.read (by omega)
+  · simp only at h
+    rw [List.getD_eq_getElem _ _ (by omega),List.getD_eq_getElem _ _ (by omega)] at h
+    exact (hnodup.getElem_inj_iff).mp h
+  · rw [hfin6 _ (by omega)]; exact (w3 s hs).1
+  · have hsl := hoffle (s+1) (by omega)
+    have hs0 := hoffle s (by omega)
+    have hbs := bInc s hs
+    have hft := bIn s hs t h1 h2
+    simp only
+    rw [hcell _ (hgl t (by omega)) _ (hgl _ (by omega))]
+    exact (hfiff t (by omega) _ (by omega)).mp hft
+  · simp only at h
+    have hsl := bInc s hs
+    have hsl' := bInc s' hs'
+    have h1 := hoffle (s+1) (by omega)
+    have h2 := hoffle (s'+1) (by omega)
+    rw [hcell _ (hgl _ (by omega)) _ (hgl _ (by omega))] at h
+    exact bDist s hs s' hs' ((hfiff _ (by omega) _ (by omega)).mpr h)
+
+end
+
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_BKVecSortBody` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, vec, sort: the body
+
+`l2vsBody_imeets`: from `[r, lay, d₁, e]`, with the header word `sh` at `M(lay+1)+4`, `m` and `dk`
+at `d₁+1, d₁+2`, and every raw cell word in `[0, K)`, the body writes the buckets
+`L2WBVSortAt sh` at `so = e` inside `[e, e+11m+2K+6)` in `1300m+500K+2000` steps.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
+
+
+set_option maxHeartbeats 64000000 in
+theorem l2vsBody_imeets {lim : Limits} {P : Program} {d base : ℕ} {μ : ℕ → ℤ} {live : Set ℤ}
+    {r lay d₁ e hdr sh m dk K : ℕ}
+    (hb0 : P[base]? = some (l2vsBody (base+1)))
+    (hR : P[base+1]? = some (l2bkRadixBody 8 (base+2) (base+3)))
+    (hC : P[base+2]? = some countSortBody) (hCp : P[base+3]? = some copyBody)
+    (hd : d+2 ≤ lim.depth) (hsw : (lim.space : ℤ) ≤ lim.word) (h100 : (100 : ℤ) ≤ lim.word)
+    (mh : μ (lay+1) = hdr) (msh : μ (hdr+4) = sh) (mm : μ (d₁+1) = m) (mdk : μ (d₁+2) = dk)
+    (lh : ((lay+1 : ℕ) : ℤ) ∈ live) (lsh : ((hdr+4 : ℕ) : ℤ) ∈ live)
+    (lm : ((d₁+1 : ℕ) : ℤ) ∈ live) (ldk : ((d₁+2 : ℕ) : ℤ) ∈ live)
+    (hlo1 : lay+1 < e) (hlo2 : hdr+4 < e) (hlo3 : d₁+2 < e) (hdk : dk+15*m ≤ e)
+    (hraw : ∀ i < m, ∀ t < 12, 0 ≤ μ (dk+15*i+t) ∧ μ (dk+15*i+t) < K ∧ ((dk+15*i+t : ℕ) : ℤ) ∈ live)
+    (hK : 1 ≤ K) (hroom : e+11*m+2*K+6 ≤ lim.space) :
+    IMeets lim P base d [(r : ℤ),(lay : ℤ),(d₁ : ℤ),(e : ℤ)] μ live (l2vsTime m K)
+      fun ret μ' live' => ∃ f : ℕ, ret = (e : ℤ) ∧ e ≤ f ∧ f ≤ e+11*m+2*K+6 ∧ live ⊆ live' ∧
+        (∀ z, (z < e ∨ f ≤ z) → μ' z = μ z) ∧ L2WBVSortAt sh μ' live' dk m e e f := by
+  have hW : ∀ z : ℕ, z ≤ lim.space → (z : ℤ) ≤ lim.word := fun z hz => l2vs_natw hsw hz
+  obtain ⟨kt,hkt⟩ : ∃ kt, kt = e+4 := ⟨_,rfl⟩
+  obtain ⟨ord,hord⟩ : ∃ o, o = kt+8*m := ⟨_,rfl⟩
+  obtain ⟨cnt,hcnt⟩ : ∃ c, c = ord+2*m := ⟨_,rfl⟩
+  refine IMeets.of_body hb0 ?_
+  unfold l2vsBody
+  -- the prelude
+  refine IEnds.l2vsSeq (T₁ := 40) (Q₁ := fun σ r' => σ.mem = μ ∧ r' = live ∧ σ.loc 3 = e ∧
+      σ.loc 4 = sh ∧ σ.loc 5 = m ∧ σ.loc 6 = dk ∧ σ.loc 7 = kt ∧ σ.loc 8 = ord ∧ σ.loc 9 = cnt ∧
+      σ.loc 11 = 0) ?_ ?_ (by unfold l2vsTime; omega)
+  · unfold l2vsPre
+    have f1 : (frame [(r : ℤ),(lay : ℤ),(d₁ : ℤ),(e : ℤ)]) 1 = ((lay : ℕ) : ℤ) := rfl
+    have f2 : (frame [(r : ℤ),(lay : ℤ),(d₁ : ℤ),(e : ℤ)]) 2 = ((d₁ : ℕ) : ℤ) := rfl
+    have f3 : (frame [(r : ℤ),(lay : ℤ),(d₁ : ℤ),(e : ℤ)]) 3 = ((e : ℕ) : ℤ) := rfl
+    refine IEnds.setG (x := 4) (ESR.load (ESR.addN (ESR.load (ESR.addN (ESR.var f1) (ESR.const (n := 1) (by omega))
+      (hW _ (by omega))) (by omega) mh lh) (ESR.const (n := 4) (by omega)) (hW _ (by omega))) (by omega) msh lsh)
+      (by simp only [Expr.cost]; omega) fun σ1 a1 b1 c1 => ?_
+    refine IEnds.setG (x := 5) (ESR.load (ESR.addN (ESR.var (by rw [b1 2 (by omega)]; exact f2))
+      (ESR.const (n := 1) (by omega)) (hW _ (by omega))) (w := ((m : ℕ) : ℤ)) (by omega) (by rw [c1]; exact mm) lm)
+      (by simp only [Expr.cost]; omega) fun σ2 a2 b2 c2 => ?_
+    refine IEnds.setG (x := 6) (ESR.load (ESR.addN (ESR.var (by rw [b2 2 (by omega),b1 2 (by omega)]; exact f2))
+      (ESR.const (n := 2) (by omega)) (hW _ (by omega))) (w := ((dk : ℕ) : ℤ)) (by omega) (by rw [c2,c1]; exact mdk) ldk)
+      (by simp only [Expr.cost]; omega) fun σ3 a3 b3 c3 => ?_
+    have l3 : σ3.loc 3 = e := by rw [b3 3 (by omega),b2 3 (by omega),b1 3 (by omega)]; exact f3
+    refine IEnds.setG (x := 7) ((ESR.addN (ESR.var l3) (ESR.const (n := 4) (by omega)) (hW _ (by omega))).l2vsTo
+      (z' := (kt : ℤ)) (by rw [hkt])) (by simp only [Expr.cost]; omega) fun σ4 a4 b4 c4 => ?_
+    have l5 : σ4.loc 5 = m := by rw [b4 5 (by omega),b3 5 (by omega)]; exact a2
+    refine IEnds.setG (x := 8) ((ESR.addN (ESR.var a4) (ESR.mulN (ESR.const (n := 8) (by omega)) (ESR.var l5)
+      (hW _ (by omega))) (hW _ (by omega))).l2vsTo (z' := (ord : ℤ)) (by rw [hord])) (by simp only [Expr.cost]; omega)
+      fun σ5 a5 b5 c5 => ?_
+    refine IEnds.setG (x := 9) ((ESR.addN (ESR.var a5) (ESR.mulN (ESR.const (n := 2) (by omega))
+      (ESR.var (by rw [b5 5 (by omega)]; exact l5)) (hW _ (by omega))) (hW _ (by omega))).l2vsTo (z' := (cnt : ℤ)) (by rw [hcnt]))
+      (by simp only [Expr.cost]; omega) fun σ6 a6 b6 c6 => ?_
+    refine IEnds.l2vsSetL (x := 11) (ESR.const (n := 0) (by omega)) (by simp only [Expr.cost]; omega)
+      fun σ7 a7 b7 c7 => ?_
+    refine ⟨by rw [c7,c6,c5,c4,c3,c2,c1],rfl,?_,?_,?_,?_,?_,?_,?_,by rw [a7]; rfl⟩
+    · rw [b7 3 (by omega),b6 3 (by omega),b5 3 (by omega),b4 3 (by omega)]; exact l3
+    · rw [b7 4 (by omega),b6 4 (by omega),b5 4 (by omega),b4 4 (by omega),b3 4 (by omega),b2 4 (by omega)]
+      exact a1
+    · rw [b7 5 (by omega),b6 5 (by omega),b5 5 (by omega)]; exact l5
+    · rw [b7 6 (by omega),b6 6 (by omega),b5 6 (by omega),b4 6 (by omega)]; exact a3
+    · rw [b7 7 (by omega),b6 7 (by omega),b5 7 (by omega)]; exact a4
+    · rw [b7 8 (by omega),b6 8 (by omega)]; exact a5
+    · rw [b7 9 (by omega)]; exact a6
+  rintro σ0 r0 ⟨q0,hr0,q3,q4,q5,q6,q7,q8,q9,q11⟩
+  subst r0
+  -- the keys
+  refine IEnds.l2vsSeq (T₁ := 300*m+6) (l2vsKeys_iends (σ := σ0) (r := live) (m := m) (dk := dk) (kt := kt)
+    (fun i t => μ (dk+15*i+l2vsOff t)) q5 q6 q7 hsw h100 (by omega) (by omega) ?_) (fun σ1 r1 hk => ?_)
+    (by unfold l2vsTime; omega)
+  · intro i hi t ht
+    rw [q0]; exact ⟨rfl,(hraw i hi (l2vsOff t) (l2vs_off_lt ht)).2.2⟩
+  obtain ⟨k1,k2,k3,k4,k5,k6,k7⟩ := hk
+  have hraw' : ∀ i < m, ∀ t < 8, 0 ≤ μ (dk+15*i+l2vsOff t) ∧ μ (dk+15*i+l2vsOff t) < K := fun i hi t ht =>
+    ⟨(hraw i hi _ (l2vs_off_lt ht)).1,(hraw i hi _ (l2vs_off_lt ht)).2.1⟩
+  have hmx0 : 0 ≤ σ1.loc 11 := by rw [← q11]; exact k7
+  have hmxK : σ1.loc 11 ≤ (K : ℤ)-1 := k6 _ (by rw [q11]; omega) fun i hi t ht => by
+    have := (hraw' i hi t ht).2; omega
+  obtain ⟨mx,hmx⟩ : ∃ mx : ℕ, σ1.loc 11 = mx := ⟨(σ1.loc 11).toNat,(Int.toNat_of_nonneg hmx0).symm⟩
+  have hmxK' : mx+1 ≤ K := by omega
+  have hrawmx : ∀ i < m, ∀ t < 8, (μ (dk+15*i+l2vsOff t)).toNat ≤ mx := fun i hi t ht => by
+    have := k5 i hi t ht; have := (hraw' i hi t ht).1; omega
+  obtain ⟨nb,hnb⟩ : ∃ nb, nb = mx+1 := ⟨_,rfl⟩
+  obtain ⟨mt,hmt⟩ : ∃ mt, mt = cnt+nb+1 := ⟨_,rfl⟩
+  obtain ⟨sb,hsb⟩ : ∃ sb, sb = mt+nb := ⟨_,rfl⟩
+  have hloc1 : ∀ y, y ≠ 11 → y ≠ 12 → y ≠ 13 → y ≠ 14 → y ≠ 15 → y ≠ 19 → σ1.loc y = σ0.loc y := k1
+  have r3 : σ1.loc 3 = e := by rw [hloc1 3 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact q3
+  have r4 : σ1.loc 4 = sh := by rw [hloc1 4 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact q4
+  have r5 : σ1.loc 5 = m := by rw [hloc1 5 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact q5
+  have r7 : σ1.loc 7 = kt := by rw [hloc1 7 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact q7
+  have r8 : σ1.loc 8 = ord := by rw [hloc1 8 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact q8
+  have r9 : σ1.loc 9 = cnt := by rw [hloc1 9 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact q9
+  clear q3 q4 q5 q6 q7 q8 q9 q11 hmx0 hmxK k7
+  -- the middle
+  refine IEnds.l2vsSeq (T₁ := 16) (Q₁ := fun σ r' => σ.mem = σ1.mem ∧ r' = r1 ∧ σ.loc 3 = e ∧ σ.loc 4 = sh ∧
+      σ.loc 5 = m ∧ σ.loc 7 = kt ∧ σ.loc 8 = ord ∧ σ.loc 9 = cnt ∧ σ.loc 10 = nb ∧ σ.loc 16 = mt ∧
+      σ.loc 17 = sb ∧ σ.loc 18 = 0) ?_ ?_ (by unfold l2vsTime; omega)
+  · unfold l2vsMid
+    refine IEnds.setG (x := 10) ((ESR.addN (ESR.var hmx) (ESR.const (n := 1) (by omega)) (hW _ (by omega))).l2vsTo
+      (z' := (nb : ℤ)) (by rw [hnb])) (by simp only [Expr.cost]; omega) fun σ2 a1 b1 c1 => ?_
+    refine IEnds.setG (x := 16) ((ESR.addN (ESR.addN (ESR.var (by rw [b1 9 (by omega)]; exact r9)) (ESR.var a1)
+      (hW _ (by omega))) (ESR.const (n := 1) (by omega)) (hW _ (by omega))).l2vsTo (z' := (mt : ℤ)) (by rw [hmt]))
+      (by simp only [Expr.cost]; omega) fun σ3 a2 b2 c2 => ?_
+    refine IEnds.setG (x := 17) ((ESR.addN (ESR.var a2) (ESR.var (by rw [b2 10 (by omega)]; exact a1))
+      (hW _ (by omega))).l2vsTo (z' := (sb : ℤ)) (by rw [hsb])) (by simp only [Expr.cost]; omega) fun σ4 a3 b3 c3 => ?_
+    refine IEnds.l2vsSetL (x := 18) (ESR.const (n := 0) (by omega)) (by simp only [Expr.cost]; omega)
+      fun σ5 a4 b4 c4 => ?_
+    have hb : ∀ y, y ≠ 10 → y ≠ 16 → y ≠ 17 → y ≠ 18 → σ5.loc y = σ1.loc y := fun y y1 y2 y3 y4 => by
+      rw [b4 y y4,b3 y y3,b2 y y2,b1 y y1]
+    refine ⟨by rw [c4,c3,c2,c1],rfl,by rw [hb 3 (by omega) (by omega) (by omega) (by omega)]; exact r3,
+      by rw [hb 4 (by omega) (by omega) (by omega) (by omega)]; exact r4,
+      by rw [hb 5 (by omega) (by omega) (by omega) (by omega)]; exact r5,
+      by rw [hb 7 (by omega) (by omega) (by omega) (by omega)]; exact r7,
+      by rw [hb 8 (by omega) (by omega) (by omega) (by omega)]; exact r8,
+      by rw [hb 9 (by omega) (by omega) (by omega) (by omega)]; exact r9,
+      by rw [b4 10 (by omega),b3 10 (by omega),b2 10 (by omega)]; exact a1,
+      by rw [b4 16 (by omega),b3 16 (by omega)]; exact a2,by rw [b4 17 (by omega)]; exact a3,
+      by rw [a4]; rfl⟩
+  rintro σ2 r2 ⟨m0,hr2,s3,s4,s5,s7,s8,s9,s10,s16,s17,s18⟩
+  subst r2
+  have hS : True → σ2.loc 3 = e ∧ σ2.loc 4 = sh ∧ σ2.loc 5 = m ∧ σ2.loc 7 = kt ∧ σ2.loc 8 = ord ∧
+      σ2.loc 9 = cnt ∧ σ2.loc 10 = nb ∧ σ2.loc 16 = mt ∧ σ2.loc 17 = sb ∧ σ2.loc 18 = 0 :=
+    fun _ => ⟨s3,s4,s5,s7,s8,s9,s10,s16,s17,s18⟩
+  clear s3 s4 s5 s7 s8 s9 s10 s16 s17 s18 r3 r4 r5 r7 r8 r9 hmx
+  -- the table
+  refine IEnds.l2vsSeq (T₁ := 30*nb+6) (l2vsTab_iends (σ := σ2) (r := r1) (hS trivial).2.1 (hS trivial).2.2.2.2.2.2.1 (hS trivial).2.2.2.2.2.2.2.1 (hS trivial).2.2.2.2.2.2.2.2.2 hsw h100 (by omega))
+    (fun σ3 r3' ht => ?_) (by unfold l2vsTime; omega)
+  obtain ⟨t1,t2,t3,t4⟩ := ht
+  -- digit 7
+  refine IEnds.l2vsSeq (T₁ := 30*m+6) (l2vsFix_iends (σ := σ3) (r := r3') (m := m) (kt := kt) (mt := mt)
+    (sh := sh) (nb := nb) (fun i => (μ (dk+15*i+11)).toNat)
+    (by rw [t1 5 (by decide) (by decide)]; exact (hS trivial).2.2.1) (by rw [t1 7 (by decide) (by decide)]; exact (hS trivial).2.2.2.1)
+    (by rw [t1 16 (by decide) (by decide)]; exact (hS trivial).2.2.2.2.2.2.2.1) hsw h100 (by omega) (by omega) ?_ t2)
+    (fun σ4 r4 hfx => ?_) (by unfold l2vsTime; omega)
+  · intro i hi
+    have e7 := (k2 i hi 7 (by norm_num))
+    have h7 : l2vsOff 7 = 11 := rfl
+    rw [h7] at e7
+    refine ⟨?_,t4 e7.2,?_⟩
+    · rw [t3 _ (Or.inl (by omega)),m0,e7.1,Int.toNat_of_nonneg (hraw i hi 11 (by norm_num)).1]
+    · have := hrawmx i hi 7 (by norm_num); rw [h7] at this; omega
+  obtain ⟨x1,x2,x3,x4⟩ := hfx
+  -- the digits in memory
+  have hdig : ∀ i < m, ∀ t < 8, σ4.mem (kt+8*i+t) = (l2vsDig sh μ dk i t : ℤ) ∧
+      ((kt+8*i+t : ℕ) : ℤ) ∈ r4 ∧ l2vsDig sh μ dk i t < nb := by
+    intro i hi t ht
+    refine ⟨?_,x4 (t4 (k2 i hi t ht).2),?_⟩
+    · by_cases h7 : t < 7
+      · rw [x3 _ (fun i' hi' => by omega),t3 _ (Or.inl (by omega)),m0,(k2 i hi t ht).1]
+        simp only [l2vsDig,if_pos h7]
+        exact (Int.toNat_of_nonneg (hraw' i hi t ht).1).symm
+      · obtain rfl : t = 7 := by omega
+        rw [x2 i hi]; simp [l2vsDig]
+    · unfold l2vsDig
+      split_ifs with h7
+      · have := hrawmx i hi t ht; omega
+      · have := hrawmx i hi 7 (by norm_num)
+        have h711 : l2vsOff 7 = 11 := rfl
+        rw [h711] at this
+        have := Nat.mod_le (μ (dk+15*i+11)).toNat sh
+        omega
+  have u5 : σ4.loc 5 = m := by rw [x1 5 (by decide) (by decide),t1 5 (by decide) (by decide)]; exact (hS trivial).2.2.1
+  have u7 : σ4.loc 7 = kt := by rw [x1 7 (by decide) (by decide),t1 7 (by decide) (by decide)]; exact (hS trivial).2.2.2.1
+  have u8 : σ4.loc 8 = ord := by rw [x1 8 (by decide) (by decide),t1 8 (by decide) (by decide)]; exact (hS trivial).2.2.2.2.1
+  have u9 : σ4.loc 9 = cnt := by rw [x1 9 (by decide) (by decide),t1 9 (by decide) (by decide)]; exact (hS trivial).2.2.2.2.2.1
+  have u10 : σ4.loc 10 = nb := by rw [x1 10 (by decide) (by decide),t1 10 (by decide) (by decide)]; exact (hS trivial).2.2.2.2.2.2.1
+  have u3 : σ4.loc 3 = e := by rw [x1 3 (by decide) (by decide),t1 3 (by decide) (by decide)]; exact (hS trivial).1
+  have u17 : σ4.loc 17 = sb := by rw [x1 17 (by decide) (by decide),t1 17 (by decide) (by decide)]; exact (hS trivial).2.2.2.2.2.2.2.2.1
+  have hmem4 : ∀ z < kt, σ4.mem z = μ z := fun z hz => by
+    rw [x3 _ (fun i' hi' => by omega),t3 _ (Or.inl (by omega)),m0,k3 _ (Or.inl hz),q0]
+  have hhi : ∀ z, sb+m+1 ≤ z → σ4.mem z = μ z := fun z hz => by
+    rw [x3 z (fun i hi => by omega),t3 z (Or.inr (by omega)),m0,k3 z (Or.inr (by omega)),q0]
+  exact l2vsTail_iends hR hC hCp hd hsw h100 hdk hraw hK hroom hkt hord hcnt hmt hsb (by omega) (by omega)
+    (by omega) u3 u5 u7 u8 u9 u10 u17 hdig hmem4 hhi (k4.trans (t4.trans x4))
+
+end
+
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_BKVecSort` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, vec: the sort part `frontierL2WBV_sort`
+
+`frontierL2WBV_sort_done : type_of% @frontierL2WBV_sort`.
+
+The library `l2vsLib` (`l2vsBody`, an 8-pass word radix sort `l2bkRadixBody 8`, `countSortBody`,
+`copyBody`) buckets the `m` distinct keys of the directory by their cell (`l2vsBody_imeets`):
+it writes the 8 digits of every key (raw cell words, and `copy rank % sh` through a table of
+`t % sh`), sorts them, and scans the sorted digit vectors for the bucket starts.
+
+Bounds: every raw word is `< Kmax` (`l2vs_dir_bounds`), so `nb ≤ Kmax ≤ 40·bankWork` when `m > 0`,
+and `m ≤ Σ #cols ≤ 2·Σ panelWork`. The scratch is `11m+2nb+6 ≤ 11·Kmax^13+2·Kmax+6`, polynomial
+by `l2bk_kmax_poly`. Clock `1300m+500nb+2000 ≤ 20000·(bankWork+Σ panelWork+1)`.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
+
+theorem l2vs_scratch_poly (s0 k0 : ℕ) : ∃ s k : ℕ, ∀ pars : List ℕ,
+    11*(polyBound s0 k0 pars)^13+2*polyBound s0 k0 pars+8 ≤ polyBound s k pars := by
+  refine ⟨13*s0+5,13*k0,fun pars => ?_⟩
+  have hQ : 0 < (pars.map (· + 1)).prod := List.prod_pos fun a ha => by
+    simp only [List.mem_map] at ha
+    obtain ⟨b,-,rfl⟩ := ha
+    omega
+  have hB1 : 1 ≤ polyBound s0 k0 pars := by
+    unfold polyBound
+    exact Nat.mul_pos (by positivity) (Nat.pow_pos hQ)
+  have he : polyBound (13*s0+5) (13*k0) pars = 32*(polyBound s0 k0 pars)^13 := by
+    unfold polyBound
+    rw [mul_pow,← pow_mul,← pow_mul,pow_add]
+    ring
+  rw [he]
+  have h1 : polyBound s0 k0 pars ≤ (polyBound s0 k0 pars)^13 := Nat.le_self_pow (by norm_num) _
+  have h2 : 1 ≤ (polyBound s0 k0 pars)^13 := Nat.one_le_pow _ _ hB1
+  omega
+
+set_option maxHeartbeats 16000000 in
+theorem frontierL2WBV_sort_done : stub_pi% @frontierL2WBV_sort.stmt := by
+  intro ps
+  obtain ⟨s0,k0,hKp⟩ := l2bk_kmax_poly ps.pairC
+  obtain ⟨s1,k1,hpoly⟩ := l2vs_scratch_poly s0 k0
+  refine ⟨{
+    lib := l2vsLib
+    entry := 0
+    C := 20000
+    depth := 2
+    scratch := fun pars => 11*(polyBound s0 k0 pars)^13+2*polyBound s0 k0 pars+8
+    scratch_poly := ⟨s1,k1,hpoly⟩
+    word := fun _ => 0
+    word_poly := ⟨0,0,fun _ => Nat.zero_le _⟩
+    spec := ?_ }⟩
+  intro base P hInst lim d x _ hp hn source plan gh mem live r fr e₀ d₁ f₁ e D hLaid hlr hOut hPlan hfe
+    hDir hf₁ hdep hsp hsw hw
+  obtain ⟨hb0,hR,hC,hCp⟩ := l2vsLib_get hInst
+  obtain ⟨⟨hIn,-,hGood,-⟩,hCtx,hCtxL,hStopLay,hLayL,hdr,ragged,lengths,h1,h2,h9,h10,-,-,-,-,-,hL⟩ := hLaid
+  dsimp only [L2BLayout] at hL
+  obtain ⟨-,-,-,-,-,a6,a7,-,-,-,a11,-,-,-⟩ := hL
+  obtain ⟨m,dk,rk,hSeg,hSp,hd1,hd2,hd3,hd4,hSpk,-,-,-,hWit,hUniq,-⟩ := hDir
+  obtain ⟨tab,-,-,hrt,htf,-⟩ := hPlan
+  set Kmax := l2bkKmax x hp plan with hKmax
+  set B := polyBound s0 k0 (foldedScratchOracleTask.pars x) with hB
+  have hKB : Kmax ≤ B := hKp x hp plan hGood
+  obtain ⟨hb1,hb2,hb3,hb4⟩ := l2vs_dir_bounds hOut hWit hUniq
+  have hK2 : 2 ≤ Kmax := l2bk_two_le_kmax
+  -- the word size
+  have h100 : (100 : ℤ) ≤ lim.word := by
+    have h1' : (2 : ℤ)^132 ≤ (2*x.n : ℤ)^132 :=
+      pow_le_pow_left₀ (by norm_num) (by have : (1 : ℤ) ≤ x.n := (by exact_mod_cast hn); omega) 132
+    have h2' : (100 : ℤ) ≤ (2 : ℤ)^132 := by norm_num
+    exact h2'.trans (h1'.trans hIn.word)
+  -- the header word `sh`
+  have hh4 : mem (hdr+4) = ((plan.shiftsL.length*plan.shiftsR.length : ℕ) : ℤ) := by
+    have := a6 4 (by simp [oracleLightLowWorkspaceHeader])
+    simpa [oracleLightLowWorkspaceHeader] using this
+  have lsh : ((hdr+4 : ℕ) : ℤ) ∈ live := by
+    have := a7 4 (by omega) (by norm_num); push_cast; exact this
+  have lh : ((gh.lay+1 : ℕ) : ℤ) ∈ live := by
+    have := hLayL 1 (by omega) (by norm_num); push_cast; exact this
+  have mm : mem (d₁+1) = m := by simpa using hSeg 1 (by simp)
+  have mdk : mem (d₁+2) = dk := by simpa using hSeg 2 (by simp)
+  have lm : ((d₁+1 : ℕ) : ℤ) ∈ live := by have := hSp 1 (by omega) (by norm_num); push_cast; exact this
+  have ldk : ((d₁+2 : ℕ) : ℤ) ∈ live := by have := hSp 2 (by omega) (by norm_num); push_cast; exact this
+  -- the word bound `K`
+  obtain ⟨K,hKdef⟩ : ∃ K, K = if 0 < m then Kmax else 1 := ⟨_,rfl⟩
+  have hK1 : 1 ≤ K := by rw [hKdef]; split_ifs <;> omega
+  have hKle : K ≤ Kmax := by rw [hKdef]; split_ifs <;> omega
+  have hraw : ∀ i < m, ∀ t < 12, 0 ≤ mem (dk+15*i+t) ∧ mem (dk+15*i+t) < K ∧
+      ((dk+15*i+t : ℕ) : ℤ) ∈ live := by
+    intro i hi t ht
+    have hK' : K = Kmax := by rw [hKdef,if_pos (by omega)]
+    obtain ⟨c1,c2⟩ := hb1 i hi t (by omega)
+    refine ⟨c1,by rw [hK']; exact c2,?_⟩
+    have := hSpk (15*i+t) (by omega) (by push_cast; omega)
+    push_cast; rw [← add_assoc] at this; exact this
+  have hm13 : m ≤ B^13 := hb3.trans (Nat.pow_le_pow_left hKB 13)
+  have hroom : e+11*m+2*K+6 ≤ lim.space := by
+    have : e+(11*B^13+2*B+8) ≤ lim.space := hsp
+    omega
+  have hbody := l2vsBody_imeets (r := r) (lay := gh.lay) (d₁ := d₁) (e := e) (hdr := hdr)
+    (sh := plan.shiftsL.length*plan.shiftsR.length) (m := m) (dk := dk) (K := K) (live := live)
+    hb0 hR hC hCp (by omega) hsw h100 h1 hh4 mm mdk lh lsh lm ldk (by omega) (by omega) (by omega)
+    (by omega) hraw hK1 hroom
+  have hsum := l2bk_sum_le D
+  refine (hbody.mono ?_ ?_)
+  · unfold l2vsTime
+    by_cases hm0 : 0 < m
+    · have hK' : K = Kmax := by rw [hKdef,if_pos hm0]
+      have := hb4 hm0
+      rw [hK']
+      nlinarith
+    · have hK' : K = 1 := by rw [hKdef,if_neg hm0]
+      rw [hK']
+      nlinarith
+  · rintro ret μ' live' ⟨f,hret,hef,hfle,hlv,hfr,hsort⟩
+    refine ⟨e,f,hret,hef,?_,hlv,hfr,fun m' dk' rk' hSeg' => ?_⟩
+    · show f ≤ e+(11*B^13+2*B+8)
+      omega
+    · have e1 : (m' : ℤ) = m := by
+        have := hSeg' 1 (by simp); simp at this; rw [← this,mm]
+      have e2 : (dk' : ℤ) = dk := by
+        have := hSeg' 2 (by simp); simp at this; rw [← this,mdk]
+      have e1' : m' = m := by exact_mod_cast e1
+      have e2' : dk' = dk := by exact_mod_cast e2
+      rw [e1',e2']
+      exact hsort
+
+end
+
+end Frontier
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_BankScatter` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, B2: the scatter part `L2WBScatter`
+
+Body (frame `[r, bt, st]`):
+```
+v3 := M(r+2) ; v4 := M(r+1)                        -- len, tab
+for v5 < v3:
+  v6 := M(v4+8·v5+4) ; v7 := 1 ; for v8 < v6: v7 := v7·a      -- K = a^depth
+  v9 := M(v1+v5) ; v10 := M(v2+1+2·v5) ; v11 := M(v2+2+2·v5) ; v12 := M(v4+8·v5+3)
+  for v13 < v12: v14 := M(v10+v13) ; for v15 < v11: M(v9+v15·v7+v13) := M(v14+v15)
+v0 := 0
+```
+The generic run (`l2wsBody_iends`) is stated over abstract geometry `L2WSGeo`; the instantiation
+`frontierL2WBF_scatter_done` takes `a = l2wAction.cols`.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+
+noncomputable section
+
+/-! ## The program -/
+
+def l2wsCol : Stmt := Stmt.for 15 (v 11) (.store (v 9 +' v 15 *' v 7 +' v 13) (M (v 14 +' v 15)))
+
+def l2wsCols : Stmt := Stmt.for 13 (v 12) (.set 14 (M (v 10 +' v 13)) ;; l2wsCol)
+
+def l2wsRoundBody (a : ℕ) : Stmt :=
+  .set 6 (M (v 4 +' k 8 *' v 5 +' k 4)) ;;
+  .set 7 (k 1) ;;
+  Stmt.for 8 (v 6) (.set 7 (v 7 *' k a)) ;;
+  .set 9 (M (v 1 +' v 5)) ;;
+  .set 10 (M (v 2 +' k 1 +' k 2 *' v 5)) ;;
+  .set 11 (M (v 2 +' k 2 +' k 2 *' v 5)) ;;
+  .set 12 (M (v 4 +' k 8 *' v 5 +' k 3)) ;;
+  l2wsCols
+
+def l2wsBody (a : ℕ) : Stmt :=
+  .set 3 (M (v 0 +' k 2)) ;;
+  .set 4 (M (v 0 +' k 1)) ;;
+  Stmt.for 5 (v 3) (l2wsRoundBody a) ;;
+  .set 0 (k 0)
+
+/-! ## Panel invariant -/
+
+/-- Panel `[p, p+S)` with column stride `K`: cells `(C, V)` done so far hold `mem (q V + C)`, the
+rest hold `μ0`; outside the panel nothing changed. Done: `V < u`, or `V = u ∧ C < w`. -/
+def L2WSPanelInv (mem μ0 : ℕ → ℤ) (p S K inn nc : ℕ) (q : ℕ → ℕ) (u w : ℕ) (μ : ℕ → ℤ) : Prop :=
+  (∀ z, (z < p ∨ p+S ≤ z) → μ z = μ0 z) ∧
+  ∀ C V, V < K → C*K+V < S → μ (p+(C*K+V)) =
+    if C < inn ∧ V < nc ∧ (V < u ∨ (V = u ∧ C < w)) then mem (q V+C) else μ0 (p+(C*K+V))
+
+theorem l2ws_divmod {K C V C' V' : ℕ} (hV : V < K) (hV' : V' < K) (h : C*K+V = C'*K+V') :
+    C = C' ∧ V = V' := by
+  have hK : 0 < K := by omega
+  have h1 : ∀ C V, V < K → (C*K+V)/K = C := fun C V hV => by
+    rw [Nat.add_comm,Nat.add_mul_div_right _ _ hK,Nat.div_eq_of_lt hV,Nat.zero_add]
+  have h2 : ∀ C V, V < K → (C*K+V)%K = V := fun C V hV => by
+    rw [Nat.add_comm,Nat.add_mul_mod_self_right,Nat.mod_eq_of_lt hV]
+  exact ⟨by rw [← h1 C V hV,h,h1 C' V' hV'],by rw [← h2 C V hV,h,h2 C' V' hV']⟩
 
 section
 
 variable {lim : Limits} {P : Program} {d : ℕ}
 
-theorem h2q3m5_seqSet {σ : State} {r : Set ℤ} {T x : ℕ} {e : Expr} {s : Stmt}
-    {Q : State → Set ℤ → Prop} (hs : e.Safe lim σ) (hr : OracleNativeExpressionReads σ r e)
-    (hT : e.cost+1 ≤ T)
-    (h : IEnds lim P d s { σ with loc := Function.update σ.loc x (e.val σ) } r (T-(e.cost+1)) Q) :
-    IEnds lim P d (.set x e ;; s) σ r T Q :=
-  IEnds.seq _ (IEnds.set (Q := fun σ' r' => σ' = { σ with loc := Function.update σ.loc x (e.val σ) } ∧
-    r' = r) hs hr le_rfl ⟨rfl, rfl⟩) (by rintro _ _ ⟨rfl, rfl⟩; exact h) hT
+theorem l2ws_natw {z : ℕ} (hsw : (lim.space : ℤ) ≤ lim.word) (hz : z ≤ lim.space) :
+    (z : ℤ) ≤ lim.word := by
+  have : (z : ℤ) ≤ lim.space := by exact_mod_cast hz
+  omega
 
-theorem h2q3m5_seqStore {σ : State} {r : Set ℤ} {T : ℕ} {a e : Expr} {s : Stmt}
-    {Q : State → Set ℤ → Prop} (ha : a.Safe lim σ) (he : e.Safe lim σ) (hA : lim.Addr (a.val σ))
-    (hra : OracleNativeExpressionReads σ r a) (hre : OracleNativeExpressionReads σ r e)
-    (hT : a.cost+e.cost+1 ≤ T)
-    (h : IEnds lim P d s { σ with mem := Function.update σ.mem (a.val σ).toNat (e.val σ) }
-      (insert (a.val σ) r) (T-(a.cost+e.cost+1)) Q) :
-    IEnds lim P d (.store a e ;; s) σ r T Q :=
-  IEnds.seq _ (IEnds.store (Q := fun σ' r' => σ' = { σ with mem := Function.update σ.mem (a.val σ).toNat (e.val σ) } ∧
-    r' = insert (a.val σ) r) ha he hA hra hre le_rfl ⟨rfl, rfl⟩)
-    (by rintro _ _ ⟨rfl, rfl⟩; exact h) hT
+set_option maxHeartbeats 8000000 in
+/-- One column: `for v15 < inn: M(p+v15·K+u) := M(q u+v15)`. -/
+theorem l2wsCol_iends {σ : State} {r0 : Set ℤ} {mem μ0 : ℕ → ℤ} {p S K inn nc u : ℕ}
+    {q : ℕ → ℕ} (hsw : (lim.space : ℤ) ≤ lim.word)
+    (h7 : σ.loc 7 = K) (h9 : σ.loc 9 = p) (h11 : σ.loc 11 = inn) (h13 : σ.loc 13 = u)
+    (h14 : σ.loc 14 = q u) (hu : u < nc) (hnc : nc ≤ K) (hS : inn*K ≤ S)
+    (hpS : p+S ≤ lim.space)
+    (hsrc : ∀ c < inn, p+S ≤ q u+c ∧ q u+c < lim.space ∧ ((q u+c : ℕ) : ℤ) ∈ r0 ∧
+      μ0 (q u+c) = mem (q u+c))
+    (hI : L2WSPanelInv mem μ0 p S K inn nc q u 0 σ.mem) :
+    IEnds lim P d l2wsCol σ r0 (20*inn+6) fun σ' r' => (∀ y, y ≠ 15 → σ'.loc y = σ.loc y) ∧
+      r0 ⊆ r' ∧ L2WSPanelInv mem μ0 p S K inn nc q (u+1) 0 σ'.mem := by
+  have hK : 1 ≤ K := by omega
+  have hinnS : inn ≤ S := le_trans (Nat.le_mul_of_pos_right inn hK) hS
+  refine IEnds.for (fun w σ' r' => (∀ y, y ≠ 15 → σ'.loc y = σ.loc y) ∧ r0 ⊆ r' ∧
+      L2WSPanelInv mem μ0 p S K inn nc q u w σ'.mem) inn 12
+    ⟨fun y hy => by simp [Function.update_apply,hy],le_rfl,hI⟩ ?_ ?_ ?_
+    (l2ws_natw hsw (by omega)) (by simp only [Expr.cost]; omega)
+  · rintro w σ' r' hw h15 ⟨aloc,aL,aM1,aM2⟩
+    have l7 : σ'.loc 7 = K := by rw [aloc 7 (by omega),h7]
+    have l9 : σ'.loc 9 = p := by rw [aloc 9 (by omega),h9]
+    have l13 : σ'.loc 13 = u := by rw [aloc 13 (by omega),h13]
+    have l14 : σ'.loc 14 = q u := by rw [aloc 14 (by omega),h14]
+    have hwK : w*K+u < S := by
+      have : (w+1)*K ≤ inn*K := Nat.mul_le_mul_right K (by omega)
+      rw [Nat.succ_mul] at this; omega
+    obtain ⟨s1,s2,s3,s4⟩ := hsrc w hw
+    have hval : σ'.mem (q u+w) = mem (q u+w) := by rw [aM1 _ (Or.inr s1)]; exact s4
+    have hav : (v 9 +' v 15 *' v 7 +' v 13).val σ' = ((p+(w*K+u) : ℕ) : ℤ) := by
+      simp only [Expr.val,Op.eval,l7,l9,l13,h15]; push_cast; ring
+    have hev : (M (v 14 +' v 15)).val σ' = mem (q u+w) := by
+      simp only [Expr.val,Op.eval,l14,h15]
+      rw [show ((q u : ℤ)+(w : ℤ)).toNat = q u+w by omega]; exact hval
+    refine IEnds.store ⟨⟨trivial,⟨trivial,trivial,?_⟩,?_⟩,trivial,?_⟩ ⟨⟨trivial,trivial,?_⟩,?_⟩ ?_
+      ⟨⟨trivial,⟨trivial,trivial⟩⟩,trivial⟩ ⟨⟨trivial,trivial⟩,?_⟩ (by simp only [Expr.cost]; omega) ?_
+    · simp only [Expr.val,Op.eval,l7,h15]
+      have := l2ws_natw (z := w*K) hsw (by omega)
+      rw [abs_of_nonneg (by positivity)]; exact_mod_cast this
+    · simp only [Expr.val,Op.eval,l7,l9,h15]
+      have := l2ws_natw (z := p+w*K) hsw (by omega)
+      rw [abs_of_nonneg (by positivity)]; exact_mod_cast this
+    · change |(v 9 +' v 15 *' v 7 +' v 13).val σ'| ≤ lim.word
+      rw [hav,abs_of_nonneg (by positivity)]; exact l2ws_natw hsw (by omega)
+    · simp only [Expr.val,Op.eval,l14,h15]
+      have := l2ws_natw (z := q u+w) hsw (by omega)
+      rw [abs_of_nonneg (by positivity)]; exact_mod_cast this
+    · simp only [Limits.Addr,Expr.val,Op.eval,l14,h15]
+      constructor
+      · positivity
+      · exact_mod_cast s2
+    · rw [hav]; constructor
+      · positivity
+      · exact_mod_cast (show p+(w*K+u) < lim.space by omega)
+    · simp only [Expr.val,Op.eval,l14,h15]; exact aL (by exact_mod_cast s3)
+    rw [hav,hev,Int.toNat_natCast]
+    refine ⟨h15,fun y hy => ?_,aL.trans (Set.subset_insert _ _),fun z hz => ?_,fun C V hV hCS => ?_⟩
+    · simp only [Function.update_apply,if_neg hy]; exact aloc y hy
+    · dsimp only
+      rw [Function.update_of_ne (by omega)]; exact aM1 z hz
+    · dsimp only
+      by_cases hCV : C = w ∧ V = u
+      · obtain ⟨rfl,rfl⟩ := hCV
+        rw [Function.update_self,if_pos ⟨hw,hu,Or.inr ⟨rfl,by omega⟩⟩]
+      · have hne : p+(C*K+V) ≠ p+(w*K+u) := by
+          intro h
+          exact hCV (l2ws_divmod hV (by omega) (by omega))
+        rw [Function.update_of_ne hne,aM2 C V hV hCS]
+        split_ifs <;> first | rfl | omega
+  · rintro σ' r' h15 ⟨aloc,aL,aM1,aM2⟩
+    refine ⟨aloc,aL,aM1,fun C V hV hCS => ?_⟩
+    rw [aM2 C V hV hCS]
+    split_ifs <;> first | rfl | omega
+  · rintro w σ' r' hw h15 ⟨aloc,-,-⟩
+    exact ⟨trivial,by simp [Expr.val,aloc 11 (by omega),h11],trivial⟩
 
-theorem h2q3m5_lastSet {σ : State} {r : Set ℤ} {T x : ℕ} {e : Expr}
-    {Q : State → Set ℤ → Prop} (hs : e.Safe lim σ) (hr : OracleNativeExpressionReads σ r e)
-    (hT : e.cost+1 ≤ T)
-    (h : Q { σ with loc := Function.update σ.loc x (e.val σ) } r) :
-    IEnds lim P d (.set x e) σ r T Q :=
-  IEnds.set hs hr hT h
-
-theorem h2q3m5_lastStore {σ : State} {r : Set ℤ} {T : ℕ} {a e : Expr}
-    {Q : State → Set ℤ → Prop} (ha : a.Safe lim σ) (he : e.Safe lim σ) (hA : lim.Addr (a.val σ))
-    (hra : OracleNativeExpressionReads σ r a) (hre : OracleNativeExpressionReads σ r e)
-    (hT : a.cost+e.cost+1 ≤ T)
-    (h : Q { σ with mem := Function.update σ.mem (a.val σ).toNat (e.val σ) }
-      (insert (a.val σ) r)) :
-    IEnds lim P d (.store a e) σ r T Q :=
-  IEnds.store ha he hA hra hre hT h
-
-theorem h2q3m5_seqIte {σ : State} {r : Set ℤ} {T T1 : ℕ} {c : Cond} {s1 s2 s : Stmt}
-    {Q Q1 : State → Set ℤ → Prop} (hs : c.Safe lim σ) (hr : OracleNativeConditionReads σ r c)
-    (h1 : c.Holds σ → IEnds lim P d s1 σ r T1 Q1) (h2 : ¬ c.Holds σ → IEnds lim P d s2 σ r T1 Q1)
-    (hT : c.cost+1+T1 ≤ T)
-    (hrest : ∀ σ' r', Q1 σ' r' → IEnds lim P d s σ' r' (T-(c.cost+1+T1)) Q) :
-    IEnds lim P d (.ite c s1 s2 ;; s) σ r T Q :=
-  IEnds.seq (c.cost+1+T1) (IEnds.ite hs hr (fun hc => (h1 hc).mono (by omega) fun _ _ h => h)
-    (fun hc => (h2 hc).mono (by omega) fun _ _ h => h) (Nat.le_add_right _ _)) hrest hT
-
-/-- The side conditions of a step, from the register facts in `[...]`. -/
-macro "m5s" " [" ts:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
-  `(tactic| (simp [Limits.Addr, abs_le, -abs_mul, Expr.Safe, Cond.Safe, Cond.Holds, Expr.val,
-    Op.eval, OracleNativeExpressionReads, OracleNativeConditionReads, Function.update_apply,
-    Expr.cost, Cond.cost, $ts,*] <;> (try (constructorm* _ ∧ _)) <;> first | omega | linarith))
+set_option maxHeartbeats 8000000 in
+/-- All columns of one panel. -/
+theorem l2wsCols_iends {σ : State} {r0 : Set ℤ} {mem μ0 : ℕ → ℤ} {p S K inn nc sp : ℕ}
+    {q : ℕ → ℕ} (hsw : (lim.space : ℤ) ≤ lim.word)
+    (h7 : σ.loc 7 = K) (h9 : σ.loc 9 = p) (h10 : σ.loc 10 = sp) (h11 : σ.loc 11 = inn)
+    (h12 : σ.loc 12 = nc) (hnc : nc ≤ K) (hK : 1 ≤ K) (hS : inn*K ≤ S) (hKS : K ≤ S)
+    (hpS : p+S ≤ lim.space)
+    (hsp : ∀ u < nc, sp+u < lim.space ∧ ((sp+u : ℕ) : ℤ) ∈ r0 ∧ μ0 (sp+u) = q u ∧ p+S ≤ sp+u)
+    (hsrc : ∀ u < nc, ∀ c < inn, p+S ≤ q u+c ∧ q u+c < lim.space ∧ ((q u+c : ℕ) : ℤ) ∈ r0 ∧
+      μ0 (q u+c) = mem (q u+c))
+    (hI : L2WSPanelInv mem μ0 p S K inn nc q 0 0 σ.mem) :
+    IEnds lim P d l2wsCols σ r0 (nc*(20*inn+19)+6) fun σ' r' =>
+      (∀ y, y ≠ 13 → y ≠ 14 → y ≠ 15 → σ'.loc y = σ.loc y) ∧ r0 ⊆ r' ∧
+      L2WSPanelInv mem μ0 p S K inn nc q nc 0 σ'.mem := by
+  refine IEnds.for (fun u σ' r' => (∀ y, y ≠ 13 → y ≠ 14 → y ≠ 15 → σ'.loc y = σ.loc y) ∧
+      r0 ⊆ r' ∧ L2WSPanelInv mem μ0 p S K inn nc q u 0 σ'.mem) nc (20*inn+11)
+    ⟨fun y h1 _ _ => by simp [Function.update_apply,h1],le_rfl,hI⟩ ?_ ?_ ?_
+    (l2ws_natw hsw (by omega)) (by simp only [Expr.cost]; ring_nf; omega)
+  · rintro u σ' r' hu h13 ⟨aloc,aL,aM⟩
+    obtain ⟨s1,s2,s3,s4⟩ := hsp u hu
+    have l10 : σ'.loc 10 = sp := by rw [aloc 10 (by omega) (by omega) (by omega),h10]
+    have hm : σ'.mem (sp+u) = q u := by rw [aM.1 _ (Or.inr s4)]; exact s3
+    refine IEnds.setThen (q u : ℤ) ⟨⟨trivial,trivial,?_⟩,?_⟩ ?_ ⟨⟨trivial,trivial⟩,?_⟩
+      (by simp only [Expr.cost]; omega) ?_
+    · simp only [Expr.val,Op.eval,l10,h13]
+      have := l2ws_natw (z := sp+u) hsw (by omega)
+      rw [abs_of_nonneg (by positivity)]; exact_mod_cast this
+    · simp only [Limits.Addr,Expr.val,Op.eval,l10,h13]
+      constructor
+      · positivity
+      · exact_mod_cast s1
+    · simp only [Expr.val,Op.eval,l10,h13]
+      rw [show ((sp : ℤ)+(u : ℤ)).toNat = sp+u by omega]; exact hm
+    · simp only [Expr.val,Op.eval,l10,h13]; exact aL (by exact_mod_cast s2)
+    refine (l2wsCol_iends (σ := { σ' with loc := Function.update σ'.loc 14 (q u : ℤ) }) (u := u)
+      (nc := nc) (mem := mem) (μ0 := μ0) hsw ?_ ?_ ?_ ?_ ?_ hu hnc hS
+      hpS (fun c hc => ?_) aM).mono (by simp only [Expr.cost]; omega) ?_
+    · simp [Function.update_apply,aloc 7 (by omega) (by omega) (by omega),h7]
+    · simp [Function.update_apply,aloc 9 (by omega) (by omega) (by omega),h9]
+    · simp [Function.update_apply,aloc 11 (by omega) (by omega) (by omega),h11]
+    · simp [Function.update_apply,h13]
+    · simp [Function.update_apply]
+    · obtain ⟨t1,t2,t3,t4⟩ := hsrc u hu c hc
+      exact ⟨t1,t2,aL t3,t4⟩
+    rintro σ'' r'' ⟨bloc,bL,bM⟩
+    refine ⟨?_,fun y h1 h2 h3 => ?_,aL.trans bL,?_⟩
+    · rw [bloc 13 (by omega)]; simp [Function.update_apply,h13]
+    · simp only [Function.update_apply,if_neg h1]
+      rw [bloc y h3]; simp [Function.update_apply,h2,aloc y h1 h2 h3]
+    · exact bM
+  · rintro σ' r' h13 ⟨aloc,aL,aM⟩
+    exact ⟨aloc,aL,aM⟩
+  · rintro u σ' r' hu h13 ⟨aloc,-,-⟩
+    exact ⟨trivial,by simp [Expr.val,aloc 12 (by omega) (by omega) (by omega),h12],trivial⟩
 
 end
+
+/-! ## Abstract geometry and the outer loop -/
+
+/-- The data the scatter reads, as functions of the job index. -/
+structure L2WSGeo where
+  len : ℕ
+  tab : ℕ
+  E : ℕ
+  f : ℕ
+  ptr : ℕ → ℕ
+  S : ℕ → ℕ
+  sp : ℕ → ℕ
+  inn : ℕ → ℕ
+  nc : ℕ → ℕ
+  dep : ℕ → ℕ
+  q : ℕ → ℕ → ℕ
+
+/-- What job `j` provides in memory. -/
+def L2WSGeo.JobOk (g : L2WSGeo) (a : ℕ) (mem : ℕ → ℤ) (live : Set ℤ) (bt st j : ℕ) : Prop :=
+  mem (g.tab+8*j+3) = g.nc j ∧ mem (g.tab+8*j+4) = g.dep j ∧
+  ((g.tab+8*j+3 : ℕ) : ℤ) ∈ live ∧ ((g.tab+8*j+4 : ℕ) : ℤ) ∈ live ∧
+  mem (bt+j) = g.ptr j ∧ ((bt+j : ℕ) : ℤ) ∈ live ∧
+  bt+g.len ≤ g.ptr j ∧ g.ptr j+g.S j ≤ g.E ∧
+  g.inn j*a^g.dep j ≤ g.S j ∧ a^g.dep j ≤ g.S j ∧ g.nc j ≤ a^g.dep j ∧
+  mem (st+1+2*j) = g.sp j ∧ mem (st+2+2*j) = g.inn j ∧
+  ((st+1+2*j : ℕ) : ℤ) ∈ live ∧ ((st+2+2*j : ℕ) : ℤ) ∈ live ∧ st+2+2*j < g.f ∧
+  g.E ≤ g.sp j ∧ g.sp j+g.nc j ≤ g.f ∧
+  ∀ u < g.nc j, mem (g.sp j+u) = g.q j u ∧ ((g.sp j+u : ℕ) : ℤ) ∈ live ∧ g.E ≤ g.q j u ∧
+    g.q j u+g.inn j ≤ g.f ∧ ∀ c < g.inn j, ((g.q j u+c : ℕ) : ℤ) ∈ live
+
+def L2WSGeo.Ok (g : L2WSGeo) (a : ℕ) (mem : ℕ → ℤ) (live : Set ℤ) (r bt st : ℕ) : Prop :=
+  mem (r+1) = g.tab ∧ mem (r+2) = g.len ∧ ((r+1 : ℕ) : ℤ) ∈ live ∧ ((r+2 : ℕ) : ℤ) ∈ live ∧
+  r+3 ≤ bt ∧ g.tab+8*g.len ≤ bt ∧ bt+g.len ≤ g.E ∧ g.E ≤ st ∧ st < g.f ∧
+  (∀ j < g.len, g.JobOk a mem live bt st j) ∧
+  (∀ i j, i < j → j < g.len → g.ptr i+g.S i ≤ g.ptr j)
+
+/-- The invariant of the outer loop before round `j`. -/
+def L2WSInv (g : L2WSGeo) (a : ℕ) (mem : ℕ → ℤ) (live : Set ℤ) (r bt st j : ℕ) (σ : State)
+    (live' : Set ℤ) : Prop :=
+  σ.loc 0 = r ∧ σ.loc 1 = bt ∧ σ.loc 2 = st ∧ σ.loc 3 = g.len ∧ σ.loc 4 = g.tab ∧ live ⊆ live' ∧
+  (∀ z, (∀ i < j, z < g.ptr i ∨ g.ptr i+g.S i ≤ z) → σ.mem z = mem z) ∧
+  ∀ i < j, ∀ C V, V < a^g.dep i → C*a^g.dep i+V < g.S i →
+    σ.mem (g.ptr i+(C*a^g.dep i+V)) =
+      if C < g.inn i ∧ V < g.nc i then mem (g.q i V+C) else mem (g.ptr i+(C*a^g.dep i+V))
+
+def l2wsR (g : L2WSGeo) (j : ℕ) : ℕ := 60+12*g.dep j+g.nc j*(20*g.inn j+19)
+
+def l2wsTime (g : L2WSGeo) : ℕ := (∑ j ∈ Finset.range g.len, (l2wsR g j+8))+20
+
+theorem l2ws_load {σ : State} {e : Expr} {z : ℕ} {w : ℤ} (he : e.val σ = (z : ℤ))
+    (hm : σ.mem z = w) : (M e).val σ = w := by
+  simp only [Expr.val,he,Int.toNat_natCast]; exact hm
+
+theorem l2ws_loadReads {σ : State} {r : Set ℤ} {e : Expr} {z : ℕ}
+    (hr : OracleNativeExpressionReads σ r e) (he : e.val σ = (z : ℤ)) (hz : ((z : ℕ) : ℤ) ∈ r) :
+    OracleNativeExpressionReads σ r (M e) := ⟨hr,by rw [he]; exact hz⟩
+
+section
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+theorem l2ws_loadSafe {σ : State} {e : Expr} {z : ℕ} (hs : e.Safe lim σ) (he : e.val σ = (z : ℤ))
+    (hz : z < lim.space) : (M e).Safe lim σ :=
+  ⟨hs,by rw [he]; exact ⟨by positivity,by exact_mod_cast hz⟩⟩
+
+set_option maxHeartbeats 16000000 in
+/-- One round of the outer loop. -/
+theorem l2wsRound {a : ℕ} {mem : ℕ → ℤ} {live : Set ℤ} {r bt st : ℕ} (g : L2WSGeo)
+    (hOk : g.Ok a mem live r bt st) (ha : 2 ≤ a) (hsw : (lim.space : ℤ) ≤ lim.word)
+    (haw : (a : ℤ) ≤ lim.word) (h8 : (8 : ℤ) ≤ lim.word) (hf : g.f ≤ lim.space)
+    (j : ℕ) (σ : State) (live' : Set ℤ) (hj : j < g.len) (h5 : σ.loc 5 = j)
+    (hI : L2WSInv g a mem live r bt st j σ live') :
+    IEnds lim P d (l2wsRoundBody a) σ live' (l2wsR g j) fun σ' r' =>
+      σ'.loc 5 = j ∧ L2WSInv g a mem live r bt st (j+1)
+        { σ' with loc := Function.update σ'.loc 5 ((j : ℤ)+1) } r' := by
+  obtain ⟨i0,i1,i2,i3,i4,iL,iM,iP⟩ := hI
+  obtain ⟨-,-,-,-,hrb,htb,hbE,hEs,hsf,hJob,hDis⟩ := hOk
+  obtain ⟨n3,n4,l3,l4,mb,lb,pb,pe,hiS,haS,hnc,ms1,ms2,ls1,ls2,hs2f,hspE,hspf,hsrc⟩ := hJob j hj
+  have hkeep : ∀ z, (z < bt+g.len ∨ g.E ≤ z) → σ.mem z = mem z := fun z hz => iM z fun i hi => by
+    obtain ⟨-,-,-,-,-,-,pb',pe',-⟩ := hJob i (by omega)
+    omega
+  have hdK : g.dep j < a^g.dep j := Nat.lt_pow_self (by omega)
+  unfold l2wsRoundBody l2wsR
+  -- v6 := depth
+  have e6 : (v 4 +' k 8 *' v 5 +' k 4).val σ = ((g.tab+8*j+4 : ℕ) : ℤ) := by
+    simp [Expr.val,Op.eval,i4,h5]
+  refine IEnds.setThen (g.dep j : ℤ) (l2ws_loadSafe (by lp_side [i4,h5]) e6 (by omega))
+    (l2ws_load e6 (by rw [hkeep _ (Or.inl (by omega))]; exact n4))
+    (l2ws_loadReads (by simp [OracleNativeExpressionReads]) e6 (iL l4))
+    (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.setThen 1 (by simp [Expr.Safe]; omega) (by simp [Expr.val]) trivial
+    (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.seq (12*g.dep j+6) (l2wbPow_iends (c := a) (t := g.dep j) (by omega) (by simp)
+    (by simp) (l2ws_natw hsw (by omega)) (l2ws_natw hsw (by omega))) ?_
+    (by simp only [Expr.cost]; omega)
+  rintro σ₂ r₂ ⟨a7,aloc,amem,rfl⟩
+  simp only [Function.update_apply] at aloc
+  have l0 : σ₂.loc 0 = r := by rw [aloc 0 (by omega) (by omega)]; simpa using i0
+  have l1 : σ₂.loc 1 = bt := by rw [aloc 1 (by omega) (by omega)]; simpa using i1
+  have l2 : σ₂.loc 2 = st := by rw [aloc 2 (by omega) (by omega)]; simpa using i2
+  have l3' : σ₂.loc 3 = g.len := by rw [aloc 3 (by omega) (by omega)]; simpa using i3
+  have l4' : σ₂.loc 4 = g.tab := by rw [aloc 4 (by omega) (by omega)]; simpa using i4
+  have l5 : σ₂.loc 5 = j := by rw [aloc 5 (by omega) (by omega)]; simpa using h5
+  have hm2 : ∀ z, (z < bt+g.len ∨ g.E ≤ z) → σ₂.mem z = mem z := fun z hz => by
+    rw [amem]; exact hkeep z hz
+  -- v9 := ptr
+  have e9 : (v 1 +' v 5).val σ₂ = ((bt+j : ℕ) : ℤ) := by simp [Expr.val,Op.eval,l1,l5]
+  refine IEnds.setThen (g.ptr j : ℤ) (l2ws_loadSafe (by lp_side [l1,l5]) e9 (by omega))
+    (l2ws_load e9 (by rw [hm2 _ (Or.inl (by omega))]; exact mb))
+    (l2ws_loadReads (by simp [OracleNativeExpressionReads]) e9 (iL lb))
+    (by simp only [Expr.cost]; omega) ?_
+  -- v10 := sp
+  have e10 : (v 2 +' k 1 +' k 2 *' v 5).val { σ₂ with loc := Function.update σ₂.loc 9 (g.ptr j : ℤ) } =
+      ((st+1+2*j : ℕ) : ℤ) := by
+    simp [Expr.val,Op.eval,Function.update_apply,l2,l5]
+  refine IEnds.setThen (g.sp j : ℤ)
+    (l2ws_loadSafe (by lp_side [l2,l5]) e10 (by omega))
+    (l2ws_load e10 (by rw [hm2 _ (Or.inr (by omega))]; exact ms1))
+    (l2ws_loadReads (by simp [OracleNativeExpressionReads]) e10 (iL ls1))
+    (by simp only [Expr.cost]; omega) ?_
+  -- v11 := inner
+  have e11 : (v 2 +' k 2 +' k 2 *' v 5).val { { σ₂ with loc := Function.update σ₂.loc 9 (g.ptr j : ℤ) }
+      with loc := Function.update (Function.update σ₂.loc 9 (g.ptr j : ℤ)) 10 (g.sp j : ℤ) } =
+      ((st+2+2*j : ℕ) : ℤ) := by
+    simp [Expr.val,Op.eval,Function.update_apply,l2,l5]
+  refine IEnds.setThen (g.inn j : ℤ)
+    (l2ws_loadSafe (by lp_side [l2,l5]) e11 (by omega))
+    (l2ws_load e11 (by rw [hm2 _ (Or.inr (by omega))]; exact ms2))
+    (l2ws_loadReads (by simp [OracleNativeExpressionReads]) e11 (iL ls2))
+    (by simp only [Expr.cost]; omega) ?_
+  -- v12 := #cols
+  have e12 : (v 4 +' k 8 *' v 5 +' k 3).val { { { σ₂ with loc := Function.update σ₂.loc 9 (g.ptr j : ℤ) }
+      with loc := Function.update (Function.update σ₂.loc 9 (g.ptr j : ℤ)) 10 (g.sp j : ℤ) } with
+      loc := Function.update (Function.update (Function.update σ₂.loc 9 (g.ptr j : ℤ)) 10 (g.sp j : ℤ))
+        11 (g.inn j : ℤ) } = ((g.tab+8*j+3 : ℕ) : ℤ) := by
+    simp [Expr.val,Op.eval,Function.update_apply,l4',l5]
+  refine IEnds.setThen (g.nc j : ℤ)
+    (l2ws_loadSafe (by lp_side [l4',l5]) e12 (by omega))
+    (l2ws_load e12 (by rw [hm2 _ (Or.inl (by omega))]; exact n3))
+    (l2ws_loadReads (by simp [OracleNativeExpressionReads]) e12 (iL l3))
+    (by simp only [Expr.cost]; omega) ?_
+  -- the panel
+  refine (l2wsCols_iends (mem := mem) (μ0 := σ.mem) (p := g.ptr j) (S := g.S j) (K := a^g.dep j)
+    (inn := g.inn j) (nc := g.nc j) (sp := g.sp j) (q := g.q j) hsw ?_ ?_ ?_ ?_ ?_ hnc (by omega)
+    hiS haS (by omega) (fun u hu => ?_) (fun u hu c hc => ?_) ?_).mono
+    (by simp only [Expr.cost]; omega) ?_
+  · simp [Function.update_apply,a7]
+  · simp [Function.update_apply]
+  · simp [Function.update_apply]
+  · simp [Function.update_apply]
+  · simp [Function.update_apply]
+  · obtain ⟨t1,t2,t3,t4,-⟩ := hsrc u hu
+    refine ⟨by omega,iL t2,?_,by omega⟩
+    rw [hkeep _ (Or.inr (by omega))]; exact t1
+  · obtain ⟨t1,t2,t3,t4,t5⟩ := hsrc u hu
+    exact ⟨by omega,by omega,iL (t5 c hc),hkeep _ (Or.inr (by omega))⟩
+  · refine ⟨fun z _ => by simp [amem],fun C V _ _ => ?_⟩
+    rw [if_neg (by omega)]; simp [amem]
+  rintro σ₃ r₃ ⟨bloc,bL,bM⟩
+  refine ⟨?_,?_,?_,?_,?_,?_,iL.trans bL,fun z hz => ?_,fun i hi C V hV hCS => ?_⟩
+  · rw [bloc 5 (by omega) (by omega) (by omega)]; simp [Function.update_apply,l5]
+  · simp [Function.update_apply,bloc 0 (by omega) (by omega) (by omega),l0]
+  · simp [Function.update_apply,bloc 1 (by omega) (by omega) (by omega),l1]
+  · simp [Function.update_apply,bloc 2 (by omega) (by omega) (by omega),l2]
+  · simp [Function.update_apply,bloc 3 (by omega) (by omega) (by omega),l3']
+  · simp [Function.update_apply,bloc 4 (by omega) (by omega) (by omega),l4']
+  · show σ₃.mem z = mem z
+    rw [bM.1 z (hz j (by omega))]
+    exact iM z fun i hi => hz i (by omega)
+  · show σ₃.mem _ = _
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hlt|rfl
+    · have hd := hDis i j hlt hj
+      rw [bM.1 _ (Or.inl (by omega))]
+      exact iP i hlt C V hV hCS
+    · rw [bM.2 C V hV hCS,iM _ fun i' hi' => Or.inr (by have := hDis i' i hi' hj; omega)]
+      split_ifs <;> first | rfl | omega
+
+set_option maxHeartbeats 16000000 in
+/-- The run of the scatter body from `[r, bt, st]`. -/
+theorem l2wsBody_iends {a : ℕ} {mem : ℕ → ℤ} {live : Set ℤ} {r bt st : ℕ} (g : L2WSGeo)
+    (hOk : g.Ok a mem live r bt st) (ha : 2 ≤ a) (hsw : (lim.space : ℤ) ≤ lim.word)
+    (haw : (a : ℤ) ≤ lim.word) (h8 : (8 : ℤ) ≤ lim.word) (hf : g.f ≤ lim.space) :
+    IEnds lim P d (l2wsBody a) ⟨frame [(r : ℤ),(bt : ℤ),(st : ℤ)], mem⟩ live (l2wsTime g)
+      fun σ' live' => live ⊆ live' ∧ (∀ z, (z < bt+g.len ∨ g.E ≤ z) → σ'.mem z = mem z) ∧
+        ∀ i < g.len, ∀ C V, V < a^g.dep i → C*a^g.dep i+V < g.S i →
+          σ'.mem (g.ptr i+(C*a^g.dep i+V)) =
+            if C < g.inn i ∧ V < g.nc i then mem (g.q i V+C) else mem (g.ptr i+(C*a^g.dep i+V)) := by
+  obtain ⟨hm1,hm2,hl1,hl2,hrb,htb,hbE,hEs,hsf,hJob,hDis⟩ := id hOk
+  have e1 : (v 0 +' k 1).val ⟨frame [(r : ℤ),(bt : ℤ),(st : ℤ)], mem⟩ = ((r+1 : ℕ) : ℤ) := by
+    simp [Expr.val,Op.eval,frame]
+  have e2 : (v 0 +' k 2).val ⟨frame [(r : ℤ),(bt : ℤ),(st : ℤ)], mem⟩ = ((r+2 : ℕ) : ℤ) := by
+    simp [Expr.val,Op.eval,frame]
+  unfold l2wsBody l2wsTime
+  refine IEnds.setThen (g.len : ℤ) (l2ws_loadSafe (by lp_side []) e2 (by omega)) (l2ws_load e2 hm2)
+    (l2ws_loadReads (by simp [OracleNativeExpressionReads]) e2 hl2) (by simp only [Expr.cost]; omega) ?_
+  have e1' : (v 0 +' k 1).val { (⟨frame [(r : ℤ),(bt : ℤ),(st : ℤ)], mem⟩ : State) with
+      loc := Function.update (frame [(r : ℤ),(bt : ℤ),(st : ℤ)]) 3 (g.len : ℤ) } = ((r+1 : ℕ) : ℤ) := by
+    simp [Expr.val,Op.eval,frame,Function.update_apply]
+  refine IEnds.setThen (g.tab : ℤ) (l2ws_loadSafe (by lp_side []) e1' (by omega)) (l2ws_load e1' hm1)
+    (l2ws_loadReads (by simp [OracleNativeExpressionReads]) e1' hl1) (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.seq (Q₁ := L2WSInv g a mem live r bt st g.len)
+    ((∑ j ∈ Finset.range g.len, (l2wsR g j+8))+6) ?_ ?_ (by simp only [Expr.cost]; omega)
+  · refine IEnds.forVar (L2WSInv g a mem live r bt st) g.len (fun j => l2wsR g j) ?_
+      (fun j σ r' hj h5 hI => l2wsRound g hOk ha hsw haw h8 hf j σ r' hj h5 hI)
+      (fun σ r h h' => h') ?_ (l2ws_natw hsw (by omega)) ?_
+    · refine ⟨by simp [frame],by simp [frame],by simp [frame],by simp [frame],by simp [frame],le_rfl,
+        fun z _ => rfl,fun i hi => absurd hi (Nat.not_lt_zero _)⟩
+    · rintro j σ r' hj h5 ⟨i0,i1,i2,i3,-⟩
+      exact ⟨trivial,i3,trivial⟩
+    · have e : ∑ j ∈ Finset.range g.len, ((v 3).cost+l2wsR g j+7) =
+          ∑ j ∈ Finset.range g.len, (l2wsR g j+8) :=
+        Finset.sum_congr rfl fun j _ => by simp only [Expr.cost]; ring
+      rw [e]; simp only [Expr.cost]; omega
+  · rintro σ r' ⟨i0,i1,i2,i3,i4,iL,iM,iP⟩
+    refine IEnds.set (by simp [Expr.Safe]; omega) trivial (by simp only [Expr.cost]; omega)
+      ⟨iL,fun z hz => iM z fun i hi => ?_,fun i hi => iP i hi⟩
+    obtain ⟨-,-,-,-,-,-,pb,pe,-⟩ := hJob i hi
+    omega
+
+end
+
+end
+
+noncomputable section
+
+/-! ## Instantiation -/
+
+/-- The geometry read from the plan at `tab`, the panels at `bt` and the sources at `st`. -/
+def l2wsGeoOf {M k : ℕ} (D : List (L2WJob M k)) (mem : ℕ → ℤ) (tab bt st f : ℕ) : L2WSGeo where
+  len := D.length
+  tab := tab
+  E := l2wbEnd D bt
+  f := f
+  ptr := fun j => l2wbPtr D bt j
+  S := fun j => (l2wAction.inner*l2wAction.cols)^(mem (tab+8*j+4)).toNat
+  sp := fun j => (mem (st+1+2*j)).toNat
+  inn := fun j => (mem (st+2+2*j)).toNat
+  nc := fun j => (mem (tab+8*j+3)).toNat
+  dep := fun j => (mem (tab+8*j+4)).toNat
+  q := fun j u => (mem ((mem (st+1+2*j)).toNat+u)).toNat
+
+theorem l2ws_ptr_le {M k : ℕ} (D : List (L2WJob M k)) (bt : ℕ) {i j : ℕ} (hij : i < j)
+    (hj : j < D.length) : l2wbPtr D bt i+l2wbSize (D[i]'(by omega)) ≤ l2wbPtr D bt j := by
+  unfold l2wbPtr
+  have h : ((D.take (i+1)).map l2wbSize).sum ≤ ((D.take j).map l2wbSize).sum := by
+    have e := List.take_append_drop (i+1) (D.take j)
+    rw [List.take_take,min_eq_left (by omega)] at e
+    conv_rhs => rw [← e]
+    rw [List.map_append,List.sum_append]
+    omega
+  rw [List.take_add_one,List.map_append,List.sum_append,List.getElem?_eq_getElem (by omega)] at h
+  simp only [Option.toList_some,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,add_zero] at h
+  omega
+
+theorem l2ws_sum_le {M k : ℕ} (D : List (L2WJob M k)) (F : ℕ → ℕ) (c : ℕ)
+    (h : ∀ j (hj : j < D.length), F j ≤ c*l2wPanelWork D[j]) :
+    ∑ j ∈ Finset.range D.length, F j ≤ c*(D.map l2wPanelWork).sum := by
+  induction D generalizing F with
+  | nil => simp
+  | cons J D ih =>
+    rw [List.length_cons,Finset.sum_range_succ']
+    have h1 := ih (fun j => F (j+1)) fun j hj => by
+      have := h (j+1) (by simp; omega); simpa using this
+    have h0 := h 0 (by simp)
+    simp only [List.map_cons,List.sum_cons,List.getElem_cons_zero] at h0 ⊢
+    rw [Nat.mul_add]; omega
+
+theorem l2ws_round_le {A a dep nc inn : ℕ} (hA : 2 ≤ A) (ha : 2 ≤ a) (hnc : nc ≤ a^dep)
+    (hinn : inn ≤ A^dep) : 60+12*dep+nc*(20*inn+19)+8 ≤ 119*(A*a)^dep := by
+  have h1 : dep < a^dep := Nat.lt_pow_self (by omega)
+  have h2 : 1 ≤ A^dep := Nat.one_le_pow _ _ (by omega)
+  have h3 : nc*inn ≤ a^dep*A^dep := Nat.mul_le_mul hnc hinn
+  have h4 : a^dep ≤ a^dep*A^dep := Nat.le_mul_of_pos_right _ h2
+  rw [mul_pow]
+  have e : nc*(20*inn+19) = 20*(nc*inn)+19*nc := by ring
+  have e2 : A^dep*a^dep = a^dep*A^dep := by ring
+  rw [e,e2]; omega
+
+theorem l2ws_A_ge : 2 ≤ l2wAction.inner ∧ 2 ≤ l2wAction.cols := by
+  obtain ⟨t,ht,-,hi,hc,-⟩ := l2wAction_spec
+  rw [hi,hc]
+  exact ⟨le_trans (by norm_num) (Nat.pow_le_pow_right (by norm_num : 1 ≤ 2^10) ht),
+    le_trans (by norm_num) (Nat.pow_le_pow_right (by norm_num : 1 ≤ 2^110) ht)⟩
+
+/-- The library. -/
+def l2wbsLib (_base : ℕ) : Program := [l2wsBody l2wAction.cols]
+
+set_option maxHeartbeats 16000000 in
+theorem frontierL2WBF_scatter_done : Nonempty L2WBScatter := by
+  refine ⟨⟨l2wbsLib,0,120,0,l2wAction.cols+8,?_⟩⟩
+  intro base P hInst lim d x _ hp hn source plan mem live lay B r fr bt st f D hOut hPlan hfb hTab
+    hZero hSrc hEs hsf hdep hfsp hsw hw
+  have hb0 : P[base+0]? = some (l2wsBody l2wAction.cols) := by
+    rw [hInst 0 (by simp [l2wbsLib])]; simp [l2wbsLib]
+  obtain ⟨hA2,ha2⟩ := l2ws_A_ge
+  have hw' : ((l2wAction.cols+8 : ℕ) : ℤ) ≤ lim.word := hw
+  push_cast at hw'
+  have haw : (l2wAction.cols : ℤ) ≤ lim.word := by omega
+  have h8 : (8 : ℤ) ≤ lim.word := by omega
+  obtain ⟨tab,hSeg,hSpR,hrt,htf,hSpT,hJ⟩ := id hPlan
+  have hrow : ∀ j (hj : j < D.length), mem (tab+8*j+3) = (D[j].cols.length : ℤ) ∧
+      mem (tab+8*j+4) = (D[j].depth : ℤ) ∧ ((tab+8*j+3 : ℕ) : ℤ) ∈ live ∧
+      ((tab+8*j+4 : ℕ) : ℤ) ∈ live := by
+    intro j hj
+    obtain ⟨rp,cp,gp,hS,-⟩ := hJ ⟨j,hj⟩
+    refine ⟨?_,?_,?_,?_⟩
+    · have := hS 3 (by simp); simpa [Nat.add_assoc] using this
+    · have := hS 4 (by simp); simpa [Nat.add_assoc] using this
+    · have := hSpT (8*j+3) (by omega) (by push_cast; omega)
+      push_cast; simpa [add_assoc] using this
+    · have := hSpT (8*j+4) (by omega) (by push_cast; omega)
+      push_cast; simpa [add_assoc] using this
+  have hdj : ∀ j (hj : j < D.length), (mem (tab+8*j+4)).toNat = D[j].depth := fun j hj => by
+    rw [(hrow j hj).2.1]; simp
+  have hcj : ∀ j (hj : j < D.length), (mem (tab+8*j+3)).toNat = D[j].cols.length := fun j hj => by
+    rw [(hrow j hj).1]; simp
+  -- facts of a good plan
+  have hGood : ∀ (inst : NeZero (outer x hp)) (hW : l2Win x hp ≤ outer x hp),
+      L2WPlanGood x hp hn source plan hW D → ∀ j (hj : j < D.length),
+      (l2wsGeoOf D mem tab bt st f).JobOk l2wAction.cols mem live bt st j ∧
+      (mem (st+2+2*j)).toNat = l2wInner x hp hW D[j].grp ∧
+      l2wInner x hp hW D[j].grp ≤ l2wAction.inner^D[j].depth ∧
+      D[j].cols.length ≤ l2wAction.cols^D[j].depth ∧
+      ∀ u < D[j].cols.length, ∀ c < l2wInner x hp hW D[j].grp,
+        mem ((l2wsGeoOf D mem tab bt st f).q j u+c) = l2wBEntry x hp hn source plan hW D[j] c u := by
+    intro inst hW G j hj
+    obtain ⟨hspan,-,hstf,hJs⟩ := hSrc inst hW G
+    obtain ⟨sp,hsp1,hinn,hesp,hspf,hspl,hv⟩ := hJs ⟨j,hj⟩
+    have hsp1' : mem (st+1+2*j) = (sp : ℤ) := hsp1
+    have hinn' : mem (st+2+2*j) = (l2wInner x hp hW D[j].grp : ℤ) := hinn
+    have hesp' : l2wbEnd D bt ≤ sp := hesp
+    have hspf' : sp+D[j].cols.length ≤ f := hspf
+    have hspl' : oracleLightDenseSpan live sp D[j].cols.length := hspl
+    have hv' : ∀ u (hu : u < D[j].cols.length), ∃ q : ℕ, mem (sp+u) = q ∧ l2wbEnd D bt ≤ q ∧
+        q+l2wInner x hp hW D[j].grp ≤ f ∧ oracleLightDenseSpan live q (l2wInner x hp hW D[j].grp) ∧
+        ∀ c < l2wInner x hp hW D[j].grp, mem (q+c) = l2wBEntry x hp hn source plan hW D[j] c u :=
+      fun u hu => hv ⟨u,hu⟩
+    obtain ⟨hd,-,-,-,hcl⟩ := G.2.2.1 ⟨j,hj⟩
+    have hd' : D[j].depth = l2wDepth x hp hW D[j].grp := hd
+    have hcl' : D[j].cols.length ≤ l2wAction.cols^D[j].depth := hcl
+    have hspj : (mem (st+1+2*j)).toNat = sp := by rw [hsp1']; simp
+    have hinnj : (mem (st+2+2*j)).toNat = l2wInner x hp hW D[j].grp := by rw [hinn']; simp
+    have hinnA : l2wInner x hp hW D[j].grp ≤ l2wAction.inner^D[j].depth := by
+      rw [hd']; unfold l2wDepth
+      exact (Nat.le_pow_clog (by omega) _).trans (Nat.pow_le_pow_right (by omega) (le_max_right _ _))
+    have hq : ∀ u (hu : u < D[j].cols.length), (l2wsGeoOf D mem tab bt st f).q j u =
+        (mem (sp+u)).toNat := fun u hu => by
+      show (mem ((mem (st+1+2*j)).toNat+u)).toNat = _; rw [hspj]
+    refine ⟨?_,hinnj,hinnA,hcl',fun u hu c hc => ?_⟩
+    · have hpa := l2wbPtr_add_le D bt ⟨j,hj⟩
+      have hpg := l2wbPtr_ge D bt j
+      have hsz : l2wbSize D[j] = (l2wAction.inner*l2wAction.cols)^D[j].depth := rfl
+      have hpa' : l2wbPtr D bt j+l2wbSize D[j] ≤ l2wbEnd D bt := hpa
+      simp only [L2WSGeo.JobOk,l2wsGeoOf]
+      rw [hdj j hj,hcj j hj,hspj,hinnj]
+      have hApos : 1 ≤ l2wAction.inner^D[j].depth := Nat.one_le_pow _ _ (by omega)
+      have hmulp : (l2wAction.inner*l2wAction.cols)^D[j].depth =
+          l2wAction.inner^D[j].depth*l2wAction.cols^D[j].depth := mul_pow _ _ _
+      refine ⟨(hrow j hj).1,(hrow j hj).2.1,(hrow j hj).2.2.1,(hrow j hj).2.2.2,
+        (hTab.2 ⟨j,hj⟩).1,?_,hpg,by omega,?_,?_,hcl',hsp1',hinn',?_,?_,by omega,hesp',hspf',
+        fun u hu => ?_⟩
+      · have := hTab.1 j (by omega) (by exact_mod_cast hj); push_cast; exact this
+      · rw [hmulp]; exact Nat.mul_le_mul_right _ hinnA
+      · rw [hmulp]; exact Nat.le_mul_of_pos_left _ hApos
+      · have := hspan (2*j) (by omega) (by push_cast; omega)
+        push_cast; rw [show (st : ℤ)+1+2*(j : ℤ) = (st : ℤ)+1+2*(j : ℤ) from rfl]
+        simpa [add_assoc] using this
+      · have := hspan (2*j+1) (by omega) (by push_cast; omega)
+        convert this using 1; push_cast; ring
+      · obtain ⟨q,hq1,hq2,hq3,hq4,-⟩ := hv' u hu
+        have hqn : (mem (sp+u)).toNat = q := by rw [hq1]; simp
+        rw [hqn]
+        refine ⟨hq1,?_,hq2,hq3,fun c hc => ?_⟩
+        · have := hspl' u (by omega) (by exact_mod_cast hu); push_cast; exact this
+        · have := hq4 c (by omega) (by exact_mod_cast hc); push_cast; exact this
+    · obtain ⟨q,hq1,-,-,-,hq5⟩ := hv' u hu
+      rw [hq u hu,hq1]; simp only [Int.toNat_natCast]
+      exact hq5 c hc
+  have hOk : (l2wsGeoOf D mem tab bt st f).Ok l2wAction.cols mem live r bt st := by
+    have hm1 : mem (r+1) = (tab : ℤ) := by simpa using hSeg 1 (by simp)
+    have hm2 : mem (r+2) = (D.length : ℤ) := by simpa using hSeg 2 (by simp)
+    have hl1 : ((r+1 : ℕ) : ℤ) ∈ live := by
+      have := hSpR 1 (by norm_num) (by norm_num); push_cast; exact this
+    have hl2 : ((r+2 : ℕ) : ℤ) ∈ live := by
+      have := hSpR 2 (by norm_num) (by norm_num); push_cast; exact this
+    refine ⟨hm1,hm2,hl1,hl2,by omega,by show tab+8*D.length ≤ bt; omega,
+      by show bt+D.length ≤ l2wbEnd D bt; unfold l2wbEnd; omega,hEs,hsf,fun j hj => ?_,
+      fun i j hij hj => ?_⟩
+    · rcases hOut with ⟨-,rfl⟩|⟨inst,hW,G⟩
+      · exact absurd hj (by simp [l2wsGeoOf])
+      · exact (hGood inst hW G j hj).1
+    · have hj' : j < D.length := hj
+      show l2wbPtr D bt i+(l2wAction.inner*l2wAction.cols)^(mem (tab+8*i+4)).toNat ≤ l2wbPtr D bt j
+      rw [hdj i (by omega)]
+      exact l2ws_ptr_le D bt hij hj'
+  have hT : l2wsTime (l2wsGeoOf D mem tab bt st f) ≤ 120*((D.map l2wPanelWork).sum+1) := by
+    unfold l2wsTime
+    rcases hOut with ⟨-,rfl⟩|⟨inst,hW,G⟩
+    · simp [l2wsGeoOf]
+    · have hS := l2ws_sum_le D (fun j => l2wsR (l2wsGeoOf D mem tab bt st f) j+8) 119 fun j hj => by
+        obtain ⟨-,hinnj,hinnA,hcl,-⟩ := hGood inst hW G j hj
+        show 60+12*(mem (tab+8*j+4)).toNat+(mem (tab+8*j+3)).toNat*(20*(mem (st+2+2*j)).toNat+19)+8
+          ≤ _
+        rw [hdj j hj,hcj j hj,hinnj]
+        have := l2ws_round_le hA2 ha2 hcl hinnA
+        have hP : (l2wAction.inner*l2wAction.cols)^D[j].depth ≤ l2wPanelWork D[j] := by
+          unfold l2wPanelWork; omega
+        have : 119*(l2wAction.inner*l2wAction.cols)^D[j].depth ≤ 119*l2wPanelWork D[j] :=
+          Nat.mul_le_mul_left _ hP
+        omega
+      have hlen : (l2wsGeoOf D mem tab bt st f).len = D.length := rfl
+      rw [hlen]
+      omega
+  have key := l2wsBody_iends (P := P) (d := d) (l2wsGeoOf D mem tab bt st f) hOk ha2 hsw haw h8 hfsp
+  refine IMeets.of_body hb0 (key.mono hT ?_)
+  rintro σ' live' ⟨hL,hK,hF⟩
+  refine ⟨hL,fun z hz => hK z hz,?_⟩
+  intro inst' hW' G' j c v
+  have hj := j.isLt
+  obtain ⟨-,hinnj,-,-,hval⟩ := hGood inst' hW' G' j.val hj
+  have hF' := hF j.val hj
+  simp only [l2wsGeoOf] at hF'
+  rw [hdj j.val hj] at hF'
+  have hV : (finFunctionFinEquiv v).val < l2wAction.cols^D[j.val].depth := (finFunctionFinEquiv v).isLt
+  have hidx : h2QDenseIndex c v =
+      (finFunctionFinEquiv c).val*l2wAction.cols^D[j.val].depth+(finFunctionFinEquiv v).val := rfl
+  have hlt : h2QDenseIndex c v < (l2wAction.inner*l2wAction.cols)^D[j.val].depth :=
+    h2QDenseIndex_lt' c v
+  have h1 := hF' _ _ hV (by rw [← hidx]; exact hlt)
+  simp only [hcj j.val hj,hinnj] at h1
+  show σ'.mem (l2wbPtr D bt j.val+h2QDenseIndex c v) = _
+  rw [hidx,h1]
+  by_cases hc : (finFunctionFinEquiv c).val < l2wInner x hp hW' D[j.val].grp ∧
+      (finFunctionFinEquiv v).val < D[j.val].cols.length
+  · rw [if_pos hc]
+    exact hval _ hc.2 _ hc.1
+  · rw [if_neg hc]
+    have hz := hZero j (h2QDenseIndex c v) hlt
+    rw [← hidx]
+    refine hz.trans ?_
+    unfold l2wBEntry
+    split_ifs with h
+    · exact absurd h hc
+    · rfl
 
 end
 
 end Frontier
 end APSPResearch
 
+
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Math` -/
+/-! ### merged from `FrontierL2_Build_BankSrc` -/
 
 section
 
@@ -1313,1113 +4160,1261 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, digit library: base-`b` digit arithmetic and the letters of a word
+# L2 writer, B2: the source part `L2WBSrc`
+
+Body (frame `[r, d₁, d₂]`):
+```
+v3 := M(r+2) ; v4 := M(r+1) ; v5 := M(d₁+3) ; v6 := M(d₂+1) ; v7 := M(d₂)   -- len, tab, rk, vt, st
+v8 := v7+1+2·v3                                                            -- cur
+for v9 < v3:
+  v10 := M(v5+v9) ; v11 := M(v4+8·v9+3) ; M(v7+1+2·v9) := v8                -- rp, #cols
+  if 0 < v11 then M(v7+2+2·v9) := M(v6+2·M(v10)+1) else M(v7+2+2·v9) := 0
+  for v12 < v11: M(v8+v12) := M(v6+2·M(v10+v12))
+  v8 := v8+v11
+M(v7) := v8 ; v0 := v7
+```
+All reads are below `st = f₂`, all writes in `[f₂, f)` with `f = f₂+1+2·len+Σ #cols`.
+The generic run (`l2wsrcBody_iends`) is stated over abstract data (`L2WSrcOk`).
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+
+noncomputable section
+
+/-! ## The program -/
+
+def l2wsrcA : Stmt :=
+  .set 10 (M (v 5 +' v 9)) ;; .set 11 (M (v 4 +' k 8 *' v 9 +' k 3)) ;;
+  .store (v 7 +' k 1 +' k 2 *' v 9) (v 8)
+
+def l2wsrcB : Stmt :=
+  .ite (k 0 <' v 11) (.store (v 7 +' k 2 +' k 2 *' v 9) (M (v 6 +' k 2 *' M (v 10) +' k 1)))
+    (.store (v 7 +' k 2 +' k 2 *' v 9) (k 0))
+
+def l2wsrcCol : Stmt :=
+  Stmt.for 12 (v 11) (.store (v 8 +' v 12) (M (v 6 +' k 2 *' M (v 10 +' v 12))))
+
+def l2wsrcRound : Stmt := l2wsrcA ;; l2wsrcB ;; l2wsrcCol ;; .set 8 (v 8 +' v 11)
+
+def l2wsrcBody : Stmt :=
+  .set 3 (M (v 0 +' k 2)) ;; .set 4 (M (v 0 +' k 1)) ;; .set 5 (M (v 1 +' k 3)) ;;
+  .set 6 (M (v 2 +' k 1)) ;; .set 7 (M (v 2)) ;; .set 8 (v 7 +' k 1 +' k 2 *' v 3) ;;
+  Stmt.for 9 (v 3) l2wsrcRound ;; .store (v 7) (v 8) ;; .set 0 (v 7)
+
+/-- The column pointers: `st+1+2·len+Σ_{i<j} nc i`. -/
+def l2wsrcPtr (st len : ℕ) (nc : ℕ → ℕ) (j : ℕ) : ℕ := st+1+2*len+∑ i ∈ Finset.range j, nc i
+
+theorem l2wsrcPtr_succ (st len : ℕ) (nc : ℕ → ℕ) (j : ℕ) :
+    l2wsrcPtr st len nc (j+1) = l2wsrcPtr st len nc j+nc j := by
+  unfold l2wsrcPtr; rw [Finset.sum_range_succ]; omega
+
+theorem l2wsrcPtr_mono (st len : ℕ) (nc : ℕ → ℕ) {i j : ℕ} (h : i ≤ j) :
+    l2wsrcPtr st len nc i ≤ l2wsrcPtr st len nc j := by
+  unfold l2wsrcPtr
+  have := Finset.sum_le_sum_of_subset (f := nc) (Finset.range_mono h)
+  omega
+
+theorem l2wsrcPtr_ge (st len : ℕ) (nc : ℕ → ℕ) (j : ℕ) : st+1+2*len ≤ l2wsrcPtr st len nc j := by
+  unfold l2wsrcPtr; omega
+
+/-! ## Helpers -/
+
+section
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+theorem l2wsrc_natw {z : ℕ} (hsw : (lim.space : ℤ) ≤ lim.word) (hz : z ≤ lim.space) :
+    (z : ℤ) ≤ lim.word := by
+  have : (z : ℤ) ≤ lim.space := by exact_mod_cast hz
+  omega
+
+/-- `x := M(a) ; s`. -/
+theorem IEnds.l2wsrcLoadThen {σ : State} {r : Set ℤ} {T x : ℕ} {a : Expr} {s : Stmt}
+    {Q : State → Set ℤ → Prop} (z : ℕ) (w : ℤ) (hav : a.val σ = (z : ℤ)) (has : a.Safe lim σ)
+    (hz : z < lim.space) (hm : σ.mem z = w) (hra : OracleNativeExpressionReads σ r a)
+    (hl : ((z : ℕ) : ℤ) ∈ r) (hT : a.cost+1+1 ≤ T)
+    (h : IEnds lim P d s { σ with loc := Function.update σ.loc x w } r (T-(a.cost+1+1)) Q) :
+    IEnds lim P d (.set x (M a) ;; s) σ r T Q :=
+  IEnds.setThen w ⟨has,by rw [hav]; exact ⟨by positivity,by exact_mod_cast hz⟩⟩
+    (by simp only [Expr.val,hav,Int.toNat_natCast]; exact hm) ⟨hra,by rw [hav]; exact hl⟩ hT h
+
+set_option maxHeartbeats 8000000 in
+theorem l2wsrcA_iends {σ : State} {r0 : Set ℤ} {rk tab st j p R N : ℕ}
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h8w : (8 : ℤ) ≤ lim.word)
+    (h4 : σ.loc 4 = tab) (h5 : σ.loc 5 = rk) (h7 : σ.loc 7 = st) (h8 : σ.loc 8 = p)
+    (h9 : σ.loc 9 = j)
+    (hR : σ.mem (rk+j) = R) (hRl : ((rk+j : ℕ) : ℤ) ∈ r0) (hRs : rk+j < lim.space)
+    (hN : σ.mem (tab+8*j+3) = N) (hNl : ((tab+8*j+3 : ℕ) : ℤ) ∈ r0) (hNs : tab+8*j+3 < lim.space)
+    (hS : st+1+2*j < lim.space) :
+    IEnds lim P d l2wsrcA σ r0 23 fun σ' r' => (∀ y, y ≠ 10 → y ≠ 11 → σ'.loc y = σ.loc y) ∧
+      σ'.loc 10 = R ∧ σ'.loc 11 = N ∧ (∀ z, z ≠ st+1+2*j → σ'.mem z = σ.mem z) ∧
+      σ'.mem (st+1+2*j) = p ∧ r' = insert ((st+1+2*j : ℕ) : ℤ) r0 := by
+  unfold l2wsrcA
+  refine IEnds.l2wsrcLoadThen (rk+j) R (by simp [Expr.val,Op.eval,h5,h9]) (by lp_side [h5,h9]) hRs hR
+    (by simp [OracleNativeExpressionReads]) hRl (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.l2wsrcLoadThen (tab+8*j+3) N (by simp [Expr.val,Op.eval,h4,h9])
+    (by lp_side [h4,h9]) hNs hN (by simp [OracleNativeExpressionReads]) hNl
+    (by simp only [Expr.cost]; omega) ?_
+  have hav : (v 7 +' k 1 +' k 2 *' v 9).val { { σ with loc := Function.update σ.loc 10 (R : ℤ) } with
+      loc := Function.update (Function.update σ.loc 10 (R : ℤ)) 11 (N : ℤ) } =
+      ((st+1+2*j : ℕ) : ℤ) := by
+    simp [Expr.val,Op.eval,h7,h9]
+  refine IEnds.store (by lp_side [h7,h9]) trivial (by rw [hav]; exact ⟨by positivity,by exact_mod_cast hS⟩)
+    (by simp [OracleNativeExpressionReads]) trivial (by simp only [Expr.cost]; omega) ?_
+  rw [hav,Int.toNat_natCast]
+  refine ⟨fun y h1 h2 => by simp [h1,h2],by simp,by simp,
+    fun z hz => by simp [hz],by simp [h8],rfl⟩
+
+set_option maxHeartbeats 8000000 in
+theorem l2wsrcB_iends {σ : State} {r0 : Set ℤ} {vt st j R N I0 : ℕ}
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h8w : (8 : ℤ) ≤ lim.word)
+    (h6 : σ.loc 6 = vt) (h7 : σ.loc 7 = st) (h9 : σ.loc 9 = j) (h10 : σ.loc 10 = R)
+    (h11 : σ.loc 11 = N) (hS : st+2+2*j < lim.space)
+    (hI : 0 < N → σ.mem R = I0 ∧ ((R : ℕ) : ℤ) ∈ r0 ∧ R < lim.space ∧
+      ((vt+2*I0+1 : ℕ) : ℤ) ∈ r0 ∧ vt+2*I0+1 < lim.space) :
+    IEnds lim P d l2wsrcB σ r0 21 fun σ' r' => σ'.loc = σ.loc ∧
+      (∀ z, z ≠ st+2+2*j → σ'.mem z = σ.mem z) ∧
+      (0 < N → σ'.mem (st+2+2*j) = σ.mem (vt+2*I0+1)) ∧ r' = insert ((st+2+2*j : ℕ) : ℤ) r0 := by
+  have hav : (v 7 +' k 2 +' k 2 *' v 9).val σ = ((st+2+2*j : ℕ) : ℤ) := by
+    simp [Expr.val,Op.eval,h7,h9]
+  unfold l2wsrcB
+  refine IEnds.ite (by lp_side [h11]) ⟨trivial,trivial⟩ (fun hc => ?_) (fun hc => ?_)
+    (by simp only [Cond.cost,Expr.cost]; omega)
+  · have hN : 0 < N := by simpa [Cond.Holds,Expr.val,h11] using hc
+    obtain ⟨m1,m2,m3,m4,m5⟩ := hI hN
+    have hev : (v 6 +' k 2 *' M (v 10) +' k 1).val σ = ((vt+2*I0+1 : ℕ) : ℤ) := by
+      simp [Expr.val,Op.eval,h6,h10,m1]
+    refine IEnds.store (by lp_side [h7,h9])
+      ⟨by lp_side [h6,h10,m1],by rw [hev]; exact ⟨by positivity,by exact_mod_cast m5⟩⟩
+      (by rw [hav]; exact ⟨by positivity,by exact_mod_cast hS⟩)
+      (by simp [OracleNativeExpressionReads])
+      ⟨⟨⟨trivial,⟨trivial,⟨trivial,by simp only [Expr.val,h10]; exact m2⟩⟩⟩,trivial⟩,by rw [hev]; exact m4⟩
+      (by simp only [Cond.cost,Expr.cost]; omega) ?_
+    rw [hav,Int.toNat_natCast]
+    refine ⟨rfl,fun z hz => by simp [hz],fun _ => ?_,rfl⟩
+    simp only [Function.update_self]
+    show σ.mem ((v 6 +' k 2 *' M (v 10) +' k 1).val σ).toNat = _
+    rw [hev,Int.toNat_natCast]
+  · have hN : ¬ 0 < N := by simpa [Cond.Holds,Expr.val,h11] using hc
+    refine IEnds.store (by lp_side [h7,h9]) (by simp [Expr.Safe]; omega)
+      (by rw [hav]; exact ⟨by positivity,by exact_mod_cast hS⟩)
+      (by simp [OracleNativeExpressionReads]) trivial
+      (by simp only [Cond.cost,Expr.cost]; omega) ?_
+    rw [hav,Int.toNat_natCast]
+    exact ⟨rfl,fun z hz => by simp [hz],fun h => absurd h hN,rfl⟩
+
+set_option maxHeartbeats 8000000 in
+/-- The column loop: `for v12 < n: M(p+v12) := M(vt+2·M(q+v12))`. -/
+theorem l2wsrcCol_iends {σ : State} {r0 : Set ℤ} {vt p q n : ℕ} {I : ℕ → ℕ}
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h8w : (8 : ℤ) ≤ lim.word)
+    (h6 : σ.loc 6 = vt) (h8 : σ.loc 8 = p) (h10 : σ.loc 10 = q) (h11 : σ.loc 11 = n)
+    (hpn : p+n ≤ lim.space)
+    (hsrc : ∀ u < n, σ.mem (q+u) = (I u : ℤ) ∧ ((q+u : ℕ) : ℤ) ∈ r0 ∧ q+u < p ∧
+      ((vt+2*I u : ℕ) : ℤ) ∈ r0 ∧ vt+2*I u < p) :
+    IEnds lim P d l2wsrcCol σ r0 (21*n+6) fun σ' r' => (∀ y, y ≠ 12 → σ'.loc y = σ.loc y) ∧
+      r0 ⊆ r' ∧ (∀ z, (z < p ∨ p+n ≤ z) → σ'.mem z = σ.mem z) ∧
+      ∀ u < n, σ'.mem (p+u) = σ.mem (vt+2*I u) ∧ ((p+u : ℕ) : ℤ) ∈ r' := by
+  unfold l2wsrcCol
+  refine IEnds.for (fun w σ' r' => (∀ y, y ≠ 12 → σ'.loc y = σ.loc y) ∧ r0 ⊆ r' ∧
+      (∀ z, (z < p ∨ p+w ≤ z) → σ'.mem z = σ.mem z) ∧
+      ∀ u < w, σ'.mem (p+u) = σ.mem (vt+2*I u) ∧ ((p+u : ℕ) : ℤ) ∈ r') n 13
+    ⟨fun y hy => by simp [hy],le_rfl,fun z _ => rfl,
+      fun u hu => absurd hu (Nat.not_lt_zero _)⟩ ?_ ?_ ?_
+    (l2wsrc_natw hsw (by omega)) (by simp only [Expr.cost]; ring_nf; omega)
+  · rintro w σ' r' hw h12 ⟨aloc,aL,aM,aP⟩
+    have l6 : σ'.loc 6 = vt := by rw [aloc 6 (by omega),h6]
+    have l8 : σ'.loc 8 = p := by rw [aloc 8 (by omega),h8]
+    have l10 : σ'.loc 10 = q := by rw [aloc 10 (by omega),h10]
+    obtain ⟨s1,s2,s3,s4,s5⟩ := hsrc w hw
+    have m1 : σ'.mem (q+w) = (I w : ℤ) := by rw [aM _ (Or.inl s3)]; exact s1
+    have m2 : σ'.mem (vt+2*I w) = σ.mem (vt+2*I w) := aM _ (Or.inl s5)
+    have hqa : (v 10 +' v 12).val σ' = ((q+w : ℕ) : ℤ) := by simp [Expr.val,Op.eval,l10,h12]
+    have hea : (v 6 +' k 2 *' M (v 10 +' v 12)).val σ' = ((vt+2*I w : ℕ) : ℤ) := by
+      simp only [Expr.val,Op.eval,l6]
+      rw [show (v 10 +' v 12).val σ' = ((q+w : ℕ) : ℤ) from hqa] at *
+      simp only [Expr.val,Op.eval,l10,h12] at *
+      rw [show ((q : ℤ)+(w : ℤ)).toNat = q+w by omega,m1]; push_cast; ring
+    have hav : (v 8 +' v 12).val σ' = ((p+w : ℕ) : ℤ) := by simp [Expr.val,Op.eval,l8,h12]
+    refine IEnds.store (by lp_side [l8,h12])
+      ⟨⟨trivial,⟨by simp only [Expr.Safe]; omega,⟨⟨trivial,trivial,by
+        show |(v 10 +' v 12).val σ'| ≤ lim.word
+        rw [hqa]; exact abs_le.mpr ⟨by omega,l2wsrc_natw hsw (by omega)⟩⟩,
+        by rw [hqa]; exact ⟨by positivity,by exact_mod_cast (show q+w < lim.space by omega)⟩⟩,?_⟩,?_⟩,
+        by rw [hea]; exact ⟨by positivity,by exact_mod_cast (show vt+2*I w < lim.space by omega)⟩⟩
+      (by rw [hav]; exact ⟨by positivity,by exact_mod_cast (show p+w < lim.space by omega)⟩)
+      (by simp [OracleNativeExpressionReads])
+      ⟨⟨trivial,⟨trivial,⟨⟨trivial,trivial⟩,by rw [hqa]; exact aL s2⟩⟩⟩,by rw [hea]; exact aL s4⟩
+      (by simp only [Expr.cost]; omega) ?_
+    · show |(2 : ℤ)*σ'.mem ((v 10 +' v 12).val σ').toNat| ≤ lim.word
+      rw [hqa,Int.toNat_natCast,m1,abs_le]
+      exact ⟨by omega,by have := l2wsrc_natw (z := 2*I w) hsw (by omega); push_cast at this; exact this⟩
+    · show |(v 6 +' k 2 *' M (v 10 +' v 12)).val σ'| ≤ lim.word
+      rw [hea,abs_le]
+      exact ⟨by omega,l2wsrc_natw hsw (by omega)⟩
+    · rw [hav,Int.toNat_natCast]
+      have hev : (M (v 6 +' k 2 *' M (v 10 +' v 12))).val σ' = σ.mem (vt+2*I w) := by
+        simp only [Expr.val] at hea ⊢
+        rw [hea,Int.toNat_natCast,m2]
+      refine ⟨h12,fun y hy => ?_,aL.trans (Set.subset_insert _ _),fun z hz => ?_,fun u hu => ?_⟩
+      · simp only [Function.update_apply,if_neg hy]; exact aloc y hy
+      · dsimp only
+        rw [Function.update_of_ne (by omega)]; exact aM z (by omega)
+      · dsimp only
+        rcases Nat.lt_succ_iff_lt_or_eq.mp hu with hlt|rfl
+        · rw [Function.update_of_ne (by omega)]
+          exact ⟨(aP u hlt).1,Set.mem_insert_of_mem _ (aP u hlt).2⟩
+        · rw [Function.update_self,hev]
+          exact ⟨rfl,Set.mem_insert _ _⟩
+  · rintro σ' r' h12 ⟨aloc,aL,aM,aP⟩
+    exact ⟨aloc,aL,aM,aP⟩
+  · rintro w σ' r' hw h12 ⟨aloc,-,-⟩
+    exact ⟨trivial,by simp [Expr.val,aloc 11 (by omega),h11],trivial⟩
+
+end
+
+/-! ## The outer loop -/
+
+/-- The data the source procedure reads. -/
+def L2WSrcOk (mem : ℕ → ℤ) (live : Set ℤ) (r d₁ d₂ len tab rk vt st : ℕ) (nc rp : ℕ → ℕ)
+    (idx : ℕ → ℕ → ℕ) : Prop :=
+  mem (r+1) = tab ∧ mem (r+2) = len ∧ ((r+1 : ℕ) : ℤ) ∈ live ∧ ((r+2 : ℕ) : ℤ) ∈ live ∧ r+2 < st ∧
+  mem (d₁+3) = rk ∧ ((d₁+3 : ℕ) : ℤ) ∈ live ∧ d₁+3 < st ∧
+  mem d₂ = st ∧ mem (d₂+1) = vt ∧ ((d₂ : ℕ) : ℤ) ∈ live ∧ ((d₂+1 : ℕ) : ℤ) ∈ live ∧ d₂+1 < st ∧
+  ∀ j < len, mem (tab+8*j+3) = nc j ∧ ((tab+8*j+3 : ℕ) : ℤ) ∈ live ∧ tab+8*j+3 < st ∧
+    mem (rk+j) = rp j ∧ ((rk+j : ℕ) : ℤ) ∈ live ∧ rk+j < st ∧
+    ∀ u < nc j, mem (rp j+u) = idx j u ∧ ((rp j+u : ℕ) : ℤ) ∈ live ∧ rp j+u < st ∧
+      ((vt+2*idx j u : ℕ) : ℤ) ∈ live ∧ ((vt+2*idx j u+1 : ℕ) : ℤ) ∈ live ∧ vt+2*idx j u+1 < st
+
+/-- What round `i` has written. -/
+def L2WSrcDone (mem : ℕ → ℤ) (vt st len : ℕ) (nc : ℕ → ℕ) (idx : ℕ → ℕ → ℕ) (μ : ℕ → ℤ)
+    (L : Set ℤ) (i : ℕ) : Prop :=
+  μ (st+1+2*i) = (l2wsrcPtr st len nc i : ℤ) ∧ ((st+1+2*i : ℕ) : ℤ) ∈ L ∧
+    ((st+2+2*i : ℕ) : ℤ) ∈ L ∧ (0 < nc i → μ (st+2+2*i) = mem (vt+2*idx i 0+1)) ∧
+    ∀ u < nc i, μ (l2wsrcPtr st len nc i+u) = mem (vt+2*idx i u) ∧
+      ((l2wsrcPtr st len nc i+u : ℕ) : ℤ) ∈ L
+
+theorem l2wsrcDone_mono {mem : ℕ → ℤ} {vt st len : ℕ} {nc : ℕ → ℕ} {idx : ℕ → ℕ → ℕ}
+    {μ μ' : ℕ → ℤ} {L L' : Set ℤ} {i : ℕ}
+    (h : L2WSrcDone mem vt st len nc idx μ L i) (hL : L ⊆ L')
+    (hμ : ∀ z, (z = st+1+2*i ∨ z = st+2+2*i ∨
+      (l2wsrcPtr st len nc i ≤ z ∧ z < l2wsrcPtr st len nc i+nc i)) → μ' z = μ z) :
+    L2WSrcDone mem vt st len nc idx μ' L' i := by
+  obtain ⟨d1,d2,d3,d4,d5⟩ := h
+  refine ⟨by rw [hμ _ (Or.inl rfl)]; exact d1,hL d2,hL d3,
+    fun h => by rw [hμ _ (Or.inr (Or.inl rfl))]; exact d4 h,fun u hu => ⟨?_,hL (d5 u hu).2⟩⟩
+  rw [hμ _ (Or.inr (Or.inr ⟨by omega,by omega⟩))]; exact (d5 u hu).1
+
+/-- The invariant of the outer loop before round `j`. -/
+def L2WSrcInv (mem : ℕ → ℤ) (live : Set ℤ) (len tab rk vt st : ℕ) (nc : ℕ → ℕ)
+    (idx : ℕ → ℕ → ℕ) (j : ℕ) (σ : State) (live' : Set ℤ) : Prop :=
+  σ.loc 3 = len ∧ σ.loc 4 = tab ∧ σ.loc 5 = rk ∧ σ.loc 6 = vt ∧ σ.loc 7 = st ∧
+  σ.loc 8 = (l2wsrcPtr st len nc j : ℤ) ∧ live ⊆ live' ∧
+  (∀ z, (z < st ∨ l2wsrcPtr st len nc j ≤ z) → σ.mem z = mem z) ∧
+  ∀ i < j, L2WSrcDone mem vt st len nc idx σ.mem live' i
+
+section
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+set_option maxHeartbeats 16000000 in
+/-- One round of the outer loop. -/
+theorem l2wsrcRound_iends {mem : ℕ → ℤ} {live : Set ℤ} {r d₁ d₂ len tab rk vt st : ℕ}
+    {nc rp : ℕ → ℕ} {idx : ℕ → ℕ → ℕ}
+    (hOk : L2WSrcOk mem live r d₁ d₂ len tab rk vt st nc rp idx)
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h8w : (8 : ℤ) ≤ lim.word)
+    (hf : l2wsrcPtr st len nc len ≤ lim.space)
+    (j : ℕ) (σ : State) (live' : Set ℤ) (hj : j < len) (h9 : σ.loc 9 = j)
+    (hI : L2WSrcInv mem live len tab rk vt st nc idx j σ live') :
+    IEnds lim P d l2wsrcRound σ live' (54+21*nc j) fun σ' r' =>
+      σ'.loc 9 = j ∧ L2WSrcInv mem live len tab rk vt st nc idx (j+1)
+        { σ' with loc := Function.update σ'.loc 9 ((j : ℤ)+1) } r' := by
+  obtain ⟨i3,i4,i5,i6,i7,i8,iL,iM,iD⟩ := hI
+  obtain ⟨-,-,-,-,-,-,-,-,-,-,-,-,-,hJ⟩ := hOk
+  obtain ⟨n1,n2,n3,k1,k2,k3,hU⟩ := hJ j hj
+  have hP0 := l2wsrcPtr_ge st len nc j
+  have hPs := l2wsrcPtr_succ st len nc j
+  have hPl := l2wsrcPtr_mono st len nc (show j+1 ≤ len by omega)
+  unfold l2wsrcRound
+  refine IEnds.seq 23 (l2wsrcA_iends (R := rp j) (N := nc j) hsw h8w i4 i5 i7 i8 h9
+    (by rw [iM _ (Or.inl k3)]; exact k1) (iL k2) (by omega)
+    (by rw [iM _ (Or.inl n3)]; exact n1) (iL n2) (by omega) (by omega)) ?_ (by omega)
+  rintro σA rA ⟨aloc,a10,a11,aM,a1,rfl⟩
+  refine IEnds.seq 21 (l2wsrcB_iends (I0 := idx j 0) hsw h8w
+    (by rw [aloc 6 (by omega) (by omega)]; exact i6) (by rw [aloc 7 (by omega) (by omega)]; exact i7)
+    (by rw [aloc 9 (by omega) (by omega)]; exact h9) a10 a11 (by omega) (fun hN => ?_)) ?_ (by omega)
+  · obtain ⟨u1,u2,u3,u4,u5,u6⟩ := hU 0 hN
+    simp only [Nat.add_zero] at u1 u2 u3
+    exact ⟨by rw [aM _ (by omega),iM _ (Or.inl u3)]; exact u1,Set.mem_insert_of_mem _ (iL u2),
+      by omega,Set.mem_insert_of_mem _ (iL u5),by omega⟩
+  rintro σB rB ⟨bloc,bM,b1,rfl⟩
+  have hBlow : ∀ z < st, σB.mem z = mem z := fun z hz => by
+    rw [bM z (by omega),aM z (by omega),iM z (Or.inl hz)]
+  refine IEnds.seq (21*nc j+6) (l2wsrcCol_iends (vt := vt) (p := l2wsrcPtr st len nc j) (q := rp j)
+    (n := nc j) (I := idx j) hsw h8w ?_ ?_ ?_ ?_ (by omega) (fun u hu => ?_)) ?_ (by omega)
+  · rw [bloc,aloc 6 (by omega) (by omega)]; exact i6
+  · rw [bloc,aloc 8 (by omega) (by omega)]; exact i8
+  · rw [bloc]; exact a10
+  · rw [bloc]; exact a11
+  · obtain ⟨u1,u2,u3,u4,u5,u6⟩ := hU u hu
+    exact ⟨by rw [hBlow _ u3]; exact u1,Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (iL u2)),
+      by omega,Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (iL u4)),by omega⟩
+  rintro σC rC ⟨cloc,cL,cM,cP⟩
+  have cy : ∀ y, y ≠ 10 → y ≠ 11 → y ≠ 12 → σC.loc y = σ.loc y := fun y h1 h2 h3 => by
+    rw [cloc y h3,bloc,aloc y h1 h2]
+  have c8 : σC.loc 8 = (l2wsrcPtr st len nc j : ℤ) := by
+    rw [cy 8 (by omega) (by omega) (by omega)]; exact i8
+  have c9 : σC.loc 9 = j := by rw [cy 9 (by omega) (by omega) (by omega)]; exact h9
+  have c11 : σC.loc 11 = nc j := by rw [cloc 11 (by omega),bloc]; exact a11
+  have hCB : ∀ z, (z < l2wsrcPtr st len nc j ∨ l2wsrcPtr st len nc j+nc j ≤ z) →
+      z ≠ st+1+2*j → z ≠ st+2+2*j → σC.mem z = σ.mem z := fun z h1 h2 h3 => by
+    rw [cM z h1,bM z h3,aM z h2]
+  refine IEnds.set ⟨trivial,trivial,?_⟩ ⟨trivial,trivial⟩ (by simp only [Expr.cost]; omega) ⟨?_,?_⟩
+  · simp only [Expr.val,Op.eval,c8,c11]
+    have := l2wsrc_natw (z := l2wsrcPtr st len nc j+nc j) hsw (by omega)
+    push_cast at this
+    rw [abs_le]; constructor <;> omega
+  · simp [c9]
+  refine ⟨?_,?_,?_,?_,?_,?_,iL.trans ((Set.subset_insert _ _).trans
+    ((Set.subset_insert _ _).trans cL)),fun z hz => ?_,fun i hi => ?_⟩
+  · simp [cy 3 (by omega) (by omega) (by omega),i3]
+  · simp [cy 4 (by omega) (by omega) (by omega),i4]
+  · simp [cy 5 (by omega) (by omega) (by omega),i5]
+  · simp [cy 6 (by omega) (by omega) (by omega),i6]
+  · simp [cy 7 (by omega) (by omega) (by omega),i7]
+  · simp [Expr.val,Op.eval,c8,c11,hPs]
+  · show σC.mem z = mem z
+    rw [hCB z (by omega) (by omega) (by omega)]
+    exact iM z (by omega)
+  · show L2WSrcDone mem vt st len nc idx σC.mem rC i
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hlt|rfl
+    · have hgi := l2wsrcPtr_ge st len nc i
+      have hsi := l2wsrcPtr_succ st len nc i
+      have hmi := l2wsrcPtr_mono st len nc (show i+1 ≤ j by omega)
+      refine l2wsrcDone_mono (iD i hlt) ((Set.subset_insert _ _).trans
+        ((Set.subset_insert _ _).trans cL)) fun z hz => ?_
+      exact hCB z (by omega) (by omega) (by omega)
+    · refine ⟨?_,cL (Set.mem_insert_of_mem _ (Set.mem_insert _ _)),cL (Set.mem_insert _ _),
+        fun hN => ?_,fun u hu => ?_⟩
+      · rw [cM _ (Or.inl (by omega)),bM _ (by omega)]; exact a1
+      · obtain ⟨-,-,-,-,-,u6⟩ := hU 0 hN
+        rw [cM _ (Or.inl (by omega)),b1 hN,aM _ (by omega),iM _ (Or.inl (by omega))]
+      · obtain ⟨-,-,-,-,-,u6⟩ := hU u hu
+        obtain ⟨p1,p2⟩ := cP u hu
+        exact ⟨by rw [p1,hBlow _ (by omega)],p2⟩
+
+set_option maxHeartbeats 16000000 in
+/-- The run of the source body from `[r, d₁, d₂]`. -/
+theorem l2wsrcBody_iends {mem : ℕ → ℤ} {live : Set ℤ} {r d₁ d₂ len tab rk vt st : ℕ}
+    {nc rp : ℕ → ℕ} {idx : ℕ → ℕ → ℕ}
+    (hOk : L2WSrcOk mem live r d₁ d₂ len tab rk vt st nc rp idx)
+    (hsw : (lim.space : ℤ) ≤ lim.word) (h8w : (8 : ℤ) ≤ lim.word)
+    (hf : l2wsrcPtr st len nc len ≤ lim.space) :
+    IEnds lim P d l2wsrcBody ⟨frame [(r : ℤ),(d₁ : ℤ),(d₂ : ℤ)], mem⟩ live
+      (62*len+21*(∑ j ∈ Finset.range len, nc j)+50) fun σ' live' =>
+      σ'.loc 0 = st ∧ σ'.mem st = (l2wsrcPtr st len nc len : ℤ) ∧ ((st : ℕ) : ℤ) ∈ live' ∧
+      live ⊆ live' ∧ (∀ z, (z < st ∨ l2wsrcPtr st len nc len ≤ z) → σ'.mem z = mem z) ∧
+      ∀ i < len, L2WSrcDone mem vt st len nc idx σ'.mem live' i := by
+  obtain ⟨m1,m2,l1,l2,hr,m3,l3,hd1,m4,m5,l4,l5,hd2,hJ⟩ := id hOk
+  have hP0 := l2wsrcPtr_ge st len nc len
+  unfold l2wsrcBody
+  refine IEnds.l2wsrcLoadThen (r+2) len (by simp [Expr.val,Op.eval,frame]) (by lp_side []) (by omega)
+    m2 (by simp [OracleNativeExpressionReads]) l2 (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.l2wsrcLoadThen (r+1) tab (by simp [Expr.val,Op.eval,frame,Function.update_apply])
+    (by lp_side []) (by omega) m1 (by simp [OracleNativeExpressionReads]) l1
+    (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.l2wsrcLoadThen (d₁+3) rk (by simp [Expr.val,Op.eval,frame,Function.update_apply])
+    (by lp_side []) (by omega) m3 (by simp [OracleNativeExpressionReads]) l3
+    (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.l2wsrcLoadThen (d₂+1) vt (by simp [Expr.val,Op.eval,frame,Function.update_apply])
+    (by lp_side []) (by omega) m5 (by simp [OracleNativeExpressionReads]) l5
+    (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.l2wsrcLoadThen d₂ st (by simp [Expr.val,frame,Function.update_apply])
+    trivial (by omega) m4 trivial l4 (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.setThen ((l2wsrcPtr st len nc 0 : ℕ) : ℤ) (by lp_side [])
+    (by simp [Expr.val,Op.eval,l2wsrcPtr])
+    (by simp [OracleNativeExpressionReads]) (by simp only [Expr.cost]; omega) ?_
+  refine IEnds.seq (Q₁ := L2WSrcInv mem live len tab rk vt st nc idx len)
+    (62*len+21*(∑ j ∈ Finset.range len, nc j)+6) ?_ ?_ (by simp only [Expr.cost]; omega)
+  · refine IEnds.forVar (L2WSrcInv mem live len tab rk vt st nc idx) len (fun j => 54+21*nc j)
+      ?_ ?_ (fun σ r h h' => h') ?_ (l2wsrc_natw hsw (by omega)) ?_
+    · refine ⟨by simp [frame,Function.update_apply],by simp [frame,Function.update_apply],
+        by simp [frame,Function.update_apply],by simp [frame,Function.update_apply],
+        by simp [frame,Function.update_apply],by simp [frame,Function.update_apply],le_rfl,
+        fun z _ => rfl,fun i hi => absurd hi (Nat.not_lt_zero _)⟩
+    · intro j σ r' hj h9 hI
+      exact l2wsrcRound_iends hOk hsw h8w hf j σ r' hj h9 hI
+    · rintro j σ r' hj h9 ⟨i3,-⟩
+      exact ⟨trivial,by simp [Expr.val,i3],trivial⟩
+    · have e : ∀ j, (v 3).cost+(54+21*nc j)+7 = 62+21*nc j := fun j => by simp only [Expr.cost]; omega
+      simp only [e,Finset.sum_add_distrib,Finset.sum_const,Finset.card_range,smul_eq_mul,
+        ← Finset.mul_sum,Expr.cost]
+      omega
+  · rintro σ r' ⟨i3,i4,i5,i6,i7,i8,iL,iM,iD⟩
+    refine IEnds.storeThen st (l2wsrcPtr st len nc len : ℤ) trivial (by simp [Expr.val,i7]) trivial
+      (by simp [Expr.val,i8]) (by omega) trivial trivial (by simp only [Expr.cost]; omega) ?_
+    refine IEnds.set trivial trivial (by simp only [Expr.cost]; omega) ⟨?_,?_,Set.mem_insert _ _,
+      iL.trans (Set.subset_insert _ _),fun z hz => ?_,fun i hi => ?_⟩
+    · simp [Expr.val,i7]
+    · simp
+    · show Function.update σ.mem st _ z = mem z
+      rw [Function.update_of_ne (by omega)]; exact iM z hz
+    · have hgi := l2wsrcPtr_ge st len nc i
+      refine l2wsrcDone_mono (iD i hi) (Set.subset_insert _ _) fun z hz => ?_
+      show Function.update σ.mem st _ z = σ.mem z
+      rw [Function.update_of_ne (by omega)]
+
+end
+
+/-! ## Instantiation -/
+
+theorem l2wsrc_panel_ge {M' k' : ℕ} (D : List (L2WJob M' k')) :
+    D.length+(D.map fun J => J.cols.length).sum ≤ (D.map l2wPanelWork).sum := by
+  have hA : 0 < l2wAction.inner*l2wAction.cols := by
+    obtain ⟨t,-,-,hi,hc,-⟩ := l2wAction_spec
+    rw [hi,hc]; positivity
+  induction D with
+  | nil => simp
+  | cons J D ih =>
+    simp only [List.length_cons,List.map_cons,List.sum_cons]
+    have h1 : 1 ≤ (l2wAction.inner*l2wAction.cols)^J.depth := Nat.one_le_pow _ _ hA
+    have h2 : J.cols.length+1 ≤ l2wPanelWork J := by unfold l2wPanelWork; omega
+    omega
+
+/-- The library. -/
+def l2wsrcLib (_base : ℕ) : Program := [l2wsrcBody]
+
+set_option maxHeartbeats 16000000 in
+theorem frontierL2WBK_src_done : Nonempty L2WBSrc := by
+  refine ⟨⟨l2wsrcLib,0,70,0,8,?_⟩⟩
+  intro base P hInst lim d M' k' D mem live lay B r fr e d₁ f₁ d₂ f₂ m dk rk vt hPlan hfe hSeg1 hSeg2
+    hSp1 hSp2 hed1 hd1f1 hf1d2 hd2f2 hrkf hvtf hSprk hSpvt hRank hdep hsp hsw hw
+  have hb0 : P[base+0]? = some l2wsrcBody := by
+    rw [hInst 0 (by simp [l2wsrcLib])]; simp [l2wsrcLib]
+  have h8w : (8 : ℤ) ≤ lim.word := by exact_mod_cast hw
+  obtain ⟨tab,hSeg,hSpR,hrt,htf,hSpT,hJ⟩ := id hPlan
+  obtain ⟨nc,hnc⟩ : ∃ nc : ℕ → ℕ, nc = fun j => (D.map fun J => J.cols.length).getD j 0 := ⟨_,rfl⟩
+  obtain ⟨rp,hrp⟩ : ∃ rp : ℕ → ℕ, rp = fun j => (mem (rk+j)).toNat := ⟨_,rfl⟩
+  obtain ⟨idx,hidx⟩ : ∃ idx : ℕ → ℕ → ℕ, idx = fun j u => (mem (rp j+u)).toNat := ⟨_,rfl⟩
+  have hncj : ∀ j (hj : j < D.length), nc j = D[j].cols.length := fun j hj => by
+    rw [hnc]; dsimp only; rw [List.getD_eq_getElem _ _ (by simpa using hj)]; simp
+  have hsum : ∑ j ∈ Finset.range D.length, nc j = (D.map fun J => J.cols.length).sum := by
+    have := l2wb_sum_range_getD (fun t => t) (D.map fun J => J.cols.length)
+    rw [hnc]; simpa [Function.comp_def] using this
+  have hchain : r+5 ≤ f₂ := by omega
+  have hjob : ∀ j (hj : j < D.length), mem (tab+8*j+3) = nc j ∧ ((tab+8*j+3 : ℕ) : ℤ) ∈ live ∧
+      tab+8*j+3 < f₂ ∧ mem (rk+j) = rp j ∧ ((rk+j : ℕ) : ℤ) ∈ live ∧ rk+j < f₂ ∧
+      ∀ u < nc j, mem (rp j+u) = idx j u ∧ ((rp j+u : ℕ) : ℤ) ∈ live ∧ rp j+u < f₂ ∧
+        ((vt+2*idx j u : ℕ) : ℤ) ∈ live ∧ ((vt+2*idx j u+1 : ℕ) : ℤ) ∈ live ∧
+        vt+2*idx j u+1 < f₂ := by
+    intro j hj
+    obtain ⟨rp',e1,e2,e3,e4⟩ := hRank ⟨j,hj⟩
+    obtain ⟨rpp,cp,gp,hS,-⟩ := hJ ⟨j,hj⟩
+    simp only [Fin.getElem_fin] at e2 e3 e4 hS
+    have hrpj : rp j = rp' := by rw [hrp]; dsimp only; rw [e1]; simp
+    rw [hrpj]
+    refine ⟨?_,?_,by omega,by rw [e1],?_,by omega,fun u hu => ?_⟩
+    · have := hS 3 (by simp); rw [hncj j hj]; simpa [Nat.add_assoc] using this
+    · have := hSpT (8*j+3) (by omega) (by push_cast; omega)
+      push_cast; simpa [add_assoc] using this
+    · have := hSprk j (by omega) (by exact_mod_cast hj)
+      push_cast; exact this
+    · rw [hncj j hj] at hu
+      obtain ⟨i,hi,f1⟩ := e4 u hu
+      have hij : idx j u = i := by rw [hidx]; dsimp only; rw [hrpj,f1]; simp
+      rw [hij]
+      refine ⟨f1,?_,by omega,?_,?_,by omega⟩
+      · have := e3 u (by omega) (by exact_mod_cast hu); push_cast; exact this
+      · have := hSpvt (2*i) (by omega) (by push_cast; omega); push_cast; exact this
+      · have := hSpvt (2*i+1) (by omega) (by push_cast; omega)
+        push_cast; rw [show (vt : ℤ)+2*(i : ℤ)+1 = (vt : ℤ)+(2*(i : ℤ)+1) by ring]; exact this
+  have hOk : L2WSrcOk mem live r d₁ d₂ D.length tab rk vt f₂ nc rp idx := by
+    refine ⟨by simpa using hSeg 1 (by simp),by simpa using hSeg 2 (by simp),?_,?_,by omega,
+      by simpa using hSeg1 3 (by simp),?_,by omega,by simpa using hSeg2 0 (by simp),
+      by simpa using hSeg2 1 (by simp),?_,?_,by omega,hjob⟩
+    · have := hSpR 1 (by norm_num) (by norm_num); push_cast; exact this
+    · have := hSpR 2 (by norm_num) (by norm_num); push_cast; exact this
+    · have := hSp1 3 (by norm_num) (by norm_num); push_cast; exact this
+    · have := hSp2 0 (by norm_num) (by norm_num); simpa using this
+    · have := hSp2 1 (by norm_num) (by norm_num); push_cast; exact this
+  have hptr : l2wsrcPtr f₂ D.length nc D.length =
+      f₂+1+2*D.length+(D.map fun J => J.cols.length).sum := by
+    unfold l2wsrcPtr; rw [hsum]
+  have key := l2wsrcBody_iends (P := P) (d := d) hOk hsw h8w (by omega)
+  have hpw := l2wsrc_panel_ge D
+  refine IMeets.of_body hb0 (key.mono (by rw [hsum]; omega) ?_)
+  rintro σ' live' ⟨h0,hst,hlst,hL,hF,hDn⟩
+  refine ⟨f₂,l2wsrcPtr f₂ D.length nc D.length,h0,le_rfl,by omega,by omega,hst,hlst,hL,
+    fun z hz => hF z (by omega),?_,by omega,fun j => ?_⟩
+  · intro i h1 h2
+    obtain ⟨q,hq|hq⟩ : ∃ q : ℕ, i = 2*q ∨ i = 2*q+1 := ⟨i.toNat/2,by omega⟩
+    · have := (hDn q (by omega)).2.1
+      rw [show (f₂ : ℤ)+1+i = ((f₂+1+2*q : ℕ) : ℤ) by push_cast; omega]; exact this
+    · have := (hDn q (by omega)).2.2.1
+      rw [show (f₂ : ℤ)+1+i = ((f₂+2+2*q : ℕ) : ℤ) by push_cast; omega]; exact this
+  · have hj := j.isLt
+    simp only [Fin.getElem_fin]
+    obtain ⟨d1,d2,d3,d4,d5⟩ := hDn j.val hj
+    obtain ⟨-,-,-,g1,-,-,gU⟩ := hjob j.val hj
+    have hcj := hncj j.val hj
+    have hgj := l2wsrcPtr_ge f₂ D.length nc j.val
+    have hsj := l2wsrcPtr_succ f₂ D.length nc j.val
+    have hmj := l2wsrcPtr_mono f₂ D.length nc (show j.val+1 ≤ D.length by omega)
+    refine ⟨l2wsrcPtr f₂ D.length nc j.val,rp j.val,d1,g1,by omega,by omega,?_,fun hN => ?_,
+      fun u hu => ?_⟩
+    · intro i h1 h2
+      have := (d5 i.toNat (by omega)).2
+      rw [show ((l2wsrcPtr f₂ D.length nc j.val : ℕ) : ℤ)+i =
+        ((l2wsrcPtr f₂ D.length nc j.val+i.toNat : ℕ) : ℤ) by push_cast; omega]; exact this
+    · obtain ⟨u1,-⟩ := gU 0 (by omega)
+      exact ⟨idx j.val 0,by simpa using u1,d4 (by omega)⟩
+    · obtain ⟨u1,-⟩ := gU u (by omega)
+      exact ⟨idx j.val u,u1,(d5 u (by omega)).1⟩
+
+end
+
+end Frontier
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_Cover` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-! # L2 builder, part `dense`: the cover identity `frontierL2D_cover` -/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+open scoped Matrix Polynomial
+
+theorem frontierL2D_cover_done : stub_pi% @APSPResearch.Frontier.frontierL2D_cover.stmt := by
+  intro x _ hp hn source plan w jobs total stage h c
+  classical
+  obtain ⟨req,hT,hS⟩ := h
+  let F : L2Entry jobs total → ℤ := fun e =>
+    if selectorLowRaggedTarget (l2Active x hp plan) (req e).1.1 (req e).1.2.1 (req e).1.2.2 = c then
+      l2EntryValue e else 0
+  have h1 : ∑ j ∈ Finset.range total, (jobs j).contribution ((stage : ℤ)+c) = ∑ e, F e := by
+    rw [Finset.sum_range, Fintype.sum_sigma]
+    refine Finset.sum_congr rfl fun t _ => ?_
+    unfold SelectorTileScheduledJob.contribution
+    rw [Finset.sum_range]
+    refine Finset.sum_congr rfl fun a _ => ?_
+    have := hT ⟨t,a⟩
+    simp only at this
+    simp only [F,this,l2EntryValue]
+    congr 1
+    apply propext
+    constructor
+    · intro hh; exact_mod_cast (add_left_cancel hh).symm
+    · intro hh; rw [hh]
+  -- every request is exactly one triple
+  have key : ∀ (ρ : L2Req x hp plan) (v : ℤ), (∑ j ∈ Finset.range (l2Jobs x hp plan),
+      ∑ side : Bool, ∑ i ∈ Finset.range (l2Active x hp plan j), if ρ.1 = (j,side,i) then v else 0) = v := by
+    rintro ⟨⟨j0,s0,i0⟩,hj0,hi0⟩ v
+    rw [Finset.sum_eq_single j0, Fintype.sum_eq_single s0, Finset.sum_eq_single i0]
+    · simp
+    · intro b _ hb; simp [Ne.symm hb]
+    · intro hb; exact absurd (Finset.mem_range.2 hi0) hb
+    · intro b hb; rw [Finset.sum_eq_zero]; intro i _; simp [Ne.symm hb]
+    · intro b _ hb; rw [Finset.sum_eq_zero]; intro s _; rw [Finset.sum_eq_zero]; intro i _
+      simp [Ne.symm hb]
+    · intro hb; exact absurd (Finset.mem_range.2 hj0) hb
+  rw [h1]
+  calc ∑ e, F e = ∑ e, ∑ j ∈ Finset.range (l2Jobs x hp plan), ∑ side : Bool,
+        ∑ i ∈ Finset.range (l2Active x hp plan j), (if (req e).1 = (j,side,i) then F e else 0) :=
+        Finset.sum_congr rfl fun e _ => (key (req e) (F e)).symm
+    _ = ∑ j ∈ Finset.range (l2Jobs x hp plan), ∑ side : Bool,
+        ∑ i ∈ Finset.range (l2Active x hp plan j), ∑ e, (if (req e).1 = (j,side,i) then F e else 0) := by
+        rw [Finset.sum_comm]
+        refine Finset.sum_congr rfl fun j _ => ?_
+        rw [Finset.sum_comm]
+        refine Finset.sum_congr rfl fun side _ => ?_
+        rw [Finset.sum_comm]
+    _ = _ := by
+        unfold l2RaggedValue
+        refine Finset.sum_congr rfl fun j hj => ?_
+        refine Finset.sum_congr rfl fun side _ => ?_
+        refine Finset.sum_congr rfl fun i hi => ?_
+        let ρ : L2Req x hp plan := ⟨(j,side,i),Finset.mem_range.1 hj,Finset.mem_range.1 hi⟩
+        have hρ := hS ρ
+        rw [← hρ, ← Finset.sum_filter]
+        have hf : Finset.univ.filter (fun e => (req e).1 = (j,side,i)) =
+            Finset.univ.filter (fun e => req e = ρ) := by
+          ext e; simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+          exact ⟨fun h => Subtype.ext h, fun h => by rw [h]⟩
+        rw [hf]
+        split_ifs with hc
+        · refine Finset.sum_congr rfl fun e he => ?_
+          have : req e = ρ := (Finset.mem_filter.1 he).2
+          simp only [F,this,ρ,hc,↓reduceIte]
+        · refine Finset.sum_eq_zero fun e he => ?_
+          have : req e = ρ := (Finset.mem_filter.1 he).2
+          simp only [F,this,ρ,hc,↓reduceIte]
+
+end Frontier
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitListsMath` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit lists: the arithmetic of the request and offset words
+
+* `l2Active` has period `copies`, so the ragged prefix of `Q·copies+c` (`c < copies`) is
+  `2·(Q·S+pre c)` with `S = Σ_{i<copies} active i` and `pre c = Σ_{i<c} active i`
+  (`l2we_target_eq`): the lists stage keeps one table of `copies+1` prefix words.
+* `l2weIdx R C d a b = F a+G b` for `a < R^d`, `b < C^d`, where `F` and `G` are the radix spreads
+  `F a = (a%R)·C+RC·F(a/R)`, `G b = b%C+RC·G(b/C)` (`l2we_idx_eq`); the stage fills the tables
+  `F[qR+r] = r·C+RC·F[q]` without a division.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+
+noncomputable section
+
+/-! ## The periodic ragged target -/
+
+section Target
+
+variable {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {plan : Plan x hp}
+
+/-- `S`: the active lengths of one period. -/
+def l2weS1 (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (plan : Plan x hp) : ℕ :=
+  ∑ i ∈ Finset.range (l2Copies x hp plan), l2Active x hp plan i
+
+/-- The prefix table of one period. -/
+def l2wePre (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (plan : Plan x hp) (c : ℕ) : ℕ :=
+  ∑ i ∈ Finset.range c, l2Active x hp plan i
+
+theorem l2we_active_mod (j : ℕ) :
+    l2Active x hp plan j = l2Active x hp plan (j%l2Copies x hp plan) := by
+  unfold l2Active
+  simp only [Nat.mod_mod]
+
+theorem l2we_sum_period (Q r : ℕ) (hr : r ≤ l2Copies x hp plan) :
+    ∑ i ∈ Finset.range (Q*l2Copies x hp plan+r), l2Active x hp plan i =
+      Q*l2weS1 x hp plan+l2wePre x hp plan r := by
+  set c := l2Copies x hp plan
+  have hper (q i : ℕ) (hi : i < c) : l2Active x hp plan (q*c+i) = l2Active x hp plan i := by
+    rw [l2we_active_mod (q*c+i),l2we_active_mod i]
+    congr 1
+    rw [Nat.mul_comm,Nat.mul_add_mod]
+  induction Q with
+  | zero => simp [l2wePre]
+  | succ Q ih =>
+    have e : (Q+1)*c+r = (Q*c+r)+c := by ring
+    rw [e,Finset.sum_range_add,ih]
+    have : ∑ i ∈ Finset.range c, l2Active x hp plan (Q*c+r+i) =
+        ∑ i ∈ Finset.range c, l2Active x hp plan (Q*c+(r+i)) := by
+      apply Finset.sum_congr rfl; intro i _; rw [Nat.add_assoc]
+    rw [this]
+    -- the window `[Q*c+r, Q*c+r+c)` is one period, rotated by `r`
+    have hrot : ∑ i ∈ Finset.range c, l2Active x hp plan (Q*c+(r+i)) = l2weS1 x hp plan := by
+      have hsplit : ∑ i ∈ Finset.range c, l2Active x hp plan (Q*c+(r+i)) =
+          ∑ i ∈ Finset.range (c-r), l2Active x hp plan (Q*c+(r+i))+
+            ∑ i ∈ Finset.range r, l2Active x hp plan (Q*c+(r+(c-r+i))) := by
+        rw [← Finset.sum_range_add, Nat.sub_add_cancel hr]
+      have h1 : ∑ i ∈ Finset.range (c-r), l2Active x hp plan (Q*c+(r+i)) =
+          ∑ i ∈ Finset.range (c-r), l2Active x hp plan (r+i) := by
+        apply Finset.sum_congr rfl; intro i hi
+        rw [Finset.mem_range] at hi
+        exact hper Q (r+i) (by omega)
+      have h2 : ∑ i ∈ Finset.range r, l2Active x hp plan (Q*c+(r+(c-r+i))) =
+          ∑ i ∈ Finset.range r, l2Active x hp plan i := by
+        apply Finset.sum_congr rfl; intro i hi
+        rw [Finset.mem_range] at hi
+        rw [show Q*c+(r+(c-r+i)) = (Q+1)*c+i by
+          have : r+(c-r+i) = c+i := by omega
+          rw [this]; ring]
+        exact hper (Q+1) i (by omega)
+      have hs := Finset.sum_range_add (fun i => l2Active x hp plan i) r (c-r)
+      rw [Nat.add_sub_cancel' hr] at hs
+      rw [hsplit,h1,h2,l2weS1,hs]
+      ring
+    rw [hrot,l2wePre]
+    ring
+
+/-- The ragged target of `Q·copies+c` (`c < copies`). -/
+theorem l2we_target_eq (Q c : ℕ) (hc : c < l2Copies x hp plan) (side : Bool) (deg : ℕ) :
+    selectorLowRaggedTarget (l2Active x hp plan) (Q*l2Copies x hp plan+c) side deg =
+      2*(Q*l2weS1 x hp plan+l2wePre x hp plan c)+(if side then l2Active x hp plan c else 0)+deg := by
+  unfold selectorLowRaggedTarget selectorLowRaggedPrefix
+  rw [l2we_sum_period Q c hc.le]
+  have : l2Active x hp plan (Q*l2Copies x hp plan+c) = l2Active x hp plan c := by
+    rw [l2we_active_mod (Q*l2Copies x hp plan+c),l2we_active_mod c,Nat.mul_comm,Nat.mul_add_mod]
+  rw [this]
+
+/-- The ragged size: `width = 2·slabWidth·S`. -/
+theorem l2we_packed_eq : l2Packed x hp plan = 2*(slabWidth x hp*l2weS1 x hp plan) := by
+  unfold l2Packed selectorLowRaggedPrefix l2Jobs
+  have h := l2we_sum_period (x := x) (hp := hp) (plan := plan) (slabWidth x hp) 0 (Nat.zero_le _)
+  rw [add_zero] at h
+  rw [h]
+  simp [l2wePre]
+
+end Target
+
+/-! ## The radix spreads -/
+
+/-- `F a = Σ_s (a/R^s%R)·C·(RC)^s`, recursively. -/
+def l2weSpreadA (R C : ℕ) : ℕ → ℕ
+  | a => if h : 0 < a ∧ 1 < R then (a%R)*C+R*C*l2weSpreadA R C (a/R) else if 1 < R then 0 else a*C
+termination_by a => a
+decreasing_by exact Nat.div_lt_self h.1 h.2
+
+/-- `G b = Σ_s (b/C^s%C)·(RC)^s`, recursively. -/
+def l2weSpreadB (R C : ℕ) : ℕ → ℕ
+  | b => if h : 0 < b ∧ 1 < C then b%C+R*C*l2weSpreadB R C (b/C) else if 1 < C then 0 else b
+termination_by b => b
+decreasing_by exact Nat.div_lt_self h.1 h.2
+
+theorem l2we_spreadA_eq (R C : ℕ) (hR : 1 < R) (d a : ℕ) (ha : a < R^d) :
+    l2weSpreadA R C a = ∑ s ∈ Finset.range d, (a/R^s%R)*C*(R*C)^s := by
+  induction d generalizing a with
+  | zero =>
+    have : a = 0 := by simpa using ha
+    subst this
+    rw [l2weSpreadA]; simp [hR]
+  | succ d ih =>
+    rw [Finset.sum_range_succ']
+    simp only [pow_zero,Nat.div_one,mul_one]
+    have hq : a/R < R^d := by
+      rw [Nat.div_lt_iff_lt_mul (by omega)]; rw [pow_succ] at ha; exact ha
+    have hs : ∑ s ∈ Finset.range d, a/R^(s+1)%R*C*(R*C)^(s+1) =
+        R*C*∑ s ∈ Finset.range d, (a/R)/R^s%R*C*(R*C)^s := by
+      rw [Finset.mul_sum]; apply Finset.sum_congr rfl; intro s _
+      rw [pow_succ',Nat.div_div_eq_div_mul]; ring
+    rw [hs,← ih (a/R) hq]
+    rcases Nat.eq_zero_or_pos a with h0|h0
+    · subst h0; rw [l2weSpreadA]; simp [hR]
+      rw [l2weSpreadA]; simp
+    · rw [l2weSpreadA]; simp [h0,hR]; ring
+
+theorem l2we_spreadB_eq (R C : ℕ) (hC : 1 < C) (d b : ℕ) (hb : b < C^d) :
+    l2weSpreadB R C b = ∑ s ∈ Finset.range d, (b/C^s%C)*(R*C)^s := by
+  induction d generalizing b with
+  | zero =>
+    have : b = 0 := by simpa using hb
+    subst this
+    rw [l2weSpreadB]; simp [hC]
+  | succ d ih =>
+    rw [Finset.sum_range_succ']
+    simp only [pow_zero,Nat.div_one,mul_one]
+    have hq : b/C < C^d := by
+      rw [Nat.div_lt_iff_lt_mul (by omega)]; rw [pow_succ] at hb; exact hb
+    have hs : ∑ s ∈ Finset.range d, b/C^(s+1)%C*(R*C)^(s+1) =
+        R*C*∑ s ∈ Finset.range d, (b/C)/C^s%C*(R*C)^s := by
+      rw [Finset.mul_sum]; apply Finset.sum_congr rfl; intro s _
+      rw [pow_succ',Nat.div_div_eq_div_mul]; ring
+    rw [hs,← ih (b/C) hq]
+    rcases Nat.eq_zero_or_pos b with h0|h0
+    · subst h0; rw [l2weSpreadB]; simp [hC]
+      rw [l2weSpreadB]; simp
+    · rw [l2weSpreadB]; simp [h0,hC]; ring
+
+theorem l2we_idx_eq (R C d a b : ℕ) (hR : 1 < R) (hC : 1 < C) (ha : a < R^d) (hb : b < C^d) :
+    l2weIdx R C d a b = l2weSpreadA R C a+l2weSpreadB R C b := by
+  rw [l2we_spreadA_eq R C hR d a ha,l2we_spreadB_eq R C hC d b hb,l2weIdx,← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl; intro s _; ring
+
+/-- The table recursion used by the stage, for `r < R`. -/
+theorem l2we_spreadA_step (R C q r : ℕ) (hR : 1 < R) (hr : r < R) :
+    l2weSpreadA R C (q*R+r) = r*C+R*C*l2weSpreadA R C q := by
+  have hq : (q*R+r)/R = q := by
+    rw [Nat.add_comm,Nat.add_mul_div_right _ _ (by omega),Nat.div_eq_of_lt hr]; simp
+  have hm : (q*R+r)%R = r := by rw [Nat.add_comm,Nat.add_mul_mod_self_right,Nat.mod_eq_of_lt hr]
+  rcases Nat.eq_zero_or_pos (q*R+r) with h0|h0
+  · have hq0 : q = 0 := by
+      rcases Nat.eq_zero_or_pos q with h|h
+      · exact h
+      · have : 0 < q*R := Nat.mul_pos h (by omega)
+        omega
+    have hr0 : r = 0 := by omega
+    subst hq0 hr0
+    have h0 : l2weSpreadA R C 0 = 0 := by rw [l2weSpreadA]; simp [hR]
+    simp [h0]
+  · rw [l2weSpreadA]; simp [h0,hR,hq,hm]
+
+theorem l2we_spreadB_step (R C q r : ℕ) (hC : 1 < C) (hr : r < C) :
+    l2weSpreadB R C (q*C+r) = r+R*C*l2weSpreadB R C q := by
+  have hq : (q*C+r)/C = q := by
+    rw [Nat.add_comm,Nat.add_mul_div_right _ _ (by omega),Nat.div_eq_of_lt hr]; simp
+  have hm : (q*C+r)%C = r := by rw [Nat.add_comm,Nat.add_mul_mod_self_right,Nat.mod_eq_of_lt hr]
+  rcases Nat.eq_zero_or_pos (q*C+r) with h0|h0
+  · have hq0 : q = 0 := by
+      rcases Nat.eq_zero_or_pos q with h|h
+      · exact h
+      · have : 0 < q*C := Nat.mul_pos h (by omega)
+        omega
+    have hr0 : r = 0 := by omega
+    subst hq0 hr0
+    have h0 : l2weSpreadB R C 0 = 0 := by rw [l2weSpreadB]; simp [hC]
+    simp [h0]
+  · rw [l2weSpreadB]; simp [h0,hC,hq,hm]
+
+end
+
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitGeo` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit: the depth geometry procedure
+
+`l2weGeoBody` (frame `[w, d, out]`, library `[geo, log2]`) writes at `out` the four words
+`[l2weSpan d, w-2-log₂(scale^d), l2weRel d, scale^d]` of a job of depth `d` (`l2weRel d` is the
+offset of the output trace from the arena start). One loop over the depth keeps the powers
+`K^j, L^j, Rt^j, O^j, S^j`, the three trace spaces, the three visit fuels and the output trace
+offset (`K = rank`, `L = rows·inner`, `Rt = inner·cols`, `O = rows·cols`, `S = scale`); the tail
+adds up the arena fields.
 -/
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedTactic false
 set_option linter.unusedVariables false
 
-/-!
-STATUS (agent note): h2Q3M_m5_umap is PROVED as `h2Q3M_m5_umap_done` in FrontierH2_Q3_MargM5Done
-(constant 3300, axioms: propext, Classical.choice, Quot.sound). h2Q3M_m4_keyTab_done is not.
-Modules (all no sorry): MargM5Step/Pw/DecIn/DecRound/Dec/Dot (leaves pw, dec, dot3), Math (digits,
-rank -> code, perm Pi), Ht (Hoare triple HT with for/ite/seq/smQT), Env (leaf call ok-lemmas), Stp
-(smOkQT), Cnt/Gam/Map (counting, privacy count, m5_map_eq), Code (program m5Main), Cfg (M5C), Shell,
-Core (M5St, M5Nz), ShLoop/ShLoop2/ShLoop3, Post, Store, PBody, PLoop, Pass, W1, List (m5row), Rank,
-RLoop, Setup (tables, regs), Main (sum loop, m5_main), Sem (static ctx facts), Arith (word size, cost),
-Done (h2q3m5_meets, h2q3m5Part, h2Q3M_m5_umap_done).
-lib = [m5Main A.umap, pw, dec, dot]; leaves at A.umap+1..3 (calls need d+2 <= depth).
--/
-
 namespace APSPResearch
 namespace Frontier
 
-open Light ThreeSumApsp.WordRam APSPResearch.Mix H2q3s5
+open Light ThreeSumApsp
 
 noncomputable section
 
-theorem h2q3m5_sum_lt (b n : ℕ) (hb : 1 < b) (D : ℕ → ℕ) (hD : ∀ k < n, D k < b) :
-    ∑ k ∈ Finset.range n, D k * b^k < b^n := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [Finset.sum_range_succ]
-    have h1 := ih (fun k hk => hD k (by omega))
-    have h2 : D n + 1 ≤ b := hD n (by omega)
-    have : (D n + 1) * b^n ≤ b * b^n := Nat.mul_le_mul_right _ h2
-    rw [pow_succ]; nlinarith
-
-theorem h2q3m5_sum_digit (b n : ℕ) (hb : 1 < b) (D : ℕ → ℕ) (hD : ∀ k < n, D k < b) :
-    ∀ i < n, (∑ k ∈ Finset.range n, D k * b^k) / b^i % b = D i := by
-  induction n with
-  | zero => intro i hi; omega
-  | succ n ih =>
-    intro i hi
-    rw [Finset.sum_range_succ]
-    have hS := h2q3m5_sum_lt b n hb D (fun k hk => hD k (by omega))
-    have hbp : 0 < b^n := by positivity
-    by_cases hin : i = n
-    · subst hin
-      rw [Nat.add_mul_div_right _ _ hbp, Nat.div_eq_of_lt hS, zero_add]
-      exact Nat.mod_eq_of_lt (hD i (by omega))
-    · have hi' : i < n := by omega
-      have hpow : b^n = b^i * b^(n-i) := by rw [← pow_add]; congr 1; omega
-      have hbi : 0 < b^i := by positivity
-      have e : (∑ k ∈ Finset.range n, D k * b^k + D n * b^n) / b^i =
-          (∑ k ∈ Finset.range n, D k * b^k) / b^i + D n * b^(n-i) := by
-        rw [show D n * b^n = (D n * b^(n-i)) * b^i by rw [hpow]; ring, Nat.add_mul_div_right _ _ hbi]
-      rw [e]
-      have hn1 : b^(n-i) = b * b^(n-i-1) := by rw [← pow_succ']; congr 1; omega
-      rw [hn1, ← mul_assoc, mul_comm (D n) b, mul_assoc, Nat.add_mul_mod_self_left]
-      exact ih (fun k hk => hD k (by omega)) i hi'
-
-def h2q3m5Pi (t : ℕ) : ℕ := if t = 2 then 3 else if t = 3 then 2 else t
-
-theorem h2q3m5_code_cons {n : ℕ} (l : Ltr) (w : Word n) :
-    h2Q3WordCode (Fin.cons l w : Word (n+1)) = h2QLetter l + 5 * h2Q3WordCode w := by
-  unfold h2Q3WordCode
-  rw [Fin.sum_univ_succ]
-  simp [Fin.cons_zero, Fin.cons_succ, pow_succ, Finset.mul_sum, mul_comm, mul_left_comm, mul_assoc]
-
-theorem h2q3m5_len_allWords : ∀ n, (allWords n).length = 5^n
-  | 0 => by simp [allWords]
-  | n+1 => by
-    simp only [allWords, List.length_flatMap, List.length_map, h2q3m5_len_allWords n, ltrs]
-    simp [pow_succ]; ring
-
-theorem h2q3m5_letter_ltrs (t : ℕ) (ht : t < 5) : h2QLetter (ltrs[t]'(by simp [ltrs]; omega)) = h2q3m5Pi t := by
-  interval_cases t <;> simp [ltrs, h2QLetter, h2q3m5Pi]
-
-theorem h2q3m5_flatMap_get {α β : Type} (g : α → List β) (m : ℕ) (hg : ∀ a, (g a).length = m) :
-    ∀ (ls : List α) (t r : ℕ) (ht : t < ls.length) (hr : r < m)
-      (h : t*m+r < (ls.flatMap g).length), (ls.flatMap g)[t*m+r]'h = (g (ls[t]'ht))[r]'(by rw [hg]; exact hr)
-  | [], t, r, ht, hr, h => by simp at ht
-  | a::ls, 0, r, ht, hr, h => by
-    simp only [List.flatMap_cons, zero_mul, zero_add, List.getElem_cons_zero]
-    rw [List.getElem_append_left (by rw [hg]; exact hr)]
-  | a::ls, t+1, r, ht, hr, h => by
-    simp only [List.flatMap_cons, List.getElem_cons_succ]
-    have : (g a).length ≤ (t+1)*m+r := by rw [hg]; nlinarith
-    rw [List.getElem_append_right this]
-    have e : (t+1)*m+r-(g a).length = t*m+r := by rw [hg]; ring_nf; omega
-    simp only [e]
-    exact h2q3m5_flatMap_get g m hg ls t r (by simpa using ht) hr _
-
-theorem h2q3m5_allWords_get (n t r : ℕ) (ht : t < 5) (hr : r < 5^n)
-    (h : t*5^n+r < (allWords (n+1)).length) :
-    (allWords (n+1))[t*5^n+r]'h =
-      (Fin.cons (ltrs[t]'(by simp [ltrs]; omega)) ((allWords n)[r]'(by rw [h2q3m5_len_allWords]; exact hr)) : Word (n+1)) := by
-  have key := h2q3m5_flatMap_get (fun l => (allWords n).map fun w => (Fin.cons l w : Word (n+1))) (5^n)
-    (fun a => by simp [h2q3m5_len_allWords]) ltrs t r (by simp [ltrs]; omega) hr h
-  exact key.trans (by simp)
-
-theorem h2q3m5_div_mod_shift (t r' n m : ℕ) (hm : m < n) :
-    (t*5^n + r') / 5^m % 5 = r' / 5^m % 5 := by
-  have hp : 0 < 5^m := by positivity
-  have e : t*5^n = (t*5^(n-m-1)*5) * 5^m := by
-    rw [show 5^n = 5^(n-m-1)*5*5^m by rw [← pow_succ, ← pow_add]; congr 1; omega]; ring
-  rw [e, Nat.add_comm, Nat.add_mul_div_right _ _ hp, Nat.add_mul_mod_self_right]
-
-theorem h2q3m5_rank_code : ∀ n r (hr : r < 5^n) (h : r < (allWords n).length),
-    h2Q3WordCode ((allWords n)[r]'h) = ∑ i ∈ Finset.range n, h2q3m5Pi (r / 5^(n-1-i) % 5) * 5^i
-  | 0, r, hr, h => by
-    have : r = 0 := by simpa using hr
-    subst this
-    simp [allWords, h2Q3WordCode]
-  | n+1, r, hr, h => by
-    have hp : 0 < 5^n := by positivity
-    have ht : r / 5^n < 5 := by
-      rw [Nat.div_lt_iff_lt_mul hp]; rw [pow_succ] at hr; linarith
-    have hr' : r % 5^n < 5^n := Nat.mod_lt _ hp
-    have hre : r = (r / 5^n)*5^n + r % 5^n := by
-      have := Nat.div_add_mod r (5^n); linarith
-    have hg := h2q3m5_allWords_get n (r / 5^n) (r % 5^n) ht hr' (by rw [← hre]; exact h)
-    have hgr : (allWords (n+1))[r]'h = (allWords (n+1))[(r / 5^n)*5^n + r % 5^n]'(by rw [← hre]; exact h) := by
-      congr 1
-    rw [hgr, hg, h2q3m5_code_cons, h2q3m5_letter_ltrs _ ht,
-      h2q3m5_rank_code n (r % 5^n) hr' (by rw [h2q3m5_len_allWords]; exact hr')]
-    rw [Finset.sum_range_succ']
-    simp only [Nat.add_sub_cancel, pow_zero, mul_one, Finset.mul_sum, Nat.sub_zero]
-    have e0 : r / 5^n % 5 = r / 5^n := Nat.mod_eq_of_lt ht
-    rw [e0, add_comm]
-    congr 1
-    refine Finset.sum_congr rfl fun i hi => ?_
-    have hi' := Finset.mem_range.mp hi
-    have e1 : n-(i+1) = n-1-i := by omega
-    rw [e1, pow_succ]
-    have := h2q3m5_div_mod_shift (r / 5^n) (r % 5^n) n (n-1-i) (by omega)
-    rw [← hre] at this
-    rw [this]; ring
-
-/-- The letter of position `k` (`0` past the end). -/
-def h2q3m5Ltr {n : ℕ} (w : Word n) (k : ℕ) : ℕ := if h : k < n then h2QLetter (w ⟨k, h⟩) else 0
-
-theorem h2q3m5_letter_lt (l : Ltr) : h2QLetter l < 5 := by
-  rcases l with _ | ⟨_ | _, _ | _⟩ <;> simp [h2QLetter]
-
-theorem h2q3m5_letter_zero (l : Ltr) : h2QLetter l = 0 ↔ l = none := by
-  rcases l with _ | ⟨_ | _, _ | _⟩ <;> simp [h2QLetter]
-
-theorem h2q3m5_letter_inj {l l' : Ltr} (h : h2QLetter l = h2QLetter l') : l = l' := by
-  rcases l with _ | ⟨_ | _, _ | _⟩ <;> rcases l' with _ | ⟨_ | _, _ | _⟩ <;> simp_all [h2QLetter]
-
-theorem h2q3m5_code_eq {n : ℕ} (w : Word n) :
-    h2Q3WordCode w = ∑ k ∈ Finset.range n, h2q3m5Ltr w k * 5^k := by
-  unfold h2Q3WordCode
-  rw [← Fin.sum_univ_eq_sum_range (fun k => h2q3m5Ltr w k * 5^k) n]
-  refine Finset.sum_congr rfl fun k _ => ?_
-  simp [h2q3m5Ltr, k.2]
-
-theorem h2q3m5_ltr_lt {n : ℕ} (w : Word n) (k : ℕ) : h2q3m5Ltr w k < 5 := by
-  unfold h2q3m5Ltr; split_ifs
-  · exact h2q3m5_letter_lt _
-  · omega
-
-theorem h2q3m5_code_lt {n : ℕ} (w : Word n) : h2Q3WordCode w < 5^n := by
-  rw [h2q3m5_code_eq]; exact h2q3m5_sum_lt 5 n (by norm_num) _ (fun k _ => h2q3m5_ltr_lt w k)
-
-theorem h2q3m5_code_digit {n : ℕ} (w : Word n) (k : ℕ) (hk : k < n) :
-    h2Q3WordCode w / 5^k % 5 = h2q3m5Ltr w k := by
-  rw [h2q3m5_code_eq]
-  exact h2q3m5_sum_digit 5 n (by norm_num) _ (fun k _ => h2q3m5_ltr_lt w k) k hk
-
-theorem h2q3m5_code_inj {n : ℕ} {w w' : Word n} (h : h2Q3WordCode w = h2Q3WordCode w') : w = w' := by
-  funext k
-  have := h2q3m5_code_digit w k k.2
-  rw [h, h2q3m5_code_digit w' k k.2] at this
-  simp only [h2q3m5Ltr, k.2, dif_pos] at this
-  exact h2q3m5_letter_inj this.symm
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteCode` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3 owners, `h2Q3N_routesAt`: injectivity of the codes
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-theorem h2q3nmr_digits_inj (b n : ℕ) (hb : 1 < b) (a a' : Fin n → ℕ) (ha : ∀ k, a k < b)
-    (ha' : ∀ k, a' k < b) (h : ∑ k, a k*b^k.val = ∑ k, a' k*b^k.val) : a = a' := by
-  let D : ℕ → ℕ := fun k => if hk : k < n then a ⟨k, hk⟩ else 0
-  let D' : ℕ → ℕ := fun k => if hk : k < n then a' ⟨k, hk⟩ else 0
-  have e1 : ∑ k, a k*b^k.val = ∑ k ∈ Finset.range n, D k*b^k := by
-    rw [← Fin.sum_univ_eq_sum_range (fun k => D k*b^k) n]
-    refine Finset.sum_congr rfl fun k _ => ?_
-    simp [D, k.2]
-  have e2 : ∑ k, a' k*b^k.val = ∑ k ∈ Finset.range n, D' k*b^k := by
-    rw [← Fin.sum_univ_eq_sum_range (fun k => D' k*b^k) n]
-    refine Finset.sum_congr rfl fun k _ => ?_
-    simp [D', k.2]
-  have hD : ∀ k < n, D k < b := fun k hk => by simp only [D, hk, dite_true]; exact ha _
-  have hD' : ∀ k < n, D' k < b := fun k hk => by simp only [D', hk, dite_true]; exact ha' _
-  funext k
-  have h1 := h2q3m5_sum_digit b n hb D hD k k.2
-  have h2 := h2q3m5_sum_digit b n hb D' hD' k k.2
-  rw [← e1, h, e2] at h1
-  have := h1.symm.trans h2
-  simpa [D, D', k.2] using this
-
-theorem h2q3nmr_cls_inj {F : ℕ} (fam : UnitFam F) (c c' : fam.Cls)
-    (h : h2Q3ClsCode fam c = h2Q3ClsCode fam c') : c = c' := by
-  rcases Nat.eq_zero_or_pos fam.nmax with h0 | h0
-  · funext f d
-    apply Fin.ext
-    have h1 := (c f d).2
-    have h2 := (c' f d).2
-    omega
-  have hb : 1 < fam.nmax+1 := by omega
-  have hsum : ∀ v : Fin F → Fin (fam.L+1) → Fin (fam.nmax+1),
-      ∑ f : Fin F, ∑ d : Fin (fam.L+1), (v f d).val*(fam.nmax+1)^(f.val*(fam.L+1)+d.val) =
-      ∑ k : Fin (F*(fam.L+1)), (v (finProdFinEquiv.symm k).1 (finProdFinEquiv.symm k).2).val*
-        (fam.nmax+1)^k.val := by
-    intro v
-    rw [← Fintype.sum_prod_type' (f := fun f d => (v f d).val*(fam.nmax+1)^(f.val*(fam.L+1)+d.val))]
-    refine Fintype.sum_equiv finProdFinEquiv _ _ (fun p => ?_)
-    simp only [Equiv.symm_apply_apply, finProdFinEquiv_apply_val]
-    congr 2; ring
-  unfold h2Q3ClsCode at h
-  rw [hsum c, hsum c'] at h
-  have := h2q3nmr_digits_inj (fam.nmax+1) _ hb _ _ (fun k => (c _ _).2) (fun k => (c' _ _).2) h
-  funext f d
-  apply Fin.ext
-  have h2 := congrFun this (finProdFinEquiv (f, d))
-  simpa using h2
-
-theorem h2q3nmr_rawkey_inj (U : UnitSpec) (κ κ' : UnitAct.RawKey U)
-    (h : h2Q3RawKeyWords U κ = h2Q3RawKeyWords U κ') : κ = κ' := by
-  unfold h2Q3RawKeyWords at h
-  simp only [List.cons.injEq, and_true, Nat.cast_inj] at h
-  obtain ⟨h1, h2⟩ := h
-  refine Prod.ext (h2q3m5_code_inj (by exact_mod_cast h1)) ?_
-  rcases Nat.eq_zero_or_pos U.n with h0 | h0
-  · funext d
-    apply Fin.ext
-    have h1 := (κ.2 d).2
-    have h2 := (κ'.2 d).2
-    omega
-  have := h2q3nmr_digits_inj (U.n+1) (U.L+1) (by omega) (fun d => (κ.2 d).val)
-    (fun d => (κ'.2 d).val) (fun d => (κ.2 d).2) (fun d => (κ'.2 d).2) (by exact_mod_cast h2)
-  funext d
-  exact Fin.ext (congrFun this d)
-
-theorem h2q3nmr_flat_inj (F : ℕ) (pv ωv pv' ωv' : Fin F → ℤ)
-    (h : (List.finRange F).flatMap (fun f => [pv f, ωv f]) =
-      (List.finRange F).flatMap (fun f => [pv' f, ωv' f])) : pv = pv' ∧ ωv = ωv' := by
-  induction F with
-  | zero => exact ⟨funext fun f => f.elim0, funext fun f => f.elim0⟩
-  | succ n ih =>
-    simp only [List.finRange_succ, List.flatMap_cons, List.flatMap_map] at h
-    simp only [List.cons_append, List.nil_append, List.cons.injEq, Function.comp_def] at h
-    obtain ⟨h1, h2, h3⟩ := h
-    obtain ⟨e1, e2⟩ := ih (fun f => pv f.succ) (fun f => ωv f.succ) (fun f => pv' f.succ)
-      (fun f => ωv' f.succ) h3
-    refine ⟨funext fun f => ?_, funext fun f => ?_⟩
-    · refine Fin.cases ?_ (fun i => ?_) f
-      · exact h1
-      · exact congrFun e1 i
-    · refine Fin.cases ?_ (fun i => ?_) f
-      · exact h2
-      · exact congrFun e2 i
-
-theorem h2q3nmr_desc_inj {F : ℕ} {t t' τ τ' code code' : ℕ} {pv ωv pv' ωv' : Fin F → ℤ}
-    (h : h2Q3NDescW F t τ code pv ωv = h2Q3NDescW F t' τ' code' pv' ωv') :
-    t = t' ∧ τ = τ' ∧ code = code' ∧ pv = pv' ∧ ωv = ωv' := by
-  unfold h2Q3NDescW at h
-  simp only [List.cons_append, List.cons.injEq, Nat.cast_inj] at h
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  obtain ⟨e1, e2⟩ := h2q3nmr_flat_inj F _ _ _ _ h4
-  exact ⟨h3.symm ▸ rfl, h1, h2, e1, e2⟩
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteGrp` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3 owners, `h2Q3N_routesAt`: the groups of the owner system
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-theorem h2q3nmr_pi_route {ι : Type} [Fintype ι] [DecidableEq ι] {Qi : ι → Type} {Bi : ι → Type}
-    (S : ∀ i, MixSys (Qi i) (Bi i)) (X : MixSys (∀ i, Qi i) (∀ i, Bi i)) (hX : X = MixSys.pi S)
-    (e : X.G = ∀ i, (S i).G) (u : ∀ i, (S i).G) (q : ∀ i, Qi i) :
-    (cast e.symm u : X.G) ∈ X.route q ↔ ∀ i, u i ∈ (S i).route (q i) := by
-  subst hX
-  exact Fintype.mem_piFinset
-
-theorem h2q3nmr_pi_copied {ι : Type} [Fintype ι] [DecidableEq ι] {Qi : ι → Type} {Bi : ι → Type}
-    (S : ∀ i, MixSys (Qi i) (Bi i)) (X : MixSys (∀ i, Qi i) (∀ i, Bi i)) (hX : X = MixSys.pi S)
-    (e : X.G = ∀ i, (S i).G) (u : ∀ i, (S i).G) (b : ∀ i, Bi i) :
-    X.copied (cast e.symm u) b ↔ ∀ i, (S i).copied (u i) (b i) := by
-  subst hX
-  exact Iff.rfl
-
-open Classical in
-theorem h2q3nmr_unit_route {U : UnitSpec} (A : UnitAct U) (ρ : Fin (U.L+1) → ℕ) (S : A.Sample)
-    (q : Word U.n) (u : A.Grp S) :
-    u ∈ (A.unitSys ρ S).route q ↔ ∃ (p : A.Pre) (ω : Word U.n) (hω : ω ∈ (S p).toFinset),
-      u = some ⟨p, ⟨ω, hω⟩⟩ ∧ A.prefixIdx q = some p ∧ A.RouteOK ρ p q ω := by
-  dsimp only [UnitAct.unitSys]
-  rcases hq : A.prefixIdx q with _ | p
-  · simp only [hq]
-    refine ⟨fun h => absurd h (Finset.notMem_empty _), ?_⟩
-    rintro ⟨p, ω, hω, -, h, -⟩
-    cases h
-  · simp only [hq]
-    refine Finset.mem_image.trans ?_
-    constructor
-    · rintro ⟨⟨ω, hω⟩, hr, rfl⟩
-      exact ⟨p, ω, hω, rfl, rfl, (by simpa using hr)⟩
-    · rintro ⟨p', ω, hω, rfl, hp', hr⟩
-      have : p = p' := Option.some.inj hp'
-      subst this
-      exact ⟨⟨ω, hω⟩, (by simpa using hr), rfl⟩
-
-section Grp
-
-variable (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-  {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G) (smp : SmpAll C G sel)
-  (hreq : ∀ z, D.request z < D.tags)
-
-/-- The local group type of unit `f` in class `c` of partition `τ`. -/
-abbrev h2q3nmrUG (τ : Fin T) (c : (G.fam τ).Cls) (f : Fin F) : Type :=
-  ((G.fam τ).uact (selPolicy C (sel τ)) c f).Grp (smp τ c f)
-
-/-- The unit system of unit `f` in class `c` of partition `τ`. -/
-abbrev h2q3nmrUS (τ : Fin T) (c : (G.fam τ).Cls) (f : Fin F) :=
-  ((G.fam τ).uact (selPolicy C (sel τ)) c f).unitSys ((G.fam τ).clsρ c f) (smp τ c f)
-
-/-- The class system of a valid class is the product of the unit systems. -/
-theorem h2q3nmr_cls_eq (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c) :
-    (G.fam τ).classSys D.anchor (selPolicy C (sel τ)) (smp τ) c =
-      MixSys.pi (Qi := fun f => Word ((G.fam τ).U f).n) (Bi := fun f => Word ((G.fam τ).U f).n)
-        (fun f => h2q3nmrUS C G sel smp τ c f) := by
-  unfold UnitFam.classSys
-  rw [if_pos hv]
-
-/-- The group of a valid class from its unit groups. -/
-def h2q3nmrTo (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c)
-    (u : ∀ f, h2q3nmrUG C G sel smp τ c f) :
-    ((G.fam τ).classSys D.anchor (selPolicy C (sel τ)) (smp τ) c).G :=
-  cast (congrArg MixSys.G (h2q3nmr_cls_eq C G sel smp τ c hv)).symm u
-
-/-- The unit groups of a group of a valid class. -/
-def h2q3nmrOf (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c)
-    (g : ((G.fam τ).classSys D.anchor (selPolicy C (sel τ)) (smp τ) c).G) :
-    ∀ f, h2q3nmrUG C G sel smp τ c f :=
-  cast (congrArg MixSys.G (h2q3nmr_cls_eq C G sel smp τ c hv)) g
-
-theorem h2q3nmr_of_to (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c)
-    (u : ∀ f, h2q3nmrUG C G sel smp τ c f) :
-    h2q3nmrOf C G sel smp τ c hv (h2q3nmrTo C G sel smp τ c hv u) = u := by
-  unfold h2q3nmrOf h2q3nmrTo
-  exact cast_cast _ _ _ |>.trans (cast_eq _ _)
-
-/-- The group of the owner system. -/
-def h2q3nmrMk (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c)
-    (u : ∀ f, h2q3nmrUG C G sel smp τ c f) (t : Fin D.tags) :
-    (ownerSys C G sel smp hreq).G :=
-  (⟨τ, ⟨c, h2q3nmrTo C G sel smp τ c hv u⟩⟩, t)
-
-theorem h2q3nmr_to_of (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c)
-    (g : ((G.fam τ).classSys D.anchor (selPolicy C (sel τ)) (smp τ) c).G) :
-    h2q3nmrTo C G sel smp τ c hv (h2q3nmrOf C G sel smp τ c hv g) = g := by
-  unfold h2q3nmrOf h2q3nmrTo
-  exact cast_cast _ _ _ |>.trans (cast_eq _ _)
-
-/-- The prefix word of a unit group (`-1` for the junk group). -/
-def h2q3nmrPv {U : UnitSpec} {A : UnitAct U} {S : A.Sample} : A.Grp S → ℤ
-  | none => -1
-  | some ⟨p, _⟩ => (p.val : ℤ)
-
-/-- The sample word code of a unit group (`-1` for the junk group). -/
-def h2q3nmrWv {U : UnitSpec} {A : UnitAct U} {S : A.Sample} : A.Grp S → ℤ
-  | none => -1
-  | some ⟨_, ω⟩ => (h2Q3WordCode ω.1 : ℤ)
-
-theorem h2q3nmr_unit_inj {U : UnitSpec} {A : UnitAct U} {S : A.Sample} (u u' : A.Grp S)
-    (h1 : u ≠ none) (h2 : u' ≠ none) (hp : h2q3nmrPv u = h2q3nmrPv u')
-    (hw : h2q3nmrWv u = h2q3nmrWv u') : u = u' := by
-  rcases u with _ | ⟨p, ω⟩
-  · exact (h1 rfl).elim
-  rcases u' with _ | ⟨p', ω'⟩
-  · exact (h2 rfl).elim
-  simp only [h2q3nmrPv, h2q3nmrWv, Nat.cast_inj, Int.natCast_inj] at hp hw
-  have hpp : p = p' := Fin.ext hp
-  subst hpp
-  have := h2q3m5_code_inj hw
-  have : ω = ω' := Subtype.ext this
-  subst this
-  rfl
-
-theorem h2q3nmr_mk_inj (τ τ' : Fin T) (c : (G.fam τ).Cls) (c' : (G.fam τ').Cls)
-    (hv : (G.fam τ).ValidCls D.anchor c) (hv' : (G.fam τ').ValidCls D.anchor c')
-    (u : ∀ f, h2q3nmrUG C G sel smp τ c f) (u' : ∀ f, h2q3nmrUG C G sel smp τ' c' f)
-    (t t' : Fin D.tags) (hu : ∀ f, u f ≠ none) (hu' : ∀ f, u' f ≠ none)
-    (h : h2Q3NDescW F t.val τ.val (h2Q3ClsCode _ c) (fun f => h2q3nmrPv (u f))
-      (fun f => h2q3nmrWv (u f)) =
-      h2Q3NDescW F t'.val τ'.val (h2Q3ClsCode _ c') (fun f => h2q3nmrPv (u' f))
-      (fun f => h2q3nmrWv (u' f))) :
-    h2q3nmrMk C G sel smp hreq τ c hv u t = h2q3nmrMk C G sel smp hreq τ' c' hv' u' t' := by
-  obtain ⟨e1, e2, e3, e4, e5⟩ := h2q3nmr_desc_inj h
-  have et : t = t' := Fin.ext e1
-  have eτ : τ = τ' := Fin.ext e2
-  subst et eτ
-  have ec : c = c' := h2q3nmr_cls_inj _ _ _ e3
-  subst ec
-  have eu : u = u' := funext fun f =>
-    h2q3nmr_unit_inj _ _ (hu f) (hu' f) (congrFun e4 f) (congrFun e5 f)
-  subst eu
-  rfl
-
-theorem h2q3nmr_route_mk (z : Fin (x.len*runs x hp)) (τ : Fin T) (c : (G.fam τ).Cls)
-    (hv : (G.fam τ).ValidCls D.anchor c) (u : ∀ f, h2q3nmrUG C G sel smp τ c f) (t : Fin D.tags) :
-    h2q3nmrMk C G sel smp hreq τ c hv u t ∈ (ownerSys C G sel smp hreq).route z ↔
-      G.pick (D.query z) = τ ∧ t.val = D.request z ∧ ∀ f, ∃ (p : ((G.fam τ).uact (selPolicy C (sel τ)) c f).Pre)
-        (ω : Word ((G.fam τ).U f).n) (hω : ω ∈ (smp τ c f p).toFinset),
-        u f = some ⟨p, ⟨ω, hω⟩⟩ ∧
-        ((G.fam τ).uact (selPolicy C (sel τ)) c f).prefixIdx (G.qword τ (D.query z) f) = some p ∧
-        ((G.fam τ).uact (selPolicy C (sel τ)) c f).RouteOK ((G.fam τ).clsρ c f) p
-          (G.qword τ (D.query z) f) ω := by
-  have h1 : h2q3nmrMk C G sel smp hreq τ c hv u t ∈ (ownerSys C G sel smp hreq).route z ↔
-      (⟨τ, ⟨c, h2q3nmrTo C G sel smp τ c hv u⟩⟩ : Σ τ, (partSys C G sel smp τ).G) ∈
-        (Mix.MixSys.sigma (partSys C G sel smp) (fun z _ => G.pick (D.query z))).route z ∧
-      t = ⟨D.request z, hreq z⟩ := by
-    exact (Finset.mem_product (s := (Mix.MixSys.sigma (partSys C G sel smp)
-      (fun z _ => G.pick (D.query z))).route z) (t := {(⟨D.request z, hreq z⟩ : Fin D.tags)})
-      (p := (⟨τ, ⟨c, h2q3nmrTo C G sel smp τ c hv u⟩⟩, t))).trans
-      (and_congr Iff.rfl Finset.mem_singleton)
-  rw [h1]
-  have h2 : (⟨τ, ⟨c, h2q3nmrTo C G sel smp τ c hv u⟩⟩ : Σ τ, (partSys C G sel smp τ).G) ∈
-      (Mix.MixSys.sigma (partSys C G sel smp) (fun z _ => G.pick (D.query z))).route z ↔
-      G.pick (D.query z) = τ ∧ ∀ f, u f ∈ (h2q3nmrUS C G sel smp τ c f).route (G.qword τ (D.query z) f) := by
-    have e1 : (⟨τ, ⟨c, h2q3nmrTo C G sel smp τ c hv u⟩⟩ : Σ τ, (partSys C G sel smp τ).G) ∈
-        (Mix.MixSys.sigma (partSys C G sel smp) (fun z _ => G.pick (D.query z))).route z ↔
-        (⟨c, h2q3nmrTo C G sel smp τ c hv u⟩ : (partSys C G sel smp τ).G) ∈
-          (partSys C G sel smp τ).route z :=
-      Finset.mem_sigma.trans ⟨fun h => h.2, fun h => ⟨Finset.mem_univ _, h⟩⟩
-    rw [e1]
-    by_cases hP : G.pick (D.query z) = τ
-    · have e2 : (⟨c, h2q3nmrTo C G sel smp τ c hv u⟩ : (partSys C G sel smp τ).G) ∈
-          (partSys C G sel smp τ).route z ↔
-          h2q3nmrTo C G sel smp τ c hv u ∈ ((G.fam τ).classSys D.anchor
-            (selPolicy C (sel τ)) (smp τ) c).route (G.qword τ (D.query z)) := by
-        simp only [partSys, MixSys.restrict, MixSys.comap, if_pos hP]
-        exact Finset.mem_sigma.trans ⟨fun h => h.2, fun h => ⟨Finset.mem_univ _, h⟩⟩
-      rw [e2]
-      unfold h2q3nmrTo
-      refine (h2q3nmr_pi_route (fun f => h2q3nmrUS C G sel smp τ c f) _
-        (h2q3nmr_cls_eq C G sel smp τ c hv) (congrArg MixSys.G (h2q3nmr_cls_eq C G sel smp τ c hv))
-        u (G.qword τ (D.query z))).trans ?_
-      exact ⟨fun h => ⟨hP, h⟩, fun h => h.2⟩
-    · have e2 : (partSys C G sel smp τ).route z = ∅ := by
-        simp only [partSys, MixSys.restrict, MixSys.comap, if_neg hP]
-        rfl
-      rw [e2]
-      exact ⟨fun h => absurd h (Finset.notMem_empty _), fun h => absurd h.1 hP⟩
-  rw [h2]
-  have h3 : t = (⟨D.request z, hreq z⟩ : Fin D.tags) ↔ t.val = D.request z :=
-    ⟨fun h => by rw [h], fun h => Fin.ext h⟩
-  rw [h3]
-  constructor
-  · rintro ⟨⟨hP, hu⟩, ht⟩
-    exact ⟨hP, ht, fun f => (h2q3nmr_unit_route _ _ _ _ _).1 (hu f)⟩
-  · rintro ⟨hP, ht, hu⟩
-    exact ⟨⟨hP, fun f => (h2q3nmr_unit_route _ _ _ _ _).2 (hu f)⟩, ht⟩
-
-theorem h2q3nmr_route_gen (z : Fin (x.len*runs x hp)) (τ : Fin T) (c : (G.fam τ).Cls)
-    (g : ((G.fam τ).classSys D.anchor (selPolicy C (sel τ)) (smp τ) c).G) (t : Fin D.tags) :
-    (((⟨τ, ⟨c, g⟩⟩ : Σ τ, (partSys C G sel smp τ).G), t) : (ownerSys C G sel smp hreq).G) ∈
-        (ownerSys C G sel smp hreq).route z ↔
-      G.pick (D.query z) = τ ∧ t.val = D.request z ∧
-        g ∈ ((G.fam τ).classSys D.anchor (selPolicy C (sel τ)) (smp τ) c).route (G.qword τ (D.query z)) := by
-  have h1 : (((⟨τ, ⟨c, g⟩⟩ : Σ τ, (partSys C G sel smp τ).G), t) : (ownerSys C G sel smp hreq).G) ∈
-        (ownerSys C G sel smp hreq).route z ↔
-      (⟨τ, ⟨c, g⟩⟩ : Σ τ, (partSys C G sel smp τ).G) ∈
-        (Mix.MixSys.sigma (partSys C G sel smp) (fun z _ => G.pick (D.query z))).route z ∧
-      t = ⟨D.request z, hreq z⟩ := by
-    exact (Finset.mem_product (s := (Mix.MixSys.sigma (partSys C G sel smp)
-      (fun z _ => G.pick (D.query z))).route z) (t := {(⟨D.request z, hreq z⟩ : Fin D.tags)})
-      (p := (⟨τ, ⟨c, g⟩⟩, t))).trans
-      (and_congr Iff.rfl Finset.mem_singleton)
-  rw [h1]
-  have e1 : (⟨τ, ⟨c, g⟩⟩ : Σ τ, (partSys C G sel smp τ).G) ∈
-        (Mix.MixSys.sigma (partSys C G sel smp) (fun z _ => G.pick (D.query z))).route z ↔
-        (⟨c, g⟩ : (partSys C G sel smp τ).G) ∈ (partSys C G sel smp τ).route z :=
-      Finset.mem_sigma.trans ⟨fun h => h.2, fun h => ⟨Finset.mem_univ _, h⟩⟩
-  rw [e1]
-  have h3 : t = (⟨D.request z, hreq z⟩ : Fin D.tags) ↔ t.val = D.request z :=
-    ⟨fun h => by rw [h], fun h => Fin.ext h⟩
-  rw [h3]
-  by_cases hP : G.pick (D.query z) = τ
-  · have e2 : (⟨c, g⟩ : (partSys C G sel smp τ).G) ∈ (partSys C G sel smp τ).route z ↔
-        g ∈ ((G.fam τ).classSys D.anchor (selPolicy C (sel τ)) (smp τ) c).route
-          (G.qword τ (D.query z)) := by
-      simp only [partSys, MixSys.restrict, MixSys.comap, if_pos hP]
-      exact Finset.mem_sigma.trans ⟨fun h => h.2, fun h => ⟨Finset.mem_univ _, h⟩⟩
-    rw [e2]
-    exact ⟨fun h => ⟨hP, h.2, h.1⟩, fun h => ⟨h.2.2, h.2.1⟩⟩
-  · have e2 : (partSys C G sel smp τ).route z = ∅ := by
-      simp only [partSys, MixSys.restrict, MixSys.comap, if_neg hP]
-      rfl
-    rw [e2]
-    exact ⟨fun h => absurd h.1 (Finset.notMem_empty _), fun h => absurd h.1 hP⟩
-
-theorem h2q3nmr_route_dec (z : Fin (x.len*runs x hp)) (g : (ownerSys C G sel smp hreq).G)
-    (hg : g ∈ (ownerSys C G sel smp hreq).route z) :
-    ∃ (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c)
-      (u : ∀ f, h2q3nmrUG C G sel smp τ c f) (t : Fin D.tags),
-      g = h2q3nmrMk C G sel smp hreq τ c hv u t := by
-  obtain ⟨⟨τ, ⟨c, x'⟩⟩, t⟩ := g
-  have h := (h2q3nmr_route_gen C G sel smp hreq z τ c x' t).1 hg
-  by_cases hv : (G.fam τ).ValidCls D.anchor c
-  · refine ⟨τ, c, hv, h2q3nmrOf C G sel smp τ c hv x', t, ?_⟩
-    unfold h2q3nmrMk
-    rw [h2q3nmr_to_of]
-  · exfalso
-    have key : ∀ (S : MixSys (G.fam τ).UW (G.fam τ).UW) (_ : S = MixSys.empty _ _) (y : S.G) q,
-        y ∈ S.route q → False := by
-      intro S hS; subst hS; intro y q h; exact Finset.notMem_empty _ h
-    exact key _ (by unfold UnitFam.classSys; rw [if_neg hv]) x' _ h.2.2
-
-end Grp
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteOwn` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3 owners, `h2Q3N_routesAt`: the flattening `toOwner`
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-section Own
-
-variable {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-  (S : Mix.MixSys (Fin (x.len*runs x hp)) D.Base) (en tg : S.G → ℕ)
-
-theorem h2q3nmr_to_copied (m : S.G) (β : D.Base) :
-    (toOwner S en tg).copied (Fintype.equivFin S.G m) β ↔ S.copied m β := by
-  change S.copied ((Fintype.equivFin S.G).symm (Fintype.equivFin S.G m)) β ↔ _
-  rw [Equiv.symm_apply_apply]
-
-/-- The key type of the flattened group. -/
-def h2q3nmrToK (m : S.G) : (toOwner S en tg).K (Fintype.equivFin S.G m) ≃ S.K m :=
-  Equiv.cast (congrArg S.K (Equiv.symm_apply_apply _ m))
-
-theorem h2q3nmr_to_key (m : S.G) (β : D.Base) :
-    h2q3nmrToK S en tg m ((toOwner S en tg).key (Fintype.equivFin S.G m) β) = S.key m β := by
-  have : ∀ (m' : S.G) (h : m' = m), Equiv.cast (congrArg S.K h) (S.key m' β) = S.key m β := by
-    intro m' h; subst h; rfl
-  exact this _ (Equiv.symm_apply_apply _ m)
-
-theorem h2q3nmr_to_owner (z : Fin (x.len*runs x hp)) (β : D.Base) :
-    (toOwner S en tg).owner z β = Fintype.equivFin S.G (S.owner z β) := rfl
-
-theorem h2q3nmr_to_route (z : Fin (x.len*runs x hp)) (g : Fin (toOwner S en tg).groups) :
-    g ∈ (toOwner S en tg).route z ↔ ∃ m ∈ S.route z, Fintype.equivFin S.G m = g := by
-  exact Finset.mem_map (f := (Fintype.equivFin S.G).toEmbedding)
-
-theorem h2q3nmr_to_keys (m : S.G) :
-    (toOwner S en tg).keys (Fintype.equivFin S.G m) = Fintype.card (S.K m) :=
-  @Fintype.card_congr _ _ ((toOwner S en tg).finK _) (S.fK m) (h2q3nmrToK S en tg m)
-
-theorem h2q3nmr_to_entry (m : S.G) : (toOwner S en tg).entry (Fintype.equivFin S.G m) = en m := by
-  change en ((Fintype.equivFin S.G).symm (Fintype.equivFin S.G m)) = _
-  rw [Equiv.symm_apply_apply]
-
-theorem h2q3nmr_to_tag (m : S.G) : (toOwner S en tg).tag (Fintype.equivFin S.G m) = tg m := by
-  change tg ((Fintype.equivFin S.G).symm (Fintype.equivFin S.G m)) = _
-  rw [Equiv.symm_apply_apply]
-
-end Own
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteSlot` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3 owners, `h2Q3N_routesAt`: slot numbering from a duplicate-free key list
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-theorem h2q3nmr_slot_exists {Y : Type} (kw : Y → List ℤ) (hinj : Function.Injective kw)
-    (kl : List (List ℤ)) (hnd : kl.Nodup) (hkl : ∀ w, w ∈ kl ↔ ∃ y, kw y = w) :
-    ∃ e : Y ≃ Fin kl.length, ∀ y, (e y).val = kl.idxOf (kw y) := by
-  have hlt : ∀ y, kl.idxOf (kw y) < kl.length := fun y =>
-    List.idxOf_lt_length_iff.2 ((hkl _).2 ⟨y, rfl⟩)
-  let φ : Y → Fin kl.length := fun y => ⟨kl.idxOf (kw y), hlt y⟩
-  have hφ : Function.Bijective φ := by
-    constructor
-    · intro y y' h
-      have h1 : kl.idxOf (kw y) = kl.idxOf (kw y') := congrArg Fin.val h
-      exact hinj ((List.idxOf_inj ((hkl _).2 ⟨y, rfl⟩)).1 h1)
-    · intro i
-      obtain ⟨y, hy⟩ := (hkl (kl[i])).1 (List.getElem_mem i.2)
-      refine ⟨y, Fin.ext ?_⟩
-      show kl.idxOf (kw y) = i.val
-      rw [hy]
-      exact hnd.idxOf_getElem i.1 i.2
-  exact ⟨Equiv.ofBijective φ hφ, fun y => rfl⟩
-
-theorem h2q3nmr_flat2_inj {F : ℕ} (g g' : Fin F → List ℤ) (h1 : ∀ f, (g f).length = 2)
-    (h2 : ∀ f, (g' f).length = 2)
-    (h : (List.finRange F).flatMap g = (List.finRange F).flatMap g') : g = g' := by
-  induction F with
-  | zero => exact funext fun f => f.elim0
-  | succ n ih =>
-    simp only [List.finRange_succ, List.flatMap_cons, List.flatMap_map] at h
-    obtain ⟨e1, e2⟩ := List.append_inj h (by rw [h1, h2])
-    have := ih (fun f => g f.succ) (fun f => g' f.succ) (fun f => h1 _) (fun f => h2 _) e2
-    funext f
-    refine Fin.cases ?_ (fun i => ?_) f
-    · exact e1
-    · exact congrFun this i
-
-theorem h2q3nmr_keyw_inj (U : UnitSpec) (a b : Option (UnitAct.RawKey U))
-    (h : h2Q3NKeyW U a = h2Q3NKeyW U b) : a = b := by
-  rcases a with _ | κ <;> rcases b with _ | κ'
-  · rfl
-  · simp [h2Q3NKeyW, h2Q3RawKeyWords] at h
-  · simp [h2Q3NKeyW, h2Q3RawKeyWords] at h
-  · exact congrArg some (h2q3nmr_rawkey_inj U _ _ h)
-
-theorem h2q3nmr_keyw_len (U : UnitSpec) (a : Option (UnitAct.RawKey U)) :
-    (h2Q3NKeyW U a).length = 2 := by
-  rcases a with _ | κ <;> simp [h2Q3NKeyW, h2Q3RawKeyWords]
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteKey` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3 owners, `h2Q3N_routesAt`: keys of a routed group
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-theorem h2q3nmr_pi_K {ι : Type} [Fintype ι] [DecidableEq ι] {Qi : ι → Type} {Bi : ι → Type}
-    (S : ∀ i, MixSys (Qi i) (Bi i)) (X : MixSys (∀ i, Qi i) (∀ i, Bi i)) (hX : X = MixSys.pi S)
-    (e : X.G = ∀ i, (S i).G) (u : ∀ i, (S i).G) :
-    X.K (cast e.symm u) = ∀ i, (S i).K (u i) := by
-  subst hX; rfl
-
-theorem h2q3nmr_pi_key {ι : Type} [Fintype ι] [DecidableEq ι] {Qi : ι → Type} {Bi : ι → Type}
-    (S : ∀ i, MixSys (Qi i) (Bi i)) (X : MixSys (∀ i, Qi i) (∀ i, Bi i)) (hX : X = MixSys.pi S)
-    (e : X.G = ∀ i, (S i).G) (u : ∀ i, (S i).G) (b : ∀ i, Bi i) :
-    Equiv.cast (h2q3nmr_pi_K S X hX e u) (X.key (cast e.symm u) b) = fun i => (S i).key (u i) (b i) := by
-  subst hX; rfl
-
-theorem h2q3nmr_pi_owner {ι : Type} [Fintype ι] [DecidableEq ι] {Qi : ι → Type} {Bi : ι → Type}
-    (S : ∀ i, MixSys (Qi i) (Bi i)) (X : MixSys (∀ i, Qi i) (∀ i, Bi i)) (hX : X = MixSys.pi S)
-    (e : X.G = ∀ i, (S i).G) (q : ∀ i, Qi i) (b : ∀ i, Bi i) :
-    X.owner q b = cast e.symm (fun i => (S i).owner (q i) (b i)) := by
-  subst hX; rfl
-
-section Key
-
-variable (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-  {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G) (smp : SmpAll C G sel)
-  (hreq : ∀ z, D.request z < D.tags)
-
-/-- The key type of a routed group, per unit `none` or a key fitting `(p_f, ω_f)`. -/
-abbrev h2q3nmrKT (τ : Fin T) (c : (G.fam τ).Cls)
-    (p : ∀ f, ((G.fam τ).uact (selPolicy C (sel τ)) c f).Pre) (ω : ∀ f, Word ((G.fam τ).U f).n) :
-    Type :=
-  ∀ f, Option {κ : UnitAct.RawKey ((G.fam τ).U f) //
-    ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits ((G.fam τ).clsρ c f) (p f) (ω f) κ}
-
-/-- The unit groups of a routed group. -/
-def h2q3nmrU (τ : Fin T) (c : (G.fam τ).Cls)
-    (p : ∀ f, ((G.fam τ).uact (selPolicy C (sel τ)) c f).Pre) (ω : ∀ f, Word ((G.fam τ).U f).n)
-    (hω : ∀ f, ω f ∈ (smp τ c f (p f)).toFinset) : ∀ f, h2q3nmrUG C G sel smp τ c f :=
-  fun f => some ⟨p f, ⟨ω f, hω f⟩⟩
-
-variable (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c)
-  (p : ∀ f, ((G.fam τ).uact (selPolicy C (sel τ)) c f).Pre) (ω : ∀ f, Word ((G.fam τ).U f).n)
-  (hω : ∀ f, ω f ∈ (smp τ c f (p f)).toFinset) (t : Fin D.tags)
-
-/-- The key type of the group is the product of the unit key types. -/
-def h2q3nmrKE :
-    (ownerSys C G sel smp hreq).K
-      (h2q3nmrMk C G sel smp hreq τ c hv (h2q3nmrU C G sel smp τ c p ω hω) t) ≃
-      h2q3nmrKT C G sel τ c p ω :=
-  Equiv.cast (h2q3nmr_pi_K (fun f => h2q3nmrUS C G sel smp τ c f) _
-    (h2q3nmr_cls_eq C G sel smp τ c hv) (congrArg MixSys.G (h2q3nmr_cls_eq C G sel smp τ c hv))
-    (h2q3nmrU C G sel smp τ c p ω hω))
-
-open Classical in
-theorem h2q3nmr_KE_key (β : D.Base) :
-    h2q3nmrKE C G sel smp hreq τ c hv p ω hω t
-      ((ownerSys C G sel smp hreq).key
-        (h2q3nmrMk C G sel smp hreq τ c hv (h2q3nmrU C G sel smp τ c p ω hω) t) β) =
-      fun f => if h : ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits ((G.fam τ).clsρ c f) (p f)
-          (ω f) (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f)) then
-        some ⟨_, h⟩ else none := by
-  have := h2q3nmr_pi_key (fun f => h2q3nmrUS C G sel smp τ c f) _
-    (h2q3nmr_cls_eq C G sel smp τ c hv) (congrArg MixSys.G (h2q3nmr_cls_eq C G sel smp τ c hv))
-    (h2q3nmrU C G sel smp τ c p ω hω) (G.bw τ β)
-  exact this.trans (funext fun f => by
-    simp only [h2q3nmrUS, UnitAct.unitSys, h2q3nmrU, UnitAct.rawKeyG, UnitAct.FitsG]
-    congr)
-
-theorem h2q3nmr_copied_iff (β : D.Base) :
-    (ownerSys C G sel smp hreq).copied
-      (h2q3nmrMk C G sel smp hreq τ c hv (h2q3nmrU C G sel smp τ c p ω hω) t) β ↔
-    ∀ f, ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits ((G.fam τ).clsρ c f) (p f) (ω f)
-      (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f)) := by
-  have := h2q3nmr_pi_copied (fun f => h2q3nmrUS C G sel smp τ c f) _
-    (h2q3nmr_cls_eq C G sel smp τ c hv) (congrArg MixSys.G (h2q3nmr_cls_eq C G sel smp τ c hv))
-    (h2q3nmrU C G sel smp τ c p ω hω) (G.bw τ β)
-  exact this
-
-/-- The words of a key of the product. -/
-def h2q3nmrKW (k : h2q3nmrKT C G sel τ c p ω) : List ℤ :=
-  (List.finRange F).flatMap fun f => h2Q3NKeyW ((G.fam τ).U f) ((k f).map Subtype.val)
-
-theorem h2q3nmr_KW_inj : Function.Injective (h2q3nmrKW C G sel τ c p ω) := by
-  intro k k' h
-  have := h2q3nmr_flat2_inj _ _ (fun f => h2q3nmr_keyw_len _ _) (fun f => h2q3nmr_keyw_len _ _) h
-  funext f
-  have h1 := h2q3nmr_keyw_inj _ _ _ (congrFun this f)
-  rcases hk : k f with _ | ⟨κ, hκ⟩ <;> rcases hk' : k' f with _ | ⟨κ', hκ'⟩
-  · rfl
-  · rw [hk, hk'] at h1; simp at h1
-  · rw [hk, hk'] at h1; simp at h1
-  · rw [hk, hk'] at h1
-    simp only [Option.map_some, Option.some.injEq] at h1
-    subst h1; rfl
-
-theorem h2q3nmr_kl_conv (kl : List (List ℤ))
-    (hkl : ∀ w, w ∈ kl ↔ ∃ k : ∀ f, Option (UnitAct.RawKey ((G.fam τ).U f)),
-      (∀ f κ, k f = some κ → ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits
-        ((G.fam τ).clsρ c f) (p f) (ω f) κ) ∧
-      w = (List.finRange F).flatMap fun f => h2Q3NKeyW _ (k f)) :
-    ∀ w, w ∈ kl ↔ ∃ k : h2q3nmrKT C G sel τ c p ω, h2q3nmrKW C G sel τ c p ω k = w := by
-  intro w
-  rw [hkl w]
-  constructor
-  · rintro ⟨k, hk, rfl⟩
-    have : ∀ f, ∃ o : Option {κ : UnitAct.RawKey ((G.fam τ).U f) //
-        ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits ((G.fam τ).clsρ c f) (p f) (ω f) κ},
-        o.map Subtype.val = k f := by
-      intro f
-      rcases hkf : k f with _ | κ
-      · exact ⟨none, rfl⟩
-      · exact ⟨some ⟨κ, hk f κ hkf⟩, rfl⟩
-    choose k' hk' using this
-    refine ⟨k', ?_⟩
-    unfold h2q3nmrKW
-    simp only [hk']
-  · rintro ⟨k, rfl⟩
-    refine ⟨fun f => (k f).map Subtype.val, fun f κ h => ?_, rfl⟩
-    rcases hkf : k f with _ | ⟨κ', hκ'⟩
-    · simp [hkf] at h
-    · simp only [hkf, Option.map_some, Option.some.injEq] at h
-      subst h; exact hκ'
-
-theorem h2q3nmr_slot_for (kl : List (List ℤ)) (hnd : kl.Nodup)
-    (hkl : ∀ w, w ∈ kl ↔ ∃ k : ∀ f, Option (UnitAct.RawKey ((G.fam τ).U f)),
-      (∀ f κ, k f = some κ → ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits
-        ((G.fam τ).clsρ c f) (p f) (ω f) κ) ∧
-      w = (List.finRange F).flatMap fun f => h2Q3NKeyW _ (k f)) :
-    ∃ e : (ownerSys C G sel smp hreq).K
-        (h2q3nmrMk C G sel smp hreq τ c hv (h2q3nmrU C G sel smp τ c p ω hω) t) ≃ Fin kl.length,
-      ∀ β, (∀ f, ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits ((G.fam τ).clsρ c f) (p f) (ω f)
-          (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f))) →
-        (e ((ownerSys C G sel smp hreq).key
-          (h2q3nmrMk C G sel smp hreq τ c hv (h2q3nmrU C G sel smp τ c p ω hω) t) β)).val =
-        kl.idxOf ((List.finRange F).flatMap fun f => h2Q3RawKeyWords ((G.fam τ).U f)
-          (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f))) := by
-  obtain ⟨e, he⟩ := h2q3nmr_slot_exists _ (h2q3nmr_KW_inj C G sel τ c p ω) kl hnd
-    (h2q3nmr_kl_conv C G sel τ c p ω kl hkl)
-  refine ⟨(h2q3nmrKE C G sel smp hreq τ c hv p ω hω t).trans e, fun β hf => ?_⟩
-  simp only [Equiv.trans_apply]
-  rw [he, h2q3nmr_KE_key]
-  congr 1
-  unfold h2q3nmrKW
-  refine List.flatMap_congr fun f _ => ?_
-  simp only [dif_pos (hf f)]
-  rfl
-
-theorem h2q3nmr_owner_eq (z : Fin (x.len*runs x hp)) (β : D.Base)
-    (hv : (G.fam (G.pick (D.query z))).ValidCls D.anchor ((G.fam (G.pick (D.query z))).clsOf
-      (G.qword (G.pick (D.query z)) (D.query z)) (G.bw (G.pick (D.query z)) β))) :
-    (ownerSys C G sel smp hreq).owner z β =
-      h2q3nmrMk C G sel smp hreq (G.pick (D.query z)) ((G.fam (G.pick (D.query z))).clsOf
-        (G.qword (G.pick (D.query z)) (D.query z)) (G.bw (G.pick (D.query z)) β)) hv
-        (fun f => (((G.fam (G.pick (D.query z))).uact (selPolicy C (sel (G.pick (D.query z))))
-          ((G.fam (G.pick (D.query z))).clsOf (G.qword (G.pick (D.query z)) (D.query z))
-            (G.bw (G.pick (D.query z)) β)) f).ownerG (smp (G.pick (D.query z)) _ f)
-          (G.qword (G.pick (D.query z)) (D.query z) f) (G.bw (G.pick (D.query z)) β f)))
-        ⟨D.request z, hreq z⟩ := by
-  unfold h2q3nmrMk h2q3nmrTo
-  have := h2q3nmr_pi_owner (fun f => h2q3nmrUS C G sel smp (G.pick (D.query z))
-    ((G.fam (G.pick (D.query z))).clsOf (G.qword (G.pick (D.query z)) (D.query z))
-      (G.bw (G.pick (D.query z)) β)) f) _
-    (h2q3nmr_cls_eq C G sel smp (G.pick (D.query z)) _ hv)
-    (congrArg MixSys.G (h2q3nmr_cls_eq C G sel smp (G.pick (D.query z)) _ hv))
-    (G.qword (G.pick (D.query z)) (D.query z)) (G.bw (G.pick (D.query z)) β)
-  exact congrArg (fun y => ((⟨_, ⟨_, y⟩⟩ : Σ τ, (partSys C G sel smp τ).G), (⟨D.request z, hreq z⟩ : Fin D.tags))) this
-
-end Key
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteData` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3 owners, `h2Q3N_routesAt`: the data of a record
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-section Data
-
-variable {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (o : H2Q3NObj C x hp)
-
-theorem h2q3nmr_rte_inv (z : Fin (h2QReqs x hp)) (τ : Fin o.T) (c : (o.G.fam τ).Cls)
-    (p : ∀ f, (o.act τ c f).Pre) (ω : ∀ f, Word ((o.G.fam τ).U f).n) (t : ℕ)
-    (h : h2Q3NRte o z (h2Q3NDescW o.F t τ.val (h2Q3ClsCode _ c) (fun f => ((p f).val : ℤ))
-      (fun f => (h2Q3WordCode (ω f) : ℤ)))) :
-    o.tau z = τ ∧ o.D.request z = t ∧ (o.G.fam τ).ValidCls o.D.anchor c ∧
-      ∀ f, (o.act τ c f).prefixIdx (o.G.qword τ (o.D.query z) f) = some (p f) ∧
-        ω f ∈ o.smp τ c f (p f) ∧
-        (o.act τ c f).RouteOK ((o.G.fam τ).clsρ c f) (p f) (o.G.qword τ (o.D.query z) f) (ω f) := by
-  obtain ⟨c1, hv1, p1, ω1, he, hc⟩ := h
-  obtain ⟨e1, e2, e3, e4, e5⟩ := h2q3nmr_desc_inj he
-  have hτ : τ = o.tau z := Fin.ext e2
-  subst hτ
-  have hcc : c = c1 := h2q3nmr_cls_inj _ _ _ e3
-  subst hcc
-  have hp1 : p = p1 := funext fun f => Fin.ext (by simpa using congrFun e4 f)
-  have hω1 : ω = ω1 := funext fun f => h2q3m5_code_inj (by simpa using congrFun e5 f)
-  subst hp1 hω1
-  exact ⟨rfl, e1.symm, hv1, hc⟩
-
-theorem h2q3nmr_sdata {ng : ℕ} (hreq : ∀ z, o.D.request z < o.D.tags) (gd : Fin ng → List ℤ)
-    (rl : Fin (h2QReqs x hp) → List (Fin ng))
-    (hR : ∀ z e, (∃ s ∈ rl z, gd s = e) ↔ h2Q3NRte o z e) (hall : ∀ s, ∃ z, s ∈ rl z)
-    {mem : ℕ → ℤ} {live : Set ℤ} {grp fr : ℕ} (hrec : H2Q3NRecAt o gd mem live grp fr) (s : Fin ng) :
-    ∃ (τ : Fin o.T) (c : (o.G.fam τ).Cls) (hv : (o.G.fam τ).ValidCls o.D.anchor c)
-      (p : ∀ f, (o.act τ c f).Pre) (ω : ∀ f, Word ((o.G.fam τ).U f).n)
-      (hω : ∀ f, ω f ∈ (o.smp τ c f (p f)).toFinset) (t : Fin o.D.tags)
-      (keys descPtr keyPtr : ℕ) (kl : List (List ℤ)),
-      gd s = h2Q3NDescW o.F t.val τ.val (h2Q3ClsCode _ c) (fun f => ((p f).val : ℤ))
-        (fun f => (h2Q3WordCode (ω f) : ℤ)) ∧
-      Seg mem (grp+5*s.val) [(t.val : ℤ),(o.entC τ c : ℤ),(keys : ℤ),(descPtr : ℤ),(keyPtr : ℤ)] ∧
-      Seg mem descPtr ((gd s).eraseIdx 2) ∧ H2Q3SIn live 0 fr descPtr (2+2*o.F) ∧
-      kl.length = keys ∧ kl.Nodup ∧ Seg mem keyPtr kl.flatten ∧
-      H2Q3SIn live 0 fr keyPtr (keys*(2*o.F)) ∧
-      (∀ kw, kw ∈ kl ↔ ∃ k : ∀ f, Option (UnitAct.RawKey ((o.G.fam τ).U f)),
-        (∀ f κ, k f = some κ → (o.act τ c f).KeyFits ((o.G.fam τ).clsρ c f) (p f) (ω f) κ) ∧
-        kw = (List.finRange o.F).flatMap fun f => h2Q3NKeyW _ (k f)) ∧
-      ∀ z, s ∈ rl z → o.tau z = τ ∧ o.D.request z = t.val ∧
-        ∀ f, (o.act τ c f).prefixIdx (o.G.qword τ (o.D.query z) f) = some (p f) ∧
-          (o.act τ c f).RouteOK ((o.G.fam τ).clsρ c f) (p f) (o.G.qword τ (o.D.query z) f) (ω f) := by
-  obtain ⟨-, hs⟩ := hrec
-  obtain ⟨t, τ, c, p, ω, keys, descPtr, keyPtr, kl, hdesc, hseg, hdseg, hdin, hlen, hnd, hflat, hkin, hkl⟩ :=
-    hs s
-  obtain ⟨hv, hgd⟩ := hdesc
-  obtain ⟨z0, hz0⟩ := hall s
-  have hr0 : h2Q3NRte o z0 (h2Q3NDescW o.F t τ.val (h2Q3ClsCode _ c) (fun f => ((p f).val : ℤ))
-      (fun f => (h2Q3WordCode (ω f) : ℤ))) := (hR z0 _).1 ⟨s, hz0, hgd⟩
-  obtain ⟨-, ht0, -, hc0⟩ := h2q3nmr_rte_inv o z0 τ c p ω t hr0
-  have htt : t < o.D.tags := ht0 ▸ hreq z0
-  refine ⟨τ, c, hv, p, ω, fun f => List.mem_toFinset.2 (hc0 f).2.1, ⟨t, htt⟩, keys, descPtr, keyPtr, kl,
-    hgd, hseg, hdseg, hdin, hlen, hnd, hflat, hkin, hkl, fun z hz => ?_⟩
-  have hr : h2Q3NRte o z _ := (hR z _).1 ⟨s, hz, hgd⟩
-  obtain ⟨h1, h2, -, hc⟩ := h2q3nmr_rte_inv o z τ c p ω t hr
-  exact ⟨h1, h2, fun f => ⟨(hc f).1, (hc f).2.2⟩⟩
-
-end Data
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteAux` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3 owners, `h2Q3N_routesAt`: auxiliary list and extension lemmas
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-theorem h2q3nmr_flat_get (n : ℕ) : ∀ (kl : List (List ℤ)), (∀ w ∈ kl, w.length = n) →
-    ∀ (t : ℕ) (ht : t < kl.length) (i : ℕ) (hi : i < (kl[t]'ht).length),
-      ∃ h : t*n+i < kl.flatten.length, kl.flatten[t*n+i]'h = (kl[t]'ht)[i]'hi := by
-  intro kl
-  induction kl with
-  | nil => intro _ t ht; simp at ht
-  | cons w l ih =>
-    intro hl t ht i hi
-    have hw : w.length = n := hl w (by simp)
-    have hl' : ∀ v ∈ l, v.length = n := fun v hv => hl v (by simp [hv])
-    cases t with
-    | zero =>
-      simp only [List.getElem_cons_zero] at hi ⊢
-      have h1 : 0*n+i < (w :: l).flatten.length := by
-        simp only [List.flatten_cons, List.length_append]; omega
-      refine ⟨h1, ?_⟩
-      simp only [List.flatten_cons, zero_mul, zero_add]
-      exact List.getElem_append_left hi
-    | succ t =>
-      simp only [List.getElem_cons_succ] at hi ⊢
-      have ht' : t < l.length := by simpa using ht
-      obtain ⟨h2, h3⟩ := ih hl' t ht' i hi
-      have h1 : (t+1)*n+i < (w :: l).flatten.length := by
-        simp only [List.flatten_cons, List.length_append]; rw [hw]
-        have : (t+1)*n+i = n + (t*n+i) := by ring
-        omega
-      refine ⟨h1, ?_⟩
-      simp only [List.flatten_cons]
-      have e : (t+1)*n+i = w.length + (t*n+i) := by rw [hw]; ring
-      rw [List.getElem_append_right (by omega)]
-      simp only [e, Nat.add_sub_cancel_left]
-      exact h3
-
-theorem h2q3nmr_slice (n : ℕ) (kl : List (List ℤ)) (hl : ∀ w ∈ kl, w.length = n) {mem : ℕ → ℤ}
-    {a : ℕ} (hS : Seg mem a kl.flatten) (t : ℕ) (ht : t < kl.length) :
-    Seg mem (a+t*n) (kl[t]'ht) := by
-  intro i hi
-  obtain ⟨h, e⟩ := h2q3nmr_flat_get n kl hl t ht i hi
-  rw [← e, ← hS _ h]
-  congr 1; ring
-
-theorem h2q3nmr_slice_inj (n : ℕ) (kl : List (List ℤ)) (hl : ∀ w ∈ kl, w.length = n)
-    (hnd : kl.Nodup) {mem : ℕ → ℤ} {a : ℕ} (hS : Seg mem a kl.flatten) (t t' : ℕ)
-    (ht : t < kl.length) (ht' : t' < kl.length)
-    (h : ∀ i < n, mem (a+t*n+i) = mem (a+t'*n+i)) : t = t' := by
-  have s1 := h2q3nmr_slice n kl hl hS t ht
-  have s2 := h2q3nmr_slice n kl hl hS t' ht'
-  have hlen1 : (kl[t]'ht).length = n := hl _ (List.getElem_mem ht)
-  have hlen2 : (kl[t']'ht').length = n := hl _ (List.getElem_mem ht')
-  have : kl[t]'ht = kl[t']'ht' := by
-    refine List.ext_getElem (by rw [hlen1, hlen2]) fun i h1 h2 => ?_
-    have h3 := h i (by omega)
-    have e1 := s1 i h1
-    have e2 := s2 i h2
-    rw [← e1, ← e2]
-    exact h3
-  exact (List.Nodup.getElem_inj_iff hnd).1 this
-
-theorem h2q3nmr_kw_len {F : ℕ} (g : Fin F → List ℤ) (h : ∀ f, (g f).length = 2) :
-    ((List.finRange F).flatMap g).length = 2*F := by
-  rw [List.length_flatMap]
-  simp [h]
+/-! ## The constants of the action -/
+
+private theorem l2we_c_aux (L V K3 w : ℤ) (hL : 1 ≤ L) (hV : 0 ≤ V) (hK : 0 ≤ K3)
+    (h : L*(V+1)+K3+3 ≤ w) : V+1 ≤ w := by
+  have : V+1 ≤ L*(V+1) := le_mul_of_one_le_left (by linarith) hL
+  linarith
+
+def l2weK : ℕ := l2wAction.rank
+def l2weL : ℕ := l2wAction.rows*l2wAction.inner
+def l2weRt : ℕ := l2wAction.inner*l2wAction.cols
+def l2weO : ℕ := l2wAction.rows*l2wAction.cols
+def l2weS : ℕ := l2wAction.formula.scale.toNat
+
+/-- The output trace offset from the arena start. -/
+def l2weRel (d : ℕ) : ℕ :=
+  (l2weArena 0 d).outputWork+selectorTraceOffset (l2wAction.rows*l2wAction.cols) l2wAction.rank d
+
+/-- The loop values after `j` rounds (registers `3 … 14`). -/
+def l2weGV (j : ℕ) : List ℤ :=
+  [((l2weK^j : ℕ) : ℤ),((l2weL^j : ℕ) : ℤ),((l2weRt^j : ℕ) : ℤ),((l2weO^j : ℕ) : ℤ),
+    (selectorTraceSpace l2weK l2weL j : ℤ),(selectorTraceSpace l2weK l2weRt j : ℤ),
+    (selectorTraceSpace l2weO l2weK j : ℤ),(SelectorBuildTask.visitFuel l2weK l2weL j : ℤ),
+    (SelectorBuildTask.visitFuel l2weK l2weRt j : ℤ),(SelectorBuildTask.visitFuel l2weO l2weK j : ℤ),
+    ((l2weS^j : ℕ) : ℤ),(selectorTraceOffset l2weO l2weK j : ℤ)]
+
+/-! ## The program -/
+
+def l2weGeoRound : Stmt :=
+  .set 14 (k l2weK *' v 9) ;;
+  .set 3 (v 3 *' k l2weK) ;;
+  .set 4 (v 4 *' k l2weL) ;;
+  .set 5 (v 5 *' k l2weRt) ;;
+  .set 6 (v 6 *' k l2weO) ;;
+  .set 7 (k l2weL *' v 7 +' v 3) ;;
+  .set 8 (k l2weRt *' v 8 +' v 3) ;;
+  .set 9 (k l2weK *' v 9 +' v 6) ;;
+  .set 10 (k l2weL *' (v 10 +' k 1) +' v 3 +' k 3) ;;
+  .set 11 (k l2weRt *' (v 11 +' k 1) +' v 3 +' k 3) ;;
+  .set 12 (k l2weK *' (v 12 +' k 1) +' v 6 +' k 3) ;;
+  .set 13 (v 13 *' k l2weS)
+
+/-- The reserve factors `6·(1+2b)`. -/
+def l2weG1 : ℕ := 6*(1+2*l2weL)
+def l2weG2 : ℕ := 6*(1+2*l2weRt)
+def l2weG3 : ℕ := 6*(1+2*l2weK)
+
+/-- The constant part of `outputWork` (arena at `0`): coefficients and metadata. -/
+def l2weC0 : ℕ := 2+l2weK*l2weL+l2weK*l2weRt+l2weO*l2weK+51
+
+/-- The constant part of the end: `6` records, the widths, and `1` for the span. -/
+def l2weC1 : ℕ := 6+(l2weL+l2weRt+l2weO+l2weK)+1
+
+def l2weGeoBody (pLog : ℕ) : Stmt :=
+  .set 3 (k 1) ;; .set 4 (k 1) ;; .set 5 (k 1) ;; .set 6 (k 1) ;;
+  .set 7 (k 1) ;; .set 8 (k 1) ;; .set 9 (k 1) ;;
+  .set 10 (k 1) ;; .set 11 (k 1) ;; .set 12 (k 1) ;;
+  .set 13 (k 1) ;; .set 14 (k 0) ;;
+  Stmt.for 15 (v 1) l2weGeoRound ;;
+  .set 16 (k l2weC0 +' v 4 +' v 5 +' v 7 +' v 8 +' v 3) ;;
+  .set 17 (v 16 +' v 9 +' k 15 *' v 1 +' k l2weC1 +' k l2weG1 *' v 10 +'
+    k l2weG2 *' v 11 +' k l2weG3 *' v 12) ;;
+  .call pLog [v 13] 18 ;;
+  .store (v 2) (v 17) ;;
+  .store (v 2 +' k 1) (v 0 -' k 2 -' v 18) ;;
+  .store (v 2 +' k 2) (v 16 +' v 14) ;;
+  .store (v 2 +' k 3) (v 13) ;;
+  .set 0 (k 0)
+
+def l2weGeoTime (d : ℕ) : ℕ := 120*d+log2Time (l2weDiv d)+200
+
+/-! ## The arithmetic -/
+
+theorem l2we_K_pos : 1 ≤ l2weK := by
+  obtain ⟨t,-,h1,h2,-,-,h5,-,-⟩ := l2wAction_spec
+  have : 1 ≤ l2wAction.rows*l2wAction.inner := by
+    rw [h1,h2]; exact Nat.one_le_iff_ne_zero.mpr (by positivity)
+  exact this.trans h5
+
+theorem l2we_pos : 1 ≤ l2weL ∧ 1 ≤ l2weRt ∧ 1 ≤ l2weO ∧ 1 ≤ l2weS := by
+  obtain ⟨t,-,h1,h2,h3,-⟩ := l2wAction_spec
+  have hs := l2wAction.formula.scale_pos
+  refine ⟨?_,?_,?_,?_⟩
+  · unfold l2weL; rw [h1,h2]; exact Nat.one_le_iff_ne_zero.mpr (by positivity)
+  · unfold l2weRt; rw [h2,h3]; exact Nat.one_le_iff_ne_zero.mpr (by positivity)
+  · unfold l2weO; rw [h1,h3]; exact Nat.one_le_iff_ne_zero.mpr (by positivity)
+  · unfold l2weS; omega
+
+theorem l2we_ts_mono (a b : ℕ) (hb : 1 ≤ b) : Monotone (selectorTraceSpace a b) := by
+  apply monotone_nat_of_le_succ
+  intro n
+  rw [selectorTraceSpace]
+  exact (Nat.le_mul_of_pos_left _ hb).trans (Nat.le_add_right _ _)
+
+theorem l2we_vf_mono (a b : ℕ) (hb : 1 ≤ b) : Monotone (SelectorBuildTask.visitFuel a b) := by
+  apply monotone_nat_of_le_succ
+  intro n
+  rw [SelectorBuildTask.visitFuel]
+  have := Nat.le_mul_of_pos_left (SelectorBuildTask.visitFuel a b n+1) hb
+  omega
+
+theorem l2we_pow_le_ts (a b n : ℕ) : a^n ≤ selectorTraceSpace a b n := by
+  cases n with
+  | zero => simp [selectorTraceSpace]
+  | succ n => rw [selectorTraceSpace]; omega
+
+/-- The end of the arena at `0`, written out. -/
+theorem l2we_span_eq (d : ℕ) :
+    l2weSpan d = l2weC0+l2weL^d+l2weRt^d+selectorTraceSpace l2weK l2weL d+
+      selectorTraceSpace l2weK l2weRt d+l2weK^d+selectorTraceSpace l2weO l2weK d+15*d+l2weC1+
+      6*(1+2*l2weL)*SelectorBuildTask.visitFuel l2weK l2weL d+
+      6*(1+2*l2weRt)*SelectorBuildTask.visitFuel l2weK l2weRt d+
+      6*(1+2*l2weK)*SelectorBuildTask.visitFuel l2weO l2weK d := by
+  simp only [l2weSpan,l2weArena,SelectorTileArena.endAddress,SelectorTileArena.records,
+    SelectorTileArena.stack,SelectorTileArena.offset,SelectorTileArena.space,
+    SelectorTileArena.power,SelectorTileArena.outputWork,SelectorTileArena.products,
+    SelectorTileArena.rightWork,SelectorTileArena.leftWork,SelectorTileArena.rightInput,
+    SelectorTileArena.leftInput,SelectorTileArena.metadata,SelectorTileMetadataLayout.limit,
+    SelectorTileArena.outCoef,SelectorTileArena.rightCoef,SelectorTileArena.leftCoef,
+    SelectorTileArena.reserve,SelectorTileArena.leftWidth,SelectorTileArena.rightWidth,
+    SelectorTileArena.outWidth,l2weC0,l2weC1,l2weK,l2weL,l2weRt,l2weO]
   ring
 
-theorem h2q3nmr_seg_eq {mem : ℕ → ℤ} {a : ℕ} {l l' : List ℤ} (h1 : Seg mem a l) (h2 : Seg mem a l')
-    (hl : l.length = l'.length) : l = l' :=
-  List.ext_getElem hl fun i hi hi' => by rw [← h1 i hi, ← h2 i hi']
+theorem l2we_rel_eq (d : ℕ) :
+    l2weRel d = l2weC0+l2weL^d+l2weRt^d+selectorTraceSpace l2weK l2weL d+
+      selectorTraceSpace l2weK l2weRt d+l2weK^d+selectorTraceOffset l2weO l2weK d := by
+  simp only [l2weRel,l2weArena,SelectorTileArena.outputWork,SelectorTileArena.products,
+    SelectorTileArena.rightWork,SelectorTileArena.leftWork,SelectorTileArena.rightInput,
+    SelectorTileArena.leftInput,SelectorTileArena.metadata,SelectorTileMetadataLayout.limit,
+    SelectorTileArena.outCoef,SelectorTileArena.rightCoef,SelectorTileArena.leftCoef,
+    SelectorTileArena.leftWidth,SelectorTileArena.rightWidth,
+    SelectorTileArena.outWidth,l2weC0,l2weK,l2weL,l2weRt,l2weO]
+  try ring
 
-/-- Extend a family over the image of an injective map to a total family. -/
-theorem h2q3nmr_ext {ng : ℕ} {β : Type} (gs : Fin ng → β) (hinj : Function.Injective gs)
-    (T : β → Type) (hne : ∀ b, Nonempty (T b)) (E : ∀ s, T (gs s)) :
-    ∃ E' : ∀ b, T b, ∀ s, E' (gs s) = E s := by
-  classical
-  refine ⟨fun b => if h : ∃ s, gs s = b then (Classical.choose_spec h) ▸ E (Classical.choose h)
-    else Classical.choice (hne b), fun s => ?_⟩
-  have h : ∃ s', gs s' = gs s := ⟨s, rfl⟩
-  have key : ∀ s' (e : gs s' = gs s), (e ▸ E s' : T (gs s)) = E s := by
-    intro s' e
-    have := hinj e
-    subst this
-    rfl
-  simp only [dif_pos h]
-  exact key _ _
+/-- Every loop value after `j ≤ d` rounds, and every intermediate of a round, is at most the
+span. -/
+theorem l2we_vals_le {j d : ℕ} (hj : j ≤ d) :
+    l2weK^j ≤ l2weSpan d ∧ l2weL^j ≤ l2weSpan d ∧ l2weRt^j ≤ l2weSpan d ∧ l2weO^j ≤ l2weSpan d ∧
+    selectorTraceSpace l2weK l2weL j ≤ l2weSpan d ∧
+    selectorTraceSpace l2weK l2weRt j ≤ l2weSpan d ∧
+    selectorTraceSpace l2weO l2weK j ≤ l2weSpan d ∧
+    SelectorBuildTask.visitFuel l2weK l2weL j ≤ l2weSpan d ∧
+    SelectorBuildTask.visitFuel l2weK l2weRt j ≤ l2weSpan d ∧
+    SelectorBuildTask.visitFuel l2weO l2weK j ≤ l2weSpan d := by
+  obtain ⟨hL,hR,hO,-⟩ := l2we_pos
+  have hK := l2we_K_pos
+  have e := l2we_span_eq d
+  have p1 : l2weK^j ≤ l2weK^d := Nat.pow_le_pow_right hK hj
+  have p2 : l2weL^j ≤ l2weL^d := Nat.pow_le_pow_right hL hj
+  have p3 : l2weRt^j ≤ l2weRt^d := Nat.pow_le_pow_right hR hj
+  have p4 : l2weO^j ≤ l2weO^d := Nat.pow_le_pow_right hO hj
+  have t1 := l2we_ts_mono l2weK l2weL hL hj
+  have t2 := l2we_ts_mono l2weK l2weRt hR hj
+  have t3 := l2we_ts_mono l2weO l2weK hK hj
+  have f1 := l2we_vf_mono l2weK l2weL hL hj
+  have f2 := l2we_vf_mono l2weK l2weRt hR hj
+  have f3 := l2we_vf_mono l2weO l2weK hK hj
+  have o3 := l2we_pow_le_ts l2weO l2weK d
+  have g1 : SelectorBuildTask.visitFuel l2weK l2weL d ≤
+      6*(1+2*l2weL)*SelectorBuildTask.visitFuel l2weK l2weL d := Nat.le_mul_of_pos_left _ (by omega)
+  have g2 : SelectorBuildTask.visitFuel l2weK l2weRt d ≤
+      6*(1+2*l2weRt)*SelectorBuildTask.visitFuel l2weK l2weRt d := Nat.le_mul_of_pos_left _ (by omega)
+  have g3 : SelectorBuildTask.visitFuel l2weO l2weK d ≤
+      6*(1+2*l2weK)*SelectorBuildTask.visitFuel l2weO l2weK d := Nat.le_mul_of_pos_left _ (by omega)
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> omega
+
+
+/-! ## One round -/
+
+set_option maxHeartbeats 4000000 in
+theorem l2weGeoRound_ends {lim : Limits} {P : Program} {d : ℕ} {μ : ℕ → ℤ}
+    (a0 a1 a2 j x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 : ℤ)
+    (K L R O S : ℤ) (hK : K = l2weK) (hL : L = l2weL) (hR : R = l2weRt) (hO : O = l2weO)
+    (hS : S = l2weS)
+    (cK : K ≤ lim.word) (cL : L ≤ lim.word) (cR : R ≤ lim.word) (cO : O ≤ lim.word)
+    (cS : S ≤ lim.word) (h3 : 0 ≤ x3) (h4 : 0 ≤ x4) (h5 : 0 ≤ x5) (h6 : 0 ≤ x6)
+    (h7 : 0 ≤ x7) (h8 : 0 ≤ x8) (h9 : 0 ≤ x9) (h10 : 0 ≤ x10) (h11 : 0 ≤ x11) (h12 : 0 ≤ x12)
+    (h13 : 0 ≤ x13) (nK : 0 ≤ K) (nL : 0 ≤ L) (nR : 0 ≤ R) (nO : 0 ≤ O) (nS : 0 ≤ S)
+    (b14 : K*x9 ≤ lim.word) (b3 : x3*K ≤ lim.word) (b4 : x4*L ≤ lim.word) (b5 : x5*R ≤ lim.word)
+    (b6 : x6*O ≤ lim.word) (b7 : L*x7+x3*K ≤ lim.word) (b8 : R*x8+x3*K ≤ lim.word)
+    (b9 : K*x9+x6*O ≤ lim.word) (b10 : L*(x10+1)+x3*K+3 ≤ lim.word)
+    (b11 : R*(x11+1)+x3*K+3 ≤ lim.word) (b12 : K*(x12+1)+x6*O+3 ≤ lim.word)
+    (c10 : x10+1 ≤ lim.word) (c11 : x11+1 ≤ lim.word) (c12 : x12+1 ≤ lim.word)
+    (b13 : x13*S ≤ lim.word) (n3 : 0 ≤ x3*K) (n6 : 0 ≤ x6*O) (n7 : 0 ≤ L*x7) (n8 : 0 ≤ R*x8)
+    (n9 : 0 ≤ K*x9) (n10 : 0 ≤ L*(x10+1)) (n11 : 0 ≤ R*(x11+1)) (n12 : 0 ≤ K*(x12+1))
+    (n4 : 0 ≤ x4*L) (n5 : 0 ≤ x5*R) (n13 : 0 ≤ x13*S) (hw3 : 3 ≤ lim.word) :
+    Ends lim P d l2weGeoRound ⟨frame [a0,a1,a2,x3,x4,x5,x6,x7,x8,x9,x10,x11,x12,x13,x14,j],μ⟩ 72
+      fun σ' => σ' = ⟨frame [a0,a1,a2,x3*K,x4*L,x5*R,x6*O,L*x7+x3*K,R*x8+x3*K,K*x9+x6*O,
+        L*(x10+1)+x3*K+3,R*(x11+1)+x3*K+3,K*(x12+1)+x6*O+3,x13*S,K*x9,j],μ⟩ := by
+  subst hK hL hR hO hS
+  unfold l2weGeoRound
+  light_set ((l2weK : ℤ)*x9)
+  light_set (x3*(l2weK : ℤ))
+  light_set (x4*(l2weL : ℤ))
+  light_set (x5*(l2weRt : ℤ))
+  light_set (x6*(l2weO : ℤ))
+  light_set ((l2weL : ℤ)*x7+x3*l2weK)
+  light_set ((l2weRt : ℤ)*x8+x3*l2weK)
+  light_set ((l2weK : ℤ)*x9+x6*l2weO)
+  light_set ((l2weL : ℤ)*(x10+1)+x3*l2weK+3)
+  light_set ((l2weRt : ℤ)*(x11+1)+x3*l2weK+3)
+  light_set ((l2weK : ℤ)*(x12+1)+x6*l2weO+3)
+  light_set (x13*(l2weS : ℤ))
+  simp [setLocal]
+
+
+/-! ## The procedure -/
+
+/-- The state before round `j`. -/
+def l2weGeoState (w n out : ℕ) (μ : ℕ → ℤ) (j : ℕ) : State :=
+  ⟨frame [(w : ℤ),(n : ℤ),(out : ℤ),((l2weK^j : ℕ) : ℤ),((l2weL^j : ℕ) : ℤ),((l2weRt^j : ℕ) : ℤ),
+    ((l2weO^j : ℕ) : ℤ),(selectorTraceSpace l2weK l2weL j : ℤ),
+    (selectorTraceSpace l2weK l2weRt j : ℤ),(selectorTraceSpace l2weO l2weK j : ℤ),
+    (SelectorBuildTask.visitFuel l2weK l2weL j : ℤ),(SelectorBuildTask.visitFuel l2weK l2weRt j : ℤ),
+    (SelectorBuildTask.visitFuel l2weO l2weK j : ℤ),((l2weS^j : ℕ) : ℤ),
+    (selectorTraceOffset l2weO l2weK j : ℤ),(j : ℤ)],μ⟩
+
+set_option maxHeartbeats 8000000 in
+theorem l2weGeo_meets {lim : Limits} {P : Program} {d entry pLog w n out : ℕ} {μ : ℕ → ℤ}
+    (hentry : P[entry]? = some (l2weGeoBody pLog)) (hLog : P[pLog]? = some log2Body)
+    (hW : ((w+2*l2weDiv n+2*l2weSpan n+4 : ℕ) : ℤ) ≤ lim.word)
+    (hDst : out+4 ≤ lim.space) (hsw : (lim.space : ℤ) ≤ lim.word) (hd : d < lim.depth) :
+    Meets lim P entry d [(w : ℤ),(n : ℤ),(out : ℤ)] μ (l2weGeoTime n) fun _ μ' =>
+      μ' out = (l2weSpan n : ℤ) ∧ μ' (out+1) = (w : ℤ)-2-(Nat.log 2 (l2weDiv n) : ℕ) ∧
+      μ' (out+2) = (l2weRel n : ℤ) ∧ μ' (out+3) = (l2weDiv n : ℤ) ∧ SameOutside μ μ' out 4 := by
+  apply Meets.of_body hentry
+  obtain ⟨pL,pR,pO,pS⟩ := l2we_pos
+  have pK := l2we_K_pos
+  have eSp := l2we_span_eq n
+  have hspan : (l2weSpan n : ℤ) ≤ lim.word := by push_cast at hW; omega
+  have hdiv : (l2weDiv n : ℤ) ≤ lim.word := by push_cast at hW; omega
+  have hw' : (w : ℤ) ≤ lim.word := by push_cast at hW; omega
+  have nS : n ≤ l2weSpan n := by omega
+  have cK : l2weK ≤ l2weSpan n := by unfold l2weC1 at eSp; omega
+  have cL : l2weL ≤ l2weSpan n := by unfold l2weC1 at eSp; omega
+  have cR : l2weRt ≤ l2weSpan n := by unfold l2weC1 at eSp; omega
+  have cO : l2weO ≤ l2weSpan n := by unfold l2weC1 at eSp; omega
+  have toZ {a : ℕ} (h : a ≤ l2weSpan n) : (a : ℤ) ≤ lim.word :=
+    (by exact_mod_cast h : (a : ℤ) ≤ l2weSpan n).trans hspan
+  unfold l2weGeoBody l2weGeoTime
+  light_set 1
+  light_set 1
+  light_set 1
+  light_set 1
+  light_set 1
+  light_set 1
+  light_set 1
+  light_set 1
+  light_set 1
+  light_set 1
+  light_set 1
+  light_set 0
+  refine Ends.pieceThen (T₁ := n*(1+72+7)+1+5)
+    (Ends.for (Q := fun σ => σ = l2weGeoState w n out μ n) (fun j σ => σ = l2weGeoState w n out μ j)
+      n 72 ?_ ?_ ?_ ?_ (toZ nS) le_rfl) ?_ (by light_time)
+  · simp [l2weGeoState,update_frame_setLocal,setLocal,selectorTraceSpace,
+      SelectorBuildTask.visitFuel,selectorTraceOffset]
+  · intro j σ hj _ h
+    subst h
+    have hj1 : j+1 ≤ n := hj
+    obtain ⟨v1,v2,v3,v4,v5,v6,v7,v8,v9,v10⟩ := l2we_vals_le hj1
+    have cS : l2weS ≤ l2weDiv n := by
+      unfold l2weDiv
+      calc l2weS = l2weS^1 := (pow_one _).symm
+        _ ≤ l2weS^n := Nat.pow_le_pow_right pS (by omega)
+    have dS : l2weS^(j+1) ≤ l2weDiv n := Nat.pow_le_pow_right pS hj1
+    have hcS : (l2weS : ℤ) ≤ lim.word := (by exact_mod_cast cS : (l2weS : ℤ) ≤ l2weDiv n).trans hdiv
+    have hdS : ((l2weS^j : ℕ) : ℤ)*l2weS ≤ lim.word :=
+      (by rw [← Nat.cast_mul,← pow_succ]; exact_mod_cast dS : ((l2weS^j : ℕ) : ℤ)*l2weS ≤ l2weDiv n).trans hdiv
+    have z1 {a b : ℕ} (h : a*b ≤ l2weSpan n) : ((a : ℤ)*(b : ℤ)) ≤ lim.word := by
+      rw [← Nat.cast_mul]; exact toZ h
+    have tsS (a b m : ℕ) : selectorTraceSpace a b (m+1) = b*selectorTraceSpace a b m+a^(m+1) := rfl
+    have vfS (a b m : ℕ) : SelectorBuildTask.visitFuel a b (m+1) =
+        b*(SelectorBuildTask.visitFuel a b m+1)+a^(m+1)+3 := rfl
+    have b14 : (l2weK : ℤ)*(selectorTraceSpace l2weO l2weK j : ℤ) ≤ lim.word :=
+      z1 (by have := tsS l2weO l2weK j; omega)
+    have b3 : ((l2weK^j : ℕ) : ℤ)*l2weK ≤ lim.word := z1 (by rw [← pow_succ]; exact v1)
+    have b4 : ((l2weL^j : ℕ) : ℤ)*l2weL ≤ lim.word := z1 (by rw [← pow_succ]; exact v2)
+    have b5 : ((l2weRt^j : ℕ) : ℤ)*l2weRt ≤ lim.word := z1 (by rw [← pow_succ]; exact v3)
+    have b6 : ((l2weO^j : ℕ) : ℤ)*l2weO ≤ lim.word := z1 (by rw [← pow_succ]; exact v4)
+    have e3 : ((l2weK^j : ℕ) : ℤ)*l2weK = ((l2weK^(j+1) : ℕ) : ℤ) := by push_cast; ring
+    have e6 : ((l2weO^j : ℕ) : ℤ)*l2weO = ((l2weO^(j+1) : ℕ) : ℤ) := by push_cast; ring
+    have b7 : (l2weL : ℤ)*(selectorTraceSpace l2weK l2weL j : ℤ)+((l2weK^j : ℕ) : ℤ)*l2weK ≤ lim.word := by
+      rw [e3]; have := toZ v5; rw [tsS] at this; push_cast at this ⊢; exact this
+    have b8 : (l2weRt : ℤ)*(selectorTraceSpace l2weK l2weRt j : ℤ)+((l2weK^j : ℕ) : ℤ)*l2weK ≤ lim.word := by
+      rw [e3]; have := toZ v6; rw [tsS] at this; push_cast at this ⊢; exact this
+    have b9 : (l2weK : ℤ)*(selectorTraceSpace l2weO l2weK j : ℤ)+((l2weO^j : ℕ) : ℤ)*l2weO ≤ lim.word := by
+      rw [e6]; have := toZ v7; rw [tsS] at this; push_cast at this ⊢; exact this
+    have b10 : (l2weL : ℤ)*((SelectorBuildTask.visitFuel l2weK l2weL j : ℤ)+1)+((l2weK^j : ℕ) : ℤ)*l2weK+3 ≤
+        lim.word := by
+      rw [e3]; have := toZ v8; rw [vfS] at this; push_cast at this ⊢; exact this
+    have b11 : (l2weRt : ℤ)*((SelectorBuildTask.visitFuel l2weK l2weRt j : ℤ)+1)+((l2weK^j : ℕ) : ℤ)*l2weK+3 ≤
+        lim.word := by
+      rw [e3]; have := toZ v9; rw [vfS] at this; push_cast at this ⊢; exact this
+    have b12 : (l2weK : ℤ)*((SelectorBuildTask.visitFuel l2weO l2weK j : ℤ)+1)+((l2weO^j : ℕ) : ℤ)*l2weO+3 ≤
+        lim.word := by
+      rw [e6]; have := toZ v10; rw [vfS] at this; push_cast at this ⊢; exact this
+    have m10 := l2we_vf_mono l2weK l2weL pL (Nat.le_succ j)
+    have m11 := l2we_vf_mono l2weK l2weRt pR (Nat.le_succ j)
+    have m12 := l2we_vf_mono l2weO l2weK pK (Nat.le_succ j)
+    have c10 : (SelectorBuildTask.visitFuel l2weK l2weL j : ℤ)+1 ≤ lim.word := by
+      have := toZ v8; rw [vfS] at this; push_cast at this
+      exact l2we_c_aux _ _ _ _ (by exact_mod_cast pL) (Int.natCast_nonneg _) (pow_nonneg (Int.natCast_nonneg _) _) this
+    have c11 : (SelectorBuildTask.visitFuel l2weK l2weRt j : ℤ)+1 ≤ lim.word := by
+      have := toZ v9; rw [vfS] at this; push_cast at this
+      exact l2we_c_aux _ _ _ _ (by exact_mod_cast pR) (Int.natCast_nonneg _) (pow_nonneg (Int.natCast_nonneg _) _) this
+    have c12 : (SelectorBuildTask.visitFuel l2weO l2weK j : ℤ)+1 ≤ lim.word := by
+      have := toZ v10; rw [vfS] at this; push_cast at this
+      exact l2we_c_aux _ _ _ _ (by exact_mod_cast pK) (Int.natCast_nonneg _) (pow_nonneg (Int.natCast_nonneg _) _) this
+    refine (l2weGeoRound_ends (lim := lim) (P := P) (d := d) (μ := μ) (w : ℤ) (n : ℤ) (out : ℤ) (j : ℤ)
+      _ _ _ _ _ _ _ _ _ _ _ _ (l2weK : ℤ) (l2weL : ℤ) (l2weRt : ℤ) (l2weO : ℤ) (l2weS : ℤ) rfl rfl rfl
+      rfl rfl (toZ cK) (toZ cL) (toZ cR) (toZ cO) hcS (by positivity) (by positivity) (by positivity)
+      (by positivity) (by positivity) (by positivity) (by positivity) (by positivity)
+      (by positivity) (by positivity) (by positivity) (by positivity) (by positivity)
+      (by positivity) (by positivity) (by positivity) b14 b3 b4 b5 b6 b7 b8 b9 b10 b11 b12
+      c10 c11 c12 hdS (by positivity) (by positivity) (by positivity) (by positivity)
+      (by positivity) (by positivity) (by positivity) (by positivity) (by positivity)
+      (by positivity) (by positivity) (by omega)).mono le_rfl ?_
+    intro σ' h
+    subst h
+    refine ⟨by simp,?_⟩
+    simp only [l2weGeoState,update_frame_setLocal,setLocal]
+    congr 1
+  · intro σ _ h; exact h
+  · intro j σ _ _ h; subst h; light_side [l2weGeoState]
+  intro σ h
+  subst h
+  have eRel := l2we_rel_eq n
+  have hRel : l2weRel n ≤ l2weSpan n := by
+    have := l2we_pow_le_ts l2weO l2weK n
+    have : selectorTraceOffset l2weO l2weK n ≤ selectorTraceSpace l2weO l2weK n := by
+      cases n with
+      | zero => simp [selectorTraceOffset]
+      | succ m => simp only [selectorTraceOffset,selectorTraceSpace]; omega
+    omega
+  have hRZ := toZ hRel
+  have hDiv : l2weS^n = l2weDiv n := rfl
+  have hlog : Nat.log 2 (l2weDiv n) ≤ l2weDiv n := (Nat.log_lt_self 2 (by unfold l2weDiv; positivity)).le
+  unfold l2weGeoState
+  have hC0 : (l2weC0 : ℤ) ≤ lim.word := toZ (by omega)
+  have hC1 : (l2weC1 : ℤ) ≤ lim.word := toZ (by omega)
+  have f1 : 1 ≤ SelectorBuildTask.visitFuel l2weK l2weL n := by
+    have := l2we_vf_mono l2weK l2weL pL (Nat.zero_le n); simpa [SelectorBuildTask.visitFuel] using this
+  have f2 : 1 ≤ SelectorBuildTask.visitFuel l2weK l2weRt n := by
+    have := l2we_vf_mono l2weK l2weRt pR (Nat.zero_le n); simpa [SelectorBuildTask.visitFuel] using this
+  have f3 : 1 ≤ SelectorBuildTask.visitFuel l2weO l2weK n := by
+    have := l2we_vf_mono l2weO l2weK pK (Nat.zero_le n); simpa [SelectorBuildTask.visitFuel] using this
+  have g1 : 6*(1+2*l2weL) ≤ 6*(1+2*l2weL)*SelectorBuildTask.visitFuel l2weK l2weL n :=
+    Nat.le_mul_of_pos_right _ f1
+  have g2 : 6*(1+2*l2weRt) ≤ 6*(1+2*l2weRt)*SelectorBuildTask.visitFuel l2weK l2weRt n :=
+    Nat.le_mul_of_pos_right _ f2
+  have g3 : 6*(1+2*l2weK) ≤ 6*(1+2*l2weK)*SelectorBuildTask.visitFuel l2weO l2weK n :=
+    Nat.le_mul_of_pos_right _ f3
+  have hg1 : (l2weG1 : ℤ) ≤ lim.word := toZ (by unfold l2weG1; omega)
+  have hg2 : (l2weG2 : ℤ) ≤ lim.word := toZ (by unfold l2weG2; omega)
+  have hg3 : (l2weG3 : ℤ) ≤ lim.word := toZ (by unfold l2weG3; omega)
+  have eSpZ : (l2weSpan n : ℤ) = (l2weC0 : ℤ)+((l2weL^n : ℕ) : ℤ)+((l2weRt^n : ℕ) : ℤ)+
+      (selectorTraceSpace l2weK l2weL n : ℤ)+(selectorTraceSpace l2weK l2weRt n : ℤ)+((l2weK^n : ℕ) : ℤ)+
+      (selectorTraceSpace l2weO l2weK n : ℤ)+15*(n : ℤ)+(l2weC1 : ℤ)+
+      (l2weG1 : ℤ)*(SelectorBuildTask.visitFuel l2weK l2weL n : ℤ)+
+      (l2weG2 : ℤ)*(SelectorBuildTask.visitFuel l2weK l2weRt n : ℤ)+
+      (l2weG3 : ℤ)*(SelectorBuildTask.visitFuel l2weO l2weK n : ℤ) := by
+    rw [eSp]; unfold l2weG1 l2weG2 l2weG3; push_cast; ring
+  have eRelZ : (l2weRel n : ℤ) = (l2weC0 : ℤ)+((l2weL^n : ℕ) : ℤ)+((l2weRt^n : ℕ) : ℤ)+
+      (selectorTraceSpace l2weK l2weL n : ℤ)+(selectorTraceSpace l2weK l2weRt n : ℤ)+((l2weK^n : ℕ) : ℤ)+
+      (selectorTraceOffset l2weO l2weK n : ℤ) := by
+    rw [eRel]; push_cast; ring
+  have q1 : 0 ≤ (l2weG1 : ℤ)*(SelectorBuildTask.visitFuel l2weK l2weL n : ℤ) := by positivity
+  have q2 : 0 ≤ (l2weG2 : ℤ)*(SelectorBuildTask.visitFuel l2weK l2weRt n : ℤ) := by positivity
+  have q3 : 0 ≤ (l2weG3 : ℤ)*(SelectorBuildTask.visitFuel l2weO l2weK n : ℤ) := by positivity
+  push_cast at eSpZ eRelZ
+  have z1 : (0 : ℤ) ≤ (l2weL : ℤ)^n := by positivity
+  have z2 : (0 : ℤ) ≤ (l2weRt : ℤ)^n := by positivity
+  have z3 : (0 : ℤ) ≤ (l2weK : ℤ)^n := by positivity
+  have z4 : (0 : ℤ) ≤ (l2weS : ℤ)^n := by positivity
+  have z5 : (0 : ℤ) ≤ (l2weO : ℤ)^n := by positivity
+  have hDivZ : ((l2weDiv n : ℕ) : ℤ) = (l2weS : ℤ)^n := by rw [← hDiv]; push_cast; rfl
+  light_set ((l2weRel n : ℤ)-(selectorTraceOffset l2weO l2weK n : ℤ)) using eRelZ
+  light_set (l2weSpan n : ℤ) using eSpZ,eRelZ
+  light_call (log2_meets (d := d+1) (x := l2weS^n) hLog μ (by rw [hDiv]; push_cast at hW ⊢; omega))
+    using hDiv with r μ' ⟨rfl,rfl⟩
+  light_store out (l2weSpan n : ℤ) using hDiv
+  light_store (out+1) ((w : ℤ)-2-(Nat.log 2 (l2weDiv n) : ℕ)) using hDiv
+  light_store (out+2) (l2weRel n : ℤ) using hDiv
+  light_store (out+3) (l2weDiv n : ℤ) using hDiv
+  light_set 0 using hDiv
+  refine ⟨?_,?_,?_,?_,?_⟩
+  · simp [Function.update_of_ne (show out ≠ out+1 by omega),Function.update_of_ne (show out ≠ out+2 by omega),
+      Function.update_of_ne (show out ≠ out+3 by omega)]
+  · simp [Function.update_of_ne (show out+1 ≠ out+2 by omega),Function.update_of_ne (show out+1 ≠ out+3 by omega)]
+  · simp [Function.update_of_ne (show out+2 ≠ out+3 by omega)]
+  · simp
+  · intro z hz
+    unfold Outside at hz
+    simp [show z ≠ out by omega,show z ≠ out+1 by omega,show z ≠ out+2 by omega,show z ≠ out+3 by omega]
 
 end
 
 end Frontier
 end APSPResearch
 
+
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteOk` -/
+/-! ### merged from `FrontierL2_Build_EmitListsJob` -/
 
 section
 
@@ -2428,5190 +5423,768 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3 owners, `h2Q3N_routesAt`: the descriptor facts of a record
+# L2 writer, emit lists: the per-job list writer
+
+`l2wejBody` (frame `[req, off, ob, rp, nr, cp, nc, run, side, nn, runs, S, lengths, pre]`) writes
+the request and offset lists of one job (`R = rows`, `C = cols`, `RC = R·C`):
+
+```
+off[0] := ob ; (q, r) := (0, 1)
+for g < nc-1: off[g+1] := ob+r+RC·(off[q]-ob) ; odometer_C(q, r)            -- row 0: ob+G b
+(q, r) := (0, 1)
+for f < nr-1: fa := r·C+RC·(off[q·nc]-ob) ; an := (f+1)·nc                  -- fa = F (f+1)
+  for b < nc: off[an+b] := fa+off[b] ; odometer_R(q, r)
+for a < nr: row := M(rp+a) ; an := a·nc
+  for b < nc: t := cp+3b ; c1 := M(t+1)
+    req[an+b] := 2·((((M t)·nn+row)·runs+run)·S+pre[c1])+side·lengths[c1]+M(t+2)
+```
+No division: `F (qR+r) = r·C+RC·F q` and `G (qC+r) = r+RC·G q` (`l2we_spreadA_step`), and
+`F q = off[q·nc]-ob`, `G q = off[q]-ob` were written before (`q < g+1`).
 -/
 
 namespace APSPResearch
 namespace Frontier
 
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
 
 noncomputable section
 
-section Ok
-
-variable (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-  {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G) (smp : SmpAll C G sel)
-  (hreq : ∀ z, D.request z < D.tags) (entC : ∀ τ, (G.fam τ).Cls → ℕ)
-
-theorem h2q3nmr_flatmap_get {F : ℕ} (g : Fin F → List ℤ) (h : ∀ f, (g f).length = 2) (f : Fin F)
-    (i : ℕ) (hi : i < (g f).length) :
-    ∃ h' : 2*f.val+i < ((List.finRange F).flatMap g).length,
-      ((List.finRange F).flatMap g)[2*f.val+i]'h' = (g f)[i] := by
-  have hl : ∀ w ∈ (List.finRange F).map g, w.length = 2 := by
-    intro w hw
-    obtain ⟨f', -, rfl⟩ := List.mem_map.1 hw
-    exact h f'
-  have hf : f.val < ((List.finRange F).map g).length := by simp
-  obtain ⟨h1, h2⟩ := h2q3nmr_flat_get 2 _ hl f.val hf i (by simpa using hi)
-  have e : ((List.finRange F).map g).flatten = (List.finRange F).flatMap g := by
-    rw [List.flatMap_def]
-  have e2 : f.val*2+i = 2*f.val+i := by ring
-  refine ⟨by rw [← e2, ← e]; exact h1, ?_⟩
-  have h3 : ((List.finRange F).flatMap g)[2*f.val+i]'(by rw [← e2, ← e]; exact h1) =
-      ((List.finRange F).map g).flatten[f.val*2+i]'h1 := by
-    simp only [e2, e]
-  rw [h3, h2]
-  simp
-
-theorem h2q3nmr_descOK (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c)
-    (p : ∀ f, ((G.fam τ).uact (selPolicy C (sel τ)) c f).Pre) (ω : ∀ f, Word ((G.fam τ).U f).n)
-    (hω : ∀ f, ω f ∈ (smp τ c f (p f)).toFinset) (t : Fin D.tags) (mem : ℕ → ℤ)
-    (descPtr keyPtr : ℕ) (kl : List (List ℤ))
-    (hdseg : Seg mem descPtr ([(τ.val : ℤ),(h2Q3ClsCode (G.fam τ) c : ℤ)] ++
-      (List.finRange F).flatMap fun f => [((p f).val : ℤ),(h2Q3WordCode (ω f) : ℤ)]))
-    (hnd : kl.Nodup) (hflat : Seg mem keyPtr kl.flatten)
-    (hkl : ∀ kw, kw ∈ kl ↔ ∃ k : ∀ f, Option (UnitAct.RawKey ((G.fam τ).U f)),
-      (∀ f κ, k f = some κ → ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits
-        ((G.fam τ).clsρ c f) (p f) (ω f) κ) ∧
-      kw = (List.finRange F).flatMap fun f => h2Q3NKeyW _ (k f)) :
-    letI m := h2q3nmrMk C G sel smp hreq τ c hv (h2q3nmrU C G sel smp τ c p ω hω) t
-    letI O := h2Q3Owner C G sel smp hreq entC
-    ∃ e : O.K (Fintype.equivFin _ m) ≃ Fin (O.keys (Fintype.equivFin _ m)),
-      O.keys (Fintype.equivFin _ m) = kl.length ∧
-      H2Q3ODescOK C G sel smp O (Fintype.equivFin _ m) e mem descPtr keyPtr ∧
-      ∀ β, (∀ f, ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits ((G.fam τ).clsρ c f) (p f) (ω f)
-          (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f))) →
-        (e (O.key (Fintype.equivFin _ m) β)).val =
-          kl.idxOf ((List.finRange F).flatMap fun f => h2Q3RawKeyWords ((G.fam τ).U f)
-            (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f))) := by
-  let m := h2q3nmrMk C G sel smp hreq τ c hv (h2q3nmrU C G sel smp τ c p ω hω) t
-  let O := h2Q3Owner C G sel smp hreq entC
-  obtain ⟨e0, he0⟩ := h2q3nmr_slot_for C G sel smp hreq τ c hv p ω hω t kl hnd hkl
-  have hl : ∀ w ∈ kl, w.length = 2*F := by
-    intro w hw
-    obtain ⟨k, -, rfl⟩ := (hkl w).1 hw
-    exact h2q3nmr_kw_len _ (fun f => h2q3nmr_keyw_len _ _)
-  have hkeys : O.keys (Fintype.equivFin _ m) = kl.length := by
-    have := h2q3nmr_to_keys (ownerSys C G sel smp hreq) (h2Q3EntryFn C G sel smp hreq entC)
-      (fun g => g.2.val) m
-    refine this.trans ?_
-    exact (Fintype.card_congr e0).trans (Fintype.card_fin _)
-  let eO : O.K (Fintype.equivFin _ m) ≃ Fin (O.keys (Fintype.equivFin _ m)) :=
-    ((h2q3nmrToK (ownerSys C G sel smp hreq) (h2Q3EntryFn C G sel smp hreq entC)
-      (fun g => g.2.val) m).trans e0).trans (finCongr hkeys.symm)
-  have hcop : ∀ β, O.copied (Fintype.equivFin _ m) β ↔ ∀ f,
-      ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits ((G.fam τ).clsρ c f) (p f) (ω f)
-        (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f)) := fun β =>
-    (h2q3nmr_to_copied (ownerSys C G sel smp hreq) (h2Q3EntryFn C G sel smp hreq entC)
-      (fun g => g.2.val) m β).trans (h2q3nmr_copied_iff C G sel smp hreq τ c hv p ω hω t β)
-  have hkey : ∀ β, (∀ f, ((G.fam τ).uact (selPolicy C (sel τ)) c f).KeyFits ((G.fam τ).clsρ c f)
-      (p f) (ω f) (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f))) →
-      (eO (O.key (Fintype.equivFin _ m) β)).val =
-        kl.idxOf ((List.finRange F).flatMap fun f => h2Q3RawKeyWords ((G.fam τ).U f)
-          (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f))) := by
-    intro β hf
-    have h1 := h2q3nmr_to_key (ownerSys C G sel smp hreq) (h2Q3EntryFn C G sel smp hreq entC)
-      (fun g => g.2.val) m β
-    show (e0 (h2q3nmrToK _ _ _ m (O.key (Fintype.equivFin _ m) β))).val = _
-    exact (congrArg (fun y => (e0 y).val) h1).trans (he0 β hf)
-  refine ⟨eO, hkeys, ?_, hkey⟩
-  refine ⟨τ, c, hv, p, ω, hdseg, fun f => List.mem_toFinset.1 (hω f), hcop, ?_, ?_, ?_, ?_⟩
-  · intro β β' hb hb'
-    have hf := (hcop β).1 hb
-    have hf' := (hcop β').1 hb'
-    show (toOwner (ownerSys C G sel smp hreq) (h2Q3EntryFn C G sel smp hreq entC)
-        (fun g => g.2.val)).key _ β = (toOwner (ownerSys C G sel smp hreq)
-        (h2Q3EntryFn C G sel smp hreq entC) (fun g => g.2.val)).key _ β' ↔ _
-    rw [← (h2q3nmrToK (ownerSys C G sel smp hreq) (h2Q3EntryFn C G sel smp hreq entC)
-      (fun g => g.2.val) m).apply_eq_iff_eq,
-      h2q3nmr_to_key (ownerSys C G sel smp hreq) (h2Q3EntryFn C G sel smp hreq entC)
-        (fun g => g.2.val) m β,
-      h2q3nmr_to_key (ownerSys C G sel smp hreq) (h2Q3EntryFn C G sel smp hreq entC)
-        (fun g => g.2.val) m β',
-      ← (h2q3nmrKE C G sel smp hreq τ c hv p ω hω t).apply_eq_iff_eq,
-      h2q3nmr_KE_key, h2q3nmr_KE_key]
-    constructor
-    · intro h f
-      have := congrFun h f
-      simp only [dif_pos (hf f), dif_pos (hf' f), Option.some.injEq, Subtype.mk.injEq] at this
-      exact this
-    · intro h
-      funext f
-      simp only [dif_pos (hf f), dif_pos (hf' f)]
-      have := h f
-      simp only [this]
-  · intro t1 t2 h
-    exact Fin.ext (h2q3nmr_slice_inj (2*F) kl hl hnd hflat t1.val t2.val (hkeys ▸ t1.2) (hkeys ▸ t2.2)
-      (fun i hi => by simpa using h i hi))
-  · intro β hb
-    have hf := (hcop β).1 hb
-    have hmemw : ((List.finRange F).flatMap fun f => h2Q3RawKeyWords ((G.fam τ).U f)
-        (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f) (G.bw τ β f))) ∈ kl := by
-      refine (hkl _).2 ⟨fun f => some (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f)
-        (G.bw τ β f)), ?_, rfl⟩
-      intro f κ hk
-      simp only [Option.some.injEq] at hk
-      subst hk
-      exact hf f
-    have hidx := hkey β hf
-    have hlt : (eO (O.key (Fintype.equivFin _ m) β)).val < kl.length := hkeys ▸ (eO _).2
-    rw [hidx]
-    have := h2q3nmr_slice (2*F) kl hl hflat (kl.idxOf ((List.finRange F).flatMap fun f =>
-      h2Q3RawKeyWords ((G.fam τ).U f) (((G.fam τ).uact (selPolicy C (sel τ)) c f).rawKey (p f)
-        (G.bw τ β f)))) (List.idxOf_lt_length_iff.2 hmemw)
-    rw [List.getElem_idxOf] at this
-    exact this
-  · intro t ht f h0
-    have ht' : t < kl.length := hkeys ▸ ht
-    have hsl := h2q3nmr_slice (2*F) kl hl hflat t ht'
-    obtain ⟨k, hk, hkw⟩ := (hkl _).1 (List.getElem_mem ht')
-    have hlen : ∀ f, (h2Q3NKeyW ((G.fam τ).U f) (k f)).length = 2 := fun f => h2q3nmr_keyw_len _ _
-    have hget : ∀ j (hj : j < 2), mem (keyPtr+t*(2*F)+2*f.val+j) =
-        (h2Q3NKeyW ((G.fam τ).U f) (k f))[j]'(by rw [hlen]; exact hj) := by
-      intro j hj
-      obtain ⟨h', e'⟩ := h2q3nmr_flatmap_get (fun f => h2Q3NKeyW ((G.fam τ).U f) (k f)) hlen f j
-        (by rw [hlen]; exact hj)
-      have hj' : 2*f.val+j < (kl[t]'ht').length := by
-        rw [hkw]; exact h'
-      have := hsl (2*f.val+j) hj'
-      rw [← add_assoc] at this
-      rw [this]
-      simp only [List.getElem_of_eq hkw]
-      exact e'
-    cases hkf : k f with
-    | none =>
-      exfalso
-      have := hget 0 (by norm_num)
-      simp only [hkf, h2Q3NKeyW] at this
-      simp at this
-      omega
-    | some κ =>
-      refine ⟨κ, hk f κ hkf, ?_⟩
-      intro j hj
-      have hj2 : j < 2 := by simpa [h2Q3RawKeyWords] using hj
-      have := hget j hj2
-      simp only [hkf, h2Q3NKeyW] at this
-      rw [this]
-
-end Ok
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteOwnD` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3 owners, `h2Q3N_routesAt`: the owner descriptor
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-section Unit
-
-variable {U : UnitSpec} (A : UnitAct U) (S : A.Sample)
-
-/-- The prefix word of the owner of an incidence. -/
-def h2q3nmrOwnP (q b : Word U.n) : ℤ :=
-  match A.prefixIdx q with
-  | none => -1
-  | some p => (p.val : ℤ)
-
-/-- The word code of the owner of an incidence. -/
-def h2q3nmrOwnW (q b : Word U.n) : ℤ :=
-  match A.prefixIdx q with
-  | none => -1
-  | some p => match A.firstOwner S p q (A.rawKey p b).1 with
-    | none => -1
-    | some ω => (h2Q3WordCode ω : ℤ)
-
-theorem h2q3nmr_ownW_ge (q b : Word U.n) (h : 0 ≤ h2q3nmrOwnW A S q b) :
-    ∃ (p : A.Pre) (ω : Word U.n) (hω : ω ∈ (S p).toFinset),
-      A.ownerG S q b = some ⟨p, ⟨ω, hω⟩⟩ ∧ h2q3nmrOwnP A q b = (p.val : ℤ) ∧
-      h2q3nmrOwnW A S q b = (h2Q3WordCode ω : ℤ) := by
-  unfold h2q3nmrOwnW at h
-  unfold h2q3nmrOwnW h2q3nmrOwnP UnitAct.ownerG
-  split at h
-  · simp at h
-  · rename_i p hq
-    split at h
-    · simp at h
-    · rename_i ω hf
-      refine ⟨p, ω, List.mem_toFinset.mpr (List.mem_of_find?_eq_some hf), ?_, ?_, ?_⟩
-      · simp only [hq]
-        split
-        · simp_all
-        · rename_i ω2 hf2
-          rw [hf] at hf2
-          cases hf2
-          rfl
-      · simp only [hq]
-      · simp only [hq, hf]
-
-theorem h2q3nmr_ownerG_some (q b : Word U.n) (p : A.Pre) (ω : Word U.n) (hω : ω ∈ (S p).toFinset)
-    (h : A.ownerG S q b = some ⟨p, ⟨ω, hω⟩⟩) :
-    h2q3nmrOwnP A q b = (p.val : ℤ) ∧ h2q3nmrOwnW A S q b = (h2Q3WordCode ω : ℤ) := by
-  unfold UnitAct.ownerG at h
-  unfold h2q3nmrOwnW h2q3nmrOwnP
-  split at h
-  · simp at h
-  · rename_i p' hq
-    split at h
-    · simp at h
-    · rename_i ω' hf
-      simp only [hq, hf]
-      simp only [Option.some.injEq, Sigma.mk.injEq] at h
-      obtain ⟨rfl, h2⟩ := h
-      have := eq_of_heq h2
-      simp only [Subtype.mk.injEq] at this
-      subst this
-      exact ⟨rfl, rfl⟩
-
-end Unit
-
-section Own
-
-variable {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (o : H2Q3NObj C x hp)
-  (hreq : ∀ z, o.D.request z < o.D.tags)
-
-theorem h2q3nmr_ownD_eq (z : Fin (h2QReqs x hp)) (β : o.D.Base) :
-    h2Q3NOwnD o z β =
-      h2Q3NDescW o.F (o.D.request z) (o.tau z).val
-        (h2Q3ClsCode _ ((o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-          (o.G.bw (o.tau z) β)))
-        (fun f => h2q3nmrOwnP (o.act (o.tau z) ((o.G.fam (o.tau z)).clsOf
-          (o.G.qword (o.tau z) (o.D.query z)) (o.G.bw (o.tau z) β)) f)
-          (o.G.qword (o.tau z) (o.D.query z) f) (o.G.bw (o.tau z) β f))
-        (fun f => h2q3nmrOwnW (o.act (o.tau z) ((o.G.fam (o.tau z)).clsOf
-          (o.G.qword (o.tau z) (o.D.query z)) (o.G.bw (o.tau z) β)) f)
-          (o.smp (o.tau z) ((o.G.fam (o.tau z)).clsOf
-          (o.G.qword (o.tau z) (o.D.query z)) (o.G.bw (o.tau z) β)) f)
-          (o.G.qword (o.tau z) (o.D.query z) f) (o.G.bw (o.tau z) β f)) := by
-  unfold h2Q3NOwnD
-  dsimp only
-  congr 1
-  · funext f; unfold h2q3nmrOwnP
-    rcases hq : (o.act (o.tau z) ((o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-      (o.G.bw (o.tau z) β)) f).prefixIdx (o.G.qword (o.tau z) (o.D.query z) f) with _ | p <;>
-      simp only [hq]
-  · funext f; unfold h2q3nmrOwnW
-    rcases hq : (o.act (o.tau z) ((o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-      (o.G.bw (o.tau z) β)) f).prefixIdx (o.G.qword (o.tau z) (o.D.query z) f) with _ | p <;>
-      (simp only [hq]; try (split <;> simp_all))
-
-theorem h2q3nmr_mk_u_inj (τ : Fin o.T) (c : (o.G.fam τ).Cls)
-    (hv hv' : (o.G.fam τ).ValidCls o.D.anchor c) (u u' : ∀ f, h2q3nmrUG C o.G o.sel o.smp τ c f)
-    (t t' : Fin o.D.tags)
-    (h : h2q3nmrMk C o.G o.sel o.smp hreq τ c hv u t = h2q3nmrMk C o.G o.sel o.smp hreq τ c hv' u' t') :
-    u = u' ∧ t = t' := by
-  obtain ⟨h1, h2⟩ := Prod.mk.inj h
-  have h3 := eq_of_heq (Sigma.mk.inj h1).2
-  have h4 := eq_of_heq (Sigma.mk.inj h3).2
-  refine ⟨?_, h2⟩
-  have := congrArg (h2q3nmrOf C o.G o.sel o.smp τ c hv) h4
-  rwa [h2q3nmr_of_to, h2q3nmr_of_to] at this
-
-theorem h2q3nmr_owner_of_ownD (z : Fin (h2QReqs x hp)) (β : o.D.Base) (τ : Fin o.T)
-    (c : (o.G.fam τ).Cls) (hv : (o.G.fam τ).ValidCls o.D.anchor c)
-    (p : ∀ f, (o.act τ c f).Pre) (ω : ∀ f, Word ((o.G.fam τ).U f).n)
-    (hω : ∀ f, ω f ∈ (o.smp τ c f (p f)).toFinset) (t : Fin o.D.tags)
-    (hτ : o.tau z = τ) (ht : o.D.request z = t.val)
-    (hd : h2Q3NOwnD o z β = h2Q3NDescW o.F t.val τ.val (h2Q3ClsCode _ c)
-      (fun f => ((p f).val : ℤ)) (fun f => (h2Q3WordCode (ω f) : ℤ))) :
-    (ownerSys C o.G o.sel o.smp hreq).owner z β =
-      h2q3nmrMk C o.G o.sel o.smp hreq τ c hv (h2q3nmrU C o.G o.sel o.smp τ c p ω hω) t := by
-  subst hτ
-  rw [h2q3nmr_ownD_eq] at hd
-  obtain ⟨e1, e2, e3, e4, e5⟩ := h2q3nmr_desc_inj hd
-  have hc := h2q3nmr_cls_inj _ _ _ e3
-  subst hc
-  have hu : ∀ f, ((o.act (o.tau z) ((o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-      (o.G.bw (o.tau z) β)) f).ownerG
-      (o.smp (o.tau z) ((o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-      (o.G.bw (o.tau z) β)) f) (o.G.qword (o.tau z) (o.D.query z) f) (o.G.bw (o.tau z) β f)) =
-      some ⟨p f, ⟨ω f, hω f⟩⟩ := by
-    intro f
-    have hge : 0 ≤ h2q3nmrOwnW (o.act (o.tau z) ((o.G.fam (o.tau z)).clsOf
-        (o.G.qword (o.tau z) (o.D.query z)) (o.G.bw (o.tau z) β)) f)
-        (o.smp (o.tau z) ((o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-        (o.G.bw (o.tau z) β)) f) (o.G.qword (o.tau z) (o.D.query z) f) (o.G.bw (o.tau z) β f) := by
-      rw [congrFun e5 f]; exact Int.natCast_nonneg _
-    obtain ⟨p', ω', hω', hown, hP, hW⟩ := h2q3nmr_ownW_ge _ _ _ _ hge
-    have hpp : p' = p f := Fin.ext (by
-      have := (hP.symm.trans (congrFun e4 f))
-      exact_mod_cast this.symm.symm)
-    subst hpp
-    have hww : ω' = ω f := h2q3m5_code_inj (by
-      have := hW.symm.trans (congrFun e5 f)
-      exact_mod_cast this)
-    subst hww
-    exact hown
-  rw [h2q3nmr_owner_eq C o.G o.sel o.smp hreq z β hv]
-  have hfun : (fun f => ((o.act (o.tau z) ((o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-      (o.G.bw (o.tau z) β)) f).ownerG
-      (o.smp (o.tau z) ((o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-      (o.G.bw (o.tau z) β)) f) (o.G.qword (o.tau z) (o.D.query z) f) (o.G.bw (o.tau z) β f))) =
-      h2q3nmrU C o.G o.sel o.smp (o.tau z) _ p ω hω := funext hu
-  have ht' : (⟨o.D.request z, hreq z⟩ : Fin o.D.tags) = t := Fin.ext ht
-  rw [hfun, ht']
-
-theorem h2q3nmr_ownD_of_owner (z : Fin (h2QReqs x hp)) (β : o.D.Base) (τ : Fin o.T)
-    (c : (o.G.fam τ).Cls) (hv : (o.G.fam τ).ValidCls o.D.anchor c)
-    (p : ∀ f, (o.act τ c f).Pre) (ω : ∀ f, Word ((o.G.fam τ).U f).n)
-    (hω : ∀ f, ω f ∈ (o.smp τ c f (p f)).toFinset) (t : Fin o.D.tags)
-    (h : (ownerSys C o.G o.sel o.smp hreq).owner z β =
-      h2q3nmrMk C o.G o.sel o.smp hreq τ c hv (h2q3nmrU C o.G o.sel o.smp τ c p ω hω) t) :
-    o.tau z = τ ∧ o.D.request z = t.val ∧
-      h2Q3NOwnD o z β = h2Q3NDescW o.F t.val τ.val (h2Q3ClsCode _ c)
-        (fun f => ((p f).val : ℤ)) (fun f => (h2Q3WordCode (ω f) : ℤ)) := by
-  obtain ⟨h1, h2⟩ := Prod.mk.inj h
-  have hτ : o.tau z = τ := (Sigma.mk.inj h1).1
-  subst hτ
-  have h3 := eq_of_heq (Sigma.mk.inj h1).2
-  have hc : (o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z)) (o.G.bw (o.tau z) β) = c :=
-    (Sigma.mk.inj h3).1
-  subst hc
-  have heq := h2q3nmr_owner_eq C o.G o.sel o.smp hreq z β hv
-  rw [heq] at h
-  obtain ⟨hu, ht⟩ := h2q3nmr_mk_u_inj o hreq _ _ hv hv _ _ _ _ h
-  have ht' : o.D.request z = t.val := by rw [← ht]
-  refine ⟨rfl, ht', ?_⟩
-  rw [h2q3nmr_ownD_eq, ht']
-  have hP : ∀ f, h2q3nmrOwnP (o.act (o.tau z) ((o.G.fam (o.tau z)).clsOf
-      (o.G.qword (o.tau z) (o.D.query z)) (o.G.bw (o.tau z) β)) f)
-      (o.G.qword (o.tau z) (o.D.query z) f) (o.G.bw (o.tau z) β f) = ((p f).val : ℤ) ∧
-      h2q3nmrOwnW (o.act (o.tau z) ((o.G.fam (o.tau z)).clsOf
-      (o.G.qword (o.tau z) (o.D.query z)) (o.G.bw (o.tau z) β)) f)
-      (o.smp (o.tau z) ((o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-      (o.G.bw (o.tau z) β)) f) (o.G.qword (o.tau z) (o.D.query z) f) (o.G.bw (o.tau z) β f) =
-      (h2Q3WordCode (ω f) : ℤ) := fun f =>
-    h2q3nmr_ownerG_some _ _ _ _ _ _ _ (congrFun hu f)
-  congr 1
-  · funext f; exact (hP f).1
-  · funext f; exact (hP f).2
-
-theorem h2q3nmr_cls_of_owner (z : Fin (h2QReqs x hp)) (β : o.D.Base) (τ : Fin o.T)
-    (c : (o.G.fam τ).Cls) (hv : (o.G.fam τ).ValidCls o.D.anchor c)
-    (u : ∀ f, h2q3nmrUG C o.G o.sel o.smp τ c f) (t : Fin o.D.tags)
-    (h : (ownerSys C o.G o.sel o.smp hreq).owner z β =
-      h2q3nmrMk C o.G o.sel o.smp hreq τ c hv u t) :
-    ∃ hτ : o.tau z = τ, hτ ▸ (o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-      (o.G.bw (o.tau z) β) = c := by
-  obtain ⟨h1, h2⟩ := Prod.mk.inj h
-  have hτ : o.tau z = τ := (Sigma.mk.inj h1).1
-  refine ⟨hτ, ?_⟩
-  subst hτ
-  have h3 := eq_of_heq (Sigma.mk.inj h1).2
-  exact (Sigma.mk.inj h3).1
-
-theorem h2q3nmr_selw (z : Fin (h2QReqs x hp)) (β : o.D.Base) (τ : Fin o.T)
-    (c : (o.G.fam τ).Cls) (hτ : o.tau z = τ)
-    (hcls : hτ ▸ (o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z))
-      (o.G.bw (o.tau z) β) = c)
-    (p : ∀ f, (o.act τ c f).Pre)
-    (hpre : ∀ f, (o.act τ c f).prefixIdx (o.G.qword τ (o.D.query z) f) = some (p f)) :
-    ((List.finRange o.F).flatMap fun f =>
-      let τ := o.tau z
-      let c := (o.G.fam τ).clsOf (o.G.qword τ (o.D.query z)) (o.G.bw τ β)
-      match (o.act τ c f).prefixIdx (o.G.qword τ (o.D.query z) f) with
-      | none => [-1, 0]
-      | some p => h2Q3RawKeyWords _ ((o.act τ c f).rawKey p (o.G.bw τ β f))) =
-    (List.finRange o.F).flatMap fun f => h2Q3RawKeyWords ((o.G.fam τ).U f)
-      ((o.act τ c f).rawKey (p f) (o.G.bw τ β f)) := by
-  subst hτ
-  have hc' : (o.G.fam (o.tau z)).clsOf (o.G.qword (o.tau z) (o.D.query z)) (o.G.bw (o.tau z) β) = c :=
-    hcls
-  subst hc'
-  refine List.flatMap_congr fun f _ => ?_
-  simp only [hpre f]
-
-end Own
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteMain` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3 owners, `h2Q3N_routesAt`
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-section Dsc
-
-variable (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-  {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G) (smp : SmpAll C G sel)
-  (hreq : ∀ z, D.request z < D.tags)
-
-open Classical in
-/-- The descriptor of a group (junk for invalid classes). -/
-def h2q3nmrDesc (g : (ownerSys C G sel smp hreq).G) : List ℤ :=
-  match g with
-  | (⟨τ, ⟨c, y⟩⟩, t) =>
-    if hv : (G.fam τ).ValidCls D.anchor c then
-      h2Q3NDescW F t.val τ.val (h2Q3ClsCode _ c)
-        (fun f => h2q3nmrPv (h2q3nmrOf C G sel smp τ c hv y f))
-        (fun f => h2q3nmrWv (h2q3nmrOf C G sel smp τ c hv y f))
-    else []
-
-theorem h2q3nmr_desc_mk (τ : Fin T) (c : (G.fam τ).Cls) (hv : (G.fam τ).ValidCls D.anchor c)
-    (u : ∀ f, h2q3nmrUG C G sel smp τ c f) (t : Fin D.tags) :
-    h2q3nmrDesc C G sel smp hreq (h2q3nmrMk C G sel smp hreq τ c hv u t) =
-      h2Q3NDescW F t.val τ.val (h2Q3ClsCode _ c) (fun f => h2q3nmrPv (u f))
-        (fun f => h2q3nmrWv (u f)) := by
-  unfold h2q3nmrDesc h2q3nmrMk
-  simp only [dif_pos hv, h2q3nmr_of_to]
-
-end Dsc
-
-theorem h2q3nmr_lex2 (x0 x1 x2 y0 y1 y2 : ℤ) (A B : List ℤ)
-    (h : (x0 :: x1 :: x2 :: A) = (y0 :: y1 :: y2 :: B) ∨ (x0 :: x1 :: x2 :: A) < (y0 :: y1 :: y2 :: B)) :
-    x0 < y0 ∨ (x0 = y0 ∧ (x1 < y1 ∨ (x1 = y1 ∧ x2 ≤ y2))) := by
-  rcases h with h | h
-  · simp only [List.cons.injEq] at h
-    right; exact ⟨h.1, Or.inr ⟨h.2.1, h.2.2.1.le⟩⟩
-  · rw [List.cons_lt_cons_iff] at h
-    rcases h with h | ⟨rfl, h⟩
-    · left; exact h
-    · right
-      refine ⟨rfl, ?_⟩
-      rw [List.cons_lt_cons_iff] at h
-      rcases h with h | ⟨rfl, h⟩
-      · left; exact h
-      · right
-        rw [List.cons_lt_cons_iff] at h
-        rcases h with h | ⟨rfl, _⟩
-        · exact ⟨rfl, h.le⟩
-        · exact ⟨rfl, le_rfl⟩
-
-theorem h2q3nmr_ho_facts (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) (lim : Limits) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (hn : 0 < x.n)
-    (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ) (hb : b < plan.shiftsL.length*plan.shiftsR.length)
-    (mem : ℕ → ℤ) (live : Set ℤ) (o : H2Q3NObj C x hp)
-    (ho : o.Rec Q Nb M ε ps lim hn source plan b hb mem live) :
-    (∀ z, o.D.request z < o.D.tags) ∧
-      ∀ τ, (o.G.fam τ).SmpCorrect o.D.anchor (selPolicy C (o.sel τ)) (o.smp τ) := by
-  obtain ⟨-, -, -, hB, -, -, -, hSG, -⟩ := ho
-  obtain ⟨-, hD, -⟩ := hB
-  obtain ⟨-, hNat, -⟩ := hD
-  obtain ⟨ra, fra, dsc, geo, e, -, -, -, -, -, hdn, -⟩ := hNat
-  obtain ⟨nG, siteTab, capTab, reqTab, jobTab, qwTab, widTab, eG, -, -, -, -, -, -, -, hreqs, -⟩ := hdn
-  exact ⟨fun z => (hreqs z).2.1, hSG.1⟩
-
-theorem h2Q3N_routesAt_done : type_of% @h2Q3N_routesAt := by
-  intro C Q Nb M ε ps lim x _ hp hn source plan b hb mem live r o ho ng gdT rOff grp aOff gd rl rPtr
-    hlen hmono hrOff hrl hall hcnt hrec hsel
-  obtain ⟨hreq, hsmp⟩ := h2q3nmr_ho_facts C Q Nb M ε ps lim hn source plan b hb mem live o ho
-  refine ⟨hreq, ?_⟩
-  have hR : ∀ z e, (∃ s ∈ rl z, gd s = e) ↔ h2Q3NRte o z e := fun z e => (hrl z).2.2.2.2 e
-  choose τs cs hvs ps' ωs hωs ts keyss dPs kPs kls hgd hseg hdseg hdin hlen' hnd hflat hkin hkl hrt using
-    h2q3nmr_sdata o hreq gd rl hR hall hrec
-  set S := ownerSys C o.G o.sel o.smp hreq with hS
-  let m : Fin ng → S.G := fun s => h2q3nmrMk C o.G o.sel o.smp hreq (τs s) (cs s) (hvs s)
-    (h2q3nmrU C o.G o.sel o.smp (τs s) (cs s) (ps' s) (ωs s) (hωs s)) (ts s)
-  have hmd : ∀ s, h2q3nmrDesc C o.G o.sel o.smp hreq (m s) = gd s := by
-    intro s
-    rw [hgd s]
-    exact h2q3nmr_desc_mk C o.G o.sel o.smp hreq _ _ _ _ _
-  have hminj : Function.Injective m := fun s s' h => by
-    have : gd s = gd s' := by rw [← hmd s, ← hmd s', h]
-    by_contra hne
-    rcases lt_or_gt_of_ne hne with hl | hl
-    · exact absurd this (ne_of_lt (hmono s s' hl))
-    · exact absurd this.symm (ne_of_lt (hmono s' s hl))
-  have hfwd : ∀ z s, s ∈ rl z → m s ∈ S.route z := by
-    intro z s hz
-    obtain ⟨h1, h2, h3⟩ := hrt s z hz
-    refine (h2q3nmr_route_mk C o.G o.sel o.smp hreq z _ _ _ _ _).2 ⟨h1, h2.symm, fun f => ?_⟩
-    exact ⟨ps' s f, ωs s f, hωs s f, rfl, (h3 f).1, (h3 f).2⟩
-  have hbwd : ∀ z g, g ∈ S.route z → ∃ s ∈ rl z, m s = g := by
-    intro z g hg
-    obtain ⟨τ, c, hv, u, t, rfl⟩ := h2q3nmr_route_dec C o.G o.sel o.smp hreq z g hg
-    obtain ⟨hP, ht, hu⟩ := (h2q3nmr_route_mk C o.G o.sel o.smp hreq z τ c hv u t).1 hg
-    choose p ω hω hup hpre hrte using hu
-    have hu' : u = h2q3nmrU C o.G o.sel o.smp τ c p ω hω := funext hup
-    subst hu'
-    have hrz : h2Q3NRte o z (h2Q3NDescW o.F t.val τ.val (h2Q3ClsCode _ c) (fun f => ((p f).val : ℤ))
-        (fun f => (h2Q3WordCode (ω f) : ℤ))) := by
-      subst hP
-      refine ⟨c, hv, p, ω, ?_, fun f => ⟨hpre f, List.mem_toFinset.1 (hω f), hrte f⟩⟩
-      rw [ht]
-    obtain ⟨s, hs, hgs⟩ := (hR z _).2 hrz
-    refine ⟨s, hs, ?_⟩
-    refine h2q3nmr_mk_inj C o.G o.sel o.smp hreq _ _ _ _ _ _ _ _ _ _ (fun f => by simp [h2q3nmrU])
-      (fun f => by simp [h2q3nmrU]) ?_
-    exact (hgd s).symm.trans hgs
-  set O := h2Q3Owner C o.G o.sel o.smp hreq o.entC with hO
-  have hgsinj : Function.Injective (fun s => Fintype.equivFin S.G (m s)) := fun s s' h =>
-    hminj ((Fintype.equivFin S.G).injective h)
-  have hdseg' : ∀ s, Seg mem (dPs s) ([((τs s).val : ℤ), (h2Q3ClsCode _ (cs s) : ℤ)] ++
-      (List.finRange o.F).flatMap fun f => [(((ps' s) f).val : ℤ), (h2Q3WordCode ((ωs s) f) : ℤ)]) := by
-    intro s
-    have := hdseg s
-    rw [hgd s] at this
-    exact this
-  have hok := fun s => h2q3nmr_descOK C o.G o.sel o.smp hreq o.entC (τs s) (cs s) (hvs s) (ps' s)
-    (ωs s) (hωs s) (ts s) mem (dPs s) (kPs s) (kls s) (hdseg' s) (hnd s) (hflat s) (hkl s)
-  choose eS hkeysS hdokS hidxS using hok
-  obtain ⟨slot, hslot⟩ := h2q3nmr_ext (fun s => Fintype.equivFin S.G (m s)) hgsinj
-    (fun g => O.K g ≃ Fin (O.keys g)) (fun g => ⟨@Fintype.equivFin _ (O.finK g)⟩) eS
-  obtain ⟨hsA, hsB⟩ := hsel
-  choose aPtr haP using hsB
-  choose kp sl hkp using fun z t => (haP z).2.2 t
-  have hnodup : ∀ z, (rl z).Nodup := fun z => (hrl z).2.2.2.1.imp (fun h => ne_of_lt h)
-  let sk : Fin (h2QReqs x hp) → Fin ng → List ℕ := fun z s =>
-    if h : ∃ t, (rl z).get t = s then sl z h.choose else []
-  have hsk : ∀ z t, sk z ((rl z).get t) = sl z t := by
-    intro z t
-    have h : ∃ t', (rl z).get t' = (rl z).get t := ⟨t, rfl⟩
-    simp only [sk, dif_pos h]
-    have : h.choose = t := (List.Nodup.get_inj_iff (hnodup z)).1 h.choose_spec
-    rw [this]
-  have hcorr := (ownerSys_correct C o.G o.sel o.smp hsmp hreq).1
-  refine ⟨fun s => Fintype.equivFin S.G (m s), slot, dPs, kPs, rl, sk, rPtr, aPtr, ?_⟩
-  unfold H2Q3ORoutesAt'
-  obtain ⟨-, hg2, hg3⟩ := hrec.1
-  obtain ⟨-, hr2, hr3⟩ := hrOff
-  obtain ⟨-, ha2, ha3⟩ := hsA
-  refine ⟨hgsinj, hg2, hg3, hr2, hr3, ha2, ha3, ?_, ?_, ?_, ?_, ?_, hcnt, ?_⟩
-  · intro s
-    have hk : O.keys (Fintype.equivFin S.G (m s)) = keyss s := (hkeysS s).trans (hlen' s)
-    have htag : O.tag (Fintype.equivFin S.G (m s)) = (ts s).val :=
-      h2q3nmr_to_tag S (h2Q3EntryFn C o.G o.sel o.smp hreq o.entC) (fun g => g.2.val) (m s)
-    have hent : O.entry (Fintype.equivFin S.G (m s)) = o.entC (τs s) (cs s) := by
-      refine (h2q3nmr_to_entry S (h2Q3EntryFn C o.G o.sel o.smp hreq o.entC) (fun g => g.2.val)
-        (m s)).trans ?_
-      exact if_pos (hvs s)
-    refine ⟨?_, (hdin s).2.1, (hdin s).2.2, ?_, ?_, ?_⟩
-    · rw [htag, hent, hk]; exact hseg s
-    · rw [hk]; exact (hkin s).2.1
-    · rw [hk]; exact (hkin s).2.2
-    · have := hdokS s
-      rw [← hslot s] at this
-      exact this
-  · intro z
-    obtain ⟨h1, h2, h3, -, -⟩ := hrl z
-    refine ⟨h1, h2, h3.2.1, h3.2.2, hnodup z, fun g => ?_⟩
-    refine (h2q3nmr_to_route S (h2Q3EntryFn C o.G o.sel o.smp hreq o.entC) (fun g => g.2.val) z g).trans ?_
-    constructor
-    · rintro ⟨m', hm', rfl⟩
-      obtain ⟨s, hs, rfl⟩ := hbwd z m' hm'
-      exact ⟨s, hs, rfl⟩
-    · rintro ⟨s, hs, rfl⟩
-      exact ⟨m s, hfwd z s hs, rfl⟩
-  · intro z
-    obtain ⟨h1, h2, h3⟩ := haP z
-    refine ⟨h1, h2.2.1, h2.2.2, (hrl z).2.2.2.1, ?_, fun t => ?_⟩
-    · intro hcols s k
-      by_cases hs : s ∈ rl z
-      · obtain ⟨t, rfl⟩ := List.mem_iff_get.1 hs
-        rw [hsk, (hkp z t).2.2.2.2 hcols k]
-        have hs : (rl z).get t ∈ rl z := List.get_mem _ _
-        beta_reduce
-        generalize hst : (rl z).get t = s' at hs ⊢
-        obtain ⟨hτz, hreqz, hpre⟩ := hrt s' z hs
-        have hlen2 : ∀ w ∈ kls s', w.length = 2*o.F := by
-          intro w hw
-          obtain ⟨k, -, rfl⟩ := (hkl s' w).1 hw
-          exact h2q3nmr_kw_len _ (fun f => h2q3nmr_keyw_len _ _)
-        have hcommon : ∀ β, β ∈ o.D.anchors o.hc z → S.owner z β = m s' →
-            ∃ w, w ∈ kls s' ∧
-              ((List.finRange o.F).flatMap fun f =>
-                let τ := o.tau z
-                let c := (o.G.fam τ).clsOf (o.G.qword τ (o.D.query z)) (o.G.bw τ β)
-                match (o.act τ c f).prefixIdx (o.G.qword τ (o.D.query z) f) with
-                | none => [-1, 0]
-                | some p => h2Q3RawKeyWords _ ((o.act τ c f).rawKey p (o.G.bw τ β f))) = w ∧
-              (slot (Fintype.equivFin S.G (m s')) (O.key (Fintype.equivFin S.G (m s')) β)).val =
-                (kls s').idxOf w := by
-          intro β hanch hown
-          obtain ⟨hτ', hc'⟩ := h2q3nmr_cls_of_owner o hreq z β (τs s') (cs s') (hvs s')
-            (h2q3nmrU C o.G o.sel o.smp (τs s') (cs s') (ps' s') (ωs s') (hωs s')) (ts s') hown
-          have hsw := h2q3nmr_selw o z β (τs s') (cs s') hτ' hc' (ps' s') (fun f => (hpre f).1)
-          have hcp := hcorr.1 z β hanch
-          rw [hown] at hcp
-          have hf := (h2q3nmr_copied_iff C o.G o.sel o.smp hreq (τs s') (cs s') (hvs s') (ps' s')
-            (ωs s') (hωs s') (ts s') β).1 hcp
-          refine ⟨_, ?_, hsw, ?_⟩
-          · refine (hkl s' _).2 ⟨fun f => some (((o.G.fam (τs s')).uact (selPolicy C (o.sel (τs s'))) (cs s') f).rawKey
-              (ps' s' f) (o.G.bw (τs s') β f)), fun f κ hk => ?_, rfl⟩
-            injection hk with hk; subst hk; exact hf f
-          · have := hidxS s' β hf
-            rw [← this, ← hslot s']
-        have hk2 := hseg s'
-        have hkeyp : mem (grp+5*s'.val+4) = (kPs s' : ℤ) := hk2 4 (by simp)
-        have hkeyn : mem (grp+5*s'.val+2) = (keyss s' : ℤ) := hk2 2 (by simp)
-        constructor
-        · rintro ⟨β, keyPtr, hβ, hgdβ, hkpp, hk, hsegβ⟩
-          rw [hst] at hgdβ hkpp hk
-          have hd : h2Q3NOwnD o z β = h2Q3NDescW o.F (ts s').val (τs s').val
-              (h2Q3ClsCode _ (cs s')) (fun f => ((ps' s' f).val : ℤ))
-              (fun f => (h2Q3WordCode (ωs s' f) : ℤ)) := hgdβ.symm.trans (hgd s')
-          have hown := h2q3nmr_owner_of_ownD o hreq z β (τs s') (cs s') (hvs s') (ps' s') (ωs s')
-            (hωs s') (ts s') hτz hreqz hd
-          obtain ⟨w, hw, hwe, hidx⟩ := hcommon β hβ hown
-          rw [hkeyp] at hkpp
-          have hkp2 : keyPtr = kPs s' := by exact_mod_cast hkpp.symm
-          subst hkp2
-          rw [hkeyn] at hk
-          have hkn : k < (kls s').length := by rw [hlen']; exact_mod_cast hk
-          have hsl := h2q3nmr_slice (2*o.F) (kls s') hlen2 (hflat s') k hkn
-          have hweq := h2q3nmr_seg_eq hsl (hwe ▸ hsegβ) (by
-            rw [hlen2 _ (List.getElem_mem hkn), hlen2 w hw])
-          refine ⟨β, hβ, ?_, ?_⟩
-          · exact (congrArg (Fintype.equivFin S.G) hown.symm).trans
-              (h2q3nmr_to_owner S (h2Q3EntryFn C o.G o.sel o.smp hreq o.entC) (fun g => g.2.val) z β).symm
-          · rw [hidx, ← hweq]; exact (hnd s').idxOf_getElem k hkn
-        · rintro ⟨β, hβ, hown', hk⟩
-          have hown : S.owner z β = m s' := (Fintype.equivFin S.G).injective
-            ((h2q3nmr_to_owner S (h2Q3EntryFn C o.G o.sel o.smp hreq o.entC) (fun g => g.2.val)
-              z β).symm.trans hown'.symm)
-          obtain ⟨w, hw, hwe, hidx⟩ := hcommon β hβ hown
-          rw [hidx] at hk
-          have hkn : k < (kls s').length := hk ▸ List.idxOf_lt_length_iff.2 hw
-          have hget : (kls s')[k] = w := by
-            subst hk; exact List.getElem_idxOf _
-          refine ⟨β, kPs s', hβ, ?_, ?_, ?_, ?_⟩
-          · rw [hst]
-            exact (hgd s').trans (h2q3nmr_ownD_of_owner o hreq z β (τs s') (cs s') (hvs s')
-              (ps' s') (ωs s') (hωs s') (ts s') hown).2.2.symm
-          · rw [hst]; exact hkeyp
-          · rw [hst, hkeyn, ← hlen' s']; exact_mod_cast hkn
-          · have := h2q3nmr_slice (2*o.F) (kls s') hlen2 (hflat s') k hkn
-            rw [hget] at this
-            convert this using 1
-            exact hwe
-      · have hn : ¬∃ t, (rl z).get t = s := fun ⟨t, ht⟩ => hs (ht ▸ List.get_mem _ _)
-        simp only [sk, dif_neg hn, List.not_mem_nil, false_iff]
-        rintro ⟨β, hanch, hgsβ, -⟩
-        apply hs
-        have hsel1 := (hcorr.2.1 z (S.owner z β) β (hcorr.1 z β hanch)).2 ⟨hanch, rfl⟩
-        have hrt1 := hcorr.2.2 z _ _ hsel1
-        obtain ⟨s', hs', hs'm⟩ := hbwd z _ hrt1
-        have : s' = s := hgsinj (by
-          show Fintype.equivFin S.G (m s') = Fintype.equivFin S.G (m s)
-          rw [hs'm]
-          exact hgsβ.symm)
-        exact this ▸ hs'
-    · refine ⟨kp z t, ?_, ?_, ?_, ?_, ?_⟩
-      · exact (hkp z t).1 0 (by simp)
-      · rw [hsk]
-        exact (hkp z t).1 1 (by simp)
-      · rw [hsk]; exact (hkp z t).2.1
-      · rw [hsk]; exact (hkp z t).2.2.1.2.1
-      · rw [hsk]; exact (hkp z t).2.2.1.2.2
-  · exact hall
-  · intro s s' hss
-    have hhead : ∀ s, mem (dPs s) = ((τs s).val : ℤ) ∧ mem (dPs s + 1) = (h2Q3ClsCode _ (cs s) : ℤ) := by
-      intro s
-      have h := hdseg' s
-      exact ⟨by simpa using h 0 (by simp), by simpa using h 1 (by simp)⟩
-    have htag : ∀ s, O.tag (Fintype.equivFin S.G (m s)) = (ts s).val := fun s =>
-      h2q3nmr_to_tag S (h2Q3EntryFn C o.G o.sel o.smp hreq o.entC) (fun g => g.2.val) (m s)
-    rcases hss.eq_or_lt with rfl | hlt
-    · right; exact ⟨rfl, Or.inr ⟨rfl, le_rfl⟩⟩
-    · have h1 := hgd s
-      have h2 := hgd s'
-      have := h2q3nmr_lex2 _ _ _ _ _ _ _ _ (Or.inr (by
-        have := hmono s s' hlt
-        rw [h1, h2] at this
-        exact this))
-      rw [(hhead s).1, (hhead s').1, (hhead s).2, (hhead s').2, htag s, htag s']
-      rcases this with h | ⟨h, h'⟩
-      · exact Or.inl h
-      · refine Or.inr ⟨h, ?_⟩
-        rcases h' with h' | ⟨h', h''⟩
-        · exact Or.inl h'
-        · exact Or.inr ⟨h', by exact_mod_cast h''⟩
-  · intro z s
-    by_cases h : ∃ t, (rl z).get t = s
-    · obtain ⟨t, rfl⟩ := h
-      rw [hsk]
-      exact (hkp z t).2.2.2.1
-    · simp only [sk, dif_neg h]
-      exact List.nodup_nil
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_C5B_Width` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-set_option maxHeartbeats 1000000 in
-theorem h2Width_main : ∃ C N : ℕ, ∀ pars, h2Regular N pars →
-    h2WidthMax pars ≤ C*(h2Env pars+1) := by
-  refine ⟨10^17,2,fun pars hReg => ?_⟩
-  obtain ⟨hN,hs,hp2,hpb⟩ := hReg
-  set n := parN pars with hn
-  set s := parS pars with hsdef
-  set p := parP pars with hpdef
-  have hn1 : 1 ≤ n := by omega
-  have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn1
-  have hn1R : (1 : ℝ) < n := by exact_mod_cast (show 1 < n by omega)
-  have hn0 : (0 : ℝ) < n := by linarith
-  obtain ⟨_,_,hs1,hsn⟩ := fullFoldWitnessBlock_bounds hn1
-  rw [← hs] at hs1 hsn
-  have hb0 : fullFoldWitnessBlockExponent+1/10^14 ≤ 1 := by
-    unfold fullFoldWitnessBlockExponent; norm_num
-  have hpn : p ≤ n := by
-    have h1 : (p : ℝ) ≤ n := hpb.trans (by
-      calc (n : ℝ)^(fullFoldWitnessBlockExponent+1/10^14) ≤ (n : ℝ)^(1:ℝ) :=
-            Real.rpow_le_rpow_of_exponent_le hnR hb0
-        _ = n := Real.rpow_one _)
-    exact_mod_cast h1
-  have hp0 : (0 : ℝ) < p := by exact_mod_cast (show 0 < p by omega)
-  have hφ : 0 ≤ h2Phase pars := by
-    unfold h2Phase
-    exact Real.logb_nonneg hn1R (by exact_mod_cast (show 1 ≤ p by omega))
-  set φ := h2Phase pars with hφdef
-  let ε : ℝ := 1/10^14
-  let A : ℝ := 2/ε+1
-  have hA : 0 ≤ A := by positivity
-  let ℓ := Nat.log 2 n
-  have hMl : h2Mid pars ≤ ℓ+1 := by
-    change Nat.clog 4 (s*p) ≤ ℓ+1
-    have hsp : 1 ≤ s*p := Nat.one_le_iff_ne_zero.mpr (Nat.mul_ne_zero (by omega) (by omega))
-    have hM4 := c6_four_pow_clog_le _ hsp
-    have h1 : n < 2^(ℓ+1) := Nat.lt_pow_succ_log_self (by norm_num) n
-    have h2 : n*n < 4^(ℓ+1) := by
-      calc n*n < 2^(ℓ+1)*2^(ℓ+1) := Nat.mul_lt_mul'' h1 h1
-        _ = 4^(ℓ+1) := by rw [← mul_pow]; norm_num
-    have h3 : 4^(Nat.clog 4 (s*p)) < 4^(ℓ+2) := by
-      calc 4^(Nat.clog 4 (s*p)) ≤ 4*(s*p) := hM4
-        _ ≤ 4*(n*n) := Nat.mul_le_mul_left _ (Nat.mul_le_mul hsn hpn)
-        _ < 4*4^(ℓ+1) := by omega
-        _ = 4^(ℓ+2) := by ring
-    have := (Nat.pow_lt_pow_iff_right (by norm_num : 1 < 4)).mp h3
-    omega
-  -- natural bound on the width factor
-  have hc : ⌈(10107/1000 : ℝ)*((h2Mid pars : ℕ) : ℝ)⌉₊ ≤ 11*h2Mid pars := by
-    apply Nat.ceil_le.mpr
-    push_cast
-    have : (0 : ℝ) ≤ h2Mid pars := by positivity
-    linarith
-  have hruns : 2*(h2Mid pars+(⌈(10107/1000 : ℝ)*((h2Mid pars : ℕ) : ℝ)⌉₊-h2Mid pars))+1 ≤
-      25*(ℓ+1) := by omega
-  have hW : h2WidthMax pars ≤ ((n+s-1)/s*(n*n))*(25*(ℓ+1)) :=
-    Nat.mul_le_mul_left _ hruns
-  have hQ : (((n+s-1)/s*(n*n) : ℕ) : ℝ) ≤ 2*(n : ℝ)^(3-fullFoldWitnessBlockExponent) := by
-    have h := selectorWitnessBlockMajorRequests_le hn1
-    have he : (n+s-1)/s*(n*n) = walshNativeBlockCount n (fullFoldWitnessBlock n)*n*n := by
-      unfold walshNativeBlockCount; rw [hs]; ring
-    rw [he]; exact h
-  have hL : ((ℓ : ℕ) : ℝ)+1 ≤ A*(n : ℝ)^ε := c6_natLog_succ_le_rpow hn1 (by norm_num [ε])
-  have hrows := savedHighSparseRowsExponent_le_read φ hφ
-  have hEnv : (n : ℝ)^(savedHighSparsePerTrialReadExponent φ+h2EnvSlack) ≤ (h2Env pars : ℝ) := by
-    refine le_trans ?_ (h2Env_ceil_le _)
-    refine le_trans ?_ (Nat.le_ceil _)
-    have : (0 : ℝ) ≤ (parN pars : ℝ)^(savedHighProductPerTrialStartupExponent φ+h2EnvSlack) := by
-      positivity
-    linarith
-  have hExp : (n : ℝ)^(3-fullFoldWitnessBlockExponent)*(n : ℝ)^ε ≤
-      (n : ℝ)^(savedHighSparsePerTrialReadExponent φ+h2EnvSlack) := by
-    rw [← Real.rpow_add hn0]
-    apply Real.rpow_le_rpow_of_exponent_le hnR
-    simp only [ε,h2EnvSlack]; norm_num; linarith
-  have hQ0 : (0 : ℝ) ≤ (((n+s-1)/s*(n*n) : ℕ) : ℝ) := by positivity
-  have hR : (h2WidthMax pars : ℝ) ≤ 50*A*(h2Env pars : ℝ) := by
-    have h1 : (h2WidthMax pars : ℝ) ≤ (((n+s-1)/s*(n*n) : ℕ) : ℝ)*(25*(((ℓ : ℕ) : ℝ)+1)) := by
-      have := (Nat.cast_le (α := ℝ)).mpr hW
-      push_cast at this ⊢; linarith
-    have h2 : (((n+s-1)/s*(n*n) : ℕ) : ℝ)*(25*(((ℓ : ℕ) : ℝ)+1)) ≤
-        (2*(n : ℝ)^(3-fullFoldWitnessBlockExponent))*(25*(A*(n : ℝ)^ε)) := by
-      apply mul_le_mul hQ (by linarith) (by positivity) (by positivity)
-    have h3 : (2*(n : ℝ)^(3-fullFoldWitnessBlockExponent))*(25*(A*(n : ℝ)^ε)) =
-        50*A*((n : ℝ)^(3-fullFoldWitnessBlockExponent)*(n : ℝ)^ε) := by ring
-    have h4 : 50*A*((n : ℝ)^(3-fullFoldWitnessBlockExponent)*(n : ℝ)^ε) ≤
-        50*A*(h2Env pars : ℝ) := mul_le_mul_of_nonneg_left (hExp.trans hEnv) (by positivity)
-    exact h1.trans (h2.trans (h3.le.trans h4))
-  have hA' : 50*A ≤ (10^17 : ℝ) := by norm_num [A,ε]
-  have : (h2WidthMax pars : ℝ) ≤ (10^17 : ℕ)*((h2Env pars : ℝ)+1) := by
-    have h0 : (0 : ℝ) ≤ (h2Env pars : ℝ) := by positivity
-    push_cast
-    nlinarith
-  exact_mod_cast this
-
-theorem frontierH2C5B_widthEnv_done : type_of% @APSPResearch.Frontier.frontierH2C5B_widthEnv :=
-  h2Width_main
-
-end
-
-end Frontier
-end APSPResearch
-
-#print axioms APSPResearch.Frontier.frontierH2C5B_widthEnv_done
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsMath` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-set_option maxHeartbeats 1000000 in
-theorem h2Q3CR_sortEnv : ∃ C N : ℕ, ∀ pars, h2Regular N pars →
-    h2WidthMax pars*(Nat.log 2 (parN pars)+1)^2 ≤ C*(h2Env pars+1) := by
-  refine ⟨10^45,2,fun pars hReg => ?_⟩
-  obtain ⟨hN,hs,hp2,hpb⟩ := hReg
-  set n := parN pars with hn
-  set s := parS pars with hsdef
-  set p := parP pars with hpdef
-  have hn1 : 1 ≤ n := by omega
-  have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn1
-  have hn1R : (1 : ℝ) < n := by exact_mod_cast (show 1 < n by omega)
-  have hn0 : (0 : ℝ) < n := by linarith
-  obtain ⟨_,_,hs1,hsn⟩ := fullFoldWitnessBlock_bounds hn1
-  rw [← hs] at hs1 hsn
-  have hb0 : fullFoldWitnessBlockExponent+1/10^14 ≤ 1 := by
-    unfold fullFoldWitnessBlockExponent; norm_num
-  have hpn : p ≤ n := by
-    have h1 : (p : ℝ) ≤ n := hpb.trans (by
-      calc (n : ℝ)^(fullFoldWitnessBlockExponent+1/10^14) ≤ (n : ℝ)^(1:ℝ) :=
-            Real.rpow_le_rpow_of_exponent_le hnR hb0
-        _ = n := Real.rpow_one _)
-    exact_mod_cast h1
-  have hp0 : (0 : ℝ) < p := by exact_mod_cast (show 0 < p by omega)
-  have hφ : 0 ≤ h2Phase pars := by
-    unfold h2Phase
-    exact Real.logb_nonneg hn1R (by exact_mod_cast (show 1 ≤ p by omega))
-  set φ := h2Phase pars with hφdef
-  let ε : ℝ := 1/10^14
-  let A : ℝ := 2/ε+1
-  have hA : 0 ≤ A := by positivity
-  let ℓ := Nat.log 2 n
-  have hMl : h2Mid pars ≤ ℓ+1 := by
-    change Nat.clog 4 (s*p) ≤ ℓ+1
-    have hsp : 1 ≤ s*p := Nat.one_le_iff_ne_zero.mpr (Nat.mul_ne_zero (by omega) (by omega))
-    have hM4 := c6_four_pow_clog_le _ hsp
-    have h1 : n < 2^(ℓ+1) := Nat.lt_pow_succ_log_self (by norm_num) n
-    have h2 : n*n < 4^(ℓ+1) := by
-      calc n*n < 2^(ℓ+1)*2^(ℓ+1) := Nat.mul_lt_mul'' h1 h1
-        _ = 4^(ℓ+1) := by rw [← mul_pow]; norm_num
-    have h3 : 4^(Nat.clog 4 (s*p)) < 4^(ℓ+2) := by
-      calc 4^(Nat.clog 4 (s*p)) ≤ 4*(s*p) := hM4
-        _ ≤ 4*(n*n) := Nat.mul_le_mul_left _ (Nat.mul_le_mul hsn hpn)
-        _ < 4*4^(ℓ+1) := by omega
-        _ = 4^(ℓ+2) := by ring
-    have := (Nat.pow_lt_pow_iff_right (by norm_num : 1 < 4)).mp h3
-    omega
-  -- natural bound on the width factor
-  have hc : ⌈(10107/1000 : ℝ)*((h2Mid pars : ℕ) : ℝ)⌉₊ ≤ 11*h2Mid pars := by
-    apply Nat.ceil_le.mpr
-    push_cast
-    have : (0 : ℝ) ≤ h2Mid pars := by positivity
-    linarith
-  have hruns : 2*(h2Mid pars+(⌈(10107/1000 : ℝ)*((h2Mid pars : ℕ) : ℝ)⌉₊-h2Mid pars))+1 ≤
-      25*(ℓ+1) := by omega
-  have hW : h2WidthMax pars ≤ ((n+s-1)/s*(n*n))*(25*(ℓ+1)) :=
-    Nat.mul_le_mul_left _ hruns
-  have hQ : (((n+s-1)/s*(n*n) : ℕ) : ℝ) ≤ 2*(n : ℝ)^(3-fullFoldWitnessBlockExponent) := by
-    have h := selectorWitnessBlockMajorRequests_le hn1
-    have he : (n+s-1)/s*(n*n) = walshNativeBlockCount n (fullFoldWitnessBlock n)*n*n := by
-      unfold walshNativeBlockCount; rw [hs]; ring
-    rw [he]; exact h
-  have hL : ((ℓ : ℕ) : ℝ)+1 ≤ A*(n : ℝ)^ε := c6_natLog_succ_le_rpow hn1 (by norm_num [ε])
-  have hrows := savedHighSparseRowsExponent_le_read φ hφ
-  have hEnv : (n : ℝ)^(savedHighSparsePerTrialReadExponent φ+h2EnvSlack) ≤ (h2Env pars : ℝ) := by
-    refine le_trans ?_ (h2Env_ceil_le _)
-    refine le_trans ?_ (Nat.le_ceil _)
-    have : (0 : ℝ) ≤ (parN pars : ℝ)^(savedHighProductPerTrialStartupExponent φ+h2EnvSlack) := by
-      positivity
-    linarith
-  have hExp : (n : ℝ)^(3-fullFoldWitnessBlockExponent)*((n : ℝ)^ε)^3 ≤
-      (n : ℝ)^(savedHighSparsePerTrialReadExponent φ+h2EnvSlack) := by
-    rw [← Real.rpow_natCast, ← Real.rpow_mul hn0.le, ← Real.rpow_add hn0]
-    apply Real.rpow_le_rpow_of_exponent_le hnR
-    simp only [ε,h2EnvSlack]; norm_num; linarith
-  have hQ0 : (0 : ℝ) ≤ (((n+s-1)/s*(n*n) : ℕ) : ℝ) := by positivity
-  have hℓ0 : (0 : ℝ) ≤ ((ℓ : ℕ) : ℝ)+1 := by positivity
-  have hR : ((h2WidthMax pars*(ℓ+1)^2 : ℕ) : ℝ) ≤ 50*A^3*(h2Env pars : ℝ) := by
-    have h1 : ((h2WidthMax pars*(ℓ+1)^2 : ℕ) : ℝ) ≤
-        (((n+s-1)/s*(n*n) : ℕ) : ℝ)*(25*(((ℓ : ℕ) : ℝ)+1))*(((ℓ : ℕ) : ℝ)+1)^2 := by
-      have := (Nat.cast_le (α := ℝ)).mpr (Nat.mul_le_mul_right ((ℓ+1)^2) hW)
-      push_cast at this ⊢; linarith
-    have h2 : (((n+s-1)/s*(n*n) : ℕ) : ℝ)*(25*(((ℓ : ℕ) : ℝ)+1))*(((ℓ : ℕ) : ℝ)+1)^2 ≤
-        (2*(n : ℝ)^(3-fullFoldWitnessBlockExponent))*(25*(A*(n : ℝ)^ε))*(A*(n : ℝ)^ε)^2 := by
-      have hn' : (0 : ℝ) ≤ A*(n : ℝ)^ε := by positivity
-      apply mul_le_mul (mul_le_mul hQ (by linarith) (by positivity) (by positivity))
-        (pow_le_pow_left₀ hℓ0 hL 2) (by positivity) (by positivity)
-    have h3 : (2*(n : ℝ)^(3-fullFoldWitnessBlockExponent))*(25*(A*(n : ℝ)^ε))*(A*(n : ℝ)^ε)^2 =
-        50*A^3*((n : ℝ)^(3-fullFoldWitnessBlockExponent)*((n : ℝ)^ε)^3) := by ring
-    have h4 : 50*A^3*((n : ℝ)^(3-fullFoldWitnessBlockExponent)*((n : ℝ)^ε)^3) ≤
-        50*A^3*(h2Env pars : ℝ) :=
-      mul_le_mul_of_nonneg_left (hExp.trans hEnv) (by positivity)
-    exact h1.trans (h2.trans (h3.le.trans h4))
-  have hA' : 50*A^3 ≤ (10^45 : ℝ) := by norm_num [A,ε]
-  have : ((h2WidthMax pars*(ℓ+1)^2 : ℕ) : ℝ) ≤ (10^45 : ℕ)*((h2Env pars : ℝ)+1) := by
-    have h0 : (0 : ℝ) ≤ (h2Env pars : ℝ) := by positivity
-    push_cast at hR ⊢
-    nlinarith [hR, hA', h0]
-  exact_mod_cast this
-
-set_option maxHeartbeats 1000000 in
-/-- Width times sites is within the envelope (the order stage's clock). -/
-theorem h2q3CR_orderEnv : ∃ C N : ℕ, ∀ pars, h2Regular N pars →
-    (h2WidthMax pars+1)*(h2SitesMax pars+1) ≤ C*(h2Env pars+1) := by
-  obtain ⟨C0,N0,h0⟩ := h2Q3CR_sortEnv
-  refine ⟨26*C0+26,max N0 2,fun pars hReg => ?_⟩
-  have hR0 : h2Regular N0 pars := ⟨le_trans (le_max_left _ _) hReg.1,hReg.2.1,hReg.2.2.1,hReg.2.2.2⟩
-  have hW := h0 pars hR0
-  have hReg' : h2Regular 2 pars := ⟨le_trans (le_max_right _ _) hReg.1,hReg.2.1,hReg.2.2.1,hReg.2.2.2⟩
-  obtain ⟨hN,hs,hp2,hpb⟩ := hReg'
-  set n := parN pars with hn
-  set s := parS pars with hsdef
-  set p := parP pars with hpdef
-  have hn1 : 1 ≤ n := by omega
-  have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn1
-  have hn1R : (1 : ℝ) < n := by exact_mod_cast (show 1 < n by omega)
-  have hn0 : (0 : ℝ) < n := by linarith
-  obtain ⟨_,_,hs1,hsn⟩ := fullFoldWitnessBlock_bounds hn1
-  rw [← hs] at hs1 hsn
-  have hb0 : fullFoldWitnessBlockExponent+1/10^14 ≤ 1 := by
-    unfold fullFoldWitnessBlockExponent; norm_num
-  have hpn : p ≤ n := by
-    have h1 : (p : ℝ) ≤ n := hpb.trans (by
-      calc (n : ℝ)^(fullFoldWitnessBlockExponent+1/10^14) ≤ (n : ℝ)^(1:ℝ) :=
-            Real.rpow_le_rpow_of_exponent_le hnR hb0
-        _ = n := Real.rpow_one _)
-    exact_mod_cast h1
-  have hp0 : (0 : ℝ) < p := by exact_mod_cast (show 0 < p by omega)
-  have hφ : 0 ≤ h2Phase pars := by
-    unfold h2Phase
-    exact Real.logb_nonneg hn1R (by exact_mod_cast (show 1 ≤ p by omega))
-  set φ := h2Phase pars with hφdef
-  let ε : ℝ := 1/10^14
-  let A : ℝ := 2/ε+1
-  have hA : 0 ≤ A := by positivity
-  let ℓ := Nat.log 2 n
-  have hMl : h2Mid pars ≤ ℓ+1 := by
-    change Nat.clog 4 (s*p) ≤ ℓ+1
-    have hsp : 1 ≤ s*p := Nat.one_le_iff_ne_zero.mpr (Nat.mul_ne_zero (by omega) (by omega))
-    have hM4 := c6_four_pow_clog_le _ hsp
-    have h1 : n < 2^(ℓ+1) := Nat.lt_pow_succ_log_self (by norm_num) n
-    have h2 : n*n < 4^(ℓ+1) := by
-      calc n*n < 2^(ℓ+1)*2^(ℓ+1) := Nat.mul_lt_mul'' h1 h1
-        _ = 4^(ℓ+1) := by rw [← mul_pow]; norm_num
-    have h3 : 4^(Nat.clog 4 (s*p)) < 4^(ℓ+2) := by
-      calc 4^(Nat.clog 4 (s*p)) ≤ 4*(s*p) := hM4
-        _ ≤ 4*(n*n) := Nat.mul_le_mul_left _ (Nat.mul_le_mul hsn hpn)
-        _ < 4*4^(ℓ+1) := by omega
-        _ = 4^(ℓ+2) := by ring
-    have := (Nat.pow_lt_pow_iff_right (by norm_num : 1 < 4)).mp h3
-    omega
-  -- natural bound on the width factor
-  have hc : ⌈(10107/1000 : ℝ)*((h2Mid pars : ℕ) : ℝ)⌉₊ ≤ 11*h2Mid pars := by
-    apply Nat.ceil_le.mpr
-    push_cast
-    have : (0 : ℝ) ≤ h2Mid pars := by positivity
-    linarith
-  have hruns : 2*(h2Mid pars+(⌈(10107/1000 : ℝ)*((h2Mid pars : ℕ) : ℝ)⌉₊-h2Mid pars))+1 ≤
-      25*(ℓ+1) := by omega
-  have hSites : h2SitesMax pars ≤ 25*(ℓ+1) := by unfold h2SitesMax; omega
-  have hℓn : ℓ+1 ≤ n := by
-    have := Nat.lt_pow_self (by norm_num : 1 < 2) (n := ℓ)
-    have h2 : ℓ < n := by
-      have := Nat.log_lt_self 2 (show n ≠ 0 by omega)
-      exact this
-    omega
-  have hEnv : n ≤ h2Env pars := by
-    have h1 : n ≤ parN pars^2*(Nat.log 2 (parU pars+1)+1) := by
-      have : n ≤ n^2 := by nlinarith
-      exact this.trans (Nat.le_mul_of_pos_right _ (by omega))
-    exact h1.trans (h2EnvU_le pars)
-  have hWl : h2WidthMax pars ≤ h2WidthMax pars*(ℓ+1)^2 := Nat.le_mul_of_pos_right _ (by positivity)
-  calc (h2WidthMax pars+1)*(h2SitesMax pars+1) ≤ (h2WidthMax pars+1)*(25*(ℓ+1)+1) :=
-        Nat.mul_le_mul_left _ (by omega)
-    _ = 25*(h2WidthMax pars*(ℓ+1))+h2WidthMax pars+25*(ℓ+1)+1 := by ring
-    _ ≤ 25*(h2WidthMax pars*(ℓ+1)^2)+h2WidthMax pars*(ℓ+1)^2+25*n+1 := by
-        have : h2WidthMax pars*(ℓ+1) ≤ h2WidthMax pars*(ℓ+1)^2 :=
-          Nat.mul_le_mul_left _ (by nlinarith)
-        omega
-    _ ≤ (26*C0+26)*(h2Env pars+1) := by nlinarith
-
-set_option maxHeartbeats 1000000 in
-/-- The incidence count of a regular instance is within the envelope. -/
-theorem h2Q3CR_incEnv (M : H2MMenu) : ∃ C : ℕ,
-    ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (D : H2ADict x hp) (O : H2MOwner D),
-      h2Regular M.N (foldedScratchOracleTask.pars x) → H2MInventory M O →
-      (∑ z, (O.route z).card) ≤ C*(h2Env (foldedScratchOracleTask.pars x)+1) := by
-  refine ⟨⌈M.rowC⌉₊,fun x _ hp D O hReg hInv => ?_⟩
-  have hI := (hInv hReg).2.2
-  set pars := foldedScratchOracleTask.pars x with hpars
-  obtain ⟨hN,hs,hp2,hpb⟩ := hReg
-  have hnx : parN pars = x.n := rfl
-  set n := parN pars with hn
-  set p := parP pars with hpdef
-  have hb0 : fullFoldWitnessBlockExponent+1/10^14 ≤ 1 := by
-    unfold fullFoldWitnessBlockExponent; norm_num
-  have hbpos : 0 < fullFoldWitnessBlockExponent+1/10^14 := by
-    unfold fullFoldWitnessBlockExponent; norm_num
-  have hn1 : 1 ≤ n := by
-    by_contra h
-    have h0 : n = 0 := by omega
-    have : (p : ℝ) ≤ 0 := by
-      have := hpb
-      rw [h0, Nat.cast_zero, Real.zero_rpow hbpos.ne'] at this
-      exact_mod_cast this
-    have : (2 : ℝ) ≤ p := by exact_mod_cast hp2
-    linarith
-  have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn1
-  have hpn : p ≤ n := by
-    have h1 : (p : ℝ) ≤ n := hpb.trans (by
-      calc (n : ℝ)^(fullFoldWitnessBlockExponent+1/10^14) ≤ (n : ℝ)^(1:ℝ) :=
-            Real.rpow_le_rpow_of_exponent_le hnR hb0
-        _ = n := Real.rpow_one _)
-    exact_mod_cast h1
-  have hn1R : (1 : ℝ) < n := by exact_mod_cast (show 1 < n by omega)
-  have hφ : 0 ≤ h2Phase pars := by
-    unfold h2Phase
-    exact Real.logb_nonneg hn1R (by exact_mod_cast (show 1 ≤ p by omega))
-  set φ := h2Phase pars with hφdef
-  have hb : 0 ≤ fullFoldWitnessBlockExponent := by unfold fullFoldWitnessBlockExponent; positivity
-  have hrate : M.rate ≤ savedHighSparseReadBudget+1/10^10 := M.hRate
-  have hE1 : savedHighSparseIncidenceExponent φ M.rate ≤
-      savedHighSparseIncidenceExponent φ (savedHighSparseReadBudget+1/10^10) := by
-    unfold savedHighSparseIncidenceExponent
-    nlinarith [mul_le_mul_of_nonneg_left hrate (add_nonneg hb hφ)]
-  have hE2 : savedHighSparseIncidenceExponent φ (savedHighSparseReadBudget+1/10^10) ≤
-      savedHighSparsePerTrialReadExponent φ := by
-    have h1 := savedHighSparseIncidenceExponent_le_read φ savedHighSparseReadBudget 0 hφ le_rfl
-      (by norm_num)
-    simp only [savedHighSparseIncidenceExponent, savedHighSparsePerTrialReadExponent,
-      savedHighSparseReadBudget, savedFullFoldPhaseSavings] at *
-    norm_num [fullFoldWitnessBlockExponent, fullFoldWitnessPrimeRounds] at *
-    nlinarith
-  have hEnv : (n : ℝ)^(savedHighSparsePerTrialReadExponent φ) ≤ (h2Env pars : ℝ) := by
-    refine le_trans ?_ (h2Env_ceil_le _)
-    refine le_trans ?_ (Nat.le_ceil _)
-    have h0 : (0 : ℝ) ≤ (parN pars : ℝ)^(savedHighProductPerTrialStartupExponent φ+h2EnvSlack) := by
-      positivity
-    have h2 : (n : ℝ)^(savedHighSparsePerTrialReadExponent φ) ≤
-        (n : ℝ)^(savedHighSparsePerTrialReadExponent φ+h2EnvSlack) :=
-      Real.rpow_le_rpow_of_exponent_le hnR (by unfold h2EnvSlack; norm_num)
-    linarith
-  have hP : (n : ℝ)^(savedHighSparseIncidenceExponent φ M.rate) ≤ (h2Env pars : ℝ) :=
-    (Real.rpow_le_rpow_of_exponent_le hnR (hE1.trans hE2)).trans hEnv
-  have hC : M.rowC ≤ (⌈M.rowC⌉₊ : ℝ) := Nat.le_ceil _
-  have hRC := M.hRowC
-  have hX : ((∑ z, (O.route z).card : ℕ) : ℝ) ≤ (⌈M.rowC⌉₊ : ℝ)*((h2Env pars : ℝ)+1) := by
-    refine hI.trans ?_
-    have hpos : (0 : ℝ) ≤ (n : ℝ)^(savedHighSparseIncidenceExponent φ M.rate) := by positivity
-    calc M.rowC*(n : ℝ)^(savedHighSparseIncidenceExponent φ M.rate)
-        ≤ (⌈M.rowC⌉₊ : ℝ)*(h2Env pars : ℝ) :=
-          mul_le_mul hC hP hpos (by positivity)
-      _ ≤ _ := by
-          have : (0 : ℝ) ≤ (⌈M.rowC⌉₊ : ℝ) := by positivity
-          nlinarith
-  exact_mod_cast hX
-
-end
-
-end Frontier
-end APSPResearch
-
-#print axioms APSPResearch.Frontier.h2Q3CR_sortEnv
-#print axioms APSPResearch.Frontier.h2Q3CR_incEnv
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrCostEnv` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, c1' cost: the regular-set envelope of the grouped dense work
-
-The cost of the csr jobs is priced once per menu entry, as in
-`selectorHighProductHostCoreFuel_le_slack`, but at the exact phase `φ = log_n p` (so `p = n^φ`
-and the prime-pool loss `A = 1`):
-
-* `h2q3cc_engine`: per entry, `cost ≤ C·(Us·Dm^(start+δ)+Ur·Dm^(read+δ))` with the inventories
-  `Us = (Cs+1)·reqs·p·Dm^(σ-G)`, `Ur = reqs·Dm^σ` gives `cost ≤ C·(2(Cs+1)+128)·base`, where
-  `base = n^(e_s(φ))+n^(e_r(φ))` (`h2q3ccBase`, `mixSlack_groupedCost_le`).
-* `h2q3c_denseBase` / `h2q3c_denseEnv`: on the regular set,
-  `Σ_g tiles_g·fuel_g ≤ K·base ≤ K·(env+1)` whenever every group of entry `π` has at most
-  `⌈rows/⌊keys^a⌋⌉·⌈cols/⌊keys^b⌋⌉` tiles and `fuel_g ≤ F_π·Dm^δ·keys^W`
-  (`selectorGroupedTileWork_le_of_cap`, then the engine).
-* `h2q3cc_keysBase`: `Σ_g keys_g ≤ K·base`.
-* `h2q3cc_incBase`: `Σ_z |route z| ≤ ⌈rowC⌉·base` (the incidence exponent at `rate ≤ reads+1e-10`
-  is at most the read exponent).
-* `h2q3cc_logEnv`: `(log₂ n+2)·base ≤ K·env`: the envelope's slack `n^(1/(4·10^12))` pays the
-  logarithmic factors (word sizes, division-table bits).
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-/-- The slack-free envelope `n^(e_s(φ))+n^(e_r(φ))`, `φ = log_n p`. -/
-def h2q3ccBase (pars : List ℕ) : ℝ :=
-  (parN pars : ℝ)^(savedHighProductPerTrialStartupExponent (h2Phase pars))+
-    (parN pars : ℝ)^(savedHighSparsePerTrialReadExponent (h2Phase pars))
-
-theorem h2q3cc_base_nonneg (pars : List ℕ) : 0 ≤ h2q3ccBase pars := by
-  unfold h2q3ccBase; positivity
-
-/-- The facts of a regular instance: `2 ≤ n`, `2 ≤ p`, the block, `0 ≤ φ` and `p = n^φ`. -/
-theorem h2q3cc_reg {N : ℕ} {x : OracleInst} [NeZero x.p]
-    (hR : h2Regular N (foldedScratchOracleTask.pars x)) :
-    2 ≤ x.n ∧ 2 ≤ x.p ∧ x.s = fullFoldWitnessBlock x.n ∧
-      0 ≤ h2Phase (foldedScratchOracleTask.pars x) ∧
-      (x.p : ℝ) = (x.n : ℝ)^(h2Phase (foldedScratchOracleTask.pars x)) := by
-  obtain ⟨-,hs,hp2,hpb⟩ := hR
-  have hnx : parN (foldedScratchOracleTask.pars x) = x.n := rfl
-  have hpx : parP (foldedScratchOracleTask.pars x) = x.p := rfl
-  have hsx : parS (foldedScratchOracleTask.pars x) = x.s := rfl
-  rw [hnx] at hs hpb
-  rw [hpx] at hp2 hpb
-  rw [hsx] at hs
-  have hb0 : fullFoldWitnessBlockExponent+1/10^14 ≤ 1 := by
-    unfold fullFoldWitnessBlockExponent; norm_num
-  have hbpos : 0 < fullFoldWitnessBlockExponent+1/10^14 := by
-    unfold fullFoldWitnessBlockExponent; norm_num
-  have hn1 : 1 ≤ x.n := by
-    by_contra h
-    have h0 : x.n = 0 := by omega
-    rw [h0, Nat.cast_zero, Real.zero_rpow hbpos.ne'] at hpb
-    have : (2 : ℝ) ≤ x.p := by exact_mod_cast hp2
-    linarith
-  have hnR : (1 : ℝ) ≤ x.n := by exact_mod_cast hn1
-  have hpn : x.p ≤ x.n := by
-    have h1 : (x.p : ℝ) ≤ x.n := hpb.trans (by
-      calc (x.n : ℝ)^(fullFoldWitnessBlockExponent+1/10^14) ≤ (x.n : ℝ)^(1:ℝ) :=
-            Real.rpow_le_rpow_of_exponent_le hnR hb0
-        _ = x.n := Real.rpow_one _)
-    exact_mod_cast h1
-  have hn2 : 2 ≤ x.n := by omega
-  have hn1R : (1 : ℝ) < x.n := by exact_mod_cast (show 1 < x.n by omega)
-  refine ⟨hn2,hp2,hs,?_,?_⟩
-  · unfold h2Phase
-    rw [hnx,hpx]
-    exact Real.logb_nonneg hn1R (by exact_mod_cast (show 1 ≤ x.p by omega))
-  · unfold h2Phase
-    rw [hnx,hpx,Real.rpow_logb (by linarith) hn1R.ne' (by exact_mod_cast (show 0 < x.p by omega))]
-
-/-- `base ≤ env` on the regular set. -/
-theorem h2q3cc_base_le_env {N : ℕ} {pars : List ℕ} (hR : h2Regular N pars) :
-    h2q3ccBase pars ≤ (h2Env pars : ℝ) := by
-  obtain ⟨-,-,hp2,hpb⟩ := hR
-  have hbpos : 0 < fullFoldWitnessBlockExponent+1/10^14 := by
-    unfold fullFoldWitnessBlockExponent; norm_num
-  have hn1 : 1 ≤ parN pars := by
-    by_contra h
-    have h0 : parN pars = 0 := by omega
-    rw [h0, Nat.cast_zero, Real.zero_rpow hbpos.ne'] at hpb
-    have : (2 : ℝ) ≤ parP pars := by exact_mod_cast hp2
-    linarith
-  have hnR : (1 : ℝ) ≤ parN pars := by exact_mod_cast hn1
-  refine le_trans ?_ ((Nat.le_ceil _).trans (h2Env_ceil_le pars))
-  have hS : (0 : ℝ) ≤ h2EnvSlack := by unfold h2EnvSlack; positivity
-  unfold h2q3ccBase
-  exact add_le_add (Real.rpow_le_rpow_of_exponent_le hnR (by linarith))
-    (Real.rpow_le_rpow_of_exponent_le hnR (by linarith))
-
-/-- `(log₂ n+2)·base ≤ K·env` on the regular set. -/
-theorem h2q3cc_logEnv : ∃ K : ℕ, ∀ (N : ℕ) (pars : List ℕ), h2Regular N pars →
-    ((Nat.log 2 (parN pars)+2 : ℕ) : ℝ)*h2q3ccBase pars ≤ K*(h2Env pars : ℝ) := by
-  refine ⟨8*10^12+2,fun N pars hR => ?_⟩
-  obtain ⟨-,-,hp2,hpb⟩ := hR
-  have hbpos : 0 < fullFoldWitnessBlockExponent+1/10^14 := by
-    unfold fullFoldWitnessBlockExponent; norm_num
-  have hn1 : 1 ≤ parN pars := by
-    by_contra h
-    have h0 : parN pars = 0 := by omega
-    rw [h0, Nat.cast_zero, Real.zero_rpow hbpos.ne'] at hpb
-    have : (2 : ℝ) ≤ parP pars := by exact_mod_cast hp2
-    linarith
-  set n := parN pars
-  have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn1
-  have hn0 : (0 : ℝ) < n := by linarith
-  set δ := h2EnvSlack with hδ
-  have hδpos : 0 < δ := by rw [hδ]; unfold h2EnvSlack; positivity
-  -- `log₂ n ≤ ln n/ln 2 ≤ n^δ/(δ·ln 2) ≤ 2n^δ/δ`
-  have hlog2 : (1/2 : ℝ) ≤ Real.log 2 := by
-    have := Real.log_two_gt_d9; linarith
-  have hL : ((Nat.log 2 n : ℕ) : ℝ)*Real.log 2 ≤ Real.log n := by
-    have h := Nat.pow_log_le_self 2 (show n ≠ 0 by omega)
-    have h' : ((2 : ℝ))^(Nat.log 2 n) ≤ n := by exact_mod_cast h
-    have := Real.log_le_log (by positivity) h'
-    rwa [Real.log_pow] at this
-  have hLn : Real.log n ≤ (n : ℝ)^δ/δ := Real.log_le_rpow_div hn0.le hδpos
-  have hnd : (1 : ℝ) ≤ (n : ℝ)^δ := Real.one_le_rpow hnR hδpos.le
-  have hlog : ((Nat.log 2 n+2 : ℕ) : ℝ) ≤ (8*10^12+2 : ℝ)*(n : ℝ)^δ := by
-    have h1 : ((Nat.log 2 n : ℕ) : ℝ) ≤ 2*((n : ℝ)^δ/δ) := by
-      have h0 : (0 : ℝ) ≤ ((Nat.log 2 n : ℕ) : ℝ) := Nat.cast_nonneg _
-      nlinarith
-    have h2 : 2*((n : ℝ)^δ/δ) = 8*10^12*(n : ℝ)^δ := by
-      rw [hδ]; unfold h2EnvSlack; field_simp; ring
-    push_cast
-    linarith
-  have hB := h2q3cc_base_nonneg pars
-  calc ((Nat.log 2 n+2 : ℕ) : ℝ)*h2q3ccBase pars
-      ≤ ((8*10^12+2 : ℝ)*(n : ℝ)^δ)*h2q3ccBase pars := mul_le_mul_of_nonneg_right hlog hB
-    _ = (8*10^12+2 : ℝ)*((n : ℝ)^(savedHighProductPerTrialStartupExponent (h2Phase pars)+δ)+
-          (n : ℝ)^(savedHighSparsePerTrialReadExponent (h2Phase pars)+δ)) := by
-        unfold h2q3ccBase
-        rw [Real.rpow_add hn0,Real.rpow_add hn0]; ring
-    _ ≤ (8*10^12+2 : ℝ)*(h2Env pars : ℝ) := by
-        refine mul_le_mul_of_nonneg_left ?_ (by norm_num)
-        exact (Nat.le_ceil _).trans (h2Env_ceil_le pars)
-    _ = _ := by push_cast; ring
-
-/-- The incidence count is at most `⌈rowC⌉·n^(e_r(φ))`. -/
-theorem h2q3cc_incBase (M : H2MMenu) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
-    {D : H2ADict x hp} (O : H2MOwner D) (hReg : h2Regular M.N (foldedScratchOracleTask.pars x))
-    (hInv : H2MInventory M O) :
-    ((∑ z, (O.route z).card : ℕ) : ℝ) ≤ (⌈M.rowC⌉₊ : ℝ)*h2q3ccBase (foldedScratchOracleTask.pars x) := by
-  have hI := (hInv hReg).2.2
-  obtain ⟨hn2,-,-,hφ,-⟩ := h2q3cc_reg hReg
-  set pars := foldedScratchOracleTask.pars x with hpars
-  have hnx : parN pars = x.n := rfl
-  set φ := h2Phase pars with hφdef
-  have hnR : (1 : ℝ) ≤ x.n := by exact_mod_cast (show 1 ≤ x.n by omega)
-  have hb : 0 ≤ fullFoldWitnessBlockExponent := by unfold fullFoldWitnessBlockExponent; positivity
-  have hrate : M.rate ≤ savedHighSparseReadBudget+1/10^10 := M.hRate
-  have hE1 : savedHighSparseIncidenceExponent φ M.rate ≤
-      savedHighSparseIncidenceExponent φ (savedHighSparseReadBudget+1/10^10) := by
-    unfold savedHighSparseIncidenceExponent
-    nlinarith [mul_le_mul_of_nonneg_left hrate (add_nonneg hb hφ)]
-  have hE2 : savedHighSparseIncidenceExponent φ (savedHighSparseReadBudget+1/10^10) ≤
-      savedHighSparsePerTrialReadExponent φ := by
-    have h1 := savedHighSparseIncidenceExponent_le_read φ savedHighSparseReadBudget 0 hφ le_rfl
-      (by norm_num)
-    simp only [savedHighSparseIncidenceExponent, savedHighSparsePerTrialReadExponent,
-      savedHighSparseReadBudget, savedFullFoldPhaseSavings] at *
-    norm_num [fullFoldWitnessBlockExponent, fullFoldWitnessPrimeRounds] at *
-    nlinarith
-  have hP : (x.n : ℝ)^(savedHighSparseIncidenceExponent φ M.rate) ≤ h2q3ccBase pars := by
-    unfold h2q3ccBase
-    rw [hnx]
-    have := Real.rpow_le_rpow_of_exponent_le hnR (hE1.trans hE2)
-    have h0 : (0 : ℝ) ≤ (x.n : ℝ)^(savedHighProductPerTrialStartupExponent φ) := by positivity
-    linarith
-  have hC : M.rowC ≤ (⌈M.rowC⌉₊ : ℝ) := Nat.le_ceil _
-  have hRC := M.hRowC
-  refine hI.trans ?_
-  exact mul_le_mul hC hP (by positivity) (by positivity)
-
-/-- `reqs > 0` on the regular set. -/
-theorem h2q3cc_reqs_pos {N : ℕ} {x : OracleInst} [NeZero x.p]
-    (hR : h2Regular N (foldedScratchOracleTask.pars x)) :
-    0 < walshNativeBlockCount x.n x.s*x.n*x.n := by
-  obtain ⟨hn2,-,hs,-,-⟩ := h2q3cc_reg hR
-  obtain ⟨-,-,hs1,hsn⟩ := fullFoldWitnessBlock_bounds (show 1 ≤ x.n by omega)
-  rw [← hs] at hs1 hsn
-  have hb : 1 ≤ walshNativeBlockCount x.n x.s := by
-    unfold walshNativeBlockCount
-    exact (Nat.le_div_iff_mul_le (by omega)).2 (by omega)
-  have : 0 < walshNativeBlockCount x.n x.s*x.n := Nat.mul_pos (by omega) (by omega)
-  exact Nat.mul_pos this (by omega)
-
-/-- **The engine.** One menu entry's grouped cost, in the form of the grouped bound, fits
-`C·(2(Cs+1)+128)·base` (`mixSlack_groupedCost_le` at `φ = log_n p`, `A = 1`). -/
-theorem h2q3cc_engine (M : H2MMenu) (π : Fin M.entries.length) {x : OracleInst} [NeZero x.p]
-    (hp : 0 < x.p) (hReg : h2Regular M.N (foldedScratchOracleTask.pars x)) (C cost : ℝ)
-    (hC : 0 ≤ C) :
-    let e := M.entries.get π
-    let Dm : ℝ := (2 : ℝ)^(2*mid x hp : ℕ)
-    let reqs : ℝ := ((walshNativeBlockCount x.n x.s*x.n*x.n : ℕ) : ℝ)
-    cost ≤ C*(((e.base.Cs+1)*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain))*
-        Dm^(M.U+e.base.B+e.base.Z*(e.base.W-e.base.b-1)+e.base.δ)+
-      (reqs*Dm^e.σ)*Dm^(M.U+e.base.R+e.base.Z*(e.base.W-e.base.b-e.base.a)+e.base.δ)) →
-    cost ≤ C*(2*(e.base.Cs+1)+128)*h2q3ccBase (foldedScratchOracleTask.pars x) := by
-  intro e Dm reqs hcost
-  have he : e ∈ M.entries := List.get_mem _ _
-  have hU : e.base.U = M.U := M.hU e he
-  obtain ⟨hn2,hp2,hs,hφ,hpφ⟩ := h2q3cc_reg hReg
-  have hreqs : 0 < reqs := by
-    have := h2q3cc_reqs_pos hReg
-    show (0 : ℝ) < ((walshNativeBlockCount x.n x.s*x.n*x.n : ℕ) : ℝ)
-    exact_mod_cast this
-  have hDm : 0 < Dm := by positivity
-  have hCs := e.base.hCs
-  have hUs : 0 < (e.base.Cs+1)*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain) := by
-    have : (0 : ℝ) < x.p := by exact_mod_cast hp
-    positivity
-  have hσ := e.hσ
-  have hcap := e.hcap
-  have h := mixSlack_groupedCost_le (cost := cost) hp 0 (h2Phase (foldedScratchOracleTask.pars x)) 1
-    (M.U+e.base.B+e.base.Z*(e.base.W-e.base.b-1))
-    (M.U+e.base.R+e.base.Z*(e.base.W-e.base.b-e.base.a)) e.base.δ e.σ e.σ (e.base.Cs+1)
-    ((e.base.Cs+1)*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain)) (reqs*Dm^e.σ) C
-    (by omega) hs hφ le_rfl (by rw [one_mul]; exact hpφ.le) (by linarith) hC e.hσ.le e.hσ.le
-    (by linarith) hUs (by rw [← hU]; exact e.base.hStartPos) (by rw [← hU]; exact e.base.hReadPos)
-    (by rw [← hU]; exact e.base.hStart) (by rw [← hU]; exact e.base.hRead) le_rfl le_rfl hcost
-  have hnx : parN (foldedScratchOracleTask.pars x) = x.n := rfl
-  refine h.trans ?_
-  unfold h2q3ccBase
-  rw [hnx]
-  have h1 : (0 : ℝ) ≤ (x.n : ℝ)^(savedHighProductPerTrialStartupExponent
-    (h2Phase (foldedScratchOracleTask.pars x))) := by positivity
-  have h2 : (0 : ℝ) ≤ (x.n : ℝ)^(savedHighSparsePerTrialReadExponent
-    (h2Phase (foldedScratchOracleTask.pars x))) := by positivity
-  have h3 : 0 ≤ C*(e.base.Cs+1) := by positivity
-  nlinarith
-
-theorem h2q3cc_rpow_comb {D : ℝ} (hD : 0 < D) (δ U B Z w : ℝ) :
-    D^δ*D^U*(D^B*(D^Z)^w) = D^(U+B+Z*w+δ) := by
-  rw [← Real.rpow_mul hD.le, Real.rpow_add hD, Real.rpow_add hD, Real.rpow_add hD]; ring
-
-/-- Per entry: the grouped work of the groups of entry `π`. -/
-theorem h2q3cc_entryWork (M : H2MMenu) (π : Fin M.entries.length) (Fπ : ℝ) (hF : 0 ≤ Fπ)
-    {x : OracleInst} [NeZero x.p] (hp : 0 < x.p) {D : H2ADict x hp} (O : H2MOwner D)
-    (tiles fuel : Fin O.groups → ℕ)
-    (hReg : h2Regular M.N (foldedScratchOracleTask.pars x)) (hInv : H2MInventory M O)
-    (hT : ∀ g, O.entry g = π.val →
-      tiles g ≤ (O.rows g ⌈/⌉ ⌊(O.keys g : ℝ)^(M.entries.get π).base.a⌋₊)*
-        (D.cols ⌈/⌉ ⌊(O.keys g : ℝ)^(M.entries.get π).base.b⌋₊) ∧
-      (fuel g : ℝ) ≤ Fπ*((2 : ℝ)^(2*mid x hp : ℕ))^(M.entries.get π).base.δ*
-        (O.keys g : ℝ)^(M.entries.get π).base.W) :
-    (∑ g ∈ Finset.univ.filter (fun g => O.entry g = π.val), ((tiles g*fuel g : ℕ) : ℝ)) ≤
-      8*Fπ*(2*((M.entries.get π).base.Cs+1)+128)*h2q3ccBase (foldedScratchOracleTask.pars x) := by
-  obtain ⟨-,hEnt,-⟩ := hInv hReg
-  obtain ⟨hk,hsk,hsr,hZb,hcU⟩ := hEnt π
-  set e := M.entries.get π with he
-  set Dm : ℝ := (2 : ℝ)^(2*mid x hp : ℕ) with hDm
-  set reqs : ℝ := ((walshNativeBlockCount x.n x.s*x.n*x.n : ℕ) : ℝ) with hreqs
-  set S := Finset.univ.filter (fun g => O.entry g = π.val) with hS
-  have hDm0 : 0 < Dm := by positivity
-  have hC : 0 ≤ Fπ*Dm^e.base.δ := by positivity
-  have hW := selectorGroupedTileWork_le_of_cap S O.rows O.keys fuel D.cols e.base.a e.base.b e.base.W
-    (Fπ*Dm^e.base.δ) (Dm^e.base.Z)
-    (e.base.Cs*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain)*Dm^e.base.B)
-    (reqs*Dm^e.σ*Dm^e.base.R) e.base.ha e.base.hb hC (by positivity) e.base.hs e.base.hr
-    (fun g hg => (hk g (Finset.mem_filter.1 hg).2).1)
-    (fun g hg => (hk g (Finset.mem_filter.1 hg).2).2)
-    (by rw [← Real.rpow_mul hDm0.le]; exact hZb)
-    (fun g hg => (hT g (Finset.mem_filter.1 hg).2).2) hsk hsr
-  have hL : (∑ g ∈ S, ((tiles g*fuel g : ℕ) : ℝ)) ≤
-      ∑ g ∈ S, (((O.rows g ⌈/⌉ ⌊(O.keys g : ℝ)^e.base.a⌋₊)*
-        (D.cols ⌈/⌉ ⌊(O.keys g : ℝ)^e.base.b⌋₊)*fuel g : ℕ) : ℝ) := by
-    refine Finset.sum_le_sum fun g hg => ?_
-    exact_mod_cast Nat.mul_le_mul_right _ (hT g (Finset.mem_filter.1 hg).2).1
-  refine (hL.trans hW).trans ?_
-  have hEng := h2q3cc_engine M π hp hReg (8*Fπ)
-    (8*(Fπ*Dm^e.base.δ)*(D.cols : ℝ)*
-      ((e.base.Cs*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain)*Dm^e.base.B)*
-        (Dm^e.base.Z)^(e.base.W-e.base.b-1)+
-      (reqs*Dm^e.σ*Dm^e.base.R)*(Dm^e.base.Z)^(e.base.W-e.base.b-e.base.a))) (by positivity)
-  refine (hEng ?_).trans (le_of_eq (by ring))
-  have hCs := e.base.hCs
-  have hX : e.base.Cs*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain) ≤
-      (e.base.Cs+1)*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain) := by
-    have : 0 ≤ reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain) := by positivity
-    nlinarith
-  have e1 := h2q3cc_rpow_comb hDm0 e.base.δ M.U e.base.B e.base.Z (e.base.W-e.base.b-1)
-  have e2 := h2q3cc_rpow_comb hDm0 e.base.δ M.U e.base.R e.base.Z (e.base.W-e.base.b-e.base.a)
-  have hY1 : 0 ≤ Dm^e.base.B*(Dm^e.base.Z)^(e.base.W-e.base.b-1) := by positivity
-  have hY2 : 0 ≤ Dm^e.base.R*(Dm^e.base.Z)^(e.base.W-e.base.b-e.base.a) := by positivity
-  have hX2 : 0 ≤ reqs*Dm^e.σ := by positivity
-  have hX1 : 0 ≤ e.base.Cs*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain) := by positivity
-  calc 8*(Fπ*Dm^e.base.δ)*(D.cols : ℝ)*
-        ((e.base.Cs*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain)*Dm^e.base.B)*
-          (Dm^e.base.Z)^(e.base.W-e.base.b-1)+
-        (reqs*Dm^e.σ*Dm^e.base.R)*(Dm^e.base.Z)^(e.base.W-e.base.b-e.base.a))
-      = 8*(Fπ*Dm^e.base.δ)*(D.cols : ℝ)*
-        ((e.base.Cs*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain))*
-          (Dm^e.base.B*(Dm^e.base.Z)^(e.base.W-e.base.b-1))+
-        (reqs*Dm^e.σ)*(Dm^e.base.R*(Dm^e.base.Z)^(e.base.W-e.base.b-e.base.a))) := by ring
-    _ ≤ 8*(Fπ*Dm^e.base.δ)*Dm^M.U*
-        (((e.base.Cs+1)*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain))*
-          (Dm^e.base.B*(Dm^e.base.Z)^(e.base.W-e.base.b-1))+
-        (reqs*Dm^e.σ)*(Dm^e.base.R*(Dm^e.base.Z)^(e.base.W-e.base.b-e.base.a))) := by
-        apply mul_le_mul (mul_le_mul_of_nonneg_left hcU (by positivity)) _ (by positivity)
-          (by positivity)
-        exact add_le_add (mul_le_mul_of_nonneg_right hX hY1) le_rfl
-    _ = 8*Fπ*(((e.base.Cs+1)*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain))*
-          (Dm^e.base.δ*Dm^M.U*(Dm^e.base.B*(Dm^e.base.Z)^(e.base.W-e.base.b-1)))+
-        (reqs*Dm^e.σ)*(Dm^e.base.δ*Dm^M.U*(Dm^e.base.R*(Dm^e.base.Z)^(e.base.W-e.base.b-e.base.a)))) := by
-        ring
-    _ = _ := by rw [e1,e2]
-
-/-- **The dense envelope (base form).** On the regular set, if every group of entry `π` has at
-most `⌈rows/⌊keys^a⌋⌉·⌈cols/⌊keys^b⌋⌉` tiles and fuel at most `F π·Dm^δ·keys^W`, then
-`Σ_g tiles·fuel ≤ K·base`. -/
-theorem h2q3c_denseBase (M : H2MMenu) (F : ℕ → ℝ) (hF : ∀ i, 0 ≤ F i) : ∃ K : ℝ, 0 ≤ K ∧
-    ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (D : H2ADict x hp) (O : H2MOwner D)
-      (tiles fuel : Fin O.groups → ℕ),
-      h2Regular M.N (foldedScratchOracleTask.pars x) → H2MInventory M O →
-      (∀ g (π : Fin M.entries.length), O.entry g = π.val →
-        tiles g ≤ (O.rows g ⌈/⌉ ⌊(O.keys g : ℝ)^(M.entries.get π).base.a⌋₊)*
-          (D.cols ⌈/⌉ ⌊(O.keys g : ℝ)^(M.entries.get π).base.b⌋₊) ∧
-        (fuel g : ℝ) ≤ F π.val*((2 : ℝ)^(2*mid x hp : ℕ))^(M.entries.get π).base.δ*
-          (O.keys g : ℝ)^(M.entries.get π).base.W) →
-      ((∑ g, tiles g*fuel g : ℕ) : ℝ) ≤ K*h2q3ccBase (foldedScratchOracleTask.pars x) := by
-  refine ⟨∑ π : Fin M.entries.length, 8*F π.val*(2*((M.entries.get π).base.Cs+1)+128),
-    Finset.sum_nonneg fun π _ => by have := (M.entries.get π).base.hCs; have := hF π.val; positivity,
-    fun x _ hp D O tiles fuel hReg hInv hT => ?_⟩
-  obtain ⟨hvalid,-,-⟩ := hInv hReg
-  let f : Fin O.groups → Fin M.entries.length := fun g => ⟨O.entry g,hvalid g⟩
-  rw [Nat.cast_sum, ← Finset.sum_fiberwise Finset.univ f, Finset.sum_mul]
-  refine Finset.sum_le_sum fun π _ => ?_
-  have hS : Finset.univ.filter (fun g => f g = π) = Finset.univ.filter (fun g => O.entry g = π.val) :=
-    Finset.filter_congr fun g _ => Fin.ext_iff
-  rw [hS]
-  exact h2q3cc_entryWork M π (F π.val) (hF _) hp O tiles fuel hReg hInv (fun g hg => hT g π hg)
-
-/-- **The dense envelope.** `h2q3c_denseBase` in the clock form `K·(env+1)`. -/
-theorem h2q3c_denseEnv (M : H2MMenu) (F : ℕ → ℝ) (hF : ∀ i, 0 ≤ F i) : ∃ K : ℕ,
-    ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (D : H2ADict x hp) (O : H2MOwner D)
-      (tiles fuel : Fin O.groups → ℕ),
-      h2Regular M.N (foldedScratchOracleTask.pars x) → H2MInventory M O →
-      (∀ g (π : Fin M.entries.length), O.entry g = π.val →
-        tiles g ≤ (O.rows g ⌈/⌉ ⌊(O.keys g : ℝ)^(M.entries.get π).base.a⌋₊)*
-          (D.cols ⌈/⌉ ⌊(O.keys g : ℝ)^(M.entries.get π).base.b⌋₊) ∧
-        (fuel g : ℝ) ≤ F π.val*((2 : ℝ)^(2*mid x hp : ℕ))^(M.entries.get π).base.δ*
-          (O.keys g : ℝ)^(M.entries.get π).base.W) →
-      ∑ g, tiles g*fuel g ≤ K*(h2Env (foldedScratchOracleTask.pars x)+1) := by
-  obtain ⟨K,hK,h⟩ := h2q3c_denseBase M F hF
-  refine ⟨⌈K⌉₊,fun x _ hp D O tiles fuel hReg hInv hT => ?_⟩
-  have h1 := h x hp D O tiles fuel hReg hInv hT
-  have h2 := h2q3cc_base_le_env hReg
-  have h3 := h2q3cc_base_nonneg (foldedScratchOracleTask.pars x)
-  have hc : K ≤ (⌈K⌉₊ : ℝ) := Nat.le_ceil _
-  have : ((∑ g, tiles g*fuel g : ℕ) : ℝ) ≤
-      (⌈K⌉₊ : ℝ)*((h2Env (foldedScratchOracleTask.pars x) : ℝ)+1) := by
-    calc _ ≤ K*h2q3ccBase (foldedScratchOracleTask.pars x) := h1
-      _ ≤ (⌈K⌉₊ : ℝ)*(h2Env (foldedScratchOracleTask.pars x) : ℝ) := mul_le_mul hc h2 h3 (by positivity)
-      _ ≤ _ := by nlinarith [(by positivity : (0 : ℝ) ≤ (⌈K⌉₊ : ℝ))]
-  exact_mod_cast this
-
-/-- The key inventory: `Σ_g keys_g ≤ K·base` (each entry's `Σ keys ≤ Us·Dm^B` and
-`B ≤ U+B+Z(W-b-1)+δ`). -/
-theorem h2q3cc_keysBase (M : H2MMenu) : ∃ K : ℝ, 0 ≤ K ∧
-    ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (D : H2ADict x hp) (O : H2MOwner D),
-      h2Regular M.N (foldedScratchOracleTask.pars x) → H2MInventory M O →
-      ((∑ g, O.keys g : ℕ) : ℝ) ≤ K*h2q3ccBase (foldedScratchOracleTask.pars x) := by
-  refine ⟨∑ π : Fin M.entries.length, (2*((M.entries.get π).base.Cs+1)+128),
-    Finset.sum_nonneg fun π _ => by have := (M.entries.get π).base.hCs; positivity,
-    fun x _ hp D O hReg hInv => ?_⟩
-  obtain ⟨hvalid,hEnt,-⟩ := hInv hReg
-  let f : Fin O.groups → Fin M.entries.length := fun g => ⟨O.entry g,hvalid g⟩
-  rw [Nat.cast_sum, ← Finset.sum_fiberwise Finset.univ f, Finset.sum_mul]
-  refine Finset.sum_le_sum fun π _ => ?_
-  have hS : Finset.univ.filter (fun g => f g = π) = Finset.univ.filter (fun g => O.entry g = π.val) :=
-    Finset.filter_congr fun g _ => Fin.ext_iff
-  rw [hS]
-  obtain ⟨-,hsk,-,hZb,-⟩ := hEnt π
-  set e := M.entries.get π with he
-  set Dm : ℝ := (2 : ℝ)^(2*mid x hp : ℕ) with hDm
-  set reqs : ℝ := ((walshNativeBlockCount x.n x.s*x.n*x.n : ℕ) : ℝ) with hreqs
-  have hD1 : (1 : ℝ) ≤ Dm := one_le_pow₀ (by norm_num)
-  have hDm0 : 0 < Dm := by positivity
-  have hEng := h2q3cc_engine M π hp hReg 1
-    (∑ g ∈ Finset.univ.filter (fun g => O.entry g = π.val), (O.keys g : ℝ)) zero_le_one
-  refine (hEng ?_).trans (le_of_eq (by ring))
-  have hCs := e.base.hCs
-  have hZ := e.base.hZ
-  have hb := e.base.hb
-  have hZb' : 0 ≤ e.base.Z*e.base.b := mul_nonneg hZ hb
-  have hU : 0 ≤ M.U := by
-    have := M.hZb e (List.get_mem _ _); linarith
-  have hexp : e.base.B ≤ M.U+e.base.B+e.base.Z*(e.base.W-e.base.b-1)+e.base.δ := by
-    have := mul_nonneg hZ e.base.hs
-    have := e.base.hδ
-    linarith
-  have hpow := Real.rpow_le_rpow_of_exponent_le hD1 hexp
-  have hX : e.base.Cs*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain) ≤
-      (e.base.Cs+1)*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain) := by
-    have : 0 ≤ reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain) := by positivity
-    nlinarith
-  have h2 : 0 ≤ (reqs*Dm^e.σ)*Dm^(M.U+e.base.R+e.base.Z*(e.base.W-e.base.b-e.base.a)+e.base.δ) := by
-    positivity
-  refine hsk.trans ?_
-  calc e.base.Cs*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain)*Dm^e.base.B
-      ≤ ((e.base.Cs+1)*reqs*x.p*Dm^(e.σ-savedHighProductPrimeGain))*
-          Dm^(M.U+e.base.B+e.base.Z*(e.base.W-e.base.b-1)+e.base.δ) :=
-        mul_le_mul hX hpow (by positivity) (by positivity)
-    _ ≤ _ := by linarith
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_RowKeyArea` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3: the row–key area
-
-`h2Q3_rowKeyArea`: on the regular set of a menu, the row–key area `Σ_g rows g·keys g`, times
-the sample-list factor and a power of `sites+1`, fits `K·(h2Env+1)`.
-
-It pays the b2 selection stage (`frontierH2Q3N_select`). That stage tests every key slot of every
-route record once per row, a distinct `(query, tag)`. It replaces the per-anchor enumeration:
-`Σ_z |anchors z| = reqs·Dm^{0.5636}` does not fit the envelope. The same area bounds c1's `A`
-panels.
-
-**Proof route (no new exponent inequality).** Apply `h2q3c_denseBase` per group `g` of entry
-`π`, with:
-* `tiles g := (rows g ⌈/⌉ ⌊keys g^a⌋)·(cols ⌈/⌉ ⌊keys g^b⌋)`. This is at least
-  `rows g / keys g^a` because `0 < cols`.
-* `fuel g := ⌊F·Dm^δ·keys g^W⌋`.
-
-Then `tiles·fuel ≥ rows·keys^{W−a}·F·Dm^δ/2 ≥ rows·keys·F·Dm^δ/2`.
-* `W−a ≥ 1` since `W = matrixCurve a 1 b+ε` and `a+1 ≤ matrixCurve a 1 b` (`pair_le_matrixCurve`
-  when `0 < a, b`; check the edge `a = 0` or `b = 0` separately).
-* `δ = 1/10^11` is the menu's own per-entry fuel margin, so `h2EnvSlack` is not touched.
-
-**How the `Dm^δ` margin is split.** `δ = 10^{-11}` divides as:
-* the sample-list factor `Λ+1 ≤ Dm^{ε/8} ≤ Dm^{1.25·10^{-12}}` (with `ε ≤ 10^{-11}`), stated here
-  with room to spare as `Dm^{2·10^{-12}}`;
-* `(sites+1)^c ≤ C_c·Dm^{8·10^{-12}}`, since `sites = O(mid)` and `Dm = 4^mid`. This needs only a
-  constant `C_c`, which goes into `F`.
-
-The dense bound `h2q3c_denseBase` is slack-free (`h2q3ccBase`). Its `K·base ≤ K·h2Env` step
-(`h2q3cc_base_le_env`) is the only use of the envelope slack. -/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-/-- (rowKeyArea, math M) The row–key area with the list factor and a `sites` power fits the
-envelope on the regular set. -/
-theorem h2Q3_rowKeyArea (M : H2MMenu) (c : ℕ) : ∃ K : ℕ,
-    ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (D : H2ADict x hp) (O : H2MOwner D),
-      h2Regular M.N (foldedScratchOracleTask.pars x) → H2MInventory M O → 0 < D.cols →
-      (∑ g, (O.rows g : ℝ)*O.keys g)*((2 : ℝ)^(2*mid x hp : ℕ))^((1 : ℝ)/(5*10^11))*
-          ((h2QSites x hp : ℝ)+1)^c ≤
-        K*((h2Env (foldedScratchOracleTask.pars x) : ℝ)+1) := by
-  sorry
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelFmt` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, b2' `owners` / `select`: formats and procedure specifications
-
-The select stage (`H2Q3NKeys → H2Q3NSel`) is one linked library of relocatable parts
-(`H2Q3NSPart`, the pattern of the marg kit). It writes the selected key slots `H2Q3NSelAt`
-**without enumerating anchors**: one table per row (requests with equal query and tag), and per
-route record and key slot a per-unit test.
-
-| part | procedure(s) | calls | size |
-|---|---|---|---|
-| reused P3b | `consts` (samples `H2Q3SConstSpec`) | – | (samples) |
-| reused P7a | `valid`, `ctx` (samples `H2Q3SClassSpec`) | `consts` | (samples) |
-| leaf | `sort` (`H2Q3NSortSpec`) | – | (lib, M) |
-| S1 | `sglob(r₁, g)`: the samples globals `H2Q3SGlobAt` from the keys record | – | S |
-| S2 | `cdig(g, τ, code, dg)`: the class digits `h2Q3ClsOf code` | – | S |
-| S3 | `qunit(r₁, z, f, qa)`: letters and shell indices of the unit query word (`H2Q3NQAt`) | – | S |
-| S4 | `utest(u, qa, sl, len, ω, kp, ws)`: the per-unit test `h2Q3NUnitSel` | – | M |
-| S5 | `row(r₁, g, z, aPtr, a, w)`: the slot table of one row (`H2Q3NRowAt`) | `cdig, ctx, qunit, utest` | L |
-| S6 | `driver`: the stage body | `sort, sglob, row` | M |
-
-Math parts (in `FrontierH2_Q3_OwnersSelParts`): the selection characterization
-`h2Q3N_selChar` (L), the regular-set cost `h2q3nsel_cost` (M) and the every-input caps
-`h2q3nsel_caps` (M).
-
-**The per-unit test (`h2Q3NUnitSel`).** For a route record of request `z` with descriptor
-`(τ, c, p, ω)` (valid class, `prefixIdx q_f = some p_f`) and a key `κ` of its list (`KeyFits`
-per unit), some anchor `β` of `z` has owner descriptor `(τ, c, p, ω)` and raw keys `κ` iff for
-every unit `f`, `κ_f` is a component (not `none`) with `KeyInc ρ_f p_f q_f κ_f` and
-`firstOwner (smp τ c f) p_f q_f κ_f.1 = some ω_f` (`h2Q3N_selChar`). `KeyInc` reads `κ_f.1`
-against `q_f` (agree off the erased mask, `ρ_d` resolved sites in every visible shell `d ≥ j`);
-the erased counts are the canonical ones (`KeyFits`); the global anchored count is `ValidCls c`.
-
-**Algorithm of `row`** (rep `z`, `τ = tau z`). `qunit` for every unit (`qa+f·2·sites`). For
-`t < |rl z|`, record `s = (rl z)[t]`: read the descriptor `[τ, code, tag, (p_f, ω_f)_f]` at
-`gdT+s·(3+2F)` and the record `[tag, entry, keys, descPtr, keyPtr]` at `grp+5s`; `cdig` of `code`,
-`ctx` of every unit (samples P7a, at `us+f·ctxW`); the sample list of `(τ, code, f, p_f)` from
-`smpT` (`H2Q3OSmpAt`). For every slot `k < keys`: the slot is selected iff no unit word pair is
-`[-1, 0]` and `utest` returns `1` for every unit; append `k` at the list end. Write
-`[kp, |sl|]` at `aPtr+2t`.
-
-**Algorithm of the driver** (keys record at `r₁`, frontier `fr₁`). Layout from `fr₁`: the
-record `[fr', r₀, ng, gdT, rOff, grp, aOff]` at `r' = fr₁` (7 cells), `aOff` (`2·reqs`), the
-triples `(wid z, tag z, z)` (`3·reqs`) and the sort scratch (`3·reqs`), the globals `g`
-(`10+T·F`), the row workspace `w` (`h2Q3NRowWs`), then the slot tables from `a₀`.
-1. If `cols = 0` (the A2 header at `ra`, through `rd`): every `aOff+2z ↦ [z₀, |rl z|]` with a
-   zero block `z₀` of `2·max |rl z|` cells; no `row`.
-2. Otherwise `sglob`, the triples, `sort` (width 3); for every run of equal `(wid, tag)`: `row`
-   on the run's first request (its table at the current `a`, then `a := a'`), and
-   `aOff+2z ↦ [aPtr, |rl z|]` for every request of the run (`rl` and the selected slots depend on
-   `z` only through query and tag: `h2Q3NRte`, `h2Q3NOwnD`, `D.anchors`).
-3. The record, `fr' = r'+7`; return `r'`.
-Time `c·(h2Q3NSelWork+1)`.
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
-
-noncomputable section
-
-/-! ## The objects of the select stage -/
-
-/-- The objects of `H2Q3NKeys` with the record position `r₁` and its frontier `fr₁`. -/
-structure H2Q3NKObj (C : MixCert) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) : Type 1 where
-  o : H2Q3NObj C x hp
-  ng : ℕ
-  gdT : ℕ
-  rOff : ℕ
-  grp : ℕ
-  gd : Fin ng → List ℤ
-  rl : Fin (h2QReqs x hp) → List (Fin ng)
-  rPtr : Fin (h2QReqs x hp) → ℕ
-  r₁ : ℕ
-  fr₁ : ℕ
-
-namespace H2Q3NKObj
-
-variable {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (k : H2Q3NKObj C x hp)
-
-/-- The `H2Q3NKeys` record of the objects at `r₁`. -/
-def Rec (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage) (lim : Limits)
-    (hn : 0 < x.n) (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
-    (hb : b < plan.shiftsL.length*plan.shiftsR.length) (mem : ℕ → ℤ) (live : Set ℤ) : Prop :=
-  k.o.Rec Q Nb M ε ps lim hn source plan b hb mem live ∧ k.o.fr₀ ≤ k.r₁ ∧
-    Seg mem k.r₁ [(k.fr₁ : ℤ),(k.o.r₀ : ℤ),(k.ng : ℤ),(k.gdT : ℤ),(k.rOff : ℤ),(k.grp : ℤ)] ∧
-    oracleLightDenseSpan live k.r₁ 6 ∧ k.r₁+6 ≤ k.fr₁ ∧
-    H2Q3SIn live 0 k.r₁ k.gdT (k.ng*(3+2*k.o.F)) ∧
-    (∀ s, Seg mem (k.gdT+s.val*(3+2*k.o.F)) (k.gd s)) ∧
-    (∀ s, (k.gd s).length = 3+2*k.o.F) ∧ (∀ s s' : Fin k.ng, s < s' → k.gd s < k.gd s') ∧
-    H2Q3SIn live 0 k.r₁ k.rOff (2*h2QReqs x hp) ∧
-    (∀ z, Seg mem (k.rOff+2*z.val) [(k.rPtr z : ℤ),((k.rl z).length : ℤ)] ∧
-      Seg mem (k.rPtr z) ((k.rl z).map fun s => (s.val : ℤ)) ∧
-      H2Q3SIn live 0 k.r₁ (k.rPtr z) (k.rl z).length ∧
-      (k.rl z).Pairwise (· < ·) ∧ ∀ e, (∃ s ∈ k.rl z, k.gd s = e) ↔ h2Q3NRte k.o z e) ∧
-    (∀ s, ∃ z, s ∈ k.rl z) ∧
-    (∑ z, (k.rl z).length) ≤ polyBound 64 32 [x.n] ∧
-    H2Q3NRecAt k.o k.gd mem live k.grp k.r₁
-
-/-- The key count of record `s`, read from its record `[tag, entry, keys, descPtr, keyPtr]`. -/
-def keysOf (mem : ℕ → ℤ) (s : Fin k.ng) : ℕ := (mem (k.grp+5*s.val+2)).toNat
-
-open Classical in
-/-- The rows of record `s`: the distinct query words among the requests routed to it (the tag is
-the record's). -/
-def rows (s : Fin k.ng) : ℕ :=
-  ((Finset.univ.filter fun z => s ∈ k.rl z).image k.o.D.query).card
-
-end H2Q3NKObj
-
-/-- (proved) `H2Q3NKeys` is `Rec` for some objects. -/
-theorem h2q3nsel_keys_iff {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
-    {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
-    {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
-    {mem : ℕ → ℤ} {live : Set ℤ} {r fr : ℕ} :
-    H2Q3NKeys C Q Nb M ε ps lim x hp hn source plan b hb mem live r fr ↔
-      ∃ k : H2Q3NKObj C x hp, k.r₁ = r ∧ k.fr₁ = fr ∧
-        k.Rec Q Nb M ε ps lim hn source plan b hb mem live := by
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
+
+def l2weRw : ℕ := l2wAction.rows
+def l2weCl : ℕ := l2wAction.cols
+
+theorem l2we_RC : 2 ≤ l2weRw ∧ 2 ≤ l2weCl ∧ l2weO = l2weRw*l2weCl := by
+  obtain ⟨t,ht,h1,-,h3,-⟩ := l2wAction_spec
+  refine ⟨?_,?_,rfl⟩
+  · show 2 ≤ l2wAction.rows
+    rw [h1]
+    calc 2 ≤ 2^11 := by norm_num
+      _ ≤ (2^11)^t := Nat.le_self_pow (by omega) _
+  · show 2 ≤ l2wAction.cols
+    rw [h3]
+    calc 2 ≤ 2^110 := by norm_num
+      _ ≤ (2^110)^t := Nat.le_self_pow (by omega) _
+
+theorem l2we_spreadA_zero (R C : ℕ) (hR : 1 < R) : l2weSpreadA R C 0 = 0 := by
+  rw [l2weSpreadA]; simp [hR]
+
+theorem l2we_spreadB_zero (R C : ℕ) (hC : 1 < C) : l2weSpreadB R C 0 = 0 := by
+  rw [l2weSpreadB]; simp [hC]
+
+theorem l2we_odo (C n : ℕ) (hC : 0 < C) :
+    (n%C+1 = C → (n+1)%C = 0 ∧ (n+1)/C = n/C+1) ∧
+    (n%C+1 ≠ C → (n+1)%C = n%C+1 ∧ (n+1)/C = n/C) := by
+  have h1 := Nat.div_add_mod n C
+  have h2 := Nat.mod_lt n hC
   constructor
-  · rintro ⟨o,ng,gdT,rOff,grp,gd,rl,rPtr,h⟩
-    exact ⟨⟨o,ng,gdT,rOff,grp,gd,rl,rPtr,r,fr⟩,rfl,rfl,h⟩
-  · rintro ⟨k,rfl,rfl,h⟩
-    exact ⟨k.o,k.ng,k.gdT,k.rOff,k.grp,k.gd,k.rl,k.rPtr,h⟩
-
-/-- The read-only inputs of every select procedure: the keys record of `k` (all below `k.fr₁`). -/
-def H2Q3NKEnv (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage)
-    (lim : Limits) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (k : H2Q3NKObj C x hp)
-    (mem : ℕ → ℤ) (live : Set ℤ) : Prop :=
-  ∃ (hn : 0 < x.n) (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
-    (hb : b < plan.shiftsL.length*plan.shiftsR.length),
-    k.Rec Q Nb M ε ps lim hn source plan b hb mem live
-
-/-! ## The per-unit test -/
-
-/-- **The per-unit selection test** of a key `κ` of the group `(p, ω)` of one unit, for the unit
-query word `q`: `κ` is an incidence key of `q` (`KeyInc`) and `ω` is the first eligible sampled
-owner of its outside word. Decidable (finite data). -/
-def h2Q3NUnitSel {U : UnitSpec} (A : UnitAct U) (ρ : Fin (U.L+1) → ℕ) (S : A.Sample) (p : A.Pre)
-    (ω q : Word U.n) (κ : UnitAct.RawKey U) : Prop :=
-  A.KeyInc ρ p q κ ∧ A.firstOwner S p q κ.1 = some ω
-
-instance {U : UnitSpec} (A : UnitAct U) (ρ : Fin (U.L+1) → ℕ) (S : A.Sample) (p : A.Pre)
-    (ω q : Word U.n) (κ : UnitAct.RawKey U) : Decidable (h2Q3NUnitSel A ρ S p ω q κ) :=
-  Classical.dec _
-
-/-! ## Memory formats -/
-
-/-- The slot table of request `z` at `aPtr` (`2·|rl z|` cells): per `t` the pointer and length of
-the selected slot list of record `(rl z)[t]`, the lists in `[lo, hi)` (as `H2Q3NSelAt`). -/
-def H2Q3NRowAt {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (k : H2Q3NKObj C x hp)
-    (mem : ℕ → ℤ) (live : Set ℤ) (z : Fin (h2QReqs x hp)) (aPtr lo hi : ℕ) : Prop :=
-  oracleLightDenseSpan live aPtr (2*(k.rl z).length) ∧
-  ∀ t : Fin (k.rl z).length, ∃ (kp : ℕ) (sl : List ℕ),
-    Seg mem (aPtr+2*t.val) [(kp : ℤ),(sl.length : ℤ)] ∧
-    Seg mem kp (sl.map fun κ => (κ : ℤ)) ∧ H2Q3SIn live lo hi kp sl.length ∧ sl.Nodup ∧
-    ∀ κ, κ ∈ sl ↔ h2Q3NSelCond k.o k.gd k.rl mem k.grp z t κ
-
-/-! ## Sizes and work -/
-
-/-- Scratch of `utest`. -/
-def h2Q3NUtestWs (n : ℕ) : ℕ := 8*(n+1)
-
-/-- The sample-scan factor of one key slot: per unit, the list cap `5^n+25^n` (`H2Q3OSmpGood`)
-plus one, times the per-word test `(n+1)(L+2)`; the largest over the partitions. -/
-def h2Q3NScanW {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (o : H2Q3NObj C x hp) :
-    ℕ :=
-  Finset.univ.sup fun τ : Fin o.T => ∑ f, (5^((o.G.fam τ).U f).n+5^((o.G.fam τ).U f).n*
-    5^((o.G.fam τ).U f).n+1)*(((o.G.fam τ).U f).n+1)*(o.L+2)
-
-/-- The per-record setup of `row`: the digits and the contexts of all units. -/
-def h2Q3NCtxW {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (o : H2Q3NObj C x hp) :
-    ℕ :=
-  (o.F+1)*((o.F+1)*(o.L+2)*(o.nmax+2)+(h2QSites x hp+o.L+2)^3)
-
-/-- The work of `row` on request `z`. -/
-def h2Q3NRowWork {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
-    (k : H2Q3NKObj C x hp) (mem : ℕ → ℤ) (z : Fin (h2QReqs x hp)) : ℕ :=
-  (k.o.F+1)*(h2QSites x hp+1)*(k.o.nmax+2)+
-    ((k.rl z).map fun s => h2Q3NCtxW k.o+k.keysOf mem s*h2Q3NScanW k.o+1).sum+1
-
-/-- The output cells of `row` on request `z` (the slot lists). -/
-def h2Q3NRowOut {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
-    (k : H2Q3NKObj C x hp) (mem : ℕ → ℤ) (z : Fin (h2QReqs x hp)) : ℕ :=
-  ((k.rl z).map fun s => k.keysOf mem s).sum
-
-/-- The workspace of `row`: digits, unit contexts, consts scratch, unit query data, `utest`
-scratch. -/
-def h2Q3NRowWs {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (o : H2Q3NObj C x hp) :
-    ℕ :=
-  o.F*(o.L+1)+o.F*h2Q3SCtxW o.L+(h2QSites x hp+o.L+8)+o.F*(2*h2QSites x hp)+
-    h2Q3NUtestWs (h2QSites x hp)+16
-
-/-- **The select work**: the request sort and the per-row setup; for `cols > 0`, per record and
-row its contexts and its key slots times the scan factor (`Σ_s rows s·keys s` is the row–key
-area of `h2Q3_rowKeyArea`, which needs `0 < cols`), for `cols = 0` the zero block (`≤ ng`); the
-globals. -/
-def h2Q3NSelWork {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
-    (k : H2Q3NKObj C x hp) (mem : ℕ → ℤ) : ℕ :=
-  (h2QReqs x hp+1)*(Nat.log 2 (h2QReqs x hp)+1)*(k.o.F+1)*(h2QSites x hp+1)*(k.o.nmax+2)+
-    (if 0 < k.o.D.cols then ∑ s, k.rows s*(h2Q3NCtxW k.o+k.keysOf mem s*h2Q3NScanW k.o+1)
-      else k.ng)+
-    k.o.T*(h2QSites x hp+k.o.F+1)+1
-
-/-- The select cells: record, `aOff`, triples and sort scratch, globals, row workspace, and the
-slot tables of all rows. -/
-def h2Q3NSelCells {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
-    (k : H2Q3NKObj C x hp) (mem : ℕ → ℤ) : ℕ :=
-  7+8*h2QReqs x hp+(10+k.o.T*k.o.F)+h2Q3NRowWs k.o+∑ s, k.keysOf mem s+
-    ∑ s, k.rows s*(k.keysOf mem s+2)+2*(∑ z, (k.rl z).length)+16
-
-/-! ## Linking -/
-
-/-- Entry addresses of the select procedures (`consts`, `valid`, `ctx` are the reused samples
-procedures). -/
-structure H2Q3NSAddr where
-  consts : ℕ
-  valid : ℕ
-  ctx : ℕ
-  sort : ℕ
-  sglob : ℕ
-  cdig : ℕ
-  qunit : ℕ
-  utest : ℕ
-  row : ℕ
-  driver : ℕ
-
-/-- The samples addresses of the reused procedures. -/
-def H2Q3NSAddr.toS (A : H2Q3NSAddr) : H2Q3SAddr where
-  rank := 0
-  wiTab := 0
-  shaped := 0
-  inc := 0
-  elig := 0
-  keyFits := 0
-  route := 0
-  covHat := 0
-  capHat := 0
-  consts := A.consts
-  sets := 0
-  greedy := 0
-  complete := 0
-  valid := A.valid
-  ctx := A.ctx
-  unitRun := 0
-  driver := 0
-
-/-- A relocatable part of the select library (as `H2Q3MPart`). -/
-structure H2Q3NSPart (m : ℕ) (own : H2Q3NSAddr → Fin m → ℕ)
-    (Need Give : H2Q3NSAddr → Program → Prop) where
-  lib : H2Q3NSAddr → Program
-  len : ℕ
-  hlen : ∀ A, (lib A).length = len
-  ent : Fin m → ℕ
-  spec : ∀ (A : H2Q3NSAddr) (P : Program) (base : ℕ), (∀ i, own A i = base+ent i) →
-    Installed P base (lib A) → Need A P → Give A P
-
-/-- (proved) A samples part as a select part, at the samples addresses `A.toS`. -/
-def H2Q3SPart.toNS {m : ℕ} {own : H2Q3SAddr → Fin m → ℕ} {Need Give : H2Q3SAddr → Program → Prop}
-    (X : H2Q3SPart m own Need Give) : H2Q3NSPart m (fun A => own A.toS) (fun A => Need A.toS)
-      (fun A => Give A.toS) where
-  lib A := X.lib A.toS
-  len := X.len
-  hlen A := X.hlen A.toS
-  ent := X.ent
-  spec A P base h hI hN := X.spec A.toS P base h hI hN
-
-/-- (proved) A shared leaf as a select part. -/
-def H2Q3NLeaf.toNS {Give : ℕ → Program → Prop} (X : H2Q3NLeaf Give) (sel : H2Q3NSAddr → ℕ) :
-    H2Q3NSPart 1 (fun A _ => sel A) (fun _ _ => True) (fun A P => Give (sel A) P) where
-  lib _ := X.lib
-  len := X.lib.length
-  hlen _ := rfl
-  ent _ := X.ent
-  spec A P base h hI _ := by
-    have := h 0
-    rw [this]
-    exact X.spec P base hI
-
-/-! ## Specifications of the procedures -/
-
-/-- (S1) `sglob(r₁, g)`: the samples globals at `g` (`10+T·F` cells: the header and the unit sizes
-`n` from the partition rows; the other tables are those of the record `r₀`). As marg's M1. -/
-def H2Q3NSglobSpec (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage)
-    (c : ℕ) (A : H2Q3NSAddr) (P : Program) : Prop :=
-  ∀ (lim : Limits) (d : ℕ) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (k : H2Q3NKObj C x hp)
-    (mem : ℕ → ℤ) (live : Set ℤ) (g : ℕ), H2Q3NKEnv C Q Nb M ε ps lim k mem live → Std lim →
-    d+2 ≤ lim.depth → k.fr₁ ≤ g → g+(10+k.o.T*k.o.F) ≤ lim.space →
-    IMeets lim P A.sglob d [(k.r₁ : ℤ),(g : ℤ)] mem live (c*(k.o.T*(h2QSites x hp+k.o.F+1)+1))
-      (fun _ μ' r' => SameOutside mem μ' g (10+k.o.T*k.o.F) ∧ live ⊆ r' ∧
-        H2Q3SGlobAt C k.o.G k.o.sel k.o.NC μ' r' g (g+(10+k.o.T*k.o.F)))
-
-/-- (S2) `cdig(g, τ, code, dg)`: the digits `h2Q3ClsOf code f d` at `dg+f·(L+1)+d` (the input of
-the samples `ctx`), from `F, L, nmax` of the globals. Highest digit first, against the powers
-`(nmax+1)^i` (built by multiplication), each digit by at most `nmax` subtractions: no division.
-Writes only `[dg, dg+F·(L+1))`. -/
-def H2Q3NCdigSpec (C : MixCert) (c : ℕ) (A : H2Q3NSAddr) (P : Program) : Prop :=
-  ∀ (lim : Limits) (d : ℕ) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp)
-    (hc : D.AnchorsCapped) {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G) (NC : ℕ)
-    (μ : ℕ → ℤ) (r : Set ℤ) (g top : ℕ) (τ : Fin T) (code dg : ℕ),
-    H2Q3SGlobAt C G sel NC μ r g top → code < NC → top ≤ dg →
-    dg+F*((G.fam τ).L+1) ≤ lim.space → Std lim → d+2 ≤ lim.depth →
-    ((NC*((G.fam τ).nmax+1) : ℕ) : ℤ) ≤ lim.word →
-    IMeets lim P A.cdig d [(g : ℤ),(τ.val : ℤ),(code : ℤ),(dg : ℤ)] μ r
-      (c*((F*((G.fam τ).L+1)+1)*((G.fam τ).nmax+2)))
-      (fun _ μ' r' => SameOutside μ μ' dg (F*((G.fam τ).L+1)) ∧ r ⊆ r' ∧
-        H2Q3SIn r' 0 (dg+F*((G.fam τ).L+1)) dg (F*((G.fam τ).L+1)) ∧
-        ∀ (f : Fin F) (e : Fin ((G.fam τ).L+1)),
-          μ' (dg+f.val*((G.fam τ).L+1)+e.val) = ((h2Q3ClsOf (G.fam τ) code f e : ℕ) : ℤ))
-
-/-- (S3) `qunit(r₁, z, f, qa)`: the unit query data `H2Q3NQAt` of unit `f` of the picked
-partition `tau z` at `qa` (`2·sites` cells reserved). The unit sites from the partition row
-(`partTab`, `H2MGeomAt`) in increasing order, the letters from `qwTab` (`H2ADictNat`), the shell
-indices copied from `sh` (`H2Q3OShellAt`). -/
-def H2Q3NQunitSpec (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage)
-    (c : ℕ) (A : H2Q3NSAddr) (P : Program) : Prop :=
-  ∀ (lim : Limits) (d : ℕ) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (k : H2Q3NKObj C x hp)
-    (mem : ℕ → ℤ) (live : Set ℤ) (z : Fin (h2QReqs x hp)) (f : Fin k.o.F) (qa : ℕ),
-    H2Q3NKEnv C Q Nb M ε ps lim k mem live → Std lim → d+2 ≤ lim.depth → k.fr₁ ≤ qa →
-    qa+2*h2QSites x hp ≤ lim.space →
-    IMeets lim P A.qunit d [(k.r₁ : ℤ),(z.val : ℤ),(f.val : ℤ),(qa : ℤ)] mem live
-      (c*((h2QSites x hp+1)*(k.o.nmax+2)))
-      (fun _ μ' r' => SameOutside mem μ' qa (2*h2QSites x hp) ∧ live ⊆ r' ∧
-        H2Q3NQAt ((k.o.G.fam (k.o.tau z)).U f) (k.o.G.qword (k.o.tau z) (k.o.D.query z) f) μ' r'
-          qa (qa+2*h2QSites x hp))
-
-/-- (S4) `utest(u, qa, sl, len, ω, kp, ws)`: the per-unit test. Reads the unit context at `u`
-(`n, h, L, j, ρ, w`), the unit query data at `qa`, the sample list of the prefix (`len` codes at
-`sl`), the owner word code `ω`, and the raw key words `[code κ.1, erased counts]` at `kp`. The key
-fits `(p, ω)` and `p` is the query's prefix, so the erased mask is the union of the query's
-shells `d < j` (`pshell_eq`). It returns `1` iff `h2Q3NUnitSel`:
-* `KeyInc`: `h` private sites in `q`, `κ.1` keeps the letters of `q` off the erased mask, and
-  `ρ_d` resolved sites in every shell `d ≥ j` (one pass over the decoded `κ.1`);
-* the first word of the list that is `Eligible` for `κ.1` is `ω` (scan, decoded word by word).
-Codes are decoded against the powers `5^i` by comparison (no division), in the scratch
-`[ws, ws+h2Q3NUtestWs n)`. -/
-def H2Q3NUtestSpec (c : ℕ) (A : H2Q3NSAddr) (P : Program) : Prop :=
-  ∀ (lim : Limits) (d : ℕ) (U : UnitSpec) (Ac : UnitAct U) (ρ : Fin (U.L+1) → ℕ) (S : Ac.Sample)
-    (p : Ac.Pre) (q ω : Word U.n) (κ : UnitAct.RawKey U) (μ : ℕ → ℤ) (r : Set ℤ)
-    (u qa sl kp top ws : ℕ), H2Q3SUnitLim U lim d 2 → H2Q3SCtxAt U Ac ρ μ r u top →
-    H2Q3SBnd U Ac ρ → H2Q3NQAt U q μ r qa top →
-    Seg μ sl ((S p).map h2Q3SC) → H2Q3SIn r 0 top sl (S p).length →
-    Seg μ kp (h2Q3RawKeyWords U κ) → H2Q3SIn r 0 top kp 2 →
-    Ac.prefixIdx q = some p → Ac.KeyFits ρ p ω κ → top ≤ ws → ws+h2Q3NUtestWs U.n ≤ lim.space →
-    IMeets lim P A.utest d [(u : ℤ),(qa : ℤ),(sl : ℤ),((S p).length : ℤ),h2Q3SC ω,(kp : ℤ),(ws : ℤ)]
-      μ r (c*(((S p).length+1)*(U.n+1)*(U.L+2)))
-      (fun ret μ' r' => (ret = 1 ↔ h2Q3NUnitSel Ac ρ S p ω q κ) ∧ (ret = 0 ∨ ret = 1) ∧
-        SameOutside μ μ' ws (h2Q3NUtestWs U.n) ∧ r ⊆ r')
-
-/-- (S5) `row(r₁, g, z, aPtr, a, w)`, for `0 < cols`: the slot table of request `z`
-(`H2Q3NRowAt`) at `aPtr`, the slot lists allocated from `a` (returns the end `a'`), workspace
-`[w, w+h2Q3NRowWs)`. Algorithm in the module doc. Correctness: per slot, `h2Q3N_selChar` (the
-descriptor of a route record of `z` satisfies its hypotheses by `h2Q3NRte`; the slot words are a
-`KeyFits` combination by `H2Q3NRecAt`; a `[-1, 0]` component is never selected); the class of
-`code` by `h2Q3ClsOf (h2Q3ClsCode c) = c`. -/
-def H2Q3NRowSpec (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage)
-    (c : ℕ) (A : H2Q3NSAddr) (P : Program) : Prop :=
-  ∀ (lim : Limits) (d : ℕ) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (k : H2Q3NKObj C x hp)
-    (mem : ℕ → ℤ) (live : Set ℤ) (z : Fin (h2QReqs x hp)) (g top aPtr a w : ℕ),
-    H2Q3NKEnv C Q Nb M ε ps lim k mem live → Std lim → d+8 ≤ lim.depth → 0 < k.o.D.cols →
-    H2Q3SGlobAt C k.o.G k.o.sel k.o.NC mem live g top → k.fr₁ ≤ g → top ≤ aPtr →
-    aPtr+2*(k.rl z).length ≤ a → a+h2Q3NRowOut k mem z ≤ w → w+h2Q3NRowWs k.o+h2Q3NRowOut k mem z ≤ lim.space →
-    (((5^(h2QSites x hp+1) : ℕ) : ℤ) ≤ lim.word) →
-    ((h2Q3SOwnW C*h2Q3SUnitWord (h2QSites x hp) k.o.L : ℕ) : ℤ) ≤ lim.word →
-    ((((x.n+h2QSites x hp+2)^2 : ℕ) : ℤ) ≤ lim.word) →
-    IMeets lim P A.row d [(k.r₁ : ℤ),(g : ℤ),(z.val : ℤ),(aPtr : ℤ),(a : ℤ),(w : ℤ)] mem live
-      (c*h2Q3NRowWork k mem z)
-      (fun ret μ' r' => ∃ a' : ℕ, ret = (a' : ℤ) ∧ a ≤ a' ∧ a' ≤ a+h2Q3NRowOut k mem z ∧
-        SameOn (fun y => (y < aPtr ∨ aPtr+2*(k.rl z).length ≤ y) ∧
-          (y < a ∨ w+h2Q3NRowWs k.o+h2Q3NRowOut k mem z ≤ y)) mem μ' ∧ live ⊆ r' ∧
-        H2Q3NRowAt k μ' r' z aPtr a a')
-
-/-- (S6) **The stage body** at `driver`, on the keys record `k` at `r₁`, `fr₁` (algorithm and
-layout in the module doc). Cells below `fr₁` are unchanged (so `k.Rec` persists). Time
-`c·(h2Q3NSelWork+1)`. Obligations: `H2Q3NSel` at `r'` (the `H2Q3NKeys` part by frame,
-`H2Q3NSelAt` from the row tables; a request shares the table of its run's first request, since
-its route list, anchors and owner descriptors agree; for `cols = 0` the lists are empty). -/
-def H2Q3NSDriverSpec (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) (c : ℕ) (A : H2Q3NSAddr) (P : Program) : Prop :=
-  ∀ (lim : Limits) (d : ℕ) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
-    (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ) (hb : b < plan.shiftsL.length*plan.shiftsR.length)
-    (mem : ℕ → ℤ) (live : Set ℤ) (k : H2Q3NKObj C x hp),
-    k.Rec Q Nb M ε ps lim hn source plan b hb mem live → Std lim → d+9 ≤ lim.depth →
-    k.fr₁+h2Q3NSelCells k mem ≤ lim.space →
-    (((5^(h2QSites x hp+1) : ℕ) : ℤ) ≤ lim.word) →
-    (0 < k.o.T → ((h2Q3SOwnW C*h2Q3SUnitWord (h2QSites x hp) k.o.L : ℕ) : ℤ) ≤ lim.word) →
-    ((((x.n+h2QSites x hp+2)^2 : ℕ) : ℤ) ≤ lim.word) →
-    ∃ body, P[A.driver]? = some body ∧
-      ∃ (out : State) (t : ℕ) (live' : Set ℤ) (r' : ℕ),
-        t ≤ c*(h2Q3NSelWork k mem+1) ∧
-        OracleNativeInitializedExec lim P d body ⟨frame [(b : ℤ),(k.r₁ : ℤ),(k.fr₁ : ℤ)],mem⟩ out t
-          live live' ∧
-        out.loc 0 = (r' : ℤ) ∧ k.fr₁ ≤ r' ∧ r'+7 ≤ k.fr₁+h2Q3NSelCells k mem ∧
-        out.mem r' = ((r'+7 : ℕ) : ℤ) ∧ ((r' : ℕ) : ℤ) ∈ live' ∧ (∀ z < k.fr₁, out.mem z = mem z) ∧
-        H2Q3NSel C Q Nb M ε ps lim x hp hn source plan b hb out.mem live' r' (r'+7)
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelParts` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, b2' `owners` / `select`: the parts (stubs)
-
-One theorem per procedure of the select kit (`FrontierH2_Q3_OwnersSelFmt`: specs, call graph,
-algorithms), and the math parts. The assembly `FrontierH2_Q3_OwnersSel` (proved) links them.
-The reused samples parts `h2Q3S_p3b_consts`, `h2Q3S_p7a_class` enter through `H2Q3SPart.toNS`,
-the shared sort `h2q3nlib_sort` through `H2Q3NLeaf.toNS`.
-
-| part | size | notes |
-|---|---|---|
-| `h2q3nsel_s1_sglob` | S | copy of marg's M1 `glob` on the keys record (`r₁ → r₀`) |
-| `h2q3nsel_s2_cdig` | S | powers `(nmax+1)^i`, digits by subtraction |
-| `h2q3nsel_s3_qunit` | S | partition row scan, `qwTab` letters, `sh` copy |
-| `h2q3nsel_s4_utest` | M | decode by comparison with `5^i`; `KeyInc` pass; `firstOwner` scan with the eligibility test of samples P2b (`Eligible`) on decoded words; erased mask = shells `< j` |
-| `h2q3nsel_s5_row` | L | module doc of the Fmt; `h2Q3N_selChar` per slot; `h2Q3ClsOf (h2Q3ClsCode c) = c` |
-| `h2q3nsel_s6_driver` | M | runs of `(wid, tag)` after `sort`; sharing of a run's table; `cols = 0` path; frames |
-| `h2Q3N_selChar` | L | math: the per-unit test characterizes anchor selection |
-| `h2q3nsel_cost` | L | math: regular-set cost via the inventory and `h2Q3_rowKeyArea` |
-| `h2q3nsel_caps` | M | math: every-input caps |
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
-
-noncomputable section
-
-/-! ## Native parts -/
-
-/-- (S1, S) -/
-theorem h2q3nsel_s1_sglob (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) : ∃ c : ℕ,
-    Nonempty (H2Q3NSPart 1 (fun A _ => A.sglob) (fun _ _ => True)
-      (H2Q3NSglobSpec C Q Nb M ε ps c)) := by
-  sorry
-
-/-- (S2, S) -/
-theorem h2q3nsel_s2_cdig (C : MixCert) : ∃ c : ℕ,
-    Nonempty (H2Q3NSPart 1 (fun A _ => A.cdig) (fun _ _ => True) (H2Q3NCdigSpec C c)) := by
-  sorry
-
-/-- (S3, S) -/
-theorem h2q3nsel_s3_qunit (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) : ∃ c : ℕ,
-    Nonempty (H2Q3NSPart 1 (fun A _ => A.qunit) (fun _ _ => True)
-      (H2Q3NQunitSpec C Q Nb M ε ps c)) := by
-  sorry
-
-/-- (S4, M) -/
-theorem h2q3nsel_s4_utest : ∃ c : ℕ,
-    Nonempty (H2Q3NSPart 1 (fun A _ => A.utest) (fun _ _ => True) (H2Q3NUtestSpec c)) := by
-  sorry
-
-/-- (S5, L) -/
-theorem h2q3nsel_s5_row (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) (c7a c2 c3 c4 : ℕ) : ∃ c : ℕ,
-    Nonempty (H2Q3NSPart 1 (fun A _ => A.row)
-      (fun A P => H2Q3SClassSpec C c7a A.toS P ∧ H2Q3NCdigSpec C c2 A P ∧
-        H2Q3NQunitSpec C Q Nb M ε ps c3 A P ∧ H2Q3NUtestSpec c4 A P)
-      (H2Q3NRowSpec C Q Nb M ε ps c)) := by
-  sorry
-
-/-- (S6, M) -/
-theorem h2q3nsel_s6_driver (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) (c0 c1 c5 : ℕ) : ∃ c : ℕ,
-    Nonempty (H2Q3NSPart 1 (fun A _ => A.driver)
-      (fun A P => H2Q3NSortSpec c0 A.sort P ∧ H2Q3NSglobSpec C Q Nb M ε ps c1 A P ∧
-        H2Q3NRowSpec C Q Nb M ε ps c5 A P)
-      (H2Q3NSDriverSpec C Q Nb M ε ps c)) := by
-  sorry
-
-/-! ## Math parts -/
-
-/-- (selChar, math L) **The per-unit test characterizes anchor selection.** Let `c` be a valid
-class of the picked partition of `z`, `p` the query's prefixes under `c`, `ω` any unit words, and
-`κ` a key of the group `(c, p, ω)` (`KeyFits` per unit, `none` components allowed). Then some
-anchor `β` of `z` has the owner descriptor of `(c, p, ω)` (tag `request z`) and raw keys `κ` iff
-every component of `κ` is present and passes `h2Q3NUnitSel`.
-
-Proof route (template `indexedCompressedOwnerSelector_true_iff_cappedAnchor`):
-* (→) `G.anch` gives `GlobalInc`; the descriptor equation gives, by injectivity of
-  `h2Q3ClsCode` (digits `< nmax+1`), of `Fin.val` and of `h2Q3WordCode` (letters `0..4`), the
-  class `clsOf q (bw β) = c`, the prefix `p f` and `firstOwner … = some (ω f)`; `KeyInc` from
-  `Inc` by `keyInc_iff` (`FrontierH2_MixLocal_Proofs`).
-* (←) Per unit, realize `κ_f` by a word `b_f`: `κ_f.1` off the erased mask, `ρ_d = κ_f.2 d`
-  resolved sites (any letters) in each erased shell `d < j` (`pshell_eq`, `ρ_d ≤ shellSize d` by
-  `ValidCls`, `shell_card`); then `rawKey p b_f = κ_f` (the `d ≥ j` counts are `0` by `KeyFits`)
-  and `Inc` by `keyInc_iff`. Glue the `b_f` along the partition (`H2MGeomAt`: every site lies in
-  exactly one unit, `qword`/`bw` are restrictions): the glued word descends from `D.query z`
-  and resolves `Σ_f Σ_d ρ = anchor` private sites (shells partition the private set), so it is
-  `alignedAnchorCappedBase … key` for the key of its resolved sites (`hc`), an anchor; its
-  class is `c`, so its owner descriptor is that of `(c, p, ω)`. -/
-theorem h2Q3N_selChar (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
-    (o : H2Q3NObj C x hp) (e : o.D.I ≃ Fin (h2QSites x hp)) (mem : ℕ → ℤ) (live : Set ℤ)
-    (geo fr : ℕ) (hgeo : H2MGeomAt o.G e mem live geo fr) (z : Fin (h2QReqs x hp))
-    (c : (o.G.fam (o.tau z)).Cls) (hv : (o.G.fam (o.tau z)).ValidCls o.D.anchor c)
-    (p : ∀ f, (o.act (o.tau z) c f).Pre)
-    (hpre : ∀ f, (o.act (o.tau z) c f).prefixIdx (o.G.qword (o.tau z) (o.D.query z) f) = some (p f))
-    (ω : ∀ f, Word ((o.G.fam (o.tau z)).U f).n)
-    (κ : ∀ f, Option (UnitAct.RawKey ((o.G.fam (o.tau z)).U f)))
-    (hκ : ∀ f κf, κ f = some κf →
-      (o.act (o.tau z) c f).KeyFits ((o.G.fam (o.tau z)).clsρ c f) (p f) (ω f) κf) :
-    (∃ β ∈ o.D.anchors o.hc z,
-      h2Q3NOwnD o z β = h2Q3NDescW o.F (o.D.request z) (o.tau z).val (h2Q3ClsCode _ c)
-        (fun f => ((p f).val : ℤ)) (fun f => (h2Q3WordCode (ω f) : ℤ)) ∧
-      ∀ f, κ f = some ((o.act (o.tau z) c f).rawKey (p f) (o.G.bw (o.tau z) β f))) ↔
-    ∀ f, ∃ κf, κ f = some κf ∧
-      h2Q3NUnitSel (o.act (o.tau z) c f) ((o.G.fam (o.tau z)).clsρ c f) (o.smp (o.tau z) c f)
-        (p f) (ω f) (o.G.qword (o.tau z) (o.D.query z) f) κf := by
-  sorry
-
-/-- (cost, math L) **The select work fits the clock on the regular set.** Route: on the regular
-set (threshold `≥ max Q.N (max Nb M.N)`) the record gives the regular-set facts of `H2ADictedAt'`,
-`H2Q3OPolGood`, `H2Q3OSmpGood`, so `hH.1` (`H2MOwnerCost`) gives `H2MInventory M` of the explicit
-owner (with `hreq` from `H2ADictNat`). Every record `s` is a routed group `g` of it with
-`keysOf s = O.keys g` (`H2Q3NRecAt`: the key list is `K g`) and `rows s = O.rows g`
-(injectively), and `keys ≥ 1`, so the record sum is at most
-`(Σ_g rows g·keys g)·(h2Q3NCtxW+h2Q3NScanW+1)`. The scan factor: `n_f ≤ |c|(2·mid/F+1)+2`
-(`UnitMatches`, near-equal `h_f`), so `25^{n_f} ≤ C·Dm^{ε/13} ≤ C·Dm^{1/(5·10^11)}` by `hFε` and
-`ε ≤ 10^{-11}`; the rest is `(sites+1)^c`; `h2Q3_rowKeyArea`. **`cols = 0` does not occur on the
-regular set** (`H2MDictPack`: `0 < Dm^U/2 ≤ cols`, see `h2q3nkey_cost`), so the `else` branch of
-`h2Q3NSelWork` is never charged there. The sort and per-request terms are `reqs·polylog`: the
-envelope pays `reqs·n^{δ}` for `δ < h2EnvSlack` through its read term (see `h2q3ninc_cost`,
-`h2Width_main`); `T ≤ n+sites+1` (`H2MGeoCap`), `nmax ≤ 11·mass+2` (`Sized`). -/
-theorem h2q3nsel_cost (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) (hH : H2Q3NHyp C Q M ε) : ∃ K₁ N : ℕ,
-    ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
-      (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
-      (hb : b < plan.shiftsL.length*plan.shiftsR.length) (mem : ℕ → ℤ) (live : Set ℤ)
-      (k : H2Q3NKObj C x hp), k.Rec Q Nb M ε ps lim hn source plan b hb mem live →
-      h2Regular N (foldedScratchOracleTask.pars x) →
-      h2Q3NSelWork k mem ≤ K₁*(h2Env (foldedScratchOracleTask.pars x)+1) := by
-  sorry
-
-/-- (caps, math M) **Every-input caps.** The work, the cells and the word needs of the driver are
-at most `polyBound s k pars`. Route: the guard (`h2Q3K_guard`, through the record's `H2QCtxOk`)
-gives `sites = O(log n)`; `T·NC ≤ n+sites+1`, `L+1 ≤ |sizes|`, `F ≤ sites` (`H2MGeoCap`);
-`n_f ≤ sites` (`H2MGeomAt`); `ng ≤ Σ|rl| ≤ polyBound 64 32 [n]`; `keysOf s ≤ 4^sites` (`H2Q3NRecAt`:
-distinct `KeyFits` combinations, a key below `ω` is fixed by its unresolved sites); `rows ≤ reqs`. -/
-theorem h2q3nsel_caps (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
-    (ps : PlanStage) : ∃ s k : ℕ,
-    ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
-      (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
-      (hb : b < plan.shiftsL.length*plan.shiftsR.length) (mem : ℕ → ℤ) (live : Set ℤ)
-      (kk : H2Q3NKObj C x hp), kk.Rec Q Nb M ε ps lim hn source plan b hb mem live →
-      h2Q3NSelWork kk mem ≤ polyBound s k (foldedScratchOracleTask.pars x) ∧
-      h2Q3NSelCells kk mem ≤ polyBound s k (foldedScratchOracleTask.pars x) ∧
-      5^(h2QSites x hp+1) ≤ polyBound s k (foldedScratchOracleTask.pars x) ∧
-      (0 < kk.o.T → h2Q3SOwnW C*h2Q3SUnitWord (h2QSites x hp) kk.o.L ≤
-        polyBound s k (foldedScratchOracleTask.pars x)) ∧
-      (x.n+h2QSites x hp+2)^2 ≤ polyBound s k (foldedScratchOracleTask.pars x) := by
-  sorry
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMselCharGeo` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2Q3N_selChar`, geometry: the unit coordinates of a partition are a bijection of the sites
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
-
-noncomputable section
-
-theorem h2q3nsm_geoEquiv {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-    {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (e : D.I ≃ Fin (h2QSites x hp))
-    (mem : ℕ → ℤ) (live : Set ℤ) (geo fr : ℕ) (hgeo : H2MGeomAt G e mem live geo fr)
-    (τ : Fin T) :
-    ∃ φ : (Σ f : Fin F, Fin ((G.fam τ).U f).n) ≃ Fin (h2QSites x hp),
-      ∀ f j, (∀ w, G.qword τ w f j = w (e.symm (φ ⟨f, j⟩))) ∧
-        ∀ β, G.bw τ β f j = β.val (e.symm (φ ⟨f, j⟩)) := by
-  obtain ⟨L, nmax, partTab, pickTab, unitTab, -, -, -, -, hrow, hunit, -⟩ := hgeo
-  classical
-  have hι : ∀ (f : Fin F) (j : Fin ((G.fam τ).U f).n), ∃ i : Fin (h2QSites x hp),
-      (h2MUnitSites (h2QSites x hp) (fun i => mem (partTab+τ.val*h2QSites x hp+i)) f.val)[j.val]?
-        = some i.val ∧ (∀ w, G.qword τ w f j = w (e.symm i)) ∧
-        ∀ β, G.bw τ β f j = β.val (e.symm i) := fun f j => (hunit τ f).2 j
-  choose ι hι1 hι2 hι3 using hι
-  let lst := fun f : Fin F => h2MUnitSites (h2QSites x hp)
-    (fun i => mem (partTab+τ.val*h2QSites x hp+i)) f.val
-  have hmemlst : ∀ (f : Fin F) (i : ℕ), i ∈ lst f ↔
-      i < h2QSites x hp ∧ mem (partTab+τ.val*h2QSites x hp+i) = (f.val : ℤ) := by
-    intro f i
-    simp [lst, h2MUnitSites, List.mem_filter, List.mem_range]
-  have hnd : ∀ f, (lst f).Nodup := fun f => by
-    simp only [lst, h2MUnitSites]
-    exact (List.nodup_range).filter _
-  have hinj : Function.Injective (fun a : (Σ f : Fin F, Fin ((G.fam τ).U f).n) => ι a.1 a.2) := by
-    rintro ⟨f, j⟩ ⟨f', j'⟩ h
-    simp only at h
-    have h1 := hι1 f j
-    have h2 := hι1 f' j'
-    have m1 : (ι f j).val ∈ lst f := List.mem_of_getElem? h1
-    have m2 : (ι f' j').val ∈ lst f' := List.mem_of_getElem? h2
-    rw [h] at m1
-    have e1 := ((hmemlst f _).mp m1).2
-    have e2 := ((hmemlst f' _).mp m2).2
-    have hff : f = f' := by
-      apply Fin.ext
-      have := e1.symm.trans e2
-      exact_mod_cast this
-    subst hff
-    have : j.val = j'.val := by
-      have hl : j.val < (lst f).length := by
-        change j.val < (h2MUnitSites _ _ _).length
-        rw [(hunit τ f).1]; exact j.isLt
-      exact (List.getElem?_inj hl (hnd f)).mp (by rw [h1, h2, h])
-    rw [Fin.ext this]
-  have hsurj : Function.Surjective (fun a : (Σ f : Fin F, Fin ((G.fam τ).U f).n) => ι a.1 a.2) := by
-    intro i
-    obtain ⟨f, hf⟩ := hrow τ i
-    have hm : i.val ∈ lst f := (hmemlst f _).mpr ⟨i.isLt, hf⟩
-    obtain ⟨j, hj, hji⟩ := List.getElem_of_mem hm
-    have hjn : j < ((G.fam τ).U f).n := by rw [← (hunit τ f).1]; exact hj
-    refine ⟨⟨f, ⟨j, hjn⟩⟩, ?_⟩
-    have h1 := hι1 f ⟨j, hjn⟩
-    simp only at h1 ⊢
-    have : (lst f)[j]? = some i.val := by rw [List.getElem?_eq_getElem hj, hji]
-    rw [this] at h1
-    exact Fin.ext (Option.some.inj h1).symm
-  refine ⟨Equiv.ofBijective _ ⟨hinj, hsurj⟩, fun f j => ⟨hι2 f j, hι3 f j⟩⟩
-
-theorem h2q3nsm_flat_inj : ∀ (n : ℕ) (pv ωv pv' ωv' : Fin n → ℤ),
-    (List.finRange n).flatMap (fun f => [pv f, ωv f]) =
-      (List.finRange n).flatMap (fun f => [pv' f, ωv' f]) → pv = pv' ∧ ωv = ωv'
-  | 0, pv, ωv, pv', ωv', _ => ⟨funext fun i => Fin.elim0 i, funext fun i => Fin.elim0 i⟩
-  | n+1, pv, ωv, pv', ωv', h => by
-    rw [List.finRange_succ, List.flatMap_cons, List.flatMap_cons, List.flatMap_map,
-      List.flatMap_map] at h
-    simp only [List.cons_append, List.cons.injEq] at h
-    obtain ⟨h1, h2, h3⟩ := h
-    obtain ⟨ih1, ih2⟩ := h2q3nsm_flat_inj n (fun i => pv i.succ) (fun i => ωv i.succ)
-      (fun i => pv' i.succ) (fun i => ωv' i.succ) (by simpa [Function.comp_def] using h3)
-    constructor
-    · funext i
-      refine Fin.cases h1 (fun i => ?_) i
-      exact congrFun ih1 i
-    · funext i
-      refine Fin.cases h2 (fun i => ?_) i
-      exact congrFun ih2 i
-
-theorem h2q3nsm_descW_inj {F t t' τ τ' c c' : ℕ} {pv ωv pv' ωv' : Fin F → ℤ}
-    (h : h2Q3NDescW F t τ c pv ωv = h2Q3NDescW F t' τ' c' pv' ωv') :
-    t = t' ∧ τ = τ' ∧ c = c' ∧ pv = pv' ∧ ωv = ωv' := by
-  unfold h2Q3NDescW at h
-  simp only [List.cons_append, List.cons.injEq, List.nil_append] at h
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  obtain ⟨a, b⟩ := h2q3nsm_flat_inj F pv ωv pv' ωv' h4
-  exact ⟨by exact_mod_cast h3, by exact_mod_cast h1, by exact_mod_cast h2, a, b⟩
-
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsKeys` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2q3nsel_caps`: the key count of a record
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
-
-noncomputable section
-
-open Classical in
-theorem h2q3nsm_keys_le {F : ℕ} (fam : UnitFam F) (A : ∀ f, UnitAct (fam.U f))
-    (ρ : ∀ f, Fin ((fam.U f).L+1) → ℕ) (p : ∀ f, (A f).Pre) (ω : ∀ f, Word (fam.U f).n)
-    (kl : List (List ℤ)) (hnd : kl.Nodup)
-    (hmem : ∀ kw, kw ∈ kl ↔ ∃ k : ∀ f, Option (UnitAct.RawKey (fam.U f)),
-      (∀ f κ, k f = some κ → (A f).KeyFits (ρ f) (p f) (ω f) κ) ∧
-      kw = (List.finRange F).flatMap fun f => h2Q3NKeyW _ (k f)) :
-    kl.length ≤ ∏ f, (2^(fam.U f).n+1) := by
-  let Ψ : (∀ f, Option (UnitAct.RawKey (fam.U f))) → (∀ f, Option (Finset (Fin (fam.U f).n))) :=
-    fun k f => (k f).map fun κ => Finset.univ.filter fun i => κ.1 i ≠ none
-  have hΨ : ∀ k k' : ∀ f, Option (UnitAct.RawKey (fam.U f)),
-      (∀ f κ, k f = some κ → (A f).KeyFits (ρ f) (p f) (ω f) κ) →
-      (∀ f κ, k' f = some κ → (A f).KeyFits (ρ f) (p f) (ω f) κ) → Ψ k = Ψ k' → k = k' := by
-    intro k k' hk hk' hΨk
-    funext f
-    have h1 := congrFun hΨk f
-    simp only [Ψ] at h1
-    rcases hkf : k f with _ | κ
-    · rcases hkf' : k' f with _ | κ'
-      · rfl
-      · rw [hkf, hkf'] at h1; simp at h1
-    · rcases hkf' : k' f with _ | κ'
-      · rw [hkf, hkf'] at h1; simp at h1
-      · rw [hkf, hkf'] at h1
-        congr 1
-        simp only [Option.map_some, Option.some.injEq] at h1
-        have f1 := hk f κ hkf
-        have f2 := hk' f κ' hkf'
-        apply Prod.ext
-        · funext i
-          have hi := Finset.ext_iff.mp h1 i
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
-          rcases h : κ.1 i with _ | l
-          · rcases h' : κ'.1 i with _ | l'
-            · rfl
-            · exact absurd (hi.mpr (by rw [h']; simp)) (by rw [h]; simp)
-          · rcases h' : κ'.1 i with _ | l'
-            · exact absurd (hi.mp (by rw [h]; simp)) (by rw [h']; simp)
-            · have a1 := f1.2.1 i l h
-              have a2 := f2.2.1 i l' h'
-              rw [a1] at a2
-              exact congrArg some (Option.some.inj a2)
-        · funext d
-          apply Fin.ext
-          by_cases hd : d.val < (A f).j
-          · rw [f1.2.2.2.1 d hd, f2.2.2.2.1 d hd]
-          · rw [f1.2.2.2.2 d (by omega), f2.2.2.2.2 d (by omega)]
-  let W : (∀ f, Option (UnitAct.RawKey (fam.U f))) → List ℤ :=
-    fun k => (List.finRange F).flatMap fun f => h2Q3NKeyW _ (k f)
-  let ψ : List ℤ → (∀ f, Option (Finset (Fin (fam.U f).n))) := fun kw =>
-    if h : ∃ k : ∀ f, Option (UnitAct.RawKey (fam.U f)),
-      (∀ f κ, k f = some κ → (A f).KeyFits (ρ f) (p f) (ω f) κ) ∧ kw = W k then Ψ h.choose
-    else fun _ => none
-  have hinj : Set.InjOn ψ (kl.toFinset : Set (List ℤ)) := by
-    intro kw hkw kw' hkw' he
-    have h1 := (hmem kw).mp (by simpa using hkw)
-    have h2 := (hmem kw').mp (by simpa using hkw')
-    rw [show ψ kw = Ψ h1.choose from dif_pos h1, show ψ kw' = Ψ h2.choose from dif_pos h2] at he
-    have := hΨ _ _ h1.choose_spec.1 h2.choose_spec.1 he
-    rw [h1.choose_spec.2, h2.choose_spec.2, this]
-  have hcard := Finset.card_le_card_of_injOn ψ (s := kl.toFinset) (t := Finset.univ)
-    (fun _ _ => Finset.mem_coe.mpr (Finset.mem_univ _)) hinj
-  rw [List.toFinset_card_of_nodup hnd] at hcard
-  refine hcard.trans ?_
-  rw [Finset.card_univ, Fintype.card_pi]
-  apply le_of_eq
-  apply Finset.prod_congr rfl
-  intro f _
-  rw [Fintype.card_option, Fintype.card_finset, Fintype.card_fin]
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsRec` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2q3nsel_caps`: the facts of the keys record
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
-
-noncomputable section
-
-theorem h2q3nsm_base_facts {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
-    {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
-    {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
-    {mem : ℕ → ℤ} {live : Set ℤ} (o : H2Q3NObj C x hp)
-    (h : o.Rec Q Nb M ε ps lim hn source plan b hb mem live) :
-    0 < o.F ∧ H2MGeoCap C o.G ∧ 0 < o.T ∧
-    (∀ τ, ∑ f, ((o.G.fam τ).U f).n = h2QSites x hp) ∧
-    (∀ τ, (o.G.fam τ).L = o.L ∧ (o.G.fam τ).nmax = o.nmax) := by
-  obtain ⟨-, -, -, hB, -⟩ := h
-  obtain ⟨-, hD, hLn, -⟩ := hB
-  obtain ⟨hF, hNat, hCap, -, -⟩ := hD
-  obtain ⟨ra, fra, dsc, geo, e, -, -, -, -, -, -, hgeo⟩ := hNat
-  refine ⟨hF, hCap, ?_, ?_, hLn⟩
-  · by_contra hT
-    have hT0 : o.T = 0 := Nat.eq_zero_of_not_pos hT
-    have := o.G.pick (fun _ => none)
-    rw [hT0] at this
-    exact this.elim0
-  · intro τ
-    obtain ⟨φ, -⟩ := h2q3nsm_geoEquiv o.G e mem live geo _ hgeo τ
-    have := Fintype.card_congr φ
-    simpa using this
-
-
-theorem h2q3nsm_keysOf_le {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
-    {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
-    {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
-    {mem : ℕ → ℤ} {live : Set ℤ} (k : H2Q3NKObj C x hp)
-    (h : k.Rec Q Nb M ε ps lim hn source plan b hb mem live) (s : Fin k.ng) :
-    k.keysOf mem s ≤ 2^(2*h2QSites x hp) := by
-  obtain ⟨ho, -, -, -, -, -, -, -, -, -, -, -, -, hrec⟩ := h
-  obtain ⟨hF, hcap, -, hsum, -⟩ := h2q3nsm_base_facts k.o ho
-  obtain ⟨-, hs⟩ := hrec
-  obtain ⟨t, τ, c, p, ω, keys, descPtr, keyPtr, kl, -, hseg, -, -, hlen, hnd, -, -, hkl⟩ := hs s
-  have hk : k.keysOf mem s = keys := by
-    unfold H2Q3NKObj.keysOf
-    have := hseg 2 (by simp)
-    simp at this
-    rw [this]; simp
-  rw [hk, ← hlen]
-  have h1 := h2q3nsm_keys_le (k.o.G.fam τ) (fun f => k.o.act τ c f)
-    (fun f => (k.o.G.fam τ).clsρ c f) p ω kl hnd hkl
-  refine h1.trans ?_
-  have h2 : ∏ f : Fin k.o.F, (2^((k.o.G.fam τ).U f).n+1) ≤ ∏ f : Fin k.o.F, 2^(((k.o.G.fam τ).U f).n+1) :=
-    Finset.prod_le_prod' fun f _ => by
-      rw [pow_succ]; have := Nat.one_le_two_pow (n := ((k.o.G.fam τ).U f).n); omega
-  refine h2.trans ?_
-  rw [Finset.prod_pow_eq_pow_sum]
-  apply Nat.pow_le_pow_right (by norm_num)
-  rw [Finset.sum_add_distrib, hsum τ]
-  simp
-  have := hcap.1
-  omega
-
-
-open Classical in
-theorem h2q3nsm_rows_sum {R ng : ℕ} {α : Type} (qy : Fin R → α) (rl : Fin R → List (Fin ng)) :
-    ∑ s : Fin ng, ((Finset.univ.filter fun z => s ∈ rl z).image qy).card ≤ ∑ z, (rl z).length := by
-  calc ∑ s : Fin ng, ((Finset.univ.filter fun z => s ∈ rl z).image qy).card
-      ≤ ∑ s : Fin ng, (Finset.univ.filter fun z => s ∈ rl z).card :=
-        Finset.sum_le_sum fun s _ => Finset.card_image_le
-    _ = ∑ s : Fin ng, ∑ z : Fin R, if s ∈ rl z then 1 else 0 := by
-        exact Finset.sum_congr rfl fun s _ => Finset.card_filter _ _
-    _ = ∑ z : Fin R, ∑ s : Fin ng, if s ∈ rl z then 1 else 0 := Finset.sum_comm
-    _ = ∑ z : Fin R, (Finset.univ.filter fun s => s ∈ rl z).card := by
-        exact (Finset.sum_congr rfl fun z _ => (Finset.card_filter _ _).symm)
-    _ ≤ ∑ z, (rl z).length := by
-        refine Finset.sum_le_sum fun z _ => ?_
-        calc (Finset.univ.filter fun s => s ∈ rl z).card = (rl z).toFinset.card := by
-              congr 1; ext s; simp
-          _ ≤ _ := List.toFinset_card_le _
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsPB` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2q3nsel_caps`: the polynomial algebra `y ≤ 2^a·Q^b`
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
-
-noncomputable section
-
-/-- `y ≤ 2^a·Q^b`. -/
-def h2q3nsmPB (Q a b y : ℕ) : Prop := y ≤ 2^a*Q^b
-
-theorem h2q3nsmPB_mul {Q a b a' b' y y' : ℕ} (h : h2q3nsmPB Q a b y) (h' : h2q3nsmPB Q a' b' y') :
-    h2q3nsmPB Q (a+a') (b+b') (y*y') := by
-  unfold h2q3nsmPB at *
-  calc y*y' ≤ (2^a*Q^b)*(2^a'*Q^b') := Nat.mul_le_mul h h'
-    _ = _ := by ring
-
-theorem h2q3nsmPB_mono {Q a b a' b' y : ℕ} (hQ : 1 ≤ Q) (ha : a ≤ a') (hb : b ≤ b')
-    (h : h2q3nsmPB Q a b y) : h2q3nsmPB Q a' b' y := by
-  unfold h2q3nsmPB at *
-  calc y ≤ 2^a*Q^b := h
-    _ ≤ 2^a'*Q^b' := Nat.mul_le_mul (Nat.pow_le_pow_right (by norm_num) ha)
-        (Nat.pow_le_pow_right hQ hb)
-
-theorem h2q3nsmPB_add {Q a b y y' : ℕ} (h : h2q3nsmPB Q a b y) (h' : h2q3nsmPB Q a b y') :
-    h2q3nsmPB Q (a+1) b (y+y') := by
-  unfold h2q3nsmPB at *
-  calc y+y' ≤ 2*(2^a*Q^b) := by omega
-    _ = _ := by ring
-
-theorem h2q3nsmPB_le {Q a b y y' : ℕ} (hy : y ≤ y') (h : h2q3nsmPB Q a b y') :
-    h2q3nsmPB Q a b y := le_trans hy h
-
-theorem h2q3nsmPB_pow {Q a b y : ℕ} (m : ℕ) (h : h2q3nsmPB Q a b y) :
-    h2q3nsmPB Q (a*m) (b*m) (y^m) := by
-  unfold h2q3nsmPB at *
-  calc y^m ≤ (2^a*Q^b)^m := Nat.pow_le_pow_left h m
-    _ = _ := by rw [mul_pow, ← pow_mul, ← pow_mul]
-
-theorem h2q3nsmPB_const {Q a y : ℕ} (h : y ≤ 2^a) (hQ : 1 ≤ Q) : h2q3nsmPB Q a 0 y := by
-  unfold h2q3nsmPB
-  simpa using h
-
-theorem h2q3nsmPB_succ {Q a b y : ℕ} (hQ : 1 ≤ Q) (h : y ≤ 2^a*Q^b) :
-    h2q3nsmPB Q (a+1) b (y+1) := by
-  unfold h2q3nsmPB
-  have : 0 < 2^a*Q^b := Nat.mul_pos (by positivity) (Nat.pow_pos hQ)
-  calc y+1 ≤ 2*(2^a*Q^b) := by omega
-    _ = _ := by ring
-
-theorem h2q3nsmPB_poly (pars : List ℕ) (s k y : ℕ)
-    (h : h2q3nsmPB (pars.map (·+1)).prod s k y) : y ≤ polyBound s k pars := h
-
-theorem h2q3nsm_Q_pos (pars : List ℕ) : 1 ≤ (pars.map (·+1)).prod := by
-  have : 0 < (pars.map (·+1)).prod := List.prod_pos fun a ha => by
-    simp only [List.mem_map] at ha
-    obtain ⟨b,-,rfl⟩ := ha
-    omega
+  · intro h
+    have := (Nat.div_mod_unique hC (a := n+1) (d := n/C+1) (c := 0)).mpr
+      ⟨by rw [Nat.mul_add,Nat.mul_one]; omega,hC⟩
+    exact ⟨this.2,this.1⟩
+  · intro h
+    have := (Nat.div_mod_unique hC (a := n+1) (d := n/C) (c := n%C+1)).mpr ⟨by omega,by omega⟩
+    exact ⟨this.2,this.1⟩
+
+theorem l2we_dm (a b n : ℕ) (hb : b < n) : (a*n+b)/n = a ∧ (a*n+b)%n = b := by
+  have hn : 0 < n := by omega
+  have := (Nat.div_mod_unique hn (a := a*n+b) (d := a) (c := b)).mpr ⟨by ring,hb⟩
   exact this
 
-
-section Prims
-
-variable (x : OracleInst) [NeZero x.p] (hp : 0 < x.p)
-
-theorem h2q3nsm_Q_ge :
-    x.n+1 ≤ ((foldedScratchOracleTask.pars x).map (·+1)).prod ∧
-    (x.s+1)*(x.p+1) ≤ ((foldedScratchOracleTask.pars x).map (·+1)).prod := by
-  obtain ⟨u, hu⟩ : ∃ u, foldedScratchOracleTask.pars x = [x.n, u, x.s, x.p] := ⟨_, rfl⟩
-  rw [hu]
-  simp only [List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one]
-  have h1 : 1 ≤ (u+1)*((x.s+1)*(x.p+1)) := Nat.one_le_iff_ne_zero.mpr (by positivity)
-  have h2 : 1 ≤ (x.n+1) := by omega
-  constructor
-  · nlinarith
-  · have : 1 ≤ (x.n+1)*(u+1) := Nat.one_le_iff_ne_zero.mpr (by positivity)
-    calc (x.s+1)*(x.p+1) = 1*((x.s+1)*(x.p+1)) := by ring
-      _ ≤ ((x.n+1)*(u+1))*((x.s+1)*(x.p+1)) := Nat.mul_le_mul this le_rfl
-      _ = _ := by ring
-
-theorem h2q3nsm_pb_n :
-    h2q3nsmPB ((foldedScratchOracleTask.pars x).map (·+1)).prod 1 1 (x.n+2) := by
-  have := (h2q3nsm_Q_ge x).1
-  unfold h2q3nsmPB
-  have h1 : ((foldedScratchOracleTask.pars x).map (·+1)).prod^1 = ((foldedScratchOracleTask.pars x).map (·+1)).prod := pow_one _
-  rw [h1]; omega
-
-theorem h2q3nsm_pb_reqs :
-    h2q3nsmPB ((foldedScratchOracleTask.pars x).map (·+1)).prod 9 5 (h2QReqs x hp+1) := by
-  have h : h2QReqs x hp ≤ polyBound 8 5 (foldedScratchOracleTask.pars x) := by
-    have := (h2q3cr_poly (foldedScratchOracleTask.pars x)).1
-    rw [h2WidthMax_eq] at this
-    exact this
-  exact h2q3nsmPB_succ (h2q3nsm_Q_pos _) h
-
-theorem h2q3nsm_pb_W (ℓ : ℕ) :
-    h2q3nsmPB ((foldedScratchOracleTask.pars x).map (·+1)).prod (ℓ+56) 12
-      (h2Q3SW ℓ (h2QSites x hp)) := by
-  have h1 := h2Q3S_W_le ℓ x hp
-  have h2 := (h2q3nsm_Q_ge x).2
-  unfold h2q3nsmPB
-  refine h1.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left h2 _))
-
-theorem h2q3nsm_pb_P (P : ℕ) (hP : P ≤ polyBound 64 32 [x.n]) :
-    h2q3nsmPB ((foldedScratchOracleTask.pars x).map (·+1)).prod 65 32 (P+1) :=
-  h2q3nsmPB_succ (h2q3nsm_Q_pos _) (hP.trans (h2Q3_polyBound_n_le 64 32 x))
-
-end Prims
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsArith` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2q3nsel_caps`: arithmetic of the bounds
--/
-
-namespace APSPResearch
-namespace Frontier
-
-noncomputable section
-
-section
-
-variable {W S ℓ : ℕ}
-
-theorem h2q3nsm_two_pow5 (h2 : 2^S ≤ W) : 25^S ≤ W^5 := by
-  calc 25^S ≤ 32^S := Nat.pow_le_pow_left (by norm_num) _
-    _ = (2^S)^5 := by rw [← pow_mul, mul_comm, pow_mul]; norm_num
-    _ ≤ W^5 := Nat.pow_le_pow_left h2 _
-
-/-- The unit context width. -/
-theorem h2q3nsm_ctx_le (hW : 128 ≤ W) (hS : S+1 ≤ W) (hl : ℓ+2 ≤ W) {n F L nmax : ℕ}
-    (hF : F ≤ S) (hL : L+1 ≤ ℓ) (hnm : nmax+2 ≤ (n+2)*W) :
-    (F+1)*((F+1)*(L+2)*(nmax+2)+(S+L+2)^3) ≤ (n+2)*W^8 := by
-  have a1 : F+1 ≤ W := by omega
-  have a2 : L+2 ≤ W := by omega
-  have a3 : S+L+2 ≤ W^2 := by nlinarith
-  have a4 : (F+1)*(L+2)*(nmax+2) ≤ W*W*((n+2)*W) := by gcongr
-  have a5 : (S+L+2)^3 ≤ (W^2)^3 := by gcongr
-  have a6 : (W^2)^3 = W^6 := by ring
-  have a8 : W*W*((n+2)*W) = (n+2)*W^3 := by ring
-  have a9 : W^3 ≤ W^6 := Nat.pow_le_pow_right (by omega) (by omega)
-  have a10 : W^6 ≤ (n+2)*W^6 := Nat.le_mul_of_pos_left _ (by omega)
-  have a11 : (n+2)*W^3 ≤ (n+2)*W^6 := Nat.mul_le_mul_left _ a9
-  have a12 : 2*W^7 ≤ W^8 := by
-    have : W^8 = W*W^7 := by ring
-    rw [this]; exact Nat.mul_le_mul_right _ (by omega)
-  have a13 : (F+1)*(L+2)*(nmax+2)+(S+L+2)^3 ≤ 2*((n+2)*W^6) := by
-    rw [a6] at a5; omega
-  calc (F+1)*((F+1)*(L+2)*(nmax+2)+(S+L+2)^3)
-      ≤ W*(2*((n+2)*W^6)) := Nat.mul_le_mul a1 a13
-    _ = (n+2)*(2*W^7) := by ring
-    _ ≤ (n+2)*W^8 := Nat.mul_le_mul_left _ a12
-
-/-- The scan factor of one unit. -/
-theorem h2q3nsm_scan_unit (hW : 128 ≤ W) (hS : S+1 ≤ W) (hl : ℓ+2 ≤ W) (h2 : 2^S ≤ W)
-    {n L : ℕ} (hn : n ≤ S) (hL : L+1 ≤ ℓ) :
-    (5^n+5^n*5^n+1)*(n+1)*(L+2) ≤ W^8 := by
-  have b1 : 5^n ≤ 25^S := le_trans (Nat.pow_le_pow_left (by norm_num) _)
-    (Nat.pow_le_pow_right (by norm_num) hn)
-  have b2 : 5^n*5^n ≤ 25^S := by
-    rw [← mul_pow]; exact Nat.pow_le_pow_right (by norm_num) hn
-  have b3 := h2q3nsm_two_pow5 h2
-  have b4 : 1 ≤ 25^S := Nat.one_le_pow _ _ (by norm_num)
-  have b5 : 5^n+5^n*5^n+1 ≤ 3*W^5 := by omega
-  have b6 : n+1 ≤ W := by omega
-  have b7 : L+2 ≤ W := by omega
-  have b8 : 3 ≤ W := by omega
-  calc (5^n+5^n*5^n+1)*(n+1)*(L+2) ≤ (3*W^5)*W*W := by gcongr
-    _ = 3*W^7 := by ring
-    _ ≤ W*W^7 := Nat.mul_le_mul_right _ b8
-    _ = W^8 := by ring
-
-end
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsFacts` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2q3nsel_caps`: the atoms
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
-
-noncomputable section
-
-theorem h2q3nsm_ng_le {R ng : ℕ} (rl : Fin R → List (Fin ng)) (h : ∀ s : Fin ng, ∃ z, s ∈ rl z) :
-    ng ≤ ∑ z, (rl z).length := by
-  have h1 : (Finset.univ : Finset (Fin ng)) ⊆ Finset.univ.biUnion fun z => (rl z).toFinset := by
-    intro s _
-    obtain ⟨z, hz⟩ := h s
-    simp only [Finset.mem_biUnion, Finset.mem_univ, true_and, List.mem_toFinset]
-    exact ⟨z, hz⟩
-  calc ng = (Finset.univ : Finset (Fin ng)).card := by simp
-    _ ≤ (Finset.univ.biUnion fun z => (rl z).toFinset).card := Finset.card_le_card h1
-    _ ≤ ∑ z, (rl z).toFinset.card := Finset.card_biUnion_le
-    _ ≤ ∑ z, (rl z).length := Finset.sum_le_sum fun z _ => List.toFinset_card_le _
-
-/-- The atomic bounds of a keys record, with `W = h2Q3SW ℓ S`. -/
-theorem h2q3nsm_atoms {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
-    {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
-    {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
-    {mem : ℕ → ℤ} {live : Set ℤ} (k : H2Q3NKObj C x hp)
-    (h : k.Rec Q Nb M ε ps lim hn source plan b hb mem live) :
-    let S := h2QSites x hp
-    let ℓ := C.g.sizes.length
-    let W := h2Q3SW ℓ S
-    0 < k.o.F ∧ k.o.F ≤ S ∧ 0 < k.o.T ∧ k.o.L+1 ≤ ℓ ∧ k.o.T ≤ x.n+S+1 ∧
-    k.o.nmax+2 ≤ (x.n+2)*W ∧ (∀ τ f, ((k.o.G.fam τ).U f).n ≤ S) ∧
-    k.ng ≤ ∑ z, (k.rl z).length ∧ (∑ z, (k.rl z).length) ≤ polyBound 64 32 [x.n] ∧
-    (∑ s : Fin k.ng, k.rows s) ≤ ∑ z, (k.rl z).length ∧
-    (∀ s, k.keysOf mem s ≤ 2^(2*S)) := by
-  intro S ℓ W
-  have hh := h
-  obtain ⟨ho, -, -, -, -, -, -, -, -, -, -, hsurj, hP, -⟩ := h
-  obtain ⟨hF, hcap, hT, hsum, hLn⟩ := h2q3nsm_base_facts k.o ho
-  have hτ0 : Fin k.o.T := ⟨0, hT⟩
-  have hLℓ : k.o.L+1 ≤ ℓ := by
-    have := (hcap.2 hτ0).1
-    rwa [(hLn hτ0).1] at this
-  have hcap2 := (hcap.2 hτ0).2
-  rw [(hLn hτ0).2, (hLn hτ0).1] at hcap2
-  have hexp : 1 ≤ k.o.F*(k.o.L+1) := Nat.mul_pos hF (Nat.succ_pos _)
-  have hpow : k.o.nmax+1 ≤ (k.o.nmax+1)^(k.o.F*(k.o.L+1)) := by
-    calc k.o.nmax+1 = (k.o.nmax+1)^1 := (pow_one _).symm
-      _ ≤ _ := Nat.pow_le_pow_right (by omega) hexp
-  have hT1 : k.o.T ≤ x.n+S+1 := by
-    calc k.o.T = k.o.T*1 := (mul_one _).symm
-      _ ≤ k.o.T*(k.o.nmax+1)^(k.o.F*(k.o.L+1)) := Nat.mul_le_mul_left _
-          (Nat.one_le_pow _ _ (by omega))
-      _ ≤ _ := hcap2
-  have hnm : k.o.nmax+1 ≤ x.n+S+1 := by
-    calc k.o.nmax+1 ≤ (k.o.nmax+1)^(k.o.F*(k.o.L+1)) := hpow
-      _ ≤ k.o.T*(k.o.nmax+1)^(k.o.F*(k.o.L+1)) := Nat.le_mul_of_pos_left _ hT
-      _ ≤ _ := hcap2
-  have hW1 : S+1 ≤ W := by
-    have h1 : S < 2^S := Nat.lt_two_pow_self
-    have h2 : 2^S ≤ 128*(ℓ+2)*2^S := Nat.le_mul_of_pos_left _ (by omega : 0 < 128*(ℓ+2))
-    show S+1 ≤ 128*(ℓ+2)*2^S
-    omega
-  refine ⟨hF, hcap.1, hT, hLℓ, hT1, ?_, ?_, h2q3nsm_ng_le k.rl hsurj, hP, ?_, ?_⟩
-  · calc k.o.nmax+2 ≤ x.n+S+2 := by omega
-      _ ≤ (x.n+2)*(S+1) := by nlinarith
-      _ ≤ (x.n+2)*W := Nat.mul_le_mul_left _ hW1
-  · intro τ f
-    have hs := hsum τ
-    show _ ≤ h2QSites x hp
-    rw [← hs]
-    exact Finset.single_le_sum (f := fun f => ((k.o.G.fam τ).U f).n) (fun _ _ => Nat.zero_le _)
-      (Finset.mem_univ f)
-  · exact h2q3nsm_rows_sum k.o.D.query k.rl
-  · intro s
-    refine (h2q3nsm_keysOf_le k hh s)
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsNum` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2q3nsel_caps`: the numeric bounds of the work and the cells
--/
-
-namespace APSPResearch
-namespace Frontier
-
-noncomputable section
-
-theorem h2q3nsm_work_num {ng : ℕ} (rows keys : Fin ng → ℕ)
-    (n Rq P S F T nmax L ℓ W Ctx Scan : ℕ) (b : Prop) [Decidable b]
-    (hW : 128 ≤ W) (hS : S+1 ≤ W) (hl : ℓ+2 ≤ W) (h2 : 2^S ≤ W) (hF : F ≤ S) (hL : L+1 ≤ ℓ)
-    (hT : T ≤ n+S+1) (hnm : nmax+2 ≤ (n+2)*W) (hng : ng ≤ P) (hrows : ∑ s, rows s ≤ P)
-    (hkeys : ∀ s, keys s ≤ 2^(2*S)) (hCtx : Ctx ≤ (n+2)*W^8) (hScan : Scan ≤ W^9) :
-    (Rq+1)*(Nat.log 2 Rq+1)*(F+1)*(S+1)*(nmax+2) +
-      (if b then ∑ s, rows s*(Ctx+keys s*Scan+1) else ng) + T*(S+F+1)+1 ≤
-      (n+2)*(Rq+1)*(Rq+1)*(P+1)*W^14 := by
-  set X := (n+2)*(Rq+1)*(Rq+1)*(P+1) with hX
-  have hX1 : 1 ≤ X := Nat.one_le_iff_ne_zero.mpr (by rw [hX]; positivity)
-  have hW1 : 1 ≤ W := by omega
-  have hn1 : 1 ≤ n+2 := by omega
-  have hlog : Nat.log 2 Rq ≤ Rq := Nat.log_le_self 2 Rq
-  have hk2 : ∀ s, keys s ≤ W^2 := fun s => (hkeys s).trans (by
-    rw [pow_mul']; exact Nat.pow_le_pow_left h2 _)
-  -- a1
-  have a1 : (Rq+1)*(Nat.log 2 Rq+1)*(F+1)*(S+1)*(nmax+2) ≤ X*W^3 := by
-    have e1 : F+1 ≤ W := by omega
-    calc (Rq+1)*(Nat.log 2 Rq+1)*(F+1)*(S+1)*(nmax+2)
-        ≤ (Rq+1)*(Rq+1)*W*W*((n+2)*W) := by gcongr <;> omega
-      _ = (n+2)*(Rq+1)*(Rq+1)*W^3 := by ring
-      _ ≤ X*W^3 := by
-        rw [hX]
-        exact Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right _ (by omega))
-  -- a2
-  have a2 : (if b then ∑ s, rows s*(Ctx+keys s*Scan+1) else ng) ≤ X*W^12 := by
-    have hin : Ctx+W^2*W^9+1 ≤ (n+2)*W^12 := by
-      have h1 : W^2*W^9 = W^11 := by ring
-      have h2' : W^11 ≤ (n+2)*W^11 := Nat.le_mul_of_pos_left _ (by omega)
-      have h3 : (n+2)*W^8 ≤ (n+2)*W^11 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hW1 (by omega))
-      have h4 : 1 ≤ W^11 := Nat.one_le_pow _ _ hW1
-      have h5 : 3*((n+2)*W^11) ≤ (n+2)*W^12 := by
-        have : W^12 = W*W^11 := by ring
-        rw [this]; nlinarith [Nat.zero_le (W^11), Nat.zero_le ((n+2)*W^11)]
-      rw [h1]; omega
-    have hP : P ≤ P+1 := by omega
-    have hfin : P*((n+2)*W^12) ≤ X*W^12 := by
-      calc P*((n+2)*W^12) = (n+2)*P*W^12 := by ring
-        _ ≤ ((n+2)*(Rq+1)*(Rq+1)*(P+1))*W^12 := by
-          refine Nat.mul_le_mul_right _ ?_
-          have : 1 ≤ (Rq+1)*(Rq+1) := by nlinarith
-          calc (n+2)*P ≤ (n+2)*(P+1) := Nat.mul_le_mul_left _ hP
-            _ = (n+2)*(1*(P+1)) := by ring
-            _ ≤ (n+2)*(((Rq+1)*(Rq+1))*(P+1)) :=
-                Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ this)
-            _ = _ := by ring
-    split_ifs
-    · calc ∑ s, rows s*(Ctx+keys s*Scan+1) ≤ ∑ s, rows s*((n+2)*W^12) := by
-            refine Finset.sum_le_sum fun s _ => Nat.mul_le_mul_left _ ?_
-            calc Ctx+keys s*Scan+1 ≤ Ctx+W^2*W^9+1 := by
-                  have := Nat.mul_le_mul (hk2 s) hScan
-                  omega
-              _ ≤ _ := hin
-        _ = (∑ s, rows s)*((n+2)*W^12) := by rw [Finset.sum_mul]
-        _ ≤ P*((n+2)*W^12) := Nat.mul_le_mul_right _ hrows
-        _ ≤ _ := hfin
-    · calc ng ≤ P := hng
-        _ ≤ P*((n+2)*W^12) := Nat.le_mul_of_pos_right _ (Nat.mul_pos (by omega) (Nat.pow_pos (by omega)))
-        _ ≤ _ := hfin
-  -- a3
-  have a3 : T*(S+F+1)+1 ≤ X*W^3 := by
-    have hT' : T ≤ (n+2)*W := by nlinarith
-    have : S+F+1 ≤ 2*W := by omega
-    calc T*(S+F+1)+1 ≤ ((n+2)*W)*(2*W)+1 := by
-          have := Nat.mul_le_mul hT' this; omega
-      _ ≤ (n+2)*W^3 := by
-          obtain ⟨a, ha⟩ : ∃ a, a = (n+2)*W*W := ⟨_, rfl⟩
-          have ha1 : 1 ≤ a := by
-            rw [ha]; exact Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) (by omega)
-          have e1 : ((n+2)*W)*(2*W)+1 = 2*a+1 := by rw [ha]; ring
-          have e2 : (n+2)*W^3 = a*W := by rw [ha]; ring
-          rw [e1, e2]
-          have : a*128 ≤ a*W := Nat.mul_le_mul_left _ hW
-          omega
-      _ ≤ X*W^3 := by
-          refine Nat.mul_le_mul_right _ ?_
-          rw [hX]
-          calc n+2 = (n+2)*1*1*1 := by ring
-            _ ≤ _ := by gcongr <;> omega
-  have e3 : X*W^3 ≤ X*W^12 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hW1 (by omega))
-  have e4 : 4*(X*W^12) ≤ X*W^14 := by
-    have h4 : 4 ≤ W^2 := by
-      calc 4 ≤ 128*128 := by norm_num
-        _ ≤ W*W := Nat.mul_le_mul hW hW
-        _ = W^2 := by ring
-    have : X*W^14 = (X*W^12)*W^2 := by ring
-    rw [this, mul_comm 4]
-    exact Nat.mul_le_mul_left _ h4
-  omega
-
-
-theorem h2q3nsm_row_num (S F L ℓ W : ℕ) (hW : 128 ≤ W) (hS : S+1 ≤ W) (hl : ℓ+2 ≤ W)
-    (hF : F ≤ S) (hL : L+1 ≤ ℓ) :
-    F*(L+1)+F*(11+3*(L+1))+(S+L+8)+F*(2*S)+8*(S+1)+16 ≤ W^3 := by
-  have a1 : F ≤ W := by omega
-  have a2 : L+1 ≤ W := by omega
-  have a3 : S ≤ W := by omega
-  have b1 : F*(L+1) ≤ W*W := Nat.mul_le_mul a1 a2
-  have b2 : F*(11+3*(L+1)) ≤ W*(11+3*W) := Nat.mul_le_mul a1 (by omega)
-  have b3 : F*(2*S) ≤ W*(2*W) := Nat.mul_le_mul a1 (by omega)
-  have c : 7*(W*W)+22*W ≤ W^3 := by
-    have : W^3 = W*(W*W) := by ring
-    rw [this]
-    have h1 : 128*(W*W) ≤ W*(W*W) := Nat.mul_le_mul_right _ hW
-    nlinarith
-  nlinarith
-
-theorem h2q3nsm_cells_num {ng : ℕ} (rows keys : Fin ng → ℕ)
-    (n Rq P S F T W Row : ℕ) (hng : ng ≤ P)
-    (hW : 128 ≤ W) (hS : S+1 ≤ W) (h2 : 2^S ≤ W) (hF : F ≤ S)
-    (hT : T ≤ n+S+1) (hrows : ∑ s, rows s ≤ P)
-    (hkeys : ∀ s, keys s ≤ 2^(2*S)) (hRow : Row ≤ W^3) :
-    7+8*Rq+(10+T*F)+Row+∑ s, keys s+∑ s, rows s*(keys s+2)+2*P+16 ≤
-      (n+2)*(Rq+1)*(Rq+1)*(P+1)*W^14 := by
-  set X := (n+2)*(Rq+1)*(Rq+1)*(P+1) with hX
-  have hX1 : 1 ≤ X := Nat.one_le_iff_ne_zero.mpr (by rw [hX]; positivity)
-  have hW1 : 1 ≤ W := by omega
-  have hk2 : ∀ s, keys s+2 ≤ W^2+2 := fun s => by
-    have := (hkeys s).trans (by rw [pow_mul']; exact Nat.pow_le_pow_left h2 _ : 2^(2*S) ≤ W^2)
-    omega
-  have hsum : ∑ s, rows s*(keys s+2) ≤ P*(W^2+2) :=
-    calc ∑ s, rows s*(keys s+2) ≤ ∑ s, rows s*(W^2+2) :=
-          Finset.sum_le_sum fun s _ => Nat.mul_le_mul_left _ (hk2 s)
-      _ = (∑ s, rows s)*(W^2+2) := by rw [Finset.sum_mul]
-      _ ≤ _ := Nat.mul_le_mul_right _ hrows
-  have hsum2 : ∑ s, keys s ≤ P*(W^2+2) :=
-    calc ∑ s, keys s ≤ ∑ s : Fin ng, (W^2+2) :=
-          Finset.sum_le_sum fun s _ => by have := hk2 s; omega
-      _ = ng*(W^2+2) := by simp
-      _ ≤ _ := Nat.mul_le_mul_right _ hng
-  have hn : n+2 ≤ X := by
-    rw [hX]
-    calc n+2 = (n+2)*1*1*1 := by ring
-      _ ≤ _ := by gcongr <;> omega
-  have hRq : Rq+1 ≤ X := by
-    rw [hX]
-    calc Rq+1 = 1*(Rq+1)*1*1 := by ring
-      _ ≤ _ := by gcongr <;> omega
-  have hPP : P+1 ≤ X := by
-    rw [hX]
-    calc P+1 = 1*1*1*(P+1) := by ring
-      _ ≤ _ := by gcongr <;> omega
-  have hTF : T*F ≤ X*W^2 := by
-    have : T ≤ X*W := by
-      calc T ≤ n+S+1 := hT
-        _ ≤ (n+2)*W := by nlinarith
-        _ ≤ X*W := Nat.mul_le_mul_right _ hn
-    calc T*F ≤ (X*W)*W := Nat.mul_le_mul this (by omega)
-      _ = X*W^2 := by ring
-  have hP2 : P*(W^2+2) ≤ X*W^3 := by
-    have : W^2+2 ≤ W^3 := by
-      have : W^3 = W*W^2 := by ring
-      rw [this]; nlinarith
-    exact Nat.mul_le_mul (by omega) this
-  have hR8 : 8*Rq ≤ 8*X := by omega
-  have e1 : X*W^2 ≤ X*W^3 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hW1 (by omega))
-  have e2 : X ≤ X*W^3 := Nat.le_mul_of_pos_right _ (Nat.pow_pos (by omega))
-  have e3 : W^3 ≤ X*W^3 := Nat.le_mul_of_pos_left _ (by omega)
-  have e4 : 2*P+7+8*Rq+10+16 ≤ 41*(X*W^3) := by nlinarith
-  have e5 : 41*(X*W^3) + 4*(X*W^3) ≤ X*W^14 := by
-    have h1 : X*W^3 ≤ X*W^12 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hW1 (by omega))
-    have h4 : 45 ≤ W^2 := by
-      calc 45 ≤ 128*128 := by norm_num
-        _ ≤ W*W := Nat.mul_le_mul hW hW
-        _ = W^2 := by ring
-    have : X*W^14 = (X*W^12)*W^2 := by ring
-    calc 41*(X*W^3)+4*(X*W^3) = 45*(X*W^3) := by ring
-      _ ≤ 45*(X*W^12) := Nat.mul_le_mul_left _ h1
-      _ ≤ (X*W^12)*W^2 := by rw [mul_comm 45]; exact Nat.mul_le_mul_left _ h4
-      _ = _ := this.symm
-  omega
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsMain` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# Proof of `h2q3nsel_caps`
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
-
-noncomputable section
-
-/-- The scan factor is at most `W^9`. -/
-theorem h2q3nsm_scanW_le {C : MixCert} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
-    (o : H2Q3NObj C x hp) {W ℓ : ℕ} (hW : 128 ≤ W) (hS : h2QSites x hp+1 ≤ W) (hl : ℓ+2 ≤ W)
-    (h2 : 2^(h2QSites x hp) ≤ W) (hF : o.F ≤ h2QSites x hp) (hL : o.L+1 ≤ ℓ)
-    (hnS : ∀ τ f, ((o.G.fam τ).U f).n ≤ h2QSites x hp) :
-    h2Q3NScanW o ≤ W^9 := by
-  unfold h2Q3NScanW
-  refine Finset.sup_le fun τ _ => ?_
-  calc ∑ f, (5^((o.G.fam τ).U f).n+5^((o.G.fam τ).U f).n*5^((o.G.fam τ).U f).n+1)*
-        (((o.G.fam τ).U f).n+1)*(o.L+2) ≤ ∑ _f : Fin o.F, W^8 :=
-        Finset.sum_le_sum fun f _ => h2q3nsm_scan_unit hW hS hl h2 (hnS τ f) hL
-    _ = o.F*W^8 := by simp
-    _ ≤ W*W^8 := Nat.mul_le_mul (by omega) le_rfl
-    _ = W^9 := by ring
-
-
-theorem h2q3nsel_caps_done : type_of% @h2q3nsel_caps := by
-  intro C Q Nb M ε ps
-  obtain ⟨ℓ, hℓ⟩ : ∃ ℓ, ℓ = C.g.sizes.length := ⟨_, rfl⟩
-  obtain ⟨OW, hOW⟩ : ∃ OW, OW = h2Q3SOwnW C := ⟨_, rfl⟩
-  refine ⟨200+OW+(ℓ+56)*(ℓ+40), 700+12*ℓ, ?_⟩
-  intro lim x _ hp hn source plan b hb mem live kk hRec
-  have hat := h2q3nsm_atoms kk hRec
-  dsimp only at hat
-  rw [← hℓ] at hat
-  obtain ⟨hF0, hFS, hT0, hL, hT1, hnm, hnS, hng, hP, hrows, hkeys⟩ := hat
-  obtain ⟨W, hWd⟩ : ∃ W, W = h2Q3SW ℓ (h2QSites x hp) := ⟨_, rfl⟩
-  rw [← hWd] at hnm
-  have hWe : W = 128*(ℓ+2)*2^(h2QSites x hp) := hWd
-  have hW1 : 128 ≤ W := by rw [hWd]; exact h2Q3SW_ge _ _
-  have hS1 : h2QSites x hp+1 ≤ W := by
-    have h1 : h2QSites x hp < 2^(h2QSites x hp) := Nat.lt_two_pow_self
-    have h2 : 2^(h2QSites x hp) ≤ 128*(ℓ+2)*2^(h2QSites x hp) :=
-      Nat.le_mul_of_pos_left _ (by omega : 0 < 128*(ℓ+2))
-    rw [hWe]; omega
-  have hl : ℓ+2 ≤ W := by
-    have h1 : 1 ≤ 2^(h2QSites x hp) := Nat.one_le_two_pow
-    rw [hWe]
-    calc ℓ+2 ≤ 128*(ℓ+2) := by omega
-      _ = 128*(ℓ+2)*1 := (mul_one _).symm
-      _ ≤ _ := Nat.mul_le_mul_left _ h1
-  have h2 : 2^(h2QSites x hp) ≤ W := by
-    rw [hWe]; exact Nat.le_mul_of_pos_left _ (by omega : 0 < 128*(ℓ+2))
-  have hctx : h2Q3NCtxW kk.o ≤ (x.n+2)*W^8 := by
-    unfold h2Q3NCtxW
-    exact h2q3nsm_ctx_le hW1 hS1 hl hFS hL hnm
-  have hscan : h2Q3NScanW kk.o ≤ W^9 :=
-    h2q3nsm_scanW_le kk.o hW1 hS1 hl h2 hFS hL hnS
-  have hk2 : ∀ s, kk.keysOf mem s ≤ 2^(2*h2QSites x hp) := hkeys
-  have hwork : h2Q3NSelWork kk mem ≤
-      (x.n+2)*(h2QReqs x hp+1)*(h2QReqs x hp+1)*((∑ z, (kk.rl z).length)+1)*W^14 := by
-    unfold h2Q3NSelWork
-    exact h2q3nsm_work_num (fun s => kk.rows s) (fun s => kk.keysOf mem s) x.n (h2QReqs x hp)
-      _ (h2QSites x hp) kk.o.F kk.o.T kk.o.nmax kk.o.L ℓ W (h2Q3NCtxW kk.o) (h2Q3NScanW kk.o)
-      (0 < kk.o.D.cols) hW1 hS1 hl h2 hFS hL hT1 hnm hng hrows hk2 hctx hscan
-  have hrow : h2Q3NRowWs kk.o ≤ W^3 := by
-    unfold h2Q3NRowWs h2Q3SCtxW h2Q3NUtestWs
-    exact h2q3nsm_row_num (h2QSites x hp) kk.o.F kk.o.L ℓ W hW1 hS1 hl hFS hL
-  have hcells : h2Q3NSelCells kk mem ≤
-      (x.n+2)*(h2QReqs x hp+1)*(h2QReqs x hp+1)*((∑ z, (kk.rl z).length)+1)*W^14 := by
-    unfold h2Q3NSelCells
-    exact h2q3nsm_cells_num (fun s => kk.rows s) (fun s => kk.keysOf mem s) x.n (h2QReqs x hp)
-      _ (h2QSites x hp) kk.o.F kk.o.T W (h2Q3NRowWs kk.o) hng hW1 hS1 h2 hFS hT1 hrows hk2 hrow
-  -- the polynomial algebra
-  have hQ := h2q3nsm_Q_pos (foldedScratchOracleTask.pars x)
-  have pbn := h2q3nsm_pb_n x
-  have pbR := h2q3nsm_pb_reqs x hp
-  have pbP := h2q3nsm_pb_P x (∑ z, (kk.rl z).length) hP
-  have pbW : h2q3nsmPB ((foldedScratchOracleTask.pars x).map (·+1)).prod (ℓ+56) 12 W := by
-    rw [hWd]; exact h2q3nsm_pb_W x hp ℓ
-  have pbZ := h2q3nsmPB_mul (h2q3nsmPB_mul (h2q3nsmPB_mul (h2q3nsmPB_mul pbn pbR) pbR) pbP)
-    (h2q3nsmPB_pow 14 pbW)
-  have hb40 : (ℓ+56)*40 ≤ (ℓ+56)*(ℓ+40) := Nat.mul_le_mul_left _ (by omega)
-  have hb23 : (ℓ+56)*(ℓ+23) ≤ (ℓ+56)*(ℓ+40) := Nat.mul_le_mul_left _ (by omega)
-  have hs1 : 1+9+9+65+(ℓ+56)*14 ≤ 200+OW+(ℓ+56)*(ℓ+40) := by omega
-  have hk1 : 1+5+5+32+12*14 ≤ 700+12*ℓ := by omega
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · exact h2q3nsmPB_poly _ _ _ _ (h2q3nsmPB_mono hQ hs1 hk1 (h2q3nsmPB_le hwork pbZ))
-  · exact h2q3nsmPB_poly _ _ _ _ (h2q3nsmPB_mono hQ hs1 hk1 (h2q3nsmPB_le hcells pbZ))
-  · -- 5^(S+1)
-    have h5 : 5^(h2QSites x hp+1) ≤ W^6 := by
-      have h25 := h2q3nsm_two_pow5 h2
-      have : 5^(h2QSites x hp) ≤ 25^(h2QSites x hp) := Nat.pow_le_pow_left (by norm_num) _
-      calc 5^(h2QSites x hp+1) = 5*5^(h2QSites x hp) := by ring
-        _ ≤ W*W^5 := Nat.mul_le_mul (by omega) (this.trans h25)
-        _ = W^6 := by ring
-    have := h2q3nsmPB_pow 6 pbW
-    refine h2q3nsmPB_poly _ _ _ _ (h2q3nsmPB_mono hQ ?_ ?_ (h2q3nsmPB_le h5 this))
-    · omega
-    · omega
-  · intro hT
-    have hL1 : kk.o.L+1 ≤ ℓ := hL
-    let U₀ : UnitSpec := ⟨h2QSites x hp, 0, kk.o.L, fun _ => 0, rfl, fun _ _ _ => le_rfl, le_rfl,
-      Nat.zero_le _⟩
-    have hw : h2Q3SUnitWord (h2QSites x hp) kk.o.L ≤ W^(ℓ+23) := by
-      rw [hWd]; exact h2Q3SW_word U₀ ℓ (h2QSites x hp) le_rfl hL1
-    have hOW1 : h2Q3SOwnW C ≤ 2^OW := by
-      rw [← hOW]; exact (Nat.lt_two_pow_self).le
-    have pbO : h2q3nsmPB ((foldedScratchOracleTask.pars x).map (·+1)).prod OW 0
-        (h2Q3SOwnW C) := by
-      unfold h2q3nsmPB; simpa using hOW1
-    have := h2q3nsmPB_mul pbO (h2q3nsmPB_pow (ℓ+23) pbW)
-    refine h2q3nsmPB_poly _ _ _ _ (h2q3nsmPB_mono hQ ?_ ?_
-      (h2q3nsmPB_le (Nat.mul_le_mul_left _ hw) this))
-    · omega
-    · omega
-  · have e : (x.n+2)*(h2QSites x hp+1) = x.n*h2QSites x hp+x.n+2*h2QSites x hp+2 := by ring
-    have e0 := Nat.zero_le (x.n*h2QSites x hp)
-    have h7 : x.n+h2QSites x hp+2 ≤ (x.n+2)*(h2QSites x hp+1) := by omega
-    have h8 : x.n+h2QSites x hp+2 ≤ (x.n+2)*W := h7.trans (Nat.mul_le_mul_left _ hS1)
-    have h6 : (x.n+h2QSites x hp+2)^2 ≤ ((x.n+2)*W)^2 := Nat.pow_le_pow_left h8 2
-    have := h2q3nsmPB_pow 2 (h2q3nsmPB_mul pbn pbW)
-    refine h2q3nsmPB_poly _ _ _ _ (h2q3nsmPB_mono hQ ?_ ?_ (h2q3nsmPB_le h6 this))
-    · omega
-    · omega
-end
-
-end Frontier
-end APSPResearch
-#print axioms APSPResearch.Frontier.h2q3nsel_caps_done
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcostLink` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2q3nsel_cost`: the records are routed groups of the explicit owner
-
-The record-to-group injection of `h2Q3N_routesAt_done`, without the `select` tables (which the
-keys record does not have).
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
-open APSPResearch.Mix
-
-noncomputable section
-
-theorem h2q3nsc_link {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
-    {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
-    {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
-    {mem : ℕ → ℤ} {live : Set ℤ} (k : H2Q3NKObj C x hp)
-    (hRec : k.Rec Q Nb M ε ps lim hn source plan b hb mem live) :
-    ∃ hreq : ∀ z, k.o.D.request z < k.o.D.tags,
-      ∃ gs : Fin k.ng → Fin (h2Q3Owner C k.o.G k.o.sel k.o.smp hreq k.o.entC).groups,
-        Function.Injective gs ∧
-        (∀ s, k.keysOf mem s = (h2Q3Owner C k.o.G k.o.sel k.o.smp hreq k.o.entC).keys (gs s)) ∧
-        (∀ s, k.rows s ≤ (h2Q3Owner C k.o.G k.o.sel k.o.smp hreq k.o.entC).rows (gs s)) := by
-  classical
-  have hRec' := hRec
-  obtain ⟨ho, hr0, hSeg, hspan, hr1, hgdIn, hgdSeg, hlen, hmono, hrOffIn, hrl, hall, hcnt, hrec⟩ :=
-    hRec'
-  obtain ⟨hreq, hsmp⟩ := h2q3nmr_ho_facts C Q Nb M ε ps lim hn source plan b hb mem live k.o ho
-  refine ⟨hreq, ?_⟩
-  have hR : ∀ z e, (∃ s ∈ k.rl z, k.gd s = e) ↔ h2Q3NRte k.o z e := fun z e => (hrl z).2.2.2.2 e
-  choose τs cs hvs ps' ωs hωs ts keyss dPs kPs kls hgd hseg hdseg hdin hlen' hnd hflat hkin hkl hrt using
-    h2q3nmr_sdata k.o hreq k.gd k.rl hR hall hrec
-  set S := ownerSys C k.o.G k.o.sel k.o.smp hreq with hS
-  let m : Fin k.ng → S.G := fun s => h2q3nmrMk C k.o.G k.o.sel k.o.smp hreq (τs s) (cs s) (hvs s)
-    (h2q3nmrU C k.o.G k.o.sel k.o.smp (τs s) (cs s) (ps' s) (ωs s) (hωs s)) (ts s)
-  have hmd : ∀ s, h2q3nmrDesc C k.o.G k.o.sel k.o.smp hreq (m s) = k.gd s := by
-    intro s
-    rw [hgd s]
-    exact h2q3nmr_desc_mk C k.o.G k.o.sel k.o.smp hreq _ _ _ _ _
-  have hminj : Function.Injective m := fun s s' h => by
-    have : k.gd s = k.gd s' := by rw [← hmd s, ← hmd s', h]
-    by_contra hne
-    rcases lt_or_gt_of_ne hne with hl | hl
-    · exact absurd this (ne_of_lt (hmono s s' hl))
-    · exact absurd this.symm (ne_of_lt (hmono s' s hl))
-  have hfwd : ∀ z s, s ∈ k.rl z → m s ∈ S.route z := by
-    intro z s hz
-    obtain ⟨h1, h2, h3⟩ := hrt s z hz
-    refine (h2q3nmr_route_mk C k.o.G k.o.sel k.o.smp hreq z _ _ _ _ _).2 ⟨h1, h2.symm, fun f => ?_⟩
-    exact ⟨ps' s f, ωs s f, hωs s f, rfl, (h3 f).1, (h3 f).2⟩
-  set O := h2Q3Owner C k.o.G k.o.sel k.o.smp hreq k.o.entC with hO
-  have hgsinj : Function.Injective (fun s => Fintype.equivFin S.G (m s)) := fun s s' h =>
-    hminj ((Fintype.equivFin S.G).injective h)
-  have hdseg' : ∀ s, Seg mem (dPs s) ([((τs s).val : ℤ), (h2Q3ClsCode _ (cs s) : ℤ)] ++
-      (List.finRange k.o.F).flatMap fun f => [(((ps' s) f).val : ℤ), (h2Q3WordCode ((ωs s) f) : ℤ)]) := by
-    intro s
-    have := hdseg s
-    rw [hgd s] at this
-    exact this
-  have hok := fun s => h2q3nmr_descOK C k.o.G k.o.sel k.o.smp hreq k.o.entC (τs s) (cs s) (hvs s)
-    (ps' s) (ωs s) (hωs s) (ts s) mem (dPs s) (kPs s) (kls s) (hdseg' s) (hnd s) (hflat s) (hkl s)
-  choose eS hkeysS hdokS hidxS using hok
-  refine ⟨fun s => Fintype.equivFin S.G (m s), hgsinj, fun s => ?_, fun s => ?_⟩
-  · have hk : O.keys (Fintype.equivFin S.G (m s)) = keyss s := (hkeysS s).trans (hlen' s)
-    rw [hk]
-    unfold H2Q3NKObj.keysOf
-    have := hseg s 2 (by simp)
-    simp only [List.getElem_cons_succ, List.getElem_cons_zero] at this
-    rw [this]; simp
-  · unfold H2Q3NKObj.rows H2MOwner.rows
-    refine Finset.card_le_card (Finset.image_subset_image fun z hz => ?_)
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hz ⊢
-    refine (h2q3nmr_to_route S (h2Q3EntryFn C k.o.G k.o.sel k.o.smp hreq k.o.entC)
-      (fun g => g.2.val) z _).2 ⟨m s, hfwd z s hz, rfl⟩
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_Csr` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, part c1': sub-skeleton of `frontierH2Q3_csr`
-
-`frontierH2Q3_csr_of_parts : type_of% @frontierH2Q3_csr` is proved here from three native stages
-(`H2QStage.seq`) and one math part, the cost. The glue `h2Q3C_densed` is also proved here.
-
-c1 no longer visits anchors, ranks bases or computes marginals: b2 tabulates all of that
-(`H2MTabsAt'`). c1 reads only the owner tables, the descriptor (`job`, word ids) and the menu
-tiles (`M.tiles`).
-
-## Native stages
-
-| part | stage | size |
-|---|---|---|
-| `frontierH2Q3C_rows` | `H2MOwned' → H2Q3CRows`. Invert the route lists into per-group incidence lists `(request, row)`. Rows are the distinct word ids (`widTab`) per group. | M |
-| `frontierH2Q3C_jobs` | `H2Q3CRows → H2Q3CJobsP`. Job decision per group from its entry's tile `M.tiles[entry]`: depth `(log_inner keys).succ`, row blocks of `rows^d` and column blocks of `cols^d` (columns of the tag). Raw layout of `T` (base, lo = 128, hi, stage, w = `h2WMax`-bounded), the `SelectorTileScheduledJob` records and the job table `[group, rowBlock, colBlock]`. Proves `H2QTilePure`, `H2Q3CLay` and `H2Q3CJobs`, the space bound `R` and the off-regular clock `gC` (both from the stage's polynomial `need`). | L |
-| `frontierH2Q3C_emit` | `H2Q3CJobsP → H2Q3CEmitted`. Dense `A` panels: a selector bit for `(row, key slot)` iff the row's representative request has an anchor with `(group, slot)`. `B` panels: copied from `valPtr`. Request and offset lists (scatter to staging cell `z`), the spec words (`h2QSpecWords`), and the E2 header with `T.org := fr+9+20·total−lo` (raw words are origin-relative, pitfall 2). Proves `H2AnchorCert`: `copied`, `key`, `select` and `route` are the owner's, and `scheduled` is the incidence order of the request lists. | L |
-
-## Math parts
-
-* `h2Q3C_cost` (L): on the regular set, the dispatch charge, the tile time and the dense time are
-  at most `KB·(h2Env+1)`. It applies `selectorHighProductHostCoreFuel_le_slack` once per menu
-  entry, on the groups of that entry, using `H2MInventory` (keys `≤ D^Z`, key and row inventories
-  with `D^σ`, columns `[D^{Zb}, D^U]`) and the tile counts of `H2Q3CJobs`. The incidence count
-  bounds `Σ b.count` (dispatch, `frontierH2C5B_prodClock_done`). The dense time is
-  `Σ (rows·inner)^d+(inner·cols)^d`, the same sums.
-* Inside `emit`, the certificate from the tables (M): `selectorHighScheduledRow_ownerValue`
-  hypotheses from `H2MOwnerFacts`, the anchor lists and the compressed operands.
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-/-! ## Formats -/
-
-/-- Rows of the routed groups at `rowT` (`[wPtr, #rows, iPtr, #incidences]` per group record). For
-group record `s`, `rw s` lists one representative request per distinct query word, and `il s`
-lists every routed request with its row; every representative is some request's row. -/
-def H2Q3CRowsAt' {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp) {ng : ℕ}
-    (rl : Fin (h2QReqs x hp) → List (Fin ng)) (rw : Fin ng → List (Fin (h2QReqs x hp)))
-    (il : Fin ng → List (Fin (h2QReqs x hp) × ℕ)) (wPtr iPtr : Fin ng → ℕ) (mem : ℕ → ℤ)
-    (live : Set ℤ) (rowT fr : ℕ) : Prop :=
-  rowT+4*ng ≤ fr ∧ oracleLightDenseSpan live rowT (4*ng) ∧
-  ∀ s, Seg mem (rowT+4*s.val) [(wPtr s : ℤ),((rw s).length : ℤ),(iPtr s : ℤ),((il s).length : ℤ)] ∧
-    Seg mem (wPtr s) ((rw s).map fun z => (z.val : ℤ)) ∧
-    wPtr s+(rw s).length ≤ fr ∧ oracleLightDenseSpan live (wPtr s) (rw s).length ∧
-    Seg mem (iPtr s) ((il s).flatMap fun p => [(p.1.val : ℤ),(p.2 : ℤ)]) ∧
-    iPtr s+2*(il s).length ≤ fr ∧ oracleLightDenseSpan live (iPtr s) (2*(il s).length) ∧
-    ((rw s).map D.query).Nodup ∧ (il s).Nodup ∧
-    (∀ z, s ∈ rl z ↔ ∃ i, (z, i) ∈ il s) ∧
-    (∀ i < (rw s).length, ∃ p ∈ il s, p.2 = i) ∧
-    ∀ p ∈ il s, ∃ h : p.2 < (rw s).length,
-      D.query ((rw s).get ⟨p.2, h⟩) = D.query p.1 ∧ s ∈ rl ((rw s).get ⟨p.2, h⟩)
-
-/-- After `rows`: record `[fr,ro,rowT]` with b2's output at `ro`. -/
-def H2Q3CRows (M : H2MMenu) (ps : PlanStage) : H2QPred :=
-  fun lim x _ hp hn source plan b hb mem live r fr =>
-  ∃ (ro fro rd frd ng grp rOff aOff rowT : ℕ) (D : H2ADict x hp) (hc : D.AnchorsCapped) (F Tp : ℕ)
-    (G : H2MGeom D hc F Tp) (O : H2MOwner D) (gs : Fin ng → Fin O.groups)
-    (slot : ∀ g, O.K g ≃ Fin (O.keys g)) (valPtr : Fin ng → ℕ)
-    (rl : Fin (h2QReqs x hp) → List (Fin ng)) (sk : Fin (h2QReqs x hp) → Fin ng → List ℕ)
-    (rPtr aPtr : Fin (h2QReqs x hp) → ℕ) (rw : Fin ng → List (Fin (h2QReqs x hp)))
-    (il : Fin ng → List (Fin (h2QReqs x hp) × ℕ)) (wPtr iPtr : Fin ng → ℕ),
-    Seg mem r [(fr : ℤ),(ro : ℤ),(rowT : ℤ)] ∧ oracleLightDenseSpan live r 3 ∧ fro ≤ r ∧ r+3 ≤ fr ∧
-    H2MOwnedAt' M ps D hc G O gs slot valPtr rl sk rPtr aPtr lim hn source plan b hb mem live
-      rd frd grp rOff aOff ro fro ∧
-    H2Q3CRowsAt' D rl rw il wPtr iPtr mem live rowT r
-
-/-- Cells of one job in the emitted region (arena span, divisor table, the batch arrays, ids and
-offsets, constant overhead), as `l2wJobCells`. -/
-def h2Q3CJobCells {w : ℕ} (J : SelectorTileScheduledJob w) : ℕ :=
-  (J.p.endAddress+1-J.p.start)+J.d.bits+8*J.b.count+64
-
-/-- The region bound of the emitted tiles: the tracked staging window (twice, for slack) and the
-job cells. -/
-def h2Q3CRegion (T : H2QTiles) : ℕ :=
-  2*T.width+∑ j ∈ Finset.range T.total, h2Q3CJobCells (T.jobs j)
-
-/-- The code-level facts of `H2QFacts2` (all but the certificate and the clocks), with width
-constant `W`, and the region bound (as `L2WLay`). -/
-def H2Q3CLay (W : ℕ) (T : H2QTiles) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) : Prop :=
-  12 ≤ T.w ∧ T.w ≤ h2WMax W (foldedScratchOracleTask.pars x) ∧
-  T.width = ∑ j ∈ Finset.range T.total, (T.jobs j).b.count ∧
-  128 ≤ T.stage ∧ (T.stage : ℤ)+T.width < (2 : ℤ)^(T.w-1) ∧
-  (2*(2*x.n : ℤ)^132 < (2 : ℤ)^(T.w-1) ∧ 2*T.hi+slabWidth x hp ≤ 2^(T.w-1)) ∧
-  (∀ z ∈ h2JobCells T.jobs T.total T.base, 128 ≤ z ∧ z ∉ h2Tracked T.stage T.width) ∧
-  (∀ j < T.total, ∀ z ∈ h2PreparedCells (T.jobs j) (T.base+11*j),
-    128 ≤ z ∧ (z : ℤ) ∉ h2Tracked T.stage T.width) ∧
-  (∀ j < T.total, ∀ i < (T.jobs j).b.count,
-    (T.jobs j).scatter.base+(T.jobs j).request i ∈ h2Tracked T.stage T.width) ∧
-  SelectorTileScheduledLayout T.jobs T.base T.total (h2Tracked T.stage T.width) ∧
-  T.hi-T.lo ≤ h2Q3CRegion T
-
-/-- The menu entry a group's jobs run: its entry, or entry `0` when the entry is out of range
-(possible off the regular set, where `H2MInventory` says nothing). -/
-def h2Q3CEntry (M : H2MMenu) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-    (O : H2MOwner D) (g : Fin O.groups) : ℕ :=
-  if O.entry g < M.tiles.length then O.entry g else 0
-
-/-- The job decision facts the cost needs. Each job runs its group's entry tile (`h2Q3CEntry`) at
-depth `(log_inner keys).succ`. A group has at most `⌈rows/⌊keys^a⌋⌉·⌈cols/⌊keys^b⌋⌉` jobs, and the job
-requests are the route incidences. -/
-def H2Q3CJobs (M : H2MMenu) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-    (O : H2MOwner D) (T : H2QTiles) (grpOf : Fin T.total → Fin O.groups) : Prop :=
-  (∀ j : Fin T.total, ∃ a, M.tiles[h2Q3CEntry M O (grpOf j)]? = some a ∧
-    T.action j = h2Q3CEntry M O (grpOf j) ∧
-    (T.jobs j).p.rows = a.rows ∧ (T.jobs j).p.inner = a.inner ∧ (T.jobs j).p.cols = a.cols ∧
-    (T.jobs j).p.rank = a.rank ∧ (T.jobs j).p.depth = (Nat.log a.inner (O.keys (grpOf j))).succ) ∧
-  (∀ g, ∀ e ∈ M.entries[O.entry g]?,
-    (Finset.univ.filter (fun j : Fin T.total => grpOf j = g)).card ≤
-      (O.rows g ⌈/⌉ ⌊(O.keys g : ℝ)^e.base.a⌋₊)*(D.cols ⌈/⌉ ⌊(O.keys g : ℝ)^e.base.b⌋₊)) ∧
-  ∑ j ∈ Finset.range T.total, (T.jobs j).b.count = ∑ z, (O.route z).card
-
-/-- The job table at `jp` (`[group record, rowBlock, colBlock]` per job). Every incidence of a
-group lies in exactly one job of that group, by its row block and its column block, and a job's
-request count is its number of incidences. -/
-def H2Q3CPlanAt (M : H2MMenu) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-    (O : H2MOwner D) {ng : ℕ} (gs : Fin ng → Fin O.groups)
-    (il : Fin ng → List (Fin (h2QReqs x hp) × ℕ)) (T : H2QTiles)
-    (sOf : Fin T.total → Fin ng) (rb cb : ℕ → ℕ) (mem : ℕ → ℤ) (live : Set ℤ) (jp fr : ℕ) : Prop :=
-  jp+3*T.total ≤ fr ∧ oracleLightDenseSpan live jp (3*T.total) ∧
-  (∀ j : Fin T.total, Seg mem (jp+3*j.val) [((sOf j).val : ℤ),(rb j : ℤ),(cb j : ℤ)]) ∧
-  H2Q3CJobs M O T (fun j => gs (sOf j)) ∧
-  (∀ j : Fin T.total, (T.jobs j).b.count = ((il (sOf j)).filter fun p =>
-    p.2/(T.jobs j).p.rows^(T.jobs j).p.depth = rb j ∧
-      D.job p.1/(T.jobs j).p.cols^(T.jobs j).p.depth = cb j).length) ∧
-  ∀ s, ∀ p ∈ il s, ∃! j : Fin T.total, sOf j = s ∧
-    p.2/(T.jobs j).p.rows^(T.jobs j).p.depth = rb j ∧
-    D.job p.1/(T.jobs j).p.cols^(T.jobs j).p.depth = cb j
-
-/-- The incidences of job `j`: those of its group record `sOf j`, in the order of `il`, in its row
-block `rb j` and column block `cb j`. Row `i` of the job is the `i`-th of them. -/
-def h2Q3CJobList {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp) {ng : ℕ}
-    (il : Fin ng → List (Fin (h2QReqs x hp) × ℕ)) (T : H2QTiles)
-    (sOf : Fin T.total → Fin ng) (rb cb : ℕ → ℕ) (j : Fin T.total) : List (Fin (h2QReqs x hp) × ℕ) :=
-  (il (sOf j)).filter fun p => p.2/(T.jobs j).p.rows^(T.jobs j).p.depth = rb j ∧
-    D.job p.1/(T.jobs j).p.cols^(T.jobs j).p.depth = cb j
-
-open Classical in
-/-- The compact scatter of the jobs (memory-free but for the `B` operands). Job `j`, record
-`s = sOf j`, `R = rows^d`, `C = cols^d`:
-* row `i` is the `i`-th incidence `(z,row)` of `h2Q3CJobList`: its tile row word is the base-`rows`
-  digits of `row mod R`, its tile column word those of `D.job z mod C`;
-* `A u c` is `1` iff the representative `(rw s)[rb j·R+u]` has an anchor owned by `gs s` with key
-  slot `c`, and `0` off the `|rw s| × keys` block;
-* `B c v` is the compressed operand at `valPtr s` (slot `c`, column `cb j·C+v`), `0` off the
-  `keys × cols` block;
-* every job scatters at `stage` and reads its offsets from the common bank (cell `bank+request`);
-  row `i` requests the compact cell `cell j i < width`, the cells are distinct, and the fold table
-  sends it to the row's request: `zl (cell j i) = z`. The table is nondecreasing (cells are
-  numbered request-major) and below the slab;
-* the raw region starts at `lo = 128` (so `emit` pads its free pointer by at most `119`). -/
-def H2Q3CCompact {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp)
-    (hc : D.AnchorsCapped) (O : H2MOwner D) {ng : ℕ} (gs : Fin ng → Fin O.groups)
-    (slot : ∀ g, O.K g ≃ Fin (O.keys g)) (valPtr : Fin ng → ℕ)
-    (rw : Fin ng → List (Fin (h2QReqs x hp))) (il : Fin ng → List (Fin (h2QReqs x hp) × ℕ))
-    (T : H2QTiles) (sOf : Fin T.total → Fin ng) (rb cb : ℕ → ℕ) (cell : ℕ → ℕ → ℕ) (zl : ℕ → ℕ)
-    (bank : ℕ) (mem : ℕ → ℤ) : Prop :=
-  (∀ j : Fin T.total,
-    (T.jobs j).scatter.base = (T.stage : ℤ) ∧ (T.jobs j).offsets = (bank : ℤ) ∧
-    (T.jobs j).p.leftInput = (T.jobs j).p.metadata.start+51 ∧
-    (∀ i (hi : i < (h2Q3CJobList D il T sOf rb cb j).length),
-      let p := (h2Q3CJobList D il T sOf rb cb j).get ⟨i,hi⟩
-      (finFunctionFinEquiv ((T.jobs j).rows i)).val = p.2%(T.jobs j).p.rows^(T.jobs j).p.depth ∧
-      (finFunctionFinEquiv ((T.jobs j).cols i)).val = D.job p.1%(T.jobs j).p.cols^(T.jobs j).p.depth ∧
-      (T.jobs j).request i = (cell j i : ℤ) ∧ cell j i < T.width ∧ zl (cell j i) = p.1.val) ∧
-    (∀ u c, (T.jobs j).A u c =
-      if h : rb j*(T.jobs j).p.rows^(T.jobs j).p.depth+(finFunctionFinEquiv u).val < (rw (sOf j)).length then
-        if (finFunctionFinEquiv c).val < O.keys (gs (sOf j)) ∧
-          ∃ β ∈ D.anchors hc ((rw (sOf j)).get ⟨_,h⟩),
-            O.owner ((rw (sOf j)).get ⟨_,h⟩) β = gs (sOf j) ∧
-            ((slot (gs (sOf j))) (O.key (gs (sOf j)) β)).val = (finFunctionFinEquiv c).val
-        then 1 else 0
-      else 0) ∧
-    (∀ c v, (T.jobs j).B c v =
-      if (finFunctionFinEquiv c).val < O.keys (gs (sOf j)) ∧
-        cb j*(T.jobs j).p.cols^(T.jobs j).p.depth+(finFunctionFinEquiv v).val < D.cols then
-        mem (valPtr (sOf j)+(finFunctionFinEquiv c).val*D.cols+
-          (cb j*(T.jobs j).p.cols^(T.jobs j).p.depth+(finFunctionFinEquiv v).val))
-      else 0)) ∧
-  (∀ j < T.total, ∀ j' < T.total, ∀ i < (T.jobs j).b.count, ∀ i' < (T.jobs j').b.count,
-    cell j i = cell j' i' → j = j' ∧ i = i') ∧ T.lo = 128 ∧
-  (∀ c < T.width, zl c < slabWidth x hp) ∧ (∀ c c', c ≤ c' → c' < T.width → zl c ≤ zl c')
-
-/-- The compact tables of `jobs`, below `fr`: per job `[qPtr j, oPtr j]` at `lt+2j` with the
-request list (compact cells) and the offset list, the fold table `zl` at `zt`, and the 20 spec words
-per job at `spc`. -/
-def H2Q3CListsAt (T : H2QTiles) (zl : ℕ → ℕ) (qPtr oPtr : ℕ → ℕ) (mem : ℕ → ℤ) (live : Set ℤ)
-    (lt zt spc fr : ℕ) : Prop :=
-  lt+2*T.total ≤ fr ∧ oracleLightDenseSpan live lt (2*T.total) ∧
-  (∀ j < T.total, Seg mem (lt+2*j) [(qPtr j : ℤ),(oPtr j : ℤ)] ∧
-    (∀ i < (T.jobs j).b.count, mem (qPtr j+i) = (T.jobs j).request i ∧
-      mem (oPtr j+i) = (T.jobs j).offset i) ∧
-    qPtr j+(T.jobs j).b.count ≤ fr ∧ oracleLightDenseSpan live (qPtr j) (T.jobs j).b.count ∧
-    oPtr j+(T.jobs j).b.count ≤ fr ∧ oracleLightDenseSpan live (oPtr j) (T.jobs j).b.count) ∧
-  zt+T.width ≤ fr ∧ H2QFoldAt mem live zt T.width zl ∧
-  spc+20*T.total ≤ fr ∧ oracleLightDenseSpan live spc (20*T.total) ∧
-  (∀ j < T.total, Seg mem (spc+20*j) (h2QSpecWords (T.jobs j) (T.base+11*j) (T.action j)))
-
-/-- After `jobs`: record `[fr,rr,jp,lt,zt,spc]` with the rows at `rr`, the tiles `T` (raw layout;
-`org` and `spec` are set by `emit`), the job table, the compact scatter and its tables, the
-code-level facts, the space bound `R` and the off-regular clock `gC`. -/
-def H2Q3CJobsP (W : ℕ) (R gC : List ℕ → ℕ) (M : H2MMenu) (ps : PlanStage) : H2QPred :=
-  fun lim x _ hp hn source plan b hb mem live r fr =>
-  ∃ (rr frr ro fro rd frd ng grp rOff aOff rowT jp : ℕ) (D : H2ADict x hp) (hc : D.AnchorsCapped)
-    (F Tp : ℕ) (G : H2MGeom D hc F Tp) (O : H2MOwner D) (gs : Fin ng → Fin O.groups)
-    (slot : ∀ g, O.K g ≃ Fin (O.keys g)) (valPtr : Fin ng → ℕ)
-    (rl : Fin (h2QReqs x hp) → List (Fin ng)) (sk : Fin (h2QReqs x hp) → Fin ng → List ℕ)
-    (rPtr aPtr : Fin (h2QReqs x hp) → ℕ) (rw : Fin ng → List (Fin (h2QReqs x hp)))
-    (il : Fin ng → List (Fin (h2QReqs x hp) × ℕ)) (wPtr iPtr : Fin ng → ℕ) (T : H2QTiles)
-    (sOf : Fin T.total → Fin ng) (rb cb : ℕ → ℕ) (lt zt spc bank : ℕ) (cell : ℕ → ℕ → ℕ) (zl : ℕ → ℕ)
-    (qPtr oPtr : ℕ → ℕ),
-    Seg mem r [(fr : ℤ),(rr : ℤ),(jp : ℤ),(lt : ℤ),(zt : ℤ),(spc : ℤ),(T.w : ℤ),(T.total : ℤ),
-      (T.base : ℤ),(T.hi : ℤ),(T.stage : ℤ),(T.width : ℤ)] ∧
-    oracleLightDenseSpan live r 12 ∧ frr ≤ r ∧ r+12 ≤ fr ∧
-    Seg mem rr [(frr : ℤ),(ro : ℤ),(rowT : ℤ)] ∧ oracleLightDenseSpan live rr 3 ∧ fro ≤ rr ∧
-    rr+3 ≤ frr ∧
-    H2MOwnedAt' M ps D hc G O gs slot valPtr rl sk rPtr aPtr lim hn source plan b hb mem live
-      rd frd grp rOff aOff ro fro ∧
-    H2Q3CRowsAt' D rl rw il wPtr iPtr mem live rowT rr ∧
-    H2Q3CPlanAt M O gs il T sOf rb cb mem live jp r ∧
-    H2Q3CCompact D hc O gs slot valPtr rw il T sOf rb cb cell zl bank mem ∧
-    H2Q3CListsAt T zl qPtr oPtr mem live lt zt spc r ∧
-    H2QTilePure M.tiles T lim ∧ H2Q3CLay W T x hp ∧
-    h2QTileCells T ≤ R (foldedScratchOracleTask.pars x) ∧
-    9+20*T.total+(T.hi-T.lo) ≤ R (foldedScratchOracleTask.pars x) ∧
-    (¬ h2Regular M.N (foldedScratchOracleTask.pars x) →
-      7+(∑ j ∈ Finset.range T.total, selectorBatchDispatchCharge (T.jobs j).b.count (T.jobs j).fuel)+
-        h2QTileTime T+h2QDenseTime T+T.width ≤ gC (foldedScratchOracleTask.pars x))
-
-/-- After `emit`: format E2 for tiles `T` with the code-level facts, the anchor certificate, the
-job decision facts and the inventory (cost inputs), the space bound and the off-regular clock.
-The jobs scatter into `T.width` compact staging cells; the fold table `zl` (at `r+10`) and the
-virtual classic jobs `vjobs` (with the anchor certificate) give the slab targets. -/
-def H2Q3CEmitted (W : ℕ) (R gC : List ℕ → ℕ) (M : H2MMenu) : H2QPred :=
-  fun lim x _ hp hn source plan b hb mem live r fr =>
-  ∃ (T : H2QTiles) (D : H2ADict x hp) (O : H2MOwner D)
-    (grpOf : Fin T.total → Fin O.groups) (zl : ℕ → ℕ) (vjobs : ℕ → SelectorTileScheduledJob T.w),
-    H2QDenseIn2 M.tiles T lim mem live r fr ∧ H2Q3CLay W T x hp ∧
-    H2AnchorCert x hp hn source plan b hb vjobs T.total T.stage ∧
-    H2FoldLink T.jobs vjobs T.total T.stage T.width (slabWidth x hp) zl ∧
-    (∀ c < T.width, -(2 : ℤ)^(T.w-1) ≤ h2CTarget T.jobs T.total T.stage c ∧
-      h2CTarget T.jobs T.total T.stage c < (2 : ℤ)^(T.w-1)) ∧
-    r+10+T.width ≤ fr ∧ H2QFoldAt mem live (r+10) T.width zl ∧
-    H2Q3CJobs M O T grpOf ∧ H2MInventory M O ∧
-    h2QTileCells T ≤ R (foldedScratchOracleTask.pars x) ∧
-    9+20*T.total+(T.hi-T.lo) ≤ R (foldedScratchOracleTask.pars x) ∧
-    (¬ h2Regular M.N (foldedScratchOracleTask.pars x) →
-      7+(∑ j ∈ Finset.range T.total, selectorBatchDispatchCharge (T.jobs j).b.count (T.jobs j).fuel)+
-        h2QTileTime T+h2QDenseTime T+T.width ≤ gC (foldedScratchOracleTask.pars x))
-
-/-! ## The native stages -/
-
-/-- (rows, native M) Per-group incidence lists and rows (distinct word ids). -/
-theorem frontierH2Q3C_rows (M : H2MMenu) (ps : PlanStage) :
-    Nonempty (H2QStage (H2MOwned' M ps) (H2Q3CRows M ps)) := by
-  sorry
-
-/-- (jobs, native L) The job decision and the raw layout of the tiles. The width constant `W`,
-the space bound `R` and the off-regular clock `gC` are chosen here. -/
-theorem frontierH2Q3C_jobs (M : H2MMenu) (ps : PlanStage) :
-    ∃ (W s k : ℕ) (R : List ℕ → ℕ) (_ : ∀ pars, R pars ≤ polyBound s k pars) (gC : List ℕ → ℕ),
-      Nonempty (H2QStage (H2Q3CRows M ps) (H2Q3CJobsP W R gC M ps)) := by
-  sorry
-
-/-- (emit, native L) Dense operands, request and offset lists, spec words and the E2 header.
-Proves the anchor certificate. -/
-theorem frontierH2Q3C_emit (W : ℕ) (R gC : List ℕ → ℕ) (M : H2MMenu) (ps : PlanStage)
-    (hR : ∃ s k, ∀ pars, R pars ≤ polyBound s k pars) :
-    Nonempty (H2QStage (H2Q3CJobsP W R gC M ps) (H2Q3CEmitted W R gC M)) := by
-  sorry
-
-/-! ## Math part -/
-
-/-- (cost, L) On the regular set of the menu, the dispatch charge, the tile time and the dense
-time fit `KB·(h2Env+1)`. It applies `selectorHighProductHostCoreFuel_le_slack` once per menu
-entry (see the header). -/
-theorem h2Q3C_cost (M : H2MMenu) (W : ℕ) : ∃ KB : ℕ,
-    ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (D : H2ADict x hp) (O : H2MOwner D)
-      (T : H2QTiles) (grpOf : Fin T.total → Fin O.groups),
-      h2Regular M.N (foldedScratchOracleTask.pars x) → H2MInventory M O →
-      H2Q3CJobs M O T grpOf → H2Q3CLay W T x hp →
-      7+(∑ j ∈ Finset.range T.total, selectorBatchDispatchCharge (T.jobs j).b.count (T.jobs j).fuel) ≤
-        KB*(h2Env (foldedScratchOracleTask.pars x)+1) ∧
-      h2QTileTime T ≤ KB*(h2Env (foldedScratchOracleTask.pars x)+1) ∧
-      h2QDenseTime T ≤ KB*(h2Env (foldedScratchOracleTask.pars x)+1) ∧
-      T.width ≤ KB*(h2Env (foldedScratchOracleTask.pars x)+1) := by
-  sorry
-
-/-! ## Glue and composition (proved) -/
-
-/-- The budget of c1'. -/
-def h2Q3CBudget (M : H2MMenu) (KB W s k : ℕ) (R gC : List ℕ → ℕ)
-    (hR : ∀ pars, R pars ≤ polyBound s k pars) : H2QBudget :=
-  ⟨M.tiles,KB,M.N,gC,W,R,s,k,hR⟩
-
-/-- (glue, proved) The emitted format and the cost give the dense postcondition. -/
-theorem h2Q3C_densed {M : H2MMenu} {W KB s k : ℕ} {R gC : List ℕ → ℕ}
-    {hR : ∀ pars, R pars ≤ polyBound s k pars}
-    (hCost : ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (D : H2ADict x hp) (O : H2MOwner D)
-      (T : H2QTiles) (grpOf : Fin T.total → Fin O.groups),
-      h2Regular M.N (foldedScratchOracleTask.pars x) → H2MInventory M O →
-      H2Q3CJobs M O T grpOf → H2Q3CLay W T x hp →
-      7+(∑ j ∈ Finset.range T.total, selectorBatchDispatchCharge (T.jobs j).b.count (T.jobs j).fuel) ≤
-        KB*(h2Env (foldedScratchOracleTask.pars x)+1) ∧
-      h2QTileTime T ≤ KB*(h2Env (foldedScratchOracleTask.pars x)+1) ∧
-      h2QDenseTime T ≤ KB*(h2Env (foldedScratchOracleTask.pars x)+1) ∧
-      T.width ≤ KB*(h2Env (foldedScratchOracleTask.pars x)+1))
-    {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ}
-    {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
-    {mem : ℕ → ℤ} {live : Set ℤ} {r fr : ℕ}
-    (h : H2Q3CEmitted W R gC M lim x hp hn source plan b hb mem live r fr) :
-    H2QDensed2 (h2Q3CBudget M KB W s k R gC hR) lim x hp hn source plan b hb mem live r fr := by
-  obtain ⟨T,D,O,grpOf,zl,vjobs,hIn,hLay,hCert,hLink,hCT,hFr,hTab,hJobs,hInv,hCells,hRegion,hOff⟩ := h
-  obtain ⟨h1,h2,h3,h4,h5,h6,h7,h8,h9,h10,h11⟩ := hLay
-  have hLay' : H2Q3CLay W T x hp := ⟨h1,h2,h3,h4,h5,h6,h7,h8,h9,h10,h11⟩
-  obtain ⟨src,spc,aPtr,bPtr,reqPtr,offPtr,-,-,-,hSpec,hLo,hPure,-⟩ := id hIn
-  have hLoHi : T.lo ≤ T.hi := hPure.2.1
-  set pars := foldedScratchOracleTask.pars x with hpars
-  have hBound : ∀ X : ℕ, (h2Regular M.N pars → X ≤ KB*(h2Env pars+1)) →
-      (¬ h2Regular M.N pars → X ≤ gC pars) → X ≤ h2Clock KB M.N gC pars := by
-    intro X hR hN
-    unfold h2Clock
-    by_cases hr : h2Regular M.N pars
-    · simp only [hr, ↓reduceIte]
-      have := hR hr
-      omega
-    · simp only [hr, ↓reduceIte]
-      have := hN hr
-      omega
-  have hC1 := hBound (7+(∑ j ∈ Finset.range T.total,
-      selectorBatchDispatchCharge (T.jobs j).b.count (T.jobs j).fuel))
-    (fun hr => (hCost x hp D O T grpOf hr hInv hJobs hLay').1) (fun hr => by have := hOff hr; omega)
-  have hC2 := hBound (h2QTileTime T)
-    (fun hr => (hCost x hp D O T grpOf hr hInv hJobs hLay').2.1) (fun hr => by have := hOff hr; omega)
-  have hC3 := hBound (h2QDenseTime T)
-    (fun hr => (hCost x hp D O T grpOf hr hInv hJobs hLay').2.2.1) (fun hr => by have := hOff hr; omega)
-  have hC4 := hBound T.width
-    (fun hr => (hCost x hp D O T grpOf hr hInv hJobs hLay').2.2.2) (fun hr => by have := hOff hr; omega)
-  refine ⟨T,zl,hIn,⟨h1,h2,hC4,h4,h5,h6.1,h7,h8,h9,h10,⟨vjobs,hCert,hLink,hCT⟩,hC1,hC2,hCells⟩,hC3,?_,
-    hFr,hTab⟩
-  show T.org+T.hi ≤ fr+R pars
-  omega
-
-/-- (composition) c1' from the three stages, the cost and the glue. -/
-theorem frontierH2Q3_csr_of_parts : type_of% @frontierH2Q3_csr := fun ps M => by
-  obtain ⟨W,s,k,R,hR,gC,⟨S₂⟩⟩ := frontierH2Q3C_jobs M ps
-  obtain ⟨KB,hCost⟩ := h2Q3C_cost M W
-  obtain ⟨S₁⟩ := frontierH2Q3C_rows M ps
-  obtain ⟨S₃⟩ := frontierH2Q3C_emit W R gC M ps ⟨s,k,hR⟩
-  exact ⟨h2Q3CBudget M KB W s k R gC hR,rfl,⟨(S₁.seq (S₂.seq S₃)).mapPost
-    fun _ _ _ _ _ _ _ _ _ _ _ _ _ h => h2Q3C_densed hCost h⟩⟩
-
-end
-
-end Frontier
-end APSPResearch
-
-#print axioms APSPResearch.Frontier.h2Q3C_densed
-#print axioms APSPResearch.Frontier.frontierH2Q3_csr_of_parts
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsFormat` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, c1' `jobs`: formats of the sub-skeleton of `frontierH2Q3C_jobs`
-
-Everything the `jobs` stages compute is an explicit, choice-free function of the rows' output
-(`H2Q3CIn`), the menu `M` and the word size `w` (pitfall: no choice-based layouts).
-
-* **Plan** (`h2q3cjJobs`): per group record `s` (entry `e = h2Q3CEntry M O (gs s)`, `O.entry` clamped to the menu, `keys = O.keys (gs s)`)
-  the depth `d = log_inner keys + 1`, the blocks `R = rows^d`, `C = cols^d`, and the dense grid of
-  `⌈|rw s|/R⌉ × ⌈cols/C⌉` jobs `(s, rb, cb)`, records in order, then `rb`, then `cb`.
-* **Compact scatter**: the incidence stream `h2q3cjF` (records in order, each `il s` in order); the
-  stream position `k` gets the compact cell `h2q3cjCell k` (stable counting sort by request), the
-  fold table is the sorted stream (`h2q3cjZl`), so it is nondecreasing. Row `i` of job `j` is the
-  `i`-th incidence of its record in its block (`h2q3cjIdx`).
-* **Raw layout** (as the L2 writer, `FrontierL2_Build_Emit`): `lo = 128`; the batch arrays in job
-  order (`h2q3cjReq`); the staging window `[stage, stage+width)`; the descriptor table at `base`;
-  the common offsets bank `[bank, bank+width)` (cell `bank+cell`); the job blocks in reverse job
-  order (`h2q3cjP`), each `[ids (c), scatter words (6), division table (bits), arena]`; `hi`.
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-/-! ## The rows' output, bundled -/
-
-/-- The objects of `H2Q3CRows` (the owner tables and the rows). -/
-structure H2Q3CIn (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) : Type 1 where
-  ro : ℕ
-  fro : ℕ
-  rd : ℕ
-  frd : ℕ
-  ng : ℕ
-  grp : ℕ
-  rOff : ℕ
-  aOff : ℕ
-  rowT : ℕ
-  D : H2ADict x hp
-  hc : D.AnchorsCapped
-  F : ℕ
-  Tp : ℕ
-  G : H2MGeom D hc F Tp
-  O : H2MOwner D
-  gs : Fin ng → Fin O.groups
-  slot : ∀ g, O.K g ≃ Fin (O.keys g)
-  valPtr : Fin ng → ℕ
-  rl : Fin (h2QReqs x hp) → List (Fin ng)
-  sk : Fin (h2QReqs x hp) → Fin ng → List ℕ
-  rPtr : Fin (h2QReqs x hp) → ℕ
-  aPtr : Fin (h2QReqs x hp) → ℕ
-  rw : Fin ng → List (Fin (h2QReqs x hp))
-  il : Fin ng → List (Fin (h2QReqs x hp) × ℕ)
-  wPtr : Fin ng → ℕ
-  iPtr : Fin ng → ℕ
-
-/-- The rows' record `[frr, ro, rowT]` at `rr` and its tables (the body of `H2Q3CRows`). -/
-def H2Q3CIn.At {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (I : H2Q3CIn x hp) (M : H2MMenu)
-    (ps : PlanStage) (lim : Limits) (hn : 0 < x.n) (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
-    (hb : b < plan.shiftsL.length*plan.shiftsR.length) (mem : ℕ → ℤ) (live : Set ℤ)
-    (rr frr : ℕ) : Prop :=
-  Seg mem rr [(frr : ℤ),(I.ro : ℤ),(I.rowT : ℤ)] ∧ oracleLightDenseSpan live rr 3 ∧ I.fro ≤ rr ∧
-    rr+3 ≤ frr ∧
-    H2MOwnedAt' M ps I.D I.hc I.G I.O I.gs I.slot I.valPtr I.rl I.sk I.rPtr I.aPtr lim hn source
-      plan b hb mem live I.rd I.frd I.grp I.rOff I.aOff I.ro I.fro ∧
-    H2Q3CRowsAt' I.D I.rl I.rw I.il I.wPtr I.iPtr mem live I.rowT rr
-
-/-! ## The plan -/
-
-/-- Shape numbers of menu entry `e` (`1` if there is none). -/
-def h2q3cjRows (M : H2MMenu) (e : ℕ) : ℕ := (M.tiles[e]?.map (·.rows)).getD 1
-def h2q3cjInner (M : H2MMenu) (e : ℕ) : ℕ := (M.tiles[e]?.map (·.inner)).getD 1
-def h2q3cjCols (M : H2MMenu) (e : ℕ) : ℕ := (M.tiles[e]?.map (·.cols)).getD 1
-def h2q3cjRank (M : H2MMenu) (e : ℕ) : ℕ := (M.tiles[e]?.map (·.rank)).getD 1
-def h2q3cjScale (M : H2MMenu) (e : ℕ) : ℕ := (M.tiles[e]?.map (·.formula.scale.toNat)).getD 1
-
-section Plan
-
-variable {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (I : H2Q3CIn x hp) (M : H2MMenu)
-
-/-- The menu entry (`h2Q3CEntry`, clamped to the menu) and key count of record `s`. -/
-def h2q3cjEntry (s : Fin I.ng) : ℕ := h2Q3CEntry M I.O (I.gs s)
-def h2q3cjKeys (s : Fin I.ng) : ℕ := I.O.keys (I.gs s)
-
-/-- The depth `log_inner keys + 1` of record `s`. -/
-def h2q3cjDepth (s : Fin I.ng) : ℕ :=
-  Nat.log (h2q3cjInner M (h2q3cjEntry I M s)) (h2q3cjKeys I s)+1
-
-/-- The row block `rows^d` and the column block `cols^d` of record `s`. -/
-def h2q3cjR (s : Fin I.ng) : ℕ := h2q3cjRows M (h2q3cjEntry I M s)^h2q3cjDepth I M s
-def h2q3cjC (s : Fin I.ng) : ℕ := h2q3cjCols M (h2q3cjEntry I M s)^h2q3cjDepth I M s
-
-/-- The grid of record `s`: `⌈|rw s|/R⌉` row blocks, `⌈cols/C⌉` column blocks. -/
-def h2q3cjNR (s : Fin I.ng) : ℕ := ((I.rw s).length+h2q3cjR I M s-1)/h2q3cjR I M s
-def h2q3cjNC (s : Fin I.ng) : ℕ := (I.D.cols+h2q3cjC I M s-1)/h2q3cjC I M s
-
-/-- The jobs `(s, rb, cb)`: records in order, then row blocks, then column blocks. -/
-def h2q3cjJobs : List (Fin I.ng × ℕ × ℕ) :=
-  (List.finRange I.ng).flatMap fun s =>
-    (List.range (h2q3cjNR I M s)).flatMap fun rb => (List.range (h2q3cjNC I M s)).map fun cb => (s,rb,cb)
-
-/-- The incidences of job `q = (s, rb, cb)`, as positions in `il s`. -/
-def h2q3cjIdx (q : Fin I.ng × ℕ × ℕ) : List ℕ :=
-  (List.range (I.il q.1).length).filter fun t =>
-    ((I.il q.1)[t]?.map fun p => decide (p.2/h2q3cjR I M q.1 = q.2.1 ∧
-      I.D.job p.1/h2q3cjC I M q.1 = q.2.2)).getD false
-
-/-- The incidence stream: the requests of `il s`, records in order. -/
-def h2q3cjF : List ℕ := (List.finRange I.ng).flatMap fun s => (I.il s).map fun p => p.1.val
-
-/-- Stream position of entry `t` of `il s`. -/
-def h2q3cjPos (s : Fin I.ng) (t : ℕ) : ℕ :=
-  (((List.finRange I.ng).filter fun s' => s' < s).map fun s' => (I.il s').length).sum+t
-
-/-- Compact cell of stream position `k`: the stable counting-sort rank by request. -/
-def h2q3cjCell (k : ℕ) : ℕ :=
-  let F := h2q3cjF I
-  let z := F.getD k 0
-  (F.filter fun z' => z' < z).length+((F.take k).filter fun z' => z' = z).length
-
-/-- The fold table: the sorted stream. -/
-def h2q3cjZl (c : ℕ) : ℕ := ((h2q3cjF I).mergeSort fun a b => decide (a ≤ b)).getD c 0
-
-/-- Count of job `q`. -/
-def h2q3cjCnt (q : Fin I.ng × ℕ × ℕ) : ℕ := (h2q3cjIdx I M q).length
-
-/-- Row `i` of job `q` (`(z, row)`) and its compact cell. -/
-def h2q3cjInc (q : Fin I.ng × ℕ × ℕ) (i : ℕ) : Option (Fin (h2QReqs x hp) × ℕ) :=
-  (h2q3cjIdx I M q)[i]? >>= fun t => (I.il q.1)[t]?
-def h2q3cjCellOf (q : Fin I.ng × ℕ × ℕ) (i : ℕ) : ℕ :=
-  h2q3cjCell I (h2q3cjPos I q.1 ((h2q3cjIdx I M q).getD i 0))
-
-end Plan
-
-/-! ## The raw layout (functions of `w` and the job shapes) -/
-
-/-- A job shape: menu entry, depth, count. -/
-structure H2Q3CJShape where
-  e : ℕ
-  d : ℕ
-  c : ℕ
-
-/-- The arena of entry `e` at depth `d`, placed at `st`. -/
-def h2q3cjArena (M : H2MMenu) (st e d : ℕ) : SelectorTileArena :=
-  ⟨st,h2q3cjRows M e,h2q3cjInner M e,h2q3cjCols M e,h2q3cjRank M e,d⟩
-
-def h2q3cjSpan (M : H2MMenu) (e d : ℕ) : ℕ := (h2q3cjArena M 0 e d).endAddress+1
-def h2q3cjDiv (M : H2MMenu) (e d : ℕ) : ℕ := h2q3cjScale M e^d
-def h2q3cjBits (M : H2MMenu) (w e d : ℕ) : ℕ := w-2-Nat.log 2 (h2q3cjDiv M e d)
-
-/-- The raw block of a job (ids, scatter words, division table, arena). -/
-def h2q3cjBlk (M : H2MMenu) (w : ℕ) (J : H2Q3CJShape) : ℕ :=
-  J.c+6+h2q3cjBits M w J.e J.d+h2q3cjSpan M J.e J.d
-
-section Layout
-
-variable (M : H2MMenu) (w : ℕ) (S : List H2Q3CJShape)
-
-def h2q3cjWidth : ℕ := (S.map (·.c)).sum
-def h2q3cjReq (j : ℕ) : ℕ := 128+2*((S.take j).map (·.c)).sum
-def h2q3cjStage : ℕ := 128+2*h2q3cjWidth S
-def h2q3cjBase : ℕ := h2q3cjStage S+h2q3cjWidth S
-def h2q3cjBank : ℕ := h2q3cjBase S+11*S.length
-def h2q3cjP (j : ℕ) : ℕ := h2q3cjBank S+h2q3cjWidth S+((S.drop (j+1)).map (h2q3cjBlk M w)).sum
-def h2q3cjSt (j : ℕ) (J : H2Q3CJShape) : ℕ := h2q3cjP M w S j+J.c+6+h2q3cjBits M w J.e J.d
-def h2q3cjHi : ℕ := h2q3cjBank S+h2q3cjWidth S+(S.map (h2q3cjBlk M w)).sum
-
-/-- The 20 spec words of job `j` (`h2QSpecWords` of the placed job). -/
-def h2q3cjSpecWords (j : ℕ) (J : H2Q3CJShape) : List ℤ :=
-  let P := h2q3cjP M w S j
-  let st := h2q3cjSt M w S j J
-  [((h2q3cjBase S+11*j : ℕ) : ℤ),((h2q3cjArena M st J.e J.d).metadata.start : ℤ),(P : ℤ),
-    (h2q3cjBank S : ℤ),0,(h2q3cjReq S j : ℤ),((h2q3cjReq S j+J.c : ℕ) : ℤ),(J.c : ℤ),
-    (h2q3cjDiv M J.e J.d : ℤ),(h2q3cjBits M w J.e J.d : ℤ),((P+J.c+6 : ℕ) : ℤ),((P+J.c : ℕ) : ℤ)] ++
-  [(st : ℤ),(J.d : ℤ),(h2q3cjRows M J.e : ℤ),(h2q3cjInner M J.e : ℤ),(h2q3cjCols M J.e : ℤ),
-    (h2q3cjRank M J.e : ℤ),(J.e : ℤ),(h2q3cjStage S : ℤ)]
-
-/-- The output index of the entry `(a, b)`: base-`R·C` digits `a_s·C+b_s`. -/
-def h2q3cjOIdx (R C d a b : ℕ) : ℕ :=
-  ∑ s ∈ Finset.range d, ((a/R^s%R)*C+b/C^s%C)*(R*C)^s
-
-/-- The offset word of the entry with row `a` and column `b` of job `j` (`tile = 0`). -/
-def h2q3cjOffW (j : ℕ) (J : H2Q3CJShape) (a b : ℕ) : ℕ :=
-  (h2q3cjArena M (h2q3cjSt M w S j J) J.e J.d).outputWork+
-    selectorTraceOffset (h2q3cjRows M J.e*h2q3cjCols M J.e) (h2q3cjRank M J.e) J.d+
-    h2q3cjOIdx (h2q3cjRows M J.e) (h2q3cjCols M J.e) J.d a b
-
-end Layout
-
-/-- The job shapes of the plan. -/
-def h2q3cjShapes {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (I : H2Q3CIn x hp) (M : H2MMenu) :
-    List H2Q3CJShape :=
-  (h2q3cjJobs I M).map fun q => ⟨h2q3cjEntry I M q.1,h2q3cjDepth I M q.1,h2q3cjCnt I M q⟩
-
-/-! ## Intermediate formats -/
-
-/-- After JA (the plan): record `[fr, rr, total, jp, gt]`. The job table at `jp` holds
-`[s, rb, cb]` per job, the shape table at `gt` holds `[e, d, R, C]` per job. -/
-def H2Q3CJA (M : H2MMenu) (ps : PlanStage) : H2QPred :=
-  fun lim x _ hp hn source plan b hb mem live r fr =>
-  ∃ (I : H2Q3CIn x hp) (rr frr jp gt : ℕ),
-    let L := h2q3cjJobs I M
-    Seg mem r [(fr : ℤ),(rr : ℤ),(L.length : ℤ),(jp : ℤ),(gt : ℤ)] ∧
-    oracleLightDenseSpan live r 5 ∧ frr ≤ r ∧ r+5 ≤ fr ∧
-    I.At M ps lim hn source plan b hb mem live rr frr ∧
-    jp+3*L.length ≤ r ∧ oracleLightDenseSpan live jp (3*L.length) ∧
-    gt+4*L.length ≤ r ∧ oracleLightDenseSpan live gt (4*L.length) ∧
-    ∀ j (hj : j < L.length), let q := L[j]
-      Seg mem (jp+3*j) [(q.1.val : ℤ),(q.2.1 : ℤ),(q.2.2 : ℤ)] ∧
-      Seg mem (gt+4*j) [(h2q3cjEntry I M q.1 : ℤ),(h2q3cjDepth I M q.1 : ℤ),(h2q3cjR I M q.1 : ℤ),
-        (h2q3cjC I M q.1 : ℤ)]
-
-/-- The tables of JB below `top`: per job `[cnt, qPtr, rPtr]` at `ct+3j` with the compact cells
-(`qPtr`) and the `[row mod R, job mod C]` pairs (`rPtr`) of its rows, and the fold table at `zt`. -/
-def H2Q3CJBAt {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (I : H2Q3CIn x hp) (M : H2MMenu)
-    (mem : ℕ → ℤ) (live : Set ℤ) (ct zt top : ℕ) : Prop :=
-  let L := h2q3cjJobs I M
-  ct+3*L.length ≤ top ∧ oracleLightDenseSpan live ct (3*L.length) ∧
-  zt+(h2q3cjF I).length ≤ top ∧ H2QFoldAt mem live zt (h2q3cjF I).length (h2q3cjZl I) ∧
-  ∀ j (hj : j < L.length), let q := L[j]
-    ∃ qp rp : ℕ, Seg mem (ct+3*j) [(h2q3cjCnt I M q : ℤ),(qp : ℤ),(rp : ℤ)] ∧
-      qp+h2q3cjCnt I M q ≤ top ∧ oracleLightDenseSpan live qp (h2q3cjCnt I M q) ∧
-      rp+2*h2q3cjCnt I M q ≤ top ∧ oracleLightDenseSpan live rp (2*h2q3cjCnt I M q) ∧
-      ∀ i < h2q3cjCnt I M q, mem (qp+i) = (h2q3cjCellOf I M q i : ℤ) ∧
-        ∃ p, h2q3cjInc I M q i = some p ∧
-          mem (rp+2*i) = ((p.2%h2q3cjR I M q.1 : ℕ) : ℤ) ∧
-          mem (rp+2*i+1) = ((I.D.job p.1%h2q3cjC I M q.1 : ℕ) : ℤ)
-
-/-- After JB (the compact scatter): record `[fr, ra, ct, zt]` with JA's record at `ra`. -/
-def H2Q3CJB (M : H2MMenu) (ps : PlanStage) : H2QPred :=
-  fun lim x _ hp hn source plan b hb mem live r fr =>
-  ∃ (I : H2Q3CIn x hp) (ra fra rr frr jp gt ct zt : ℕ),
-    let L := h2q3cjJobs I M
-    Seg mem r [(fr : ℤ),(ra : ℤ),(ct : ℤ),(zt : ℤ)] ∧ oracleLightDenseSpan live r 4 ∧
-    fra ≤ r ∧ r+4 ≤ fr ∧
-    Seg mem ra [(fra : ℤ),(rr : ℤ),(L.length : ℤ),(jp : ℤ),(gt : ℤ)] ∧
-    oracleLightDenseSpan live ra 5 ∧ frr ≤ ra ∧ ra+5 ≤ fra ∧
-    I.At M ps lim hn source plan b hb mem live rr frr ∧
-    jp+3*L.length ≤ ra ∧ oracleLightDenseSpan live jp (3*L.length) ∧
-    (∀ j (hj : j < L.length), Seg mem (jp+3*j) [(L[j].1.val : ℤ),(L[j].2.1 : ℤ),(L[j].2.2 : ℤ)]) ∧
-    gt+4*L.length ≤ ra ∧ oracleLightDenseSpan live gt (4*L.length) ∧
-    (∀ j (hj : j < L.length), Seg mem (gt+4*j) [(h2q3cjEntry I M L[j].1 : ℤ),
-      (h2q3cjDepth I M L[j].1 : ℤ),(h2q3cjR I M L[j].1 : ℤ),(h2q3cjC I M L[j].1 : ℤ)]) ∧
-    H2Q3CJBAt I M mem live ct zt r
-
-/-- The width `w = h2WMax W pars` of the jobs' tiles. -/
-def h2q3cjW (W : ℕ) (x : OracleInst) [NeZero x.p] : ℕ := h2WMax W (foldedScratchOracleTask.pars x)
-
-/-- After JC (the raw layout), for width constant `W`: record `[fr, rr, jp, lt, zt, spc, w, total, base, hi, stage, width]` (the
-record of `H2Q3CJobsP`). Per job: `[qPtr, oPtr]` at `lt+2j` with the compact cells and the
-offset words `h2q3cjOffW`, and the spec words `h2q3cjSpecWords` at `spc+20j`. -/
-def H2Q3CJCAt (W : ℕ) (M : H2MMenu) (ps : PlanStage) (lim : Limits) (x : OracleInst) [NeZero x.p]
-    (hp : 0 < x.p) (hn : 0 < x.n) (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
-    (hb : b < plan.shiftsL.length*plan.shiftsR.length) (mem : ℕ → ℤ) (live : Set ℤ) (r fr : ℕ)
-    (I : H2Q3CIn x hp) (rr frr jp lt zt spc : ℕ) : Prop :=
-    let L := h2q3cjJobs I M
-    let S := h2q3cjShapes I M
-    let w := h2q3cjW W x
-    Seg mem r [(fr : ℤ),(rr : ℤ),(jp : ℤ),(lt : ℤ),(zt : ℤ),(spc : ℤ),(w : ℤ),(L.length : ℤ),
-      (h2q3cjBase S : ℤ),(h2q3cjHi M w S : ℤ),(h2q3cjStage S : ℤ),(h2q3cjWidth S : ℤ)] ∧
-    oracleLightDenseSpan live r 12 ∧ frr ≤ r ∧ r+12 ≤ fr ∧
-    I.At M ps lim hn source plan b hb mem live rr frr ∧
-    jp+3*L.length ≤ r ∧ oracleLightDenseSpan live jp (3*L.length) ∧
-    (∀ j (hj : j < L.length), Seg mem (jp+3*j) [(L[j].1.val : ℤ),(L[j].2.1 : ℤ),(L[j].2.2 : ℤ)]) ∧
-    zt+(h2q3cjF I).length ≤ r ∧ H2QFoldAt mem live zt (h2q3cjF I).length (h2q3cjZl I) ∧
-    lt+2*L.length ≤ r ∧ oracleLightDenseSpan live lt (2*L.length) ∧
-    spc+20*L.length ≤ r ∧ oracleLightDenseSpan live spc (20*L.length) ∧
-    ∀ j (hj : j < L.length), let q := L[j]; let J := S[j]'(by simpa [S,h2q3cjShapes] using hj)
-      Seg mem (spc+20*j) (h2q3cjSpecWords M w S j J) ∧
-      ∃ qp op : ℕ, Seg mem (lt+2*j) [(qp : ℤ),(op : ℤ)] ∧
-        qp+J.c ≤ r ∧ oracleLightDenseSpan live qp J.c ∧
-        op+J.c ≤ r ∧ oracleLightDenseSpan live op J.c ∧
-        ∀ i < J.c, mem (qp+i) = (h2q3cjCellOf I M q i : ℤ) ∧
-          ∃ p, h2q3cjInc I M q i = some p ∧
-            mem (op+i) = (h2q3cjOffW M w S j J (p.2%h2q3cjR I M q.1) (I.D.job p.1%h2q3cjC I M q.1) : ℤ)
-
-/-- JC: `H2Q3CJCAt` for some rows objects and pointers. -/
-def H2Q3CJC (W : ℕ) (M : H2MMenu) (ps : PlanStage) : H2QPred :=
-  fun lim x _ hp hn source plan b hb mem live r fr =>
-  ∃ (I : H2Q3CIn x hp) (rr frr jp lt zt spc : ℕ),
-    H2Q3CJCAt W M ps lim x hp hn source plan b hb mem live r fr I rr frr jp lt zt spc
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsParts` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, c1' `jobs`: the parts of `frontierH2Q3C_jobs`
-
-| part | stage | content | size |
-|---|---|---|---|
-| `frontierH2Q3CJ_divmod` | procedure `[a, b] ↦ a/b` (`b ≥ 1`) | binary long division (double `b` while `≤ a`, then subtract down); `O(log a)` steps, no memory | S |
-| `frontierH2Q3CJ_plan_of` | `H2Q3CRows → H2Q3CJA` | the menu shapes as literals; per record `s` the depth (multiply `inner` until `> keys`, `O(d)`), `R`, `C` (`d` multiplications each), the grid `⌈|rw s|/R⌉ × ⌈cols/C⌉` (divmod); the job table `[s, rb, cb]` and the shape table `[e, d, R, C]` | M |
-| `frontierH2Q3CJ_scatter_of` | `H2Q3CJA → H2Q3CJB` | pass 1 over the stream: per incidence its job `jb s+(row/R)·nC+job/C` (divmod), counts; prefix sums; the request prefix `pre z` from the route lengths (`rOff`); pass 2: cursors `cur z` (compact cell `cur z++`) and per-job fill (`[row mod R, job mod C]`); the fold table (`|rl z|` copies of `z`) | M |
-| `frontierH2Q3CJ_layout` | `H2Q3CJB → H2Q3CJC W` | `w = W·(log₂ n+2)` (`O(log n)`); per job the block (`bits = w-2-log₂ scale^d`, arena span), the layout prefix sums, the offset words `h2q3cjOffW` (`O(d)` digits per row), the request lists (pointers into JB's), the spec words `h2q3cjSpecWords`; suggested split: layout table (M) + lists and spec words (M) | L |
-
-| math part | content | size |
-|---|---|---|
-| `h2q3cj_tiles` | the ghost tiles, JC → `H2Q3CJobsP`: split in `FrontierH2_Q3_CsrTilesParts` (composition `h2q3cj_tiles_of_parts` proved in `FrontierH2_Q3_CsrTiles`) | — |
-| `h2q3cj_jobCount` | on the regular set the plan's jobs and depths are `≤ K·(h2Env+1)` (used by the clocks of JA–JC) | M |
-
-Satisfiability notes: the off-regular clock `gC` of `H2Q3CJobsP` must bound the jobs' dense time
-`Σ (rows·inner)^d+(inner·cols)^d` and the grid `Σ ⌈|rw s|/R⌉·⌈cols/C⌉` on **every** input, so the
-input format must cap `D.cols` and the keys polynomially (proposed: `Σ_s keys·cols ≤ polyBound 64 32`
-in `H2MTabsAt'`, which b2's own operand writes pay for). Resolved: `sOf`/`grpOf` are indexed by `Fin T.total` (no
-group is needed when there are no jobs); groups with an out-of-range entry run `h2Q3CEntry` (entry
-`0`), which needs a nonempty menu; the count bound uses `inner ≥ 2`, which is `H2QRates.hk` through
-`H2MMenu.hTiles` for every valid entry.
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-/-- (divmod) The division procedure `[a, b] ↦ a/b`, `b ≥ 1`, in `C·(log₂(a+1)+1)` steps; it
-neither reads nor writes memory. -/
-structure H2Q3CJDivmod where
-  lib : ℕ → Program
-  entry : ℕ
-  C : ℕ
-  depth : ℕ
-  spec : ∀ (base : ℕ) (P : Program), Installed P base (lib base) →
-    ∀ (lim : Limits) (d : ℕ) (mem : ℕ → ℤ) (live : Set ℤ) (a b : ℕ),
-    1 ≤ b → d+depth ≤ lim.depth → (100:ℤ) ≤ lim.word → ((4*a+4*b : ℕ) : ℤ) ≤ lim.word →
-    H2QS.IMeets lim P (base+entry) d [(a : ℤ),(b : ℤ)] mem live (C*(Nat.log 2 (a+1)+1))
-      fun ret μ' live' => ret = ((a/b : ℕ) : ℤ) ∧ μ' = mem ∧ live' = live
-
-/-- (divmod, native S) Binary long division: double `b` up to `> a` (`O(log a)` rounds), then
-subtract back down, building the quotient bit by bit. No memory; locals only. Every intermediate is
-`≤ 2a+2b ≤ word`. Clock `C·(log₂(a+1)+1)` covers `a = 0`. Template: any `IMeets` procedure
-(`FrontierH2_Q3_CsrRowsRadix`, `h2q3crRadix_imeets`). -/
-theorem frontierH2Q3CJ_divmod : Nonempty H2Q3CJDivmod := by
-  sorry
-
-/-- (JA, native M) The plan. Reads `H2Q3CRows` at `r` (record `[fr, ro, rowT]`, rows tables
-`H2Q3CRowsAt'`: per record `s` the representatives `rw s` at `wPtr s` and the incidences `il s`
-at `iPtr s`; the owner tables of `H2MOwnedAt'`: `[tag, entry, keys, valPtr]` per record at `grp`).
-Writes at `fr`: the job table `jp` (`[s, rb, cb]` per job, in the order of `h2q3cjJobs`: records,
-row blocks, column blocks) and the shape table `gt` (`[e, d, R, C]`: `e = h2Q3CEntry` (entry clamped
-to the menu, the menu shapes as program literals), `d = log_inner keys+1` by repeated
-multiplication, `R = rows^d`, `C = cols^d`), then the record `[fr, rr, total, jp, gt]`. Two passes
-over the records (count, then fill); `⌈|rw s|/R⌉`, `⌈cols/C⌉` by `Dv`. Clock: `O(ng+Σ d+jobs)`,
-`≤ K·(h2Env+1)` on the regular set by `h2q3cj_jobCount`; off it, `g` from the caps of `H2MTabsAt'`.
-
-Common to the stages below (`H2QStage`, `FrontierH2_C5P_Plan`): the body runs from the frame
-`[b, r, fr]`; it allocates its tables and its record in `[fr, fr+need.cells)`, returns the record
-address `r' ≥ fr` with `mem r' = fr'`, keeps every cell below `fr`, and its clock is
-`h2Clock K N g = K·(h2Env+1)` on the regular set plus `g pars` off it. Every read is of a live
-cell (`OracleNativeInitializedExec`); address arithmetic stays below `lim.space ≤ lim.word`.
-Templates: the stage proofs `FrontierH2_Q3_CsrRowsFlatStage`, `FrontierH2_Q3_CsrRowsSortStage`
-(reading `H2Q3CRows` and building tables), the loop pattern of `FrontierH2_C3.lean` (`rb_loop`)
-and `FrontierH2_C3FoldParts` (`h2c3f_step`: one round by the `OracleNativeInitializedExec`
-constructors), procedures by `H2QS.IMeets` (`FrontierH2_C5Q_Stage_IEnds`, e.g.
-`FrontierH2_Q3_CsrRowsRadix`). The objects of the rows input are bundled in `H2Q3CIn` (`I.At`
-is the body of `H2Q3CRows`); all plan quantities are the explicit functions `h2q3cj*` of
-`FrontierH2_Q3_CsrJobsFormat`, so each stage's postcondition is proved by computing them. -/
-theorem frontierH2Q3CJ_plan_of (M : H2MMenu) (ps : PlanStage) (Dv : H2Q3CJDivmod) :
-    Nonempty (H2QStage (H2Q3CRows M ps) (H2Q3CJA M ps)) := by
-  sorry
-
-/-- (JB, native M) The compact scatter (a stable counting sort of the incidence stream by
-request). Pass 1 over the stream `h2q3cjF` (records in order, `il s` in order): the job of each
-incidence is `jb s+(row/R)·nC+D.job z/C` (`Dv`), count per job and per request. Prefix sums give
-the request-major cursors (`cur z = Σ_{z'<z} cnt z'`). Pass 2: each incidence gets compact cell
-`cur z++` (`= h2q3cjCell` of its stream position) and is appended to its job's lists: cell list
-(`qp`), pair list `[row mod R, D.job z mod C]` (`rp`). The fold table at `zt` is the sorted stream
-(`cnt z` copies of `z`, `= h2q3cjZl`). Writes `H2Q3CJBAt` tables and the record `[fr, ra, ct, zt]`
-(JA's record kept at `ra`). Clock `O(stream+jobs+h2QReqs)`.
-
-Common to the stages below (`H2QStage`, `FrontierH2_C5P_Plan`): the body runs from the frame
-`[b, r, fr]`; it allocates its tables and its record in `[fr, fr+need.cells)`, returns the record
-address `r' ≥ fr` with `mem r' = fr'`, keeps every cell below `fr`, and its clock is
-`h2Clock K N g = K·(h2Env+1)` on the regular set plus `g pars` off it. Every read is of a live
-cell (`OracleNativeInitializedExec`); address arithmetic stays below `lim.space ≤ lim.word`.
-Templates: the stage proofs `FrontierH2_Q3_CsrRowsFlatStage`, `FrontierH2_Q3_CsrRowsSortStage`
-(reading `H2Q3CRows` and building tables), the loop pattern of `FrontierH2_C3.lean` (`rb_loop`)
-and `FrontierH2_C3FoldParts` (`h2c3f_step`: one round by the `OracleNativeInitializedExec`
-constructors), procedures by `H2QS.IMeets` (`FrontierH2_C5Q_Stage_IEnds`, e.g.
-`FrontierH2_Q3_CsrRowsRadix`). The objects of the rows input are bundled in `H2Q3CIn` (`I.At`
-is the body of `H2Q3CRows`); all plan quantities are the explicit functions `h2q3cj*` of
-`FrontierH2_Q3_CsrJobsFormat`, so each stage's postcondition is proved by computing them. -/
-theorem frontierH2Q3CJ_scatter_of (M : H2MMenu) (ps : PlanStage) (Dv : H2Q3CJDivmod) :
-    Nonempty (H2QStage (H2Q3CJA M ps) (H2Q3CJB M ps)) := by
-  sorry
-
-/-- (JC, native L) The raw layout. Computes `w = W·(log₂ n+2)` (`O(log n)`), per job the block
-sizes (`bits = w−2−log₂ scale^d`, arena span `h2q3cjSpan`, both `O(d)` from the shape table) and the
-suffix sums for `h2q3cjP` (blocks in reverse order), `h2q3cjStage`, `h2q3cjBase`, `h2q3cjBank`.
-Writes per job: the 20 spec words `h2q3cjSpecWords` at `spc+20j`; `[qp, op]` at `lt+2j` where
-`qp` is JB's cell list (reused) and `op` a new list of offset words `h2q3cjOffW` (row digits by
-`O(d)` divmods of `row mod R` and `job mod C`); the record `[fr, rr, jp, lt, zt, spc]`.
-Suggested split: layout table (M) + spec words and offset lists (M).
-
-Common to the stages below (`H2QStage`, `FrontierH2_C5P_Plan`): the body runs from the frame
-`[b, r, fr]`; it allocates its tables and its record in `[fr, fr+need.cells)`, returns the record
-address `r' ≥ fr` with `mem r' = fr'`, keeps every cell below `fr`, and its clock is
-`h2Clock K N g = K·(h2Env+1)` on the regular set plus `g pars` off it. Every read is of a live
-cell (`OracleNativeInitializedExec`); address arithmetic stays below `lim.space ≤ lim.word`.
-Templates: the stage proofs `FrontierH2_Q3_CsrRowsFlatStage`, `FrontierH2_Q3_CsrRowsSortStage`
-(reading `H2Q3CRows` and building tables), the loop pattern of `FrontierH2_C3.lean` (`rb_loop`)
-and `FrontierH2_C3FoldParts` (`h2c3f_step`: one round by the `OracleNativeInitializedExec`
-constructors), procedures by `H2QS.IMeets` (`FrontierH2_C5Q_Stage_IEnds`, e.g.
-`FrontierH2_Q3_CsrRowsRadix`). The objects of the rows input are bundled in `H2Q3CIn` (`I.At`
-is the body of `H2Q3CRows`); all plan quantities are the explicit functions `h2q3cj*` of
-`FrontierH2_Q3_CsrJobsFormat`, so each stage's postcondition is proved by computing them. -/
-theorem frontierH2Q3CJ_layout (W : ℕ) (M : H2MMenu) (ps : PlanStage) :
-    Nonempty (H2QStage (H2Q3CJB M ps) (H2Q3CJC W M ps)) := by
-  sorry
-
-/-- (jobCount, math M) On the regular set the plan has at most `K·(h2Env+1)` jobs and depths. -/
-theorem h2q3cj_jobCount (M : H2MMenu) : ∃ K : ℕ,
-    ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (I : H2Q3CIn x hp),
-      h2Regular M.N (foldedScratchOracleTask.pars x) → H2MInventory M I.O →
-      Function.Injective I.gs → (∀ s, (I.rw s).length ≤ I.O.rows (I.gs s)) →
-      (h2q3cjJobs I M).length+∑ s, h2q3cjDepth I M s ≤
-        K*(h2Env (foldedScratchOracleTask.pars x)+1) := by
-  sorry
-
-/-- (blkEnv, math M) The scatter's block tables fit the regular clock: each job pays its dense
-time `(rows·inner·cols)^d ≥ R+C`, so `Σ_s NR·R+NC·C ≤ Σ_s jobs_s·(R_s+C_s)` is at most the dense
-time that `h2Q3C_cost` bounds by `K·(env+1)`. -/
-theorem h2q3cj_blkEnv (M : H2MMenu) : ∃ K : ℕ,
-    ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (I : H2Q3CIn x hp),
-      h2Regular M.N (foldedScratchOracleTask.pars x) → H2MInventory M I.O →
-      Function.Injective I.gs → (∀ s, (I.rw s).length ≤ I.O.rows (I.gs s)) →
-      ∑ s ∈ Finset.univ.filter (fun s => 0 < h2q3cjNR I M s * h2q3cjNC I M s),
-        (h2q3cjNR I M s * h2q3cjR I M s + h2q3cjNC I M s * h2q3cjC I M s) ≤
-        K*(h2Env (foldedScratchOracleTask.pars x)+1) := by
-  sorry
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesFormat` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, c1' `jobs`: the ghost tiles of JC (objects of the `h2q3cj_tiles` split)
-
-From JC (`H2Q3CJCAt`, the raw layout of `jobs`) the math part `h2q3cj_tiles` builds the ghost tiles
-`T` of `H2Q3CJobsP`. Everything but the jobs themselves is an explicit function of the rows
-objects `I`, the menu `M` and the width `w = h2q3cjW W x`:
-
-* `h2q3ctTiles I M w jobs`: total = the plan's job count, `base`, `stage`, `width`, `hi` from the
-  raw layout of `H2Q3CJobsFormat`, `lo = 128`, the action of job `j` its entry (`spec`, `org` are set
-  by `emit`, here `0`);
-* `H2Q3CTJobAt`: every data field of the placed job `j` (arena, divisor, batch addresses, ids,
-  offsets bank, tile `0`, scatter words, requests = compact cells, offsets = `h2q3cjOffW`, row and
-  column words, the operands `h2q3ctA`, `h2q3ctB`) as the raw layout writes it, as `l2etJob`;
-* `H2Q3CTCtx`: the arithmetic facts the job constructor and the format facts need (width, word
-  size, the top of the region, divisor bits, value bits, signed operands);
-* `H2Q3CTHyp`: JC with `Ctx` and placed jobs, the hypothesis of the format parts.
-
-The word size `4·(2^w)²+4·2^w+16 ≤ lim.word` is not implied by JC; it comes from the stage's
-`need` word field: `h2q3ctWordNeed W pars = 24·(4(n+1))^(2W)` (polynomial) dominates it.
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-/-- The word size the tiles need: `≥ 4·4^w+4·2^w+16` for `w = h2WMax W pars`. -/
-def h2q3ctWordNeed (W : ℕ) (pars : List ℕ) : ℕ := 24*(4*(parN pars+1))^(2*W)
-
-theorem h2q3ct_parN_le (pars : List ℕ) : parN pars+1 ≤ (pars.map (· + 1)).prod := by
-  unfold parN
-  cases pars with
-  | nil => simp
-  | cons a t =>
-    simp only [List.getElem?_cons_zero, Option.getD_some, List.map_cons, List.prod_cons]
-    have : 1 ≤ (t.map (· + 1)).prod := by
-      exact List.one_le_prod_of_one_le (by simp)
-    nlinarith
-
-theorem h2q3ctWordNeed_poly (W : ℕ) : ∀ pars, h2q3ctWordNeed W pars ≤ polyBound (5+4*W) (2*W) pars := by
-  intro pars
-  unfold h2q3ctWordNeed polyBound
-  have h1 := h2q3ct_parN_le pars
-  have h2 : (parN pars+1)^(2*W) ≤ ((pars.map (· + 1)).prod)^(2*W) := Nat.pow_le_pow_left h1 _
-  have h3 : (4*(parN pars+1))^(2*W) = 2^(4*W)*(parN pars+1)^(2*W) := by
-    rw [Nat.mul_pow, show (4:ℕ) = 2^2 by norm_num, ← pow_mul]; ring_nf
-  rw [h3, pow_add]
-  calc 24*(2^(4*W)*(parN pars+1)^(2*W)) ≤ 32*(2^(4*W)*((pars.map (· + 1)).prod)^(2*W)) := by
-        have := Nat.mul_le_mul_left (2^(4*W)) h2
-        omega
-    _ = 2^5*2^(4*W)*((pars.map (· + 1)).prod)^(2*W) := by ring
-
-theorem h2q3ctWordNeed_ge (W : ℕ) (pars : List ℕ) :
-    4*(((2^(h2WMax W pars) : ℕ)) : ℤ)^2+4*((2^(h2WMax W pars) : ℕ) : ℤ)+16 ≤
-      (h2q3ctWordNeed W pars : ℤ) := by
-  set N := parN pars
-  have hl : 2^(Nat.log 2 N) ≤ N+1 := by
-    rcases Nat.eq_zero_or_pos N with h | h
-    · simp [h]
-    · exact le_trans (Nat.pow_log_le_self 2 h.ne') (by omega)
-  have ht : 2^(h2WMax W pars) ≤ (4*(N+1))^W := by
-    unfold h2WMax
-    rw [mul_comm W, pow_mul]
-    have : 2^(Nat.log 2 (parN pars)+2) ≤ 4*(N+1) := by
-      rw [pow_add]; have := hl; simp only [N] at this; omega
-    exact Nat.pow_le_pow_left this _
-  have hpos : 1 ≤ 2^(h2WMax W pars) := Nat.one_le_two_pow
-  unfold h2q3ctWordNeed
-  have hsq : (4*(N+1))^(2*W) = ((4*(N+1))^W)^2 := by rw [← pow_mul, mul_comm 2 W]
-  rw [hsq]
-  set t := (4*(N+1))^W
-  set s := 2^(h2WMax W pars)
-  have : (s:ℤ) ≤ t := by exact_mod_cast ht
-  have h1 : (1:ℤ) ≤ s := by exact_mod_cast hpos
-  push_cast
-  nlinarith
-
-section Ghost
-
-variable {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (I : H2Q3CIn x hp) (M : H2MMenu)
-
-open Classical in
-/-- The `A` operand of job `q = (s, rb, cb)` at panel row `u`, key slot `c`: `1` iff the
-representative `(rw s)[rb·R+u]` has an anchor owned by `gs s` with key slot `c` (as
-`H2Q3CCompact`). -/
-def h2q3ctA (q : Fin I.ng × ℕ × ℕ) (u c : ℕ) : ℤ :=
-  if h : q.2.1*h2q3cjR I M q.1+u < (I.rw q.1).length then
-    if c < I.O.keys (I.gs q.1) ∧ ∃ β ∈ I.D.anchors I.hc ((I.rw q.1).get ⟨_,h⟩),
-        I.O.owner ((I.rw q.1).get ⟨_,h⟩) β = I.gs q.1 ∧
-        ((I.slot (I.gs q.1)) (I.O.key (I.gs q.1) β)).val = c
-    then 1 else 0
-  else 0
-
-/-- The `B` operand of job `q` at key slot `c`, panel column `v`: the compressed operand at
-`valPtr s` (as `H2Q3CCompact`). -/
-def h2q3ctB (mem : ℕ → ℤ) (q : Fin I.ng × ℕ × ℕ) (c v : ℕ) : ℤ :=
-  if c < I.O.keys (I.gs q.1) ∧ q.2.2*h2q3cjC I M q.1+v < I.D.cols then
-    mem (I.valPtr q.1+c*I.D.cols+(q.2.2*h2q3cjC I M q.1+v))
-  else 0
-
-/-- The shape of job `q`. -/
-def h2q3ctSh (q : Fin I.ng × ℕ × ℕ) : H2Q3CJShape :=
-  ⟨h2q3cjEntry I M q.1,h2q3cjDepth I M q.1,h2q3cjCnt I M q⟩
-
-/-- The placed job `j` (`q` its plan entry): every data field as the raw layout of JC writes it.
-The arena of entry `e` at depth `d` at `st = P+c+6+bits`; the division table at `P+c+6`; the batch
-requests at `h2q3cjReq j`, results after them; ids at `P`, scatter words at `P+c`; offsets in
-the common bank; tile `0`; scatter base `stage`. -/
-def H2Q3CTJobAt (w : ℕ) (mem : ℕ → ℤ) (j : ℕ) (q : Fin I.ng × ℕ × ℕ)
-    (J : SelectorTileScheduledJob w) : Prop :=
-  let S := h2q3cjShapes I M
-  let Sh := h2q3ctSh I M q
-  let P := h2q3cjP M w S j
-  J.p = h2q3cjArena M (h2q3cjSt M w S j Sh) Sh.e Sh.d ∧
-  (∃ a, M.tiles[Sh.e]? = some a ∧ J.p.coefficientWords J.F = a.words ∧
-    J.F.scale = a.formula.scale) ∧
-  J.d.table = ((P+Sh.c+6 : ℕ) : ℤ) ∧ J.d.divisor = h2q3cjDiv M Sh.e Sh.d ∧
-  J.d.bits = h2q3cjBits M w Sh.e Sh.d ∧
-  J.b.requests = (h2q3cjReq S j : ℤ) ∧ J.b.results = ((h2q3cjReq S j+Sh.c : ℕ) : ℤ) ∧
-  J.b.count = Sh.c ∧
-  J.ids = (P : ℤ) ∧ J.offsets = (h2q3cjBank S : ℤ) ∧ J.tile = 0 ∧
-  J.scatter.desc = ((P+Sh.c : ℕ) : ℤ) ∧ J.scatter.base = (h2q3cjStage S : ℤ) ∧
-  (∀ i < Sh.c, J.request i = (h2q3cjCellOf I M q i : ℤ) ∧ ∃ p, h2q3cjInc I M q i = some p ∧
-    J.offset i = (h2q3cjOffW M w S j Sh (p.2%h2q3cjR I M q.1) (I.D.job p.1%h2q3cjC I M q.1) : ℤ) ∧
-    (finFunctionFinEquiv (J.rows i)).val = p.2%h2q3cjR I M q.1 ∧
-    (finFunctionFinEquiv (J.cols i)).val = I.D.job p.1%h2q3cjC I M q.1) ∧
-  (∀ u c, J.A u c = h2q3ctA I M q (finFunctionFinEquiv u).val (finFunctionFinEquiv c).val) ∧
-  (∀ c v, J.B c v = h2q3ctB I M mem q (finFunctionFinEquiv c).val (finFunctionFinEquiv v).val)
-
-/-- The ghost tiles of JC for the jobs `jobs` (only `j < total` matter). -/
-def h2q3ctTiles (w : ℕ) (jobs : ℕ → SelectorTileScheduledJob w) : H2QTiles where
-  w := w
-  jobs := jobs
-  total := (h2q3cjJobs I M).length
-  base := h2q3cjBase (h2q3cjShapes I M)
-  spec := 0
-  lo := 128
-  hi := h2q3cjHi M w (h2q3cjShapes I M)
-  stage := h2q3cjStage (h2q3cjShapes I M)
-  width := h2q3cjWidth (h2q3cjShapes I M)
-  action := fun j => (((h2q3cjShapes I M)[j]?).map (·.e)).getD 0
-  org := 0
-
-/-- The group record of job `j`. -/
-def h2q3ctSOf (w : ℕ) (jobs : ℕ → SelectorTileScheduledJob w) :
-    Fin (h2q3ctTiles I M w jobs).total → Fin I.ng :=
-  fun j => ((h2q3cjJobs I M)[j.val]'j.isLt).1
-
-/-- Row block, column block and compact cells of job `j` (`0` past the plan). -/
-def h2q3ctRb (j : ℕ) : ℕ := (((h2q3cjJobs I M)[j]?).map (·.2.1)).getD 0
-def h2q3ctCb (j : ℕ) : ℕ := (((h2q3cjJobs I M)[j]?).map (·.2.2)).getD 0
-def h2q3ctCell (j i : ℕ) : ℕ := (((h2q3cjJobs I M)[j]?).map fun q => h2q3cjCellOf I M q i).getD 0
-
-/-- The arithmetic facts of the ghost tiles for width `w`:
-* `12 ≤ w`, `2·(2n)^132 < 2^(w-1)` (`H2Q3CLay`) and the word size `4·(2^w)²+4·2^w+16 ≤ word`
-  (`H2QTilePure`);
-* the region top `hi+200 ≤ 2^(w-1)`;
-* every menu index is below `2^(w-1)` and the menu's coefficient words are signed (the spec and
-  descriptor words of `H2QTilePure`);
-* per job (`q`, entry `e`, depth `d`): the entry is in the menu, `log₂ div+2 ≤ w`, and the values
-  `(A·B)(u,v)` (`u < R`, `v < C`, inner index `< inner^d`) are below `2^bits`; the operands are
-  signed words. -/
-def H2Q3CTCtx (w : ℕ) (lim : Limits) (mem : ℕ → ℤ) : Prop :=
-  12 ≤ w ∧ 2*(2*x.n : ℤ)^132 < (2 : ℤ)^(w-1) ∧
-  4*((2^w : ℕ) : ℤ)^2+4*(2^w : ℕ)+16 ≤ lim.word ∧
-  2*h2q3cjHi M w (h2q3cjShapes I M)+slabWidth x hp+200 ≤ 2^(w-1) ∧
-  (∀ e a, M.tiles[e]? = some a → e < 2^(w-1) ∧ ∀ z ∈ a.words, h2QSigned w z) ∧
-  ∀ j (hj : j < (h2q3cjJobs I M).length), let q := (h2q3cjJobs I M)[j]; let Sh := h2q3ctSh I M q
-    (∃ a, M.tiles[Sh.e]? = some a) ∧ Nat.log 2 (h2q3cjDiv M Sh.e Sh.d)+2 ≤ w ∧
-    (∀ u < h2q3cjR I M q.1, ∀ v < h2q3cjC I M q.1,
-      (∑ c ∈ Finset.range (h2q3cjInner M Sh.e^Sh.d),
-        h2q3ctA I M q u c*h2q3ctB I M mem q c v).natAbs < 2^h2q3cjBits M w Sh.e Sh.d) ∧
-    (∀ u c, h2QSigned w (h2q3ctA I M q u c)) ∧ (∀ c v, h2QSigned w (h2q3ctB I M mem q c v))
-
-end Ghost
-
-/-- The hypothesis of the format parts: JC, the arithmetic facts and the placed jobs. -/
-def H2Q3CTHyp (W : ℕ) (M : H2MMenu) (ps : PlanStage) (lim : Limits) (x : OracleInst) [NeZero x.p]
-    (hp : 0 < x.p) (hn : 0 < x.n) (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
-    (hb : b < plan.shiftsL.length*plan.shiftsR.length) (mem : ℕ → ℤ) (live : Set ℤ) (r fr : ℕ)
-    (I : H2Q3CIn x hp) (rr frr jp lt zt spc : ℕ)
-    (jobs : ℕ → SelectorTileScheduledJob (h2q3cjW W x)) : Prop :=
-  H2Q3CJCAt W M ps lim x hp hn source plan b hb mem live r fr I rr frr jp lt zt spc ∧
-  H2Q3CTCtx I M (h2q3cjW W x) lim mem ∧
-  ∀ j (hj : j < (h2q3cjJobs I M).length),
-    H2Q3CTJobAt I M (h2q3cjW W x) mem j (h2q3cjJobs I M)[j] (jobs j)
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesBase` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, c1' `jobs` tiles: base facts of the plan (positive blocks, `Σ counts = |stream|`)
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-theorem h2q3ctb_tile_pos (M : H2MMenu) (a : SelectorArenaMenuAction) (ha : a ∈ M.tiles) :
-    0 < a.rows ∧ 0 < a.cols ∧ 1 < a.inner := by
-  have := List.forall₂_iff_get.mp M.hTiles
-  obtain ⟨hl, hg⟩ := this
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
-  have h := hg i (by omega) hi
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
-  have hk : 1 < (M.entries.get ⟨i, by omega⟩).base.k := (M.entries.get ⟨i, by omega⟩).base.hk
-  have hk' : (1 : ℝ) < ((M.entries.get ⟨i, by omega⟩).base.k : ℝ) := by exact_mod_cast hk
-  have hin : (1 : ℝ) < ((M.tiles.get ⟨i, hi⟩).inner : ℝ) := by rw [h2]; exact hk'
-  have hp5 : 0 < ((M.tiles.get ⟨i, hi⟩).rows : ℝ) := by
-    rw [h5]; exact Real.rpow_pos_of_pos (by linarith) _
-  have hp6 : 0 < ((M.tiles.get ⟨i, hi⟩).cols : ℝ) := by
-    rw [h6]; exact Real.rpow_pos_of_pos (by linarith) _
-  exact ⟨by exact_mod_cast hp5, by exact_mod_cast hp6, by exact_mod_cast hin⟩
-theorem h2q3ctb_rows_pos (M : H2MMenu) (e : ℕ) : 0 < h2q3cjRows M e := by
-  unfold h2q3cjRows
-  cases h : M.tiles[e]? with
-  | none => simp
-  | some a => simpa using (h2q3ctb_tile_pos M a (List.mem_of_getElem? h)).1
-
-theorem h2q3ctb_cols_pos (M : H2MMenu) (e : ℕ) : 0 < h2q3cjCols M e := by
-  unfold h2q3cjCols
-  cases h : M.tiles[e]? with
-  | none => simp
-  | some a => simpa using (h2q3ctb_tile_pos M a (List.mem_of_getElem? h)).2.1
-
-section
-variable {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (I : H2Q3CIn x hp) (M : H2MMenu)
-
-theorem h2q3ctb_R_pos (s : Fin I.ng) : 0 < h2q3cjR I M s :=
-  pow_pos (h2q3ctb_rows_pos M _) _
-
-theorem h2q3ctb_C_pos (s : Fin I.ng) : 0 < h2q3cjC I M s :=
-  pow_pos (h2q3ctb_cols_pos M _) _
-
-theorem h2q3ctb_sum_flatMap {α : Type*} (l : List α) (f : α → List ℕ) :
-    (l.flatMap f).sum = (l.map fun a => (f a).sum).sum := by
-  induction l with
-  | nil => simp
-  | cons a t ih => simp [ih]
-
-theorem h2q3ctb_sum_range (n : ℕ) (f : ℕ → ℕ) :
-    ((List.range n).map f).sum = ∑ i ∈ Finset.range n, f i := by
-  induction n with
-  | zero => simp
-  | succ n ih => simp [List.range_succ, Finset.sum_range_succ, ih]
-
-theorem h2q3ctb_len_filter (p : ℕ → Bool) (L : ℕ) :
-    ((List.range L).filter p).length = ∑ t ∈ Finset.range L, if p t then 1 else 0 := by
-  induction L with
-  | zero => simp
-  | succ n ih =>
-    rw [List.range_succ, List.filter_append, List.length_append, ih, Finset.sum_range_succ]
-    by_cases h : p n <;> simp [h]
-
-theorem h2q3ctb_div_lt_ceil {a len R : ℕ} (hR : 0 < R) (h : a < len) :
-    a/R < (len+R-1)/R := by
-  have h1 : (a/R+1)*R ≤ len+R-1 := by
-    have := Nat.div_mul_le_self a R
-    rw [Nat.add_mul]; omega
-  exact (Nat.le_div_iff_mul_le hR).2 h1
-
-theorem h2q3ctb_cnt_il
-    (hrow : ∀ s, ∀ p ∈ I.il s, p.2 < (I.rw s).length) (hjob : ∀ z, I.D.job z < I.D.cols)
-    (s : Fin I.ng) :
-    ∑ rb ∈ Finset.range (h2q3cjNR I M s), ∑ cb ∈ Finset.range (h2q3cjNC I M s),
-      h2q3cjCnt I M (s,rb,cb) = (I.il s).length := by
-  have hR := h2q3ctb_R_pos I M s
-  have hC := h2q3ctb_C_pos I M s
-  unfold h2q3cjCnt h2q3cjIdx
-  simp only [h2q3ctb_len_filter]
-  rw [Finset.sum_congr rfl (fun rb _ => Finset.sum_comm), Finset.sum_comm]
-  refine Eq.trans (Finset.sum_congr rfl (g := fun _ => 1) ?_) (by simp)
-  intro t ht
-  rw [Finset.mem_range] at ht
-  obtain ⟨p, hpt⟩ : ∃ p, (I.il s)[t]? = some p := ⟨_, List.getElem?_eq_getElem ht⟩
-  have hpm : p ∈ I.il s := List.mem_of_getElem? hpt
-  have h1 := hrow s p hpm
-  have h2 : p.2 / h2q3cjR I M s < h2q3cjNR I M s := by
-    exact h2q3ctb_div_lt_ceil hR h1
-  have h3 : I.D.job p.1 / h2q3cjC I M s < h2q3cjNC I M s :=
-    h2q3ctb_div_lt_ceil hC (hjob p.1)
-  simp only [hpt, Option.map_some, Option.getD_some, decide_eq_true_eq]
-  rw [Finset.sum_eq_single (p.2 / h2q3cjR I M s)]
-  · rw [Finset.sum_eq_single (I.D.job p.1 / h2q3cjC I M s)] <;> simp [h3]
-    intro b _ hb; simp [Ne.symm hb]
-  · intro b _ hb; simp [Ne.symm hb]
-  · intro h; exact absurd (Finset.mem_range.2 h2) h
-
-theorem h2q3ctb_job_lt {M : H2MMenu} {ps : PlanStage} {lim : Limits} {hn : 0 < x.n}
-    {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
-    {mem : ℕ → ℤ} {live : Set ℤ} {rr frr : ℕ}
-    (h : I.At M ps lim hn source plan b hb mem live rr frr) : ∀ z, I.D.job z < I.D.cols := by
-  obtain ⟨-, -, -, -, ⟨-, -, -, -, hD, -⟩, -⟩ := h
-  obtain ⟨ra, fra, dsc, geo, e, -, -, -, -, hA, -⟩ := hD
-  obtain ⟨ctx, -, -, -, -, -, -, -, hj, -⟩ := hA
-  exact fun z => (hj z).2
-
-theorem h2q3ctb_row_lt {M : H2MMenu} {ps : PlanStage} {lim : Limits} {hn : 0 < x.n}
-    {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
-    {mem : ℕ → ℤ} {live : Set ℤ} {rr frr : ℕ}
-    (h : I.At M ps lim hn source plan b hb mem live rr frr) :
-    ∀ s, ∀ p ∈ I.il s, p.2 < (I.rw s).length := by
-  obtain ⟨-, -, -, -, -, hR⟩ := h
-  intro s p hp
-  exact (((hR.2.2 s).2.2.2.2.2.2.2.2.2.2.2 p hp).choose)
-
-theorem h2q3ctb_cnt_sum
-    (hrow : ∀ s, ∀ p ∈ I.il s, p.2 < (I.rw s).length) (hjob : ∀ z, I.D.job z < I.D.cols) :
-    ((h2q3cjShapes I M).map (·.c)).sum = (h2q3cjF I).length := by
-  have h2 : ((h2q3cjShapes I M).map (·.c)) = (h2q3cjJobs I M).map (h2q3cjCnt I M) := by
-    simp [h2q3cjShapes, List.map_map, Function.comp_def, h2q3cjCnt]
-  rw [h2]
-  simp only [h2q3cjJobs, h2q3cjF, List.length_flatMap, List.length_map, List.map_flatMap,
-    h2q3ctb_sum_flatMap, List.map_map]
-  congr 1
-  refine List.map_congr_left fun s _ => ?_
-  rw [← h2q3ctb_cnt_il I M hrow hjob s, h2q3ctb_sum_range]
-  refine Finset.sum_congr rfl fun rb _ => ?_
-  rw [h2q3ctb_sum_range]; rfl
-
-end
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesPlanMath` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, c1' `jobs` tiles: plan math (block sizes dominate `keys^a`, ceiling division)
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-theorem h2q3ctp_block_ge (k rows : ℕ) (a : ℝ) (ha : 0 ≤ a) (hk : 1 < k)
-    (hr : (rows : ℝ) = (k : ℝ)^a) (keys : ℕ) :
-    ⌊(keys : ℝ)^a⌋₊ ≤ rows^(Nat.log k keys+1) := by
-  have h1 : keys < k^(Nat.log k keys+1) := Nat.lt_pow_succ_log_self hk keys
-  set d := Nat.log k keys+1
-  have hk0 : (0 : ℝ) ≤ k := by positivity
-  have h2 : ((rows^d : ℕ) : ℝ) = (((k^d : ℕ) : ℝ))^a := by
-    push_cast
-    rw [hr, ← Real.rpow_mul_natCast hk0, mul_comm a, Real.rpow_natCast_mul hk0]
-  have h3 : (keys : ℝ)^a ≤ ((rows^d : ℕ) : ℝ) := by
-    rw [h2]
-    exact Real.rpow_le_rpow (by positivity) (by exact_mod_cast h1.le) ha
-  have h4 : (⌊(keys : ℝ)^a⌋₊ : ℝ) ≤ (keys : ℝ)^a := Nat.floor_le (by positivity)
-  exact_mod_cast h4.trans h3
-
-theorem h2q3ctp_floor_pos (keys : ℕ) (hk : 0 < keys) (a : ℝ) (ha : 0 ≤ a) :
-    0 < ⌊(keys : ℝ)^a⌋₊ := by
-  apply Nat.floor_pos.2
-  exact Real.one_le_rpow (by exact_mod_cast hk) ha
-
-theorem h2q3ctp_ceil_le {l l' R R' : ℕ} (hl : l ≤ l') (hR' : 0 < R') (hR : R' ≤ R) :
-    (l ⌈/⌉ R) ≤ (l' ⌈/⌉ R') := by
-  have hR0 : 0 < R := lt_of_lt_of_le hR' hR
-  have h1 : l' ≤ R' * (l' ⌈/⌉ R') := (ceilDiv_le_iff_le_mul hR').1 le_rfl
-  apply (ceilDiv_le_iff_le_mul hR0).2
-  calc l ≤ l' := hl
-    _ ≤ R' * (l' ⌈/⌉ R') := h1
-    _ ≤ R * (l' ⌈/⌉ R') := Nat.mul_le_mul_right _ hR
-
-end
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrCostJobs` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, c1' cost: the plan's job count and block tables (`h2q3cj_jobCount`, `h2q3cj_blkEnv`)
-
-Per record `s` of group `g = gs s` with entry `π` (valid on the regular set):
-* the grid `⌈|rw s|/R⌉·⌈cols/C⌉` is at most `⌈rows_g/⌊keys^a⌋⌉·⌈cols/⌊keys^b⌋⌉` (`⌊keys^a⌋ ≤ R`);
-* `R+C ≤ 2·k^W·keys^W` (`rows, cols ≤ rank ≤ k^W` and `k^d ≤ k·keys`);
-* the depth is at most `2·keys`.
-Then `h2q3c_denseBase` (fuel `1`, resp. `2·k^W·keys^W`) and `h2q3cc_keysBase` bound the sums.
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-noncomputable section
-
-/-- The tile of menu entry `π` and its shape facts. -/
-theorem h2q3cc_tile (M : H2MMenu) (π : Fin M.entries.length) :
-    ∃ t, M.tiles[π.val]? = some t ∧ t.rows = (M.entries.get π).base.i ∧
-      t.inner = (M.entries.get π).base.k ∧ t.cols = (M.entries.get π).base.j ∧
-      t.rank = (M.entries.get π).base.rank ∧
-      (t.rows : ℝ) = (t.inner : ℝ)^(M.entries.get π).base.a ∧
-      (t.cols : ℝ) = (t.inner : ℝ)^(M.entries.get π).base.b := by
-  obtain ⟨hl, hg⟩ := List.forall₂_iff_get.mp M.hTiles
-  have hn' : π.val < M.tiles.length := hl ▸ π.isLt
-  obtain ⟨h1,h2,h3,h4,h5,h6⟩ := hg π.val π.isLt hn'
-  exact ⟨M.tiles[π.val], List.getElem?_eq_getElem hn', h1, h2, h3, h4, h5, h6⟩
-
-/-- `X^(log_k keys+1) ≤ k^W·keys^W` when `X ≤ k^W`. -/
-theorem h2q3cc_pow_le {k keys X : ℕ} (hk : 1 < k) (hkeys : 0 < keys) {W : ℝ} (hW : 0 ≤ W)
-    (hX : (X : ℝ) ≤ (k : ℝ)^W) :
-    ((X^(Nat.log k keys+1) : ℕ) : ℝ) ≤ (k : ℝ)^W*(keys : ℝ)^W := by
-  set d := Nat.log k keys+1
-  have hk0 : (0 : ℝ) ≤ k := by positivity
-  have hkd : k^d ≤ k*keys := by
-    have := Nat.pow_log_le_self k (show keys ≠ 0 by omega)
-    rw [show d = Nat.log k keys+1 from rfl, pow_succ, mul_comm]
-    exact Nat.mul_le_mul_left _ this
-  have hkd' : ((k : ℝ)^d) ≤ (k : ℝ)*keys := by exact_mod_cast hkd
-  push_cast
-  calc (X : ℝ)^d ≤ ((k : ℝ)^W)^d := pow_le_pow_left₀ (Nat.cast_nonneg _) hX d
-    _ = ((k : ℝ)^d)^W := by
-        rw [← Real.rpow_natCast, ← Real.rpow_natCast ((k : ℝ)) d, ← Real.rpow_mul hk0,
-          ← Real.rpow_mul hk0, mul_comm]
-    _ ≤ ((k : ℝ)*keys)^W := Real.rpow_le_rpow (by positivity) hkd' hW
-    _ = _ := Real.mul_rpow hk0 (Nat.cast_nonneg _)
-
-section
-
-variable {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (I : H2Q3CIn x hp) (M : H2MMenu)
-
-/-- The facts of one record on the regular set. -/
-theorem h2q3cc_rec (hReg : h2Regular M.N (foldedScratchOracleTask.pars x))
-    (hInv : H2MInventory M I.O) (hrw : ∀ s, (I.rw s).length ≤ I.O.rows (I.gs s))
-    (s : Fin I.ng) (π : Fin M.entries.length) (hπ : I.O.entry (I.gs s) = π.val) :
-    0 < I.O.keys (I.gs s) ∧
-    h2q3cjNR I M s*h2q3cjNC I M s ≤
-      (I.O.rows (I.gs s) ⌈/⌉ ⌊(I.O.keys (I.gs s) : ℝ)^(M.entries.get π).base.a⌋₊)*
-        (I.D.cols ⌈/⌉ ⌊(I.O.keys (I.gs s) : ℝ)^(M.entries.get π).base.b⌋₊) ∧
-    ((h2q3cjR I M s : ℕ) : ℝ) ≤ ((M.entries.get π).base.k : ℝ)^(M.entries.get π).base.W*
-      (I.O.keys (I.gs s) : ℝ)^(M.entries.get π).base.W ∧
-    ((h2q3cjC I M s : ℕ) : ℝ) ≤ ((M.entries.get π).base.k : ℝ)^(M.entries.get π).base.W*
-      (I.O.keys (I.gs s) : ℝ)^(M.entries.get π).base.W ∧
-    h2q3cjDepth I M s ≤ 2*I.O.keys (I.gs s) := by
-  set g := I.gs s with hg
-  set e := M.entries.get π with he
-  have hkpos : 0 < I.O.keys g := (((hInv hReg).2.1 π).1 g hπ).1
-  obtain ⟨t, ht, hi, hk, hj, hrk, hr, hc⟩ := h2q3cc_tile M π
-  rw [← he] at hi hk hj hrk hr hc
-  have hk1 : 1 < t.inner := by rw [hk]; exact e.base.hk
-  have hlt : π.val < M.tiles.length := (List.getElem?_eq_some_iff.mp ht).1
-  have hen : h2q3cjEntry I M s = π.val := by
-    unfold h2q3cjEntry h2Q3CEntry
-    rw [← hg, hπ]
-    simp [hlt]
-  have htile : M.tiles[h2q3cjEntry I M s]? = some t := by rw [hen]; exact ht
-  have hrows : h2q3cjRows M (h2q3cjEntry I M s) = t.rows := by
-    unfold h2q3cjRows; rw [htile]; rfl
-  have hcols : h2q3cjCols M (h2q3cjEntry I M s) = t.cols := by
-    unfold h2q3cjCols; rw [htile]; rfl
-  have hinn : h2q3cjInner M (h2q3cjEntry I M s) = t.inner := by
-    unfold h2q3cjInner; rw [htile]; rfl
-  have hdep : h2q3cjDepth I M s = Nat.log t.inner (I.O.keys g)+1 := by
-    unfold h2q3cjDepth h2q3cjKeys; rw [hinn]
-  have hRR : h2q3cjR I M s = t.rows^(Nat.log t.inner (I.O.keys g)+1) := by
-    unfold h2q3cjR; rw [hrows, hdep]
-  have hCC : h2q3cjC I M s = t.cols^(Nat.log t.inner (I.O.keys g)+1) := by
-    unfold h2q3cjC; rw [hcols, hdep]
-  have hNR : h2q3cjNR I M s ≤ (I.O.rows g ⌈/⌉ ⌊(I.O.keys g : ℝ)^e.base.a⌋₊) := by
-    have hge := h2q3ctp_block_ge t.inner t.rows e.base.a e.base.ha hk1 hr (I.O.keys g)
-    have hpos := h2q3ctp_floor_pos (I.O.keys g) hkpos e.base.a e.base.ha
-    exact h2q3ctp_ceil_le (hrw s) hpos (hRR ▸ hge)
-  have hNC : h2q3cjNC I M s ≤ (I.D.cols ⌈/⌉ ⌊(I.O.keys g : ℝ)^e.base.b⌋₊) := by
-    have hge := h2q3ctp_block_ge t.inner t.cols e.base.b e.base.hb hk1 hc (I.O.keys g)
-    have hpos := h2q3ctp_floor_pos (I.O.keys g) hkpos e.base.b e.base.hb
-    exact h2q3ctp_ceil_le le_rfl hpos (hCC ▸ hge)
-  have hW : 0 ≤ e.base.W := e.base.hW
-  have hRank : (t.rank : ℝ) ≤ (t.inner : ℝ)^e.base.W := by
-    rw [hrk, hk]; exact e.base.hRank
-  have hin1 : 1 ≤ t.inner := by omega
-  have hrowsR : (t.rows : ℝ) ≤ (t.inner : ℝ)^e.base.W := by
-    have h1 : t.rows ≤ t.rank := by
-      rw [hrk, hi]
-      exact (Nat.le_mul_of_pos_right _ (by have := e.base.hk; omega)).trans e.base.hLeft
-    exact (by exact_mod_cast h1 : (t.rows : ℝ) ≤ t.rank).trans hRank
-  have hcolsR : (t.cols : ℝ) ≤ (t.inner : ℝ)^e.base.W := by
-    have h1 : t.cols ≤ t.rank := by
-      rw [hrk, hj]
-      exact le_trans (Nat.le_mul_of_pos_left _ (by have := e.base.hk; omega)) e.base.hRight
-    exact (by exact_mod_cast h1 : (t.cols : ℝ) ≤ t.rank).trans hRank
-  refine ⟨hkpos, Nat.mul_le_mul hNR hNC, ?_, ?_, ?_⟩
-  · rw [hRR, ← hk]; exact h2q3cc_pow_le hk1 hkpos hW hrowsR
-  · rw [hCC, ← hk]; exact h2q3cc_pow_le hk1 hkpos hW hcolsR
-  · rw [hdep]
-    have := Nat.log_le_self t.inner (I.O.keys g)
-    omega
-
-/-- The number of jobs is the sum of the grids. -/
-theorem h2q3cc_jobs_length :
-    (h2q3cjJobs I M).length = ∑ s, h2q3cjNR I M s*h2q3cjNC I M s := by
-  unfold h2q3cjJobs
-  rw [List.length_flatMap, Fin.sum_univ_def]
-  congr 1
-  apply List.map_congr_left
-  intro s _
-  simp [List.length_flatMap]
-
-end
-
-/-- Injective reindexing: `Σ_s h (gs s) ≤ Σ_g h g`. -/
-theorem h2q3cc_sum_inj {α β : Type*} [Fintype α] [Fintype β] {f : α → β}
-    (hf : Function.Injective f) (h : β → ℕ) : ∑ s, h (f s) ≤ ∑ g, h g := by
-  classical
-  rw [← Finset.sum_image (f := h) (s := Finset.univ) (g := f) (fun a _ b _ hab => hf hab)]
-  exact Finset.sum_le_sum_of_subset (Finset.subset_univ _)
-
-/-- The grid bound of a group under entry `π`. -/
-def h2q3ccGrid (M : H2MMenu) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-    (O : H2MOwner D) (g : Fin O.groups) (π : Fin M.entries.length) : ℕ :=
-  (O.rows g ⌈/⌉ ⌊(O.keys g : ℝ)^(M.entries.get π).base.a⌋₊)*
-    (D.cols ⌈/⌉ ⌊(O.keys g : ℝ)^(M.entries.get π).base.b⌋₊)
-
-/-- `1 ≤ Dm^δ·keys^W` for a valid group. -/
-theorem h2q3cc_one_le {x : OracleInst} (hp : 0 < x.p) {δ W : ℝ} (hδ : 0 ≤ δ) (hW : 0 ≤ W)
-    {keys : ℕ} (hk : 0 < keys) :
-    (1 : ℝ) ≤ ((2 : ℝ)^(2*mid x hp : ℕ))^δ*(keys : ℝ)^W := by
-  have h1 : (1 : ℝ) ≤ ((2 : ℝ)^(2*mid x hp : ℕ))^δ :=
-    Real.one_le_rpow (one_le_pow₀ (by norm_num)) hδ
-  have h2 : (1 : ℝ) ≤ (keys : ℝ)^W := Real.one_le_rpow (by exact_mod_cast hk) hW
-  nlinarith
-
-theorem h2q3cj_jobCount_done : type_of% @h2q3cj_jobCount := by
-  intro M
-  obtain ⟨K1,hK1,hD⟩ := h2q3c_denseBase M (fun _ => 1) (fun _ => zero_le_one)
-  obtain ⟨K2,hK2,hKs⟩ := h2q3cc_keysBase M
-  refine ⟨⌈K1+2*K2⌉₊, fun x _ hp I hReg hInv hinj hrw => ?_⟩
-  obtain ⟨hvalid,hEnt,-⟩ := hInv hReg
-  let πg : Fin I.O.groups → Fin M.entries.length := fun g => ⟨I.O.entry g, hvalid g⟩
-  have hrec := fun s => h2q3cc_rec I M hReg hInv hrw s (πg (I.gs s)) rfl
-  have hJ : (h2q3cjJobs I M).length ≤ ∑ g, h2q3ccGrid M I.O g (πg g)*1 := by
-    rw [h2q3cc_jobs_length]
-    simp only [mul_one]
-    exact (Finset.sum_le_sum fun s _ => (hrec s).2.1).trans
-      (h2q3cc_sum_inj hinj (fun g => h2q3ccGrid M I.O g (πg g)))
-  have hd : ∑ s, h2q3cjDepth I M s ≤ 2*∑ g, I.O.keys g := by
-    rw [Finset.mul_sum]
-    exact (Finset.sum_le_sum fun s _ => (hrec s).2.2.2.2).trans
-      (h2q3cc_sum_inj hinj (fun g => 2*I.O.keys g))
-  have h1 := hD x hp I.D I.O (fun g => h2q3ccGrid M I.O g (πg g)) (fun _ => 1) hReg hInv
-    (fun g π hπ => by
-      have e : πg g = π := Fin.ext hπ
-      refine ⟨by rw [e]; exact le_rfl, ?_⟩
-      have hk := ((hEnt π).1 g hπ).1
-      have := h2q3cc_one_le hp (M.entries.get π).base.hδ.le (M.entries.get π).base.hW hk
-      push_cast; linarith)
-  have h2 := hKs x hp I.D I.O hReg hInv
-  have hB := h2q3cc_base_le_env hReg
-  have hB0 := h2q3cc_base_nonneg (foldedScratchOracleTask.pars x)
-  have hc : K1+2*K2 ≤ (⌈K1+2*K2⌉₊ : ℝ) := Nat.le_ceil _
-  have hJ' : ((h2q3cjJobs I M).length : ℝ) ≤ ((∑ g, h2q3ccGrid M I.O g (πg g)*1 : ℕ) : ℝ) := by
-    exact_mod_cast hJ
-  have hd' : ((∑ s, h2q3cjDepth I M s : ℕ) : ℝ) ≤ 2*((∑ g, I.O.keys g : ℕ) : ℝ) := by
-    exact_mod_cast hd
-  have : (((h2q3cjJobs I M).length+∑ s, h2q3cjDepth I M s : ℕ) : ℝ) ≤
-      (⌈K1+2*K2⌉₊ : ℝ)*((h2Env (foldedScratchOracleTask.pars x) : ℝ)+1) := by
-    push_cast at hJ' hd' ⊢
-    calc _ ≤ (K1+2*K2)*h2q3ccBase (foldedScratchOracleTask.pars x) := by
-          push_cast at h1 h2; nlinarith
-      _ ≤ (⌈K1+2*K2⌉₊ : ℝ)*(h2Env (foldedScratchOracleTask.pars x) : ℝ) :=
-          mul_le_mul hc hB hB0 (by positivity)
-      _ ≤ _ := by nlinarith [(by positivity : (0 : ℝ) ≤ (⌈K1+2*K2⌉₊ : ℝ))]
-  exact_mod_cast this
-
-theorem h2q3cj_blkEnv_done : type_of% @h2q3cj_blkEnv := by
-  intro M
-  let F : ℕ → ℝ := fun i => ((M.entries[i]?).map fun e => 2*(e.base.k : ℝ)^e.base.W).getD 0
-  have hF0 : ∀ i, 0 ≤ F i := by
-    intro i
-    simp only [F]
-    cases M.entries[i]? with
-    | none => simp
-    | some e => simp only [Option.map_some, Option.getD_some]; positivity
-  have hFπ : ∀ π : Fin M.entries.length,
-      F π.val = 2*((M.entries.get π).base.k : ℝ)^(M.entries.get π).base.W := by
-    intro π
-    simp [F]
-  obtain ⟨K1,hK1,hD⟩ := h2q3c_denseBase M F hF0
-  refine ⟨⌈K1⌉₊, fun x _ hp I hReg hInv hinj hrw => ?_⟩
-  obtain ⟨hvalid,hEnt,-⟩ := hInv hReg
-  let πg : Fin I.O.groups → Fin M.entries.length := fun g => ⟨I.O.entry g, hvalid g⟩
-  let fu : Fin I.O.groups → ℕ := fun g =>
-    ⌊2*((M.entries.get (πg g)).base.k : ℝ)^(M.entries.get (πg g)).base.W*
-      (I.O.keys g : ℝ)^(M.entries.get (πg g)).base.W⌋₊
-  have hrec := fun s => h2q3cc_rec I M hReg hInv hrw s (πg (I.gs s)) rfl
-  have hS : ∑ s ∈ Finset.univ.filter (fun s => 0 < h2q3cjNR I M s * h2q3cjNC I M s),
-      (h2q3cjNR I M s * h2q3cjR I M s + h2q3cjNC I M s * h2q3cjC I M s) ≤
-      ∑ g, h2q3ccGrid M I.O g (πg g)*fu g := by
-    refine le_trans ?_ (h2q3cc_sum_inj hinj (fun g => h2q3ccGrid M I.O g (πg g)*fu g))
-    refine le_trans (Finset.sum_le_sum fun s hs => ?_) (Finset.sum_le_sum_of_subset (Finset.filter_subset _ _))
-    have hpos := (Finset.mem_filter.1 hs).2
-    obtain ⟨-,hG,hR,hC,-⟩ := hrec s
-    have hNR : 1 ≤ h2q3cjNR I M s := Nat.pos_of_ne_zero fun h => by simp [h] at hpos
-    have hNC : 1 ≤ h2q3cjNC I M s := Nat.pos_of_ne_zero fun h => by simp [h] at hpos
-    have hRC : h2q3cjR I M s+h2q3cjC I M s ≤ fu (I.gs s) := by
-      apply Nat.le_floor
-      push_cast at hR hC ⊢
-      linarith
-    calc h2q3cjNR I M s * h2q3cjR I M s + h2q3cjNC I M s * h2q3cjC I M s
-        ≤ (h2q3cjNR I M s * h2q3cjNC I M s)*(h2q3cjR I M s+h2q3cjC I M s) := by
-          have := Nat.mul_le_mul_right (h2q3cjR I M s) (Nat.le_mul_of_pos_right (h2q3cjNR I M s) hNC)
-          have := Nat.mul_le_mul_right (h2q3cjC I M s) (Nat.le_mul_of_pos_left (h2q3cjNC I M s) hNR)
-          nlinarith
-      _ ≤ h2q3ccGrid M I.O (I.gs s) (πg (I.gs s))*fu (I.gs s) := Nat.mul_le_mul hG hRC
-  have h1 := hD x hp I.D I.O (fun g => h2q3ccGrid M I.O g (πg g)) fu hReg hInv
-    (fun g π hπ => by
-      have e : πg g = π := Fin.ext hπ
-      refine ⟨by rw [e]; exact le_rfl, ?_⟩
-      have hk := ((hEnt π).1 g hπ).1
-      set ee := M.entries.get π
-      have h0 : (0 : ℝ) ≤ 2*(ee.base.k : ℝ)^ee.base.W*(I.O.keys g : ℝ)^ee.base.W := by positivity
-      have hfl : (fu g : ℝ) ≤ 2*(ee.base.k : ℝ)^ee.base.W*(I.O.keys g : ℝ)^ee.base.W := by
-        simp only [fu, e]; exact Nat.floor_le h0
-      have hD1 : (1 : ℝ) ≤ ((2 : ℝ)^(2*mid x hp : ℕ))^ee.base.δ :=
-        Real.one_le_rpow (one_le_pow₀ (by norm_num)) ee.base.hδ.le
-      rw [hFπ π]
-      calc (fu g : ℝ) ≤ 2*(ee.base.k : ℝ)^ee.base.W*(I.O.keys g : ℝ)^ee.base.W := hfl
-        _ ≤ _ := by
-          have : (0 : ℝ) ≤ 2*(ee.base.k : ℝ)^ee.base.W := by positivity
-          have h3 : (0 : ℝ) ≤ (I.O.keys g : ℝ)^ee.base.W := by positivity
-          nlinarith [mul_le_mul_of_nonneg_left hD1 this])
-  have hB := h2q3cc_base_le_env hReg
-  have hB0 := h2q3cc_base_nonneg (foldedScratchOracleTask.pars x)
-  have hc : K1 ≤ (⌈K1⌉₊ : ℝ) := Nat.le_ceil _
-  have hS' := (Nat.cast_le (α := ℝ)).2 hS
-  have : ((∑ s ∈ Finset.univ.filter (fun s => 0 < h2q3cjNR I M s * h2q3cjNC I M s),
-      (h2q3cjNR I M s * h2q3cjR I M s + h2q3cjNC I M s * h2q3cjC I M s) : ℕ) : ℝ) ≤
-      (⌈K1⌉₊ : ℝ)*((h2Env (foldedScratchOracleTask.pars x) : ℝ)+1) := by
-    calc _ ≤ K1*h2q3ccBase (foldedScratchOracleTask.pars x) := hS'.trans h1
-      _ ≤ (⌈K1⌉₊ : ℝ)*(h2Env (foldedScratchOracleTask.pars x) : ℝ) :=
-          mul_le_mul hc hB hB0 (by positivity)
-      _ ≤ _ := by nlinarith [(by positivity : (0 : ℝ) ≤ (⌈K1⌉₊ : ℝ))]
-  exact_mod_cast this
-
-end
-
-end Frontier
-end APSPResearch
-
-#print axioms APSPResearch.Frontier.h2q3cj_jobCount_done
-#print axioms APSPResearch.Frontier.h2q3cj_blkEnv_done
-
-end
-
-/-! ### merged from `FrontierH2_Q3_SamplesMathCostA` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# Samples math: tight unit work bound for the cost theorem
-
-For a unit with `n ≤ N` sites and `L+1 ≤ ℓ` (`ℓ ≥ 1`), one term of the work sum is at most
-`(F+1)(ℓ+1) + (N+ℓ+1)^3 + 2ℓ(ℓ+1)(N+2)^{ℓ+1}·1250^N`.
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open APSPResearch.Mix
-
-noncomputable section
-
-/-- The tight term bound. -/
-def h2Q3SCostTerm (F ℓ N : ℕ) : ℕ :=
-  (F+1)*(ℓ+1) + (N+ℓ+1)^3 + 2*ℓ*(ℓ+1)*(N+2)^(ℓ+2)*1250^N
-
-theorem h2Q3S_term_tight (U : UnitSpec) (F ℓ N : ℕ) (hn : U.n ≤ N) (hL : U.L+1 ≤ ℓ) :
-    (F+1)*(U.L+2) + (U.n+U.L+2)^3 + h2Q3SUW U ≤ h2Q3SCostTerm F ℓ N := by
-  have hℓ : 1 ≤ ℓ := by omega
-  have c1 := h2Q3S_catS_le U
-  have a1 : (U.n+2)^U.L ≤ (N+2)^ℓ := (Nat.pow_le_pow_left (by omega) _).trans
-    (Nat.pow_le_pow_right (by omega) (by omega))
-  have a2 : 2^U.n ≤ 2^N := Nat.pow_le_pow_right (by omega) hn
-  have a3 : 625^U.n ≤ 625^N := Nat.pow_le_pow_right (by omega) hn
-  have hcat : h2Q3SCatS U ≤ ℓ*((N+2)^ℓ*2^N) :=
-    c1.trans (Nat.mul_le_mul (by omega) (Nat.mul_le_mul a1 a2))
-  have hpos : 1 ≤ ℓ*((N+2)^ℓ*2^N) := Nat.mul_pos (by omega) (Nat.mul_pos (by positivity)
-    (by positivity))
-  have hUW : h2Q3SUW U ≤ 2*ℓ*(ℓ+1)*(N+2)^(ℓ+2)*1250^N := by
-    unfold h2Q3SUW
-    have b1 : h2Q3SCatS U+1 ≤ 2*(ℓ*((N+2)^ℓ*2^N)) := by omega
-    have b2 : (U.n+1)^2 ≤ (N+2)^2 := Nat.pow_le_pow_left (by omega) 2
-    have b3 : U.L+2 ≤ ℓ+1 := by omega
-    calc (h2Q3SCatS U+1)*(U.n+1)^2*(U.L+2)*625^U.n
-        ≤ (2*(ℓ*((N+2)^ℓ*2^N)))*(N+2)^2*(ℓ+1)*625^N :=
-          Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul b1 b2) b3) a3
-      _ = 2*ℓ*(ℓ+1)*(N+2)^(ℓ+2)*(2^N*625^N) := by ring
-      _ = _ := by rw [← mul_pow]; norm_num
-  have h2 : (F+1)*(U.L+2) ≤ (F+1)*(ℓ+1) := Nat.mul_le_mul_left _ (by omega)
-  have h3 : (U.n+U.L+2)^3 ≤ (N+ℓ+1)^3 := Nat.pow_le_pow_left (by omega) _
-  unfold h2Q3SCostTerm
-  omega
-
-theorem h2Q3S_work_tight {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-    {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (NC ℓ N : ℕ)
-    (hn : ∀ τ f, ((G.fam τ).U f).n ≤ N) (hL : ∀ τ, (G.fam τ).L+1 ≤ ℓ) :
-    h2Q3SmpWork G NC ≤ (T+1)*(h2QSites x hp+1)*(F+1) + NC*(T*F*h2Q3SCostTerm F ℓ N) := by
-  unfold h2Q3SmpWork
-  refine Nat.add_le_add_left (Nat.mul_le_mul_left _ ?_) _
-  calc _ ≤ ∑ _τ : Fin T, F*h2Q3SCostTerm F ℓ N := by
-        refine Finset.sum_le_sum fun τ _ => ?_
-        calc _ ≤ ∑ _f : Fin F, h2Q3SCostTerm F ℓ N := Finset.sum_le_sum fun f _ => by
-              have hLf : ((G.fam τ).U f).L+1 ≤ ℓ := by rw [(G.fam τ).hL f]; exact hL τ
-              exact h2Q3S_term_tight _ F ℓ N (hn τ f) hLf
-          _ = _ := by simp
-    _ = _ := by simp; ring
-
-end
-
-end Frontier
-end APSPResearch
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnerDecPolicy` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSP.PriceCertificate.PriceTreeReplay
-open Lean
-open ActionReplay
-
-open private continuous_actionBudgetExcess from Submission.M6 in
-theorem checkDecoded_nearby_assignment_big (g : Geometry) (tree : ReplayTree)
-    (accepted : checkDecoded g tree = true) (hbudgets : g.budgets.length = 3)
-    (hc : 1 ≤ g.c) (hxi : 0 ≤ g.xi) (hs : g.sizes.sum = 1)
-    (nonnegative : ∀ i : Fin g.sizes.length, 0 ≤ g.sizes.get i)
-    (hv : 0 ≤ g.v) (hv' : g.v ≤ 1)
-    {dim : ℕ} (unit : Fin dim) (B : ℚ) (hB : 0 ≤ B)
-    (domain : Set (Fin dim → ℝ)) (hcompact : IsCompact domain)
-    (project : (Fin dim → ℝ) → (Fin g.sizes.length → ℝ)) (hproject : Continuous project)
-    (ε : ℝ) (hε : 0 < ε) (m : ℕ) :
-    let H := Fintype.card (MenuAction g tree)
-    let decode := (Fintype.equivFin (MenuAction g tree)).symm
-    ∃ F : ℕ, 0 < F ∧ m ≤ F ∧ ∃ ρ : ℝ, 0 < ρ ∧ ∀ (counts : Fin F → Fin dim → ℚ),
-      (∀ f, counts f unit = 1) → (∀ f d, |counts f d| ≤ B) →
-      meanPartCounts counts ∈ domain →
-      ∀ ideal ∈ domain, (∀ d, |meanPartCounts counts d - ideal d| < ρ) →
-      project ideal ∈ cappedProfiles
-        (fun i : Fin g.sizes.length => (g.sizes.get i : ℝ)) (g.v : ℝ) →
-      (∀ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        assignmentOK counts (fun a => (quota a : ℚ)/F) quota B assign →
-        ∀ a, actionPartCounts counts quota assign a ∈ domain) →
-      ∃ (quota : Fin H → ℕ) (assign : Fin F → Fin H),
-        (∑ a, quota a = F) ∧
-        chooseAssignment counts (fun a => (quota a : ℚ)/F) quota B = some assign ∧
-        ∀ i, (∑ a, (quota a : ℝ)/F *
-          actionBudgetExcess g (List.ofFn (project (actionPartCounts counts quota assign a)))
-            (decode a).action i) ≤ ε := by
-  dsimp only
-  let H := Fintype.card (MenuAction g tree)
-  let decode := (Fintype.equivFin (MenuAction g tree)).symm
-  let cost (x : Fin dim → ℝ) (a : Fin H) (i : Fin 3) :=
-    actionBudgetExcess g (List.ofFn (project x)) (decode a).action i
-  obtain ⟨δ, hδ, hdiscrepancy⟩ := weighted_action_cost_discrepancy domain hcompact cost
-    (fun a i => (continuous_actionBudgetExcess g _ (decode a).action i).comp hproject) ε hε
-  let ρ := δ/4
-  have hρ : 0 < ρ := by positivity
-  obtain ⟨mp, hmp⟩ := exists_nat_gt ((H*dim : ℝ)*B/ρ)
-  have hparts : (H*dim : ℝ)*B/ρ < ((max m mp : ℕ) : ℝ) :=
-    hmp.trans_le (by exact_mod_cast le_max_right m mp)
-  obtain ⟨F, hF, hFmin, hpolicy⟩ := checkDecoded_shell_assignment g tree accepted hbudgets
-    hc hxi hs nonnegative hv hv' (max m mp)
-  refine ⟨F, hF, (le_max_left m mp).trans hFmin, ρ, hρ, ?_⟩
-  intro counts hunit hcounts _ ideal hideal hnear hfeasible hdomain
-  obtain ⟨quota, hquota, hbudget, hassign⟩ := hpolicy _ hfeasible
-  obtain ⟨assign, hfind⟩ := hassign dim counts unit B hunit hB hcounts
-  have hok := chooseAssignment_sound counts _ quota B assign hfind
-  have hscale : (H*dim : ℝ)*B/F < ρ := by
-    apply (div_lt_iff₀ (by exact_mod_cast hF)).mpr
-    have hFReal : ((max m mp : ℕ) : ℝ) ≤ F := by exact_mod_cast hFmin
-    have hh := (div_lt_iff₀ hρ).mp (hparts.trans_le hFReal)
-    simpa only [mul_comm ρ] using hh
-  let weight (a : Fin H) : ℝ := (quota a : ℝ)/F
-  have hn (a) : 0 ≤ weight a := by dsimp [weight]; positivity
-  have hsW : ∑ a, weight a = 1 := by
-    have hh : (∑ a, (quota a : ℝ)) = (F : ℝ) := by exact_mod_cast hquota
-    change (∑ a : Fin H, (quota a : ℝ)/F) = 1
-    rw [← Finset.sum_div, hh]
-    exact div_self (by exact_mod_cast hF.ne')
-  have herr (a : Fin H) (d : Fin dim) :
-      |weight a * (actionPartCounts counts quota assign a d - ideal d)| < δ/2 := by
-    have h₁ := (assignmentOK_weighted_discrepancy hF counts quota B hB assign hok a d).trans_lt hscale
-    have hle : weight a ≤ 1 :=
-      hsW ▸ Finset.single_le_sum (fun a _ => hn a) (Finset.mem_univ a)
-    have h₂ : |weight a * (meanPartCounts counts d - ideal d)| < ρ := by
-      rw [abs_mul, abs_of_nonneg (hn a)]
-      exact (mul_le_of_le_one_left (abs_nonneg _) hle).trans_lt (hnear d)
-    have h := abs_add_le
-      (weight a * (actionPartCounts counts quota assign a d - meanPartCounts counts d))
-      (weight a * (meanPartCounts counts d - ideal d))
-    rw [← mul_add, sub_add_sub_cancel] at h
-    linarith only [h, h₁, h₂, show ρ = δ/4 from rfl]
-  refine ⟨quota, assign, hquota, hfind, fun i => ?_⟩
-  have ha := (abs_le.mp (hdiscrepancy ideal hideal (actionPartCounts counts quota assign)
-    (hdomain quota assign hok) weight hn hsW herr i)).2
-  have hb := hbudget i
-  change (∑ a, weight a * cost ideal a i) ≤ 0 at hb
-  change (∑ a, weight a * cost (actionPartCounts counts quota assign a) a i) ≤ ε
-  linarith only [ha, hb]
-
-end APSP.PriceCertificate.PriceTreeReplay
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open scoped BigOperators
-
-noncomputable section
+/-! ## Code -/
+
+/-- The odometer of radix `Rad` on `(q, r) = (v 14, v 15)`. -/
+def l2wejOdo (Rad : ℕ) : Stmt :=
+  .set 15 (v 15 +' k 1) ;; .ite (v 15 =' k Rad) (.set 15 (k 0) ;; .set 14 (v 14 +' k 1)) .skip
+
+def l2wejG : Stmt :=
+  .store (v 1 +' v 16 +' k 1) (v 2 +' v 15 +' k l2weO *' (M (v 1 +' v 14) -' v 2)) ;; l2wejOdo l2weCl
+
+def l2wejFIn : Stmt := .store (v 1 +' v 19 +' v 20) (v 18 +' M (v 1 +' v 20))
+
+def l2wejF : Stmt :=
+  .set 18 (v 15 *' k l2weCl +' k l2weO *' (M (v 1 +' v 14 *' v 6) -' v 2)) ;;
+  .set 19 ((v 17 +' k 1) *' v 6) ;;
+  Stmt.for 20 (v 6) l2wejFIn ;;
+  l2wejOdo l2weRw
+
+def l2wejREntry : Stmt :=
+  .set 23 (v 5 +' k 3 *' v 20) ;;
+  .set 24 (M (v 23 +' k 1)) ;;
+  .store (v 0 +' v 19 +' v 20)
+    (k 2 *' ((((M (v 23) *' v 9 +' v 22) *' v 10 +' v 7) *' v 11) +' M (v 13 +' v 24)) +'
+      v 8 *' M (v 12 +' v 24) +' M (v 23 +' k 2))
+
+def l2wejRRow : Stmt :=
+  .set 22 (M (v 3 +' v 21)) ;; .set 19 (v 21 *' v 6) ;; Stmt.for 20 (v 6) l2wejREntry
+
+def l2wejBody : Stmt :=
+  .store (v 1) (v 2) ;; .set 14 (k 0) ;; .set 15 (k 1) ;; Stmt.for 16 (v 6 -' k 1) l2wejG ;;
+  .set 14 (k 0) ;; .set 15 (k 1) ;; Stmt.for 17 (v 4 -' k 1) l2wejF ;;
+  Stmt.for 21 (v 4) l2wejRRow ;; .set 0 (k 0)
+
+def l2wejTime (nr nc : ℕ) : ℕ := 100*(nr*nc)+120*nr+60*nc+100
+
+/-! ## The configuration -/
+
+structure L2wejCfg where
+  req : ℕ
+  off : ℕ
+  ob : ℕ
+  rp : ℕ
+  nr : ℕ
+  cp : ℕ
+  nc : ℕ
+  run : ℕ
+  side : ℕ
+  nn : ℕ
+  runs : ℕ
+  S : ℕ
+  lengths : ℕ
+  pre : ℕ
+  rowv : ℕ → ℕ
+  c0 : ℕ → ℕ
+  c1 : ℕ → ℕ
+  c2 : ℕ → ℕ
+  preV : ℕ → ℕ
+  act : ℕ → ℕ
+
+namespace L2wejCfg
+
+variable (c : L2wejCfg)
+
+def vals : List ℤ :=
+  [(c.req : ℤ),(c.off : ℤ),(c.ob : ℤ),(c.rp : ℤ),(c.nr : ℤ),(c.cp : ℤ),(c.nc : ℤ),(c.run : ℤ),
+    (c.side : ℤ),(c.nn : ℤ),(c.runs : ℤ),(c.S : ℤ),(c.lengths : ℤ),(c.pre : ℤ)]
+
+def Regs (σ : State) : Prop :=
+  σ.loc 0 = c.req ∧ σ.loc 1 = c.off ∧ σ.loc 2 = c.ob ∧ σ.loc 3 = c.rp ∧ σ.loc 4 = c.nr ∧
+  σ.loc 5 = c.cp ∧ σ.loc 6 = c.nc ∧ σ.loc 7 = c.run ∧ σ.loc 8 = c.side ∧ σ.loc 9 = c.nn ∧
+  σ.loc 10 = c.runs ∧ σ.loc 11 = c.S ∧ σ.loc 12 = c.lengths ∧ σ.loc 13 = c.pre
+
+theorem Regs.of {c : L2wejCfg} {σ σ' : State} (h : c.Regs σ) (hl : ∀ y < 14, σ'.loc y = σ.loc y) :
+    c.Regs σ' := by
+  obtain ⟨h0,h1,h2,h3,h4,h5,h6,h7,h8,h9,h10,h11,h12,h13⟩ := h
+  exact ⟨by rw [hl 0 (by omega)]; exact h0,by rw [hl 1 (by omega)]; exact h1,
+    by rw [hl 2 (by omega)]; exact h2,by rw [hl 3 (by omega)]; exact h3,
+    by rw [hl 4 (by omega)]; exact h4,by rw [hl 5 (by omega)]; exact h5,
+    by rw [hl 6 (by omega)]; exact h6,by rw [hl 7 (by omega)]; exact h7,
+    by rw [hl 8 (by omega)]; exact h8,by rw [hl 9 (by omega)]; exact h9,
+    by rw [hl 10 (by omega)]; exact h10,by rw [hl 11 (by omega)]; exact h11,
+    by rw [hl 12 (by omega)]; exact h12,by rw [hl 13 (by omega)]; exact h13⟩
+
+theorem Regs.upd {c : L2wejCfg} {σ : State} (h : c.Regs σ) {y : ℕ} (hy : 14 ≤ y) (z : ℤ) :
+    c.Regs { σ with loc := Function.update σ.loc y z } :=
+  h.of fun i hi => by simp only [Function.update_apply]; rw [if_neg (show ¬ i = y by omega)]
+
+theorem regs_frame : c.Regs ⟨frame c.vals,μ⟩ := by
+  simp [Regs,vals,frame]
+
+def offV (a b : ℕ) : ℕ := c.ob+l2weSpreadA l2weRw l2weCl a+l2weSpreadB l2weRw l2weCl b
+
+def Q (a b : ℕ) : ℕ := (c.c0 b*c.nn+c.rowv a)*c.runs+c.run
+
+def reqV (a b : ℕ) : ℕ := 2*(c.Q a b*c.S+c.preV (c.c1 b))+c.side*c.act (c.c1 b)+c.c2 b
+
+def memO (μ : ℕ → ℤ) (n z : ℕ) : ℤ :=
+  if c.off ≤ z ∧ z < c.off+n then (c.offV ((z-c.off)/c.nc) ((z-c.off)%c.nc) : ℤ) else μ z
+
+def memR (μ : ℕ → ℤ) (n z : ℕ) : ℤ :=
+  if c.req ≤ z ∧ z < c.req+n then (c.reqV ((z-c.req)/c.nc) ((z-c.req)%c.nc) : ℤ)
+  else c.memO μ (c.nr*c.nc) z
+
+theorem memO_at (μ : ℕ → ℤ) {n t : ℕ} (ht : t < n) :
+    c.memO μ n (c.off+t) = (c.offV (t/c.nc) (t%c.nc) : ℤ) := by
+  simp [memO,ht]
+
+theorem memO_succ (μ : ℕ → ℤ) (n : ℕ) :
+    Function.update (c.memO μ n) (c.off+n) (c.offV (n/c.nc) (n%c.nc) : ℤ) = c.memO μ (n+1) := by
+  funext z
+  by_cases h : z = c.off+n
+  · subst h; simp [memO]
+  · rw [Function.update_of_ne h]
+    unfold memO
+    split_ifs <;> first | rfl | omega
+
+theorem memR_at (μ : ℕ → ℤ) {n t : ℕ} (ht : t < n) :
+    c.memR μ n (c.req+t) = (c.reqV (t/c.nc) (t%c.nc) : ℤ) := by
+  simp [memR,ht]
+
+theorem memR_succ (μ : ℕ → ℤ) (n : ℕ) :
+    Function.update (c.memR μ n) (c.req+n) (c.reqV (n/c.nc) (n%c.nc) : ℤ) = c.memR μ (n+1) := by
+  funext z
+  by_cases h : z = c.req+n
+  · subst h; simp [memR]
+  · rw [Function.update_of_ne h]
+    unfold memR
+    split_ifs <;> first | rfl | omega
+
+theorem memR_zero (μ : ℕ → ℤ) : c.memR μ 0 = c.memO μ (c.nr*c.nc) := by
+  funext z; simp [memR]
+
+theorem memO_zero (μ : ℕ → ℤ) : c.memO μ 0 = μ := by
+  funext z; simp [memO]
+
+structure Ok (lim : Limits) (μ : ℕ → ℤ) (live : Set ℤ) : Prop where
+  nr0 : 0 < c.nr
+  nc0 : 0 < c.nc
+  runs1 : 1 ≤ c.runs
+  sw : (lim.space : ℤ) ≤ lim.word
+  wO : (l2weO : ℤ) ≤ lim.word
+  wOff : ∀ a < c.nr, ∀ b < c.nc, (c.offV a b : ℤ) ≤ lim.word
+  wQ : ∀ a < c.nr, ∀ b < c.nc, (c.Q a b : ℤ) ≤ lim.word
+  wReq : ∀ a < c.nr, ∀ b < c.nc, (c.reqV a b : ℤ) ≤ lim.word
+  spReq : c.req+c.nr*c.nc ≤ lim.space
+  spOff : c.off+c.nr*c.nc ≤ lim.space
+  rows : ∀ a < c.nr, μ (c.rp+a) = c.rowv a ∧ ((c.rp+a : ℕ) : ℤ) ∈ live ∧ c.rp+a < c.req ∧
+    c.rp+a < c.off
+  cols : ∀ b < c.nc, μ (c.cp+3*b) = c.c0 b ∧ μ (c.cp+3*b+1) = c.c1 b ∧ μ (c.cp+3*b+2) = c.c2 b ∧
+    ((c.cp+3*b : ℕ) : ℤ) ∈ live ∧ ((c.cp+3*b+1 : ℕ) : ℤ) ∈ live ∧ ((c.cp+3*b+2 : ℕ) : ℤ) ∈ live ∧
+    c.cp+3*b+2 < c.req ∧ c.cp+3*b+2 < c.off
+  pres : ∀ b < c.nc, μ (c.pre+c.c1 b) = c.preV (c.c1 b) ∧ μ (c.lengths+c.c1 b) = c.act (c.c1 b) ∧
+    ((c.pre+c.c1 b : ℕ) : ℤ) ∈ live ∧ ((c.lengths+c.c1 b : ℕ) : ℤ) ∈ live ∧
+    c.pre+c.c1 b < c.req ∧ c.pre+c.c1 b < c.off ∧ c.lengths+c.c1 b < c.req ∧
+    c.lengths+c.c1 b < c.off
+
+variable {c}
+
+theorem memR_below (μ : ℕ → ℤ) {n z : ℕ} (h1 : z < c.req) (h2 : z < c.off) :
+    c.memR μ n z = μ z := by
+  unfold memR memO
+  split_ifs <;> first | omega | rfl
+
+end L2wejCfg
+
+/-! ## Rounds -/
+
+section Rounds
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+theorem l2we_wle {x y : ℕ} (h : x ≤ y) (hy : (y : ℤ) ≤ lim.word) : (x : ℤ) ≤ lim.word :=
+  le_trans (by exact_mod_cast h) hy
+
+theorem l2wejOdo_iends {σ : State} {r : Set ℤ} {Rad m : ℕ} (hRad : 0 < Rad)
+    (hw : ((m+1 : ℕ) : ℤ) ≤ lim.word) (hRw : (Rad : ℤ) ≤ lim.word)
+    (h14 : σ.loc 14 = ((m/Rad : ℕ) : ℤ)) (h15 : σ.loc 15 = ((m%Rad : ℕ) : ℤ)) :
+    IEnds lim P d (l2wejOdo Rad) σ r 16 fun σ' r' =>
+      σ'.loc 14 = (((m+1)/Rad : ℕ) : ℤ) ∧ σ'.loc 15 = (((m+1)%Rad : ℕ) : ℤ) ∧
+      (∀ y, y ≠ 14 → y ≠ 15 → σ'.loc y = σ.loc y) ∧ σ'.mem = σ.mem ∧ r' = r := by
+  unfold l2wejOdo
+  obtain ⟨o1,o2⟩ := l2we_odo Rad m hRad
+  have hq : m/Rad ≤ m := Nat.div_le_self _ _
+  have hmod := Nat.mod_lt m hRad
+  have h1w : ((1 : ℕ) : ℤ) ≤ lim.word := l2we_wle (by omega) hw
+  have h0w : ((0 : ℕ) : ℤ) ≤ lim.word := l2we_wle (by omega) hw
+  refine IEnds.setG (ESR.addN (ESR.var h15) (ESR.const h1w) (l2we_wle (by omega) hRw))
+    (by simp [Expr.cost]) fun σ1 a1 a2 a3 => ?_
+  refine IEnds.l2vsIteEq (ESR.var a1) (ESR.const hRw) (fun he => ?_) (fun he => ?_)
+    (by simp [Expr.cost])
+  · have he' : m%Rad+1 = Rad := by exact_mod_cast he
+    obtain ⟨e1,e2⟩ := o1 he'
+    refine IEnds.setG (ESR.const h0w) (by simp [Expr.cost]) fun σ2 b1 b2 b3 => ?_
+    have g14 : σ2.loc 14 = ((m/Rad : ℕ) : ℤ) := by rw [b2 14 (by omega),a2 14 (by omega)]; exact h14
+    refine IEnds.l2vsSetL (ESR.addN (ESR.var g14) (ESR.const h1w) (l2we_wle (by omega) hw))
+      (by simp [Expr.cost]) fun σ3 c1 c2 c3 => ?_
+    refine ⟨by rw [c1,e2],by rw [c2 15 (by omega),b1,e1],fun y hy1 hy2 => ?_,by rw [c3,b3,a3],rfl⟩
+    rw [c2 y hy1,b2 y hy2,a2 y hy2]
+  · have he' : m%Rad+1 ≠ Rad := by intro h; apply he; exact_mod_cast h
+    obtain ⟨e1,e2⟩ := o2 he'
+    refine IEnds.skip ⟨by rw [a2 14 (by omega),h14,e2],by rw [a1,e1],fun y hy1 hy2 => a2 y hy2,a3,rfl⟩
+
+theorem l2we_memUpd {m m' : ℕ → ℤ} {b : ℕ} {z : ℤ} (h1 : m' b = z) (h2 : ∀ y, y ≠ b → m' y = m y) :
+    m' = Function.update m b z := by
+  funext y
+  by_cases hy : y = b
+  · subst hy; simp [h1]
+  · rw [Function.update_of_ne hy,h2 y hy]
+
+/-! ### Row 0 -/
+
+def L2wejCfg.IG (c : L2wejCfg) (μ : ℕ → ℤ) (live : Set ℤ) (j : ℕ) (σ : State) (r : Set ℤ) : Prop :=
+  c.Regs σ ∧ σ.loc 14 = (((j+1)/l2weCl : ℕ) : ℤ) ∧ σ.loc 15 = (((j+1)%l2weCl : ℕ) : ℤ) ∧
+  σ.mem = c.memO μ (j+1) ∧ live ⊆ r ∧ ∀ t < j+1, ((c.off+t : ℕ) : ℤ) ∈ r
+
+theorem l2wejG_iends {c : L2wejCfg} {μ : ℕ → ℤ} {live : Set ℤ} (ok : c.Ok lim μ live)
+    {j : ℕ} {σ : State} {r : Set ℤ} (hj : j < c.nc-1) (h16 : σ.loc 16 = (j : ℤ))
+    (hI : c.IG μ live j σ r) :
+    IEnds lim P d l2wejG σ r 40 fun σ' r' =>
+      σ'.loc 16 = j ∧ c.IG μ live (j+1) { σ' with loc := Function.update σ'.loc 16 ((j : ℤ)+1) } r' := by
+  obtain ⟨hR,h14,h15,hm,hl,hw⟩ := hI
+  obtain ⟨g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12,g13⟩ := hR
+  obtain ⟨hR2,hC2,hO⟩ := l2we_RC
+  have nr0 := ok.nr0
+  have hjn : j+1 < c.nc := by omega
+  have hNC : c.nc ≤ c.nr*c.nc := Nat.le_mul_of_pos_left _ nr0
+  have hsp := ok.spOff
+  have hsw := ok.sw
+  set q := (j+1)/l2weCl with hq
+  set rr := (j+1)%l2weCl with hrr
+  have hqlt : q < j+1 := Nat.div_lt_self (by omega) (by omega)
+  have hdm : q*l2weCl+rr = j+1 := by rw [hq,hrr]; exact Nat.div_add_mod' (j+1) l2weCl
+  have hrrC : rr < l2weCl := Nat.mod_lt _ (by omega)
+  have hqdm := l2we_dm 0 q c.nc (by omega)
+  simp only [Nat.zero_mul,Nat.zero_add] at hqdm
+  have hjdm := l2we_dm 0 (j+1) c.nc hjn
+  simp only [Nat.zero_mul,Nat.zero_add] at hjdm
+  have vq : c.offV 0 q = c.ob+l2weSpreadB l2weRw l2weCl q := by
+    simp [L2wejCfg.offV,l2we_spreadA_zero _ _ hR2]
+  have vj : c.offV 0 (j+1) = c.ob+(rr+l2weO*l2weSpreadB l2weRw l2weCl q) := by
+    rw [L2wejCfg.offV,l2we_spreadA_zero _ _ hR2,← hdm,l2we_spreadB_step _ _ _ _ hC2 hrrC,hO]; ring
+  have hW : (c.offV 0 (j+1) : ℤ) ≤ lim.word := ok.wOff 0 nr0 (j+1) hjn
+  have hOq : l2weO*l2weSpreadB l2weRw l2weCl q ≤ c.offV 0 (j+1) := by rw [vj]; omega
+  have hsq : l2weSpreadB l2weRw l2weCl q ≤ l2weO*l2weSpreadB l2weRw l2weCl q :=
+    Nat.le_mul_of_pos_left _ (by rw [hO]; positivity)
+  have wsp : ((c.off+j+1 : ℕ) : ℤ) ≤ lim.word := l2we_wle (y := lim.space) (by omega) hsw
+  have eA : ESR lim σ r (v 1 +' v 16 +' k 1) ((c.off+j+1 : ℕ) : ℤ) :=
+    ESR.addN (ESR.addN (ESR.var g1) (ESR.var h16) (l2we_wle (by omega) wsp)) (ESR.const (l2we_wle (by omega) wsp)) wsp
+  have eL : ESR lim σ r (M (v 1 +' v 14)) ((c.offV 0 q : ℕ) : ℤ) :=
+    ESR.load (ESR.addN (ESR.var g1) (ESR.var h14) (l2we_wle (by omega) wsp)) (by omega)
+      (by rw [hm,c.memO_at μ hqlt,hqdm.1,hqdm.2]) (hw q hqlt)
+  have hsub : c.offV 0 q-c.ob = l2weSpreadB l2weRw l2weCl q := by rw [vq]; omega
+  have eS := ESR.subN eL (ESR.var g2) (by rw [vq]; omega) (l2we_wle (by rw [vq,vj]; omega) hW)
+  rw [hsub] at eS
+  have eM := ESR.mulN (ESR.const ok.wO) eS (l2we_wle hOq hW)
+  have eV := ESR.addN (ESR.addN (ESR.var g2) (ESR.var h15) (l2we_wle (by rw [vj]; omega) hW)) eM
+    (l2we_wle (by rw [vj]; omega) hW)
+  have hval : c.ob+rr+l2weO*l2weSpreadB l2weRw l2weCl q = c.offV ((j+1)/c.nc) ((j+1)%c.nc) := by
+    rw [hjdm.1,hjdm.2,vj]; ring
+  rw [hval] at eV
+  refine IEnds.storeG (b := c.off+(j+1)) (by rw [← Nat.add_assoc]; exact eA) eV (by omega)
+    (by simp [Expr.cost]) fun σ1 a1 a2 a3 => ?_
+  have hm1 : σ1.mem = c.memO μ (j+1+1) := by
+    rw [← c.memO_succ,l2we_memUpd a2 a3,hm]
+  have g14 : σ1.loc 14 = (((j+1)/l2weCl : ℕ) : ℤ) := by rw [a1]; exact h14
+  have g15 : σ1.loc 15 = (((j+1)%l2weCl : ℕ) : ℤ) := by rw [a1]; exact h15
+  refine (l2wejOdo_iends (m := j+1) (by omega) (l2we_wle (y := lim.space) (by omega) hsw)
+    (l2we_wle (by rw [hO]; exact Nat.le_mul_of_pos_left _ (by omega)) ok.wO) g14 g15).mono
+    (by simp [Expr.cost]) ?_
+  rintro σ2 r2 ⟨b14,b15,bl,bm,rfl⟩
+  have hR1 : c.Regs σ2 := (show c.Regs σ from ⟨g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12,g13⟩).of
+    fun y hy => by rw [bl y (by omega) (by omega),a1]
+  refine ⟨by rw [bl 16 (by omega) (by omega),a1]; exact h16,hR1.upd (by omega) _,?_,?_,?_,?_,?_⟩
+  · simp only [Function.update_apply]; rw [if_neg (by omega)]; exact b14
+  · simp only [Function.update_apply]; rw [if_neg (by omega)]; exact b15
+  · show σ2.mem = _; rw [bm,hm1]
+  · exact hl.trans (Set.subset_insert _ _)
+  · intro t ht
+    by_cases h : t = j+1
+    · subst h; rw [← Nat.add_assoc]; exact Set.mem_insert _ _
+    · exact Set.mem_insert_of_mem _ (hw t (by omega))
+
+/-! ### Rows `1 … nr-1` -/
+
+def L2wejCfg.IFi (c : L2wejCfg) (μ : ℕ → ℤ) (live : Set ℤ) (j : ℕ) (x14 x15 : ℤ) (b : ℕ)
+    (σ : State) (r : Set ℤ) : Prop :=
+  c.Regs σ ∧ σ.loc 14 = x14 ∧ σ.loc 15 = x15 ∧ σ.loc 17 = j ∧
+  σ.loc 18 = (l2weSpreadA l2weRw l2weCl (j+1) : ℤ) ∧ σ.loc 19 = (((j+1)*c.nc : ℕ) : ℤ) ∧
+  σ.mem = c.memO μ ((j+1)*c.nc+b) ∧ live ⊆ r ∧ ∀ t < (j+1)*c.nc+b, ((c.off+t : ℕ) : ℤ) ∈ r
+
+theorem l2wejFIn_iends {c : L2wejCfg} {μ : ℕ → ℤ} {live : Set ℤ} (ok : c.Ok lim μ live)
+    {j b : ℕ} {x14 x15 : ℤ} {σ : State} {r : Set ℤ} (hj : j < c.nr-1) (hb : b < c.nc)
+    (h20 : σ.loc 20 = (b : ℤ)) (hI : c.IFi μ live j x14 x15 b σ r) :
+    IEnds lim P d l2wejFIn σ r 12 fun σ' r' =>
+      σ'.loc 20 = b ∧ c.IFi μ live j x14 x15 (b+1)
+        { σ' with loc := Function.update σ'.loc 20 ((b : ℤ)+1) } r' := by
+  obtain ⟨hR,h14,h15,h17,h18,h19,hm,hl,hw⟩ := hI
+  obtain ⟨g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12,g13⟩ := hR
+  obtain ⟨hR2,hC2,hO⟩ := l2we_RC
+  have hsp := ok.spOff
+  have hsw := ok.sw
+  have e2 : (j+2)*c.nc = (j+1)*c.nc+c.nc := by ring
+  have e3 : (j+2)*c.nc ≤ c.nr*c.nc := Nat.mul_le_mul_right _ (by omega)
+  have e1 : c.nc ≤ (j+1)*c.nc := Nat.le_mul_of_pos_left _ (by omega)
+  have hbdm := l2we_dm 0 b c.nc hb
+  simp only [Nat.zero_mul,Nat.zero_add] at hbdm
+  have hndm := l2we_dm (j+1) b c.nc hb
+  have vb : c.offV 0 b = c.ob+l2weSpreadB l2weRw l2weCl b := by
+    simp [L2wejCfg.offV,l2we_spreadA_zero _ _ hR2]
+  have hW : (c.offV (j+1) b : ℤ) ≤ lim.word := ok.wOff (j+1) (by omega) b hb
+  have wsp : ((c.off+(j+1)*c.nc+b : ℕ) : ℤ) ≤ lim.word := l2we_wle (y := lim.space) (by omega) hsw
+  have eA : ESR lim σ r (v 1 +' v 19 +' v 20) ((c.off+(j+1)*c.nc+b : ℕ) : ℤ) :=
+    ESR.addN (ESR.addN (ESR.var g1) (ESR.var h19) (l2we_wle (by omega) wsp)) (ESR.var h20) wsp
+  have eL : ESR lim σ r (M (v 1 +' v 20)) ((c.offV 0 b : ℕ) : ℤ) :=
+    ESR.load (ESR.addN (ESR.var g1) (ESR.var h20) (l2we_wle (by omega) wsp)) (by omega)
+      (by rw [hm,c.memO_at μ (show b < (j+1)*c.nc+b by omega),hbdm.1,hbdm.2]) (hw b (by omega))
+  have eV := ESR.addN (ESR.var h18) eL (l2we_wle (by simp only [L2wejCfg.offV] at vb ⊢; omega) hW)
+  have hval : l2weSpreadA l2weRw l2weCl (j+1)+c.offV 0 b =
+      c.offV (((j+1)*c.nc+b)/c.nc) (((j+1)*c.nc+b)%c.nc) := by
+    rw [hndm.1,hndm.2,vb,L2wejCfg.offV]; ring
+  rw [hval] at eV
+  refine IEnds.l2vsStoreL (b := c.off+((j+1)*c.nc+b)) (by rw [← Nat.add_assoc]; exact eA) eV
+    (by omega) (by simp [Expr.cost]) fun σ1 a1 a2 a3 => ?_
+  have hm1 : σ1.mem = c.memO μ ((j+1)*c.nc+b+1) := by
+    rw [← c.memO_succ,l2we_memUpd a2 a3,hm]
+  refine ⟨by rw [a1]; exact h20,?_⟩
+  have hR1 : c.Regs σ1 := (show c.Regs σ from ⟨g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12,g13⟩).of
+    fun y hy => by rw [a1]
+  refine ⟨hR1.upd (by omega) _,?_,?_,?_,?_,?_,?_,hl.trans (Set.subset_insert _ _),?_⟩
+  · simp only [Function.update_apply]; rw [if_neg (by omega),a1]; exact h14
+  · simp only [Function.update_apply]; rw [if_neg (by omega),a1]; exact h15
+  · simp only [Function.update_apply]; rw [if_neg (by omega),a1]; exact h17
+  · simp only [Function.update_apply]; rw [if_neg (by omega),a1]; exact h18
+  · simp only [Function.update_apply]; rw [if_neg (by omega),a1]; exact h19
+  · show σ1.mem = _; rw [hm1]; rfl
+  · intro t ht
+    by_cases h : t = (j+1)*c.nc+b
+    · subst h; exact Set.mem_insert _ _
+    · exact Set.mem_insert_of_mem _ (hw t (by omega))
+
+def L2wejCfg.IF (c : L2wejCfg) (μ : ℕ → ℤ) (live : Set ℤ) (j : ℕ) (σ : State) (r : Set ℤ) : Prop :=
+  c.Regs σ ∧ σ.loc 14 = (((j+1)/l2weRw : ℕ) : ℤ) ∧ σ.loc 15 = (((j+1)%l2weRw : ℕ) : ℤ) ∧
+  σ.mem = c.memO μ ((j+1)*c.nc) ∧ live ⊆ r ∧ ∀ t < (j+1)*c.nc, ((c.off+t : ℕ) : ℤ) ∈ r
+
+set_option maxHeartbeats 1000000 in
+theorem l2wejF_iends {c : L2wejCfg} {μ : ℕ → ℤ} {live : Set ℤ} (ok : c.Ok lim μ live)
+    {j : ℕ} {σ : State} {r : Set ℤ} (hj : j < c.nr-1) (h17 : σ.loc 17 = (j : ℤ))
+    (hI : c.IF μ live j σ r) :
+    IEnds lim P d l2wejF σ r (20*c.nc+50) fun σ' r' =>
+      σ'.loc 17 = j ∧ c.IF μ live (j+1) { σ' with loc := Function.update σ'.loc 17 ((j : ℤ)+1) } r' := by
+  obtain ⟨hR,h14,h15,hm,hl,hw⟩ := hI
+  have hR0 := hR
+  obtain ⟨g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12,g13⟩ := hR
+  obtain ⟨hR2,hC2,hO⟩ := l2we_RC
+  have nc0 := ok.nc0
+  have hsp := ok.spOff
+  have hsw := ok.sw
+  set q := (j+1)/l2weRw with hq
+  set rr := (j+1)%l2weRw with hrr
+  have hqlt : q < j+1 := Nat.div_lt_self (by omega) (by omega)
+  have hdm : q*l2weRw+rr = j+1 := by rw [hq,hrr]; exact Nat.div_add_mod' (j+1) l2weRw
+  have hrrR : rr < l2weRw := Nat.mod_lt _ (by omega)
+  have hqn : q*c.nc < (j+1)*c.nc := Nat.mul_lt_mul_of_pos_right hqlt nc0
+  have e3 : (j+2)*c.nc ≤ c.nr*c.nc := Nat.mul_le_mul_right _ (by omega)
+  have e2 : (j+2)*c.nc = (j+1)*c.nc+c.nc := by ring
+  have hqdm := l2we_dm q 0 c.nc nc0
+  simp only [Nat.add_zero] at hqdm
+  have vq : c.offV q 0 = c.ob+l2weSpreadA l2weRw l2weCl q := by
+    simp [L2wejCfg.offV,l2we_spreadB_zero _ _ hC2]
+  have vj : c.offV (j+1) 0 = c.ob+(rr*l2weCl+l2weO*l2weSpreadA l2weRw l2weCl q) := by
+    rw [L2wejCfg.offV,l2we_spreadB_zero _ _ hC2,← hdm,l2we_spreadA_step _ _ _ _ hR2 hrrR,hO]; ring
+  have hFj : l2weSpreadA l2weRw l2weCl (j+1) = rr*l2weCl+l2weO*l2weSpreadA l2weRw l2weCl q := by
+    rw [← hdm,l2we_spreadA_step _ _ _ _ hR2 hrrR,hO]
+  have hW : (c.offV (j+1) 0 : ℤ) ≤ lim.word := ok.wOff (j+1) (by omega) 0 nc0
+  have hsq : l2weSpreadA l2weRw l2weCl q ≤ l2weO*l2weSpreadA l2weRw l2weCl q :=
+    Nat.le_mul_of_pos_left _ (by rw [hO]; positivity)
+  have wsp : ((c.off+c.nr*c.nc : ℕ) : ℤ) ≤ lim.word := l2we_wle (y := lim.space) (by omega) hsw
+  have hNN : c.nr ≤ c.nr*c.nc := Nat.le_mul_of_pos_right _ nc0
+  have hj2 : j+2 ≤ (j+2)*c.nc := Nat.le_mul_of_pos_right _ nc0
+  have wC : (l2weCl : ℤ) ≤ lim.word := l2we_wle (by rw [hO]; exact Nat.le_mul_of_pos_left _ (by omega)) ok.wO
+  have hsub : c.offV q 0-c.ob = l2weSpreadA l2weRw l2weCl q := by rw [vq]; omega
+  have hqw : q*c.nc ≤ c.nr*c.nc := Nat.mul_le_mul_right _ (by omega)
+  have eS := ESR.subN (ESR.load (σ := σ) (r := r) (ESR.addN (ESR.var g1) (ESR.mulN (ESR.var h14) (ESR.var g6)
+          (l2we_wle (by omega) wsp)) (l2we_wle (by omega) wsp)) (by omega)
+          (by rw [hm,c.memO_at μ hqn,hqdm.1,hqdm.2]) (hw _ hqn))
+        (ESR.var g2) (by rw [vq]; omega) (l2we_wle (by rw [vq,vj]; omega) hW)
+  rw [hsub] at eS
+  have hrC : rr*l2weCl ≤ c.offV (j+1) 0 := by rw [vj]; omega
+  have hOq : l2weO*l2weSpreadA l2weRw l2weCl q ≤ c.offV (j+1) 0 := by rw [vj]; omega
+  have eF := ESR.addN (ESR.mulN (ESR.var h15) (ESR.const wC) (l2we_wle hrC hW))
+    (ESR.mulN (ESR.const ok.wO) eS (l2we_wle hOq hW)) (l2we_wle (by rw [vj]; omega) hW)
+  have hval : rr*l2weCl+l2weO*l2weSpreadA l2weRw l2weCl q = l2weSpreadA l2weRw l2weCl (j+1) := by
+    rw [hFj]
+  rw [hval] at eF
+  refine IEnds.setG eF (by simp [Expr.cost]) fun σ1 a1 a2 a3 => ?_
+  have hR1 : c.Regs σ1 := hR0.of fun y hy => a2 y (by omega)
+  have hR1c := hR1
+  obtain ⟨f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13⟩ := hR1
+  have f17 : σ1.loc 17 = (j : ℤ) := by rw [a2 17 (by omega)]; exact h17
+  have eN := ESR.mulN (ESR.addN (σ := σ1) (r := r) (ESR.var f17) (ESR.const (n := 1) (l2we_wle (by omega) wsp))
+    (l2we_wle (by omega) wsp)) (ESR.var f6) (l2we_wle (y := c.off+c.nr*c.nc) (by
+      have : (j+1)*c.nc ≤ c.nr*c.nc := Nat.mul_le_mul_right _ (by omega)
+      omega) wsp)
+  refine IEnds.setG eN (by simp [Expr.cost]) fun σ2 b1 b2 b3 => ?_
+  have hR2' : c.Regs σ2 := hR1c.of fun y hy => b2 y (by omega)
+  have fg6 : σ2.loc 6 = (c.nc : ℤ) := hR2'.2.2.2.2.2.2.1
+  refine IEnds.seq (20*c.nc+6) (Q₁ := fun σ r => c.IFi μ live j (((j+1)/l2weRw : ℕ) : ℤ)
+      (((j+1)%l2weRw : ℕ) : ℤ) c.nc σ r)
+    (IEnds.for (c.IFi μ live j (((j+1)/l2weRw : ℕ) : ℤ) (((j+1)%l2weRw : ℕ) : ℤ)) c.nc 12 ?_
+      (fun b σ r hb h20 hI => l2wejFIn_iends ok hj hb h20 hI) (fun σ r _ h => h)
+      (fun b σ r _ _ hI => ⟨trivial,by simp only [Expr.val]; exact hI.1.2.2.2.2.2.2.1,trivial⟩)
+      (l2we_wle (y := c.off+c.nr*c.nc) (by
+        have : c.nc ≤ c.nr*c.nc := Nat.le_mul_of_pos_left _ ok.nr0
+        omega) wsp) (by simp [Expr.cost]; ring_nf; omega)) ?_ (by simp only [Expr.cost]; omega)
+  · refine ⟨hR2'.upd (by omega) _,?_,?_,?_,?_,?_,?_,hl,?_⟩
+    · simp only [Function.update_apply]; rw [if_neg (by omega),b2 14 (by omega),a2 14 (by omega)]; exact h14
+    · simp only [Function.update_apply]; rw [if_neg (by omega),b2 15 (by omega),a2 15 (by omega)]; exact h15
+    · simp only [Function.update_apply]; rw [if_neg (by omega),b2 17 (by omega)]; exact f17
+    · simp only [Function.update_apply]; rw [if_neg (by omega),b2 18 (by omega),a1]
+    · simp only [Function.update_apply]; rw [if_neg (by omega),b1]
+    · show σ2.mem = _; rw [b3,a3,hm]; rfl
+    · intro t ht; exact hw t (by omega)
+  · rintro σ3 r3 ⟨i0,i14,i15,i17,-,-,im,il,iw⟩
+    refine (l2wejOdo_iends (m := j+1) (by omega) (l2we_wle (y := lim.space) (by
+        omega) hsw)
+      (l2we_wle (by rw [hO]; exact Nat.le_mul_of_pos_right _ (by omega)) ok.wO) i14 i15).mono
+      (by simp only [Expr.cost]; omega) ?_
+    rintro σ4 r4 ⟨k14,k15,kl,km,rfl⟩
+    have hR4 : c.Regs σ4 := i0.of fun y hy => kl y (by omega) (by omega)
+    refine ⟨by rw [kl 17 (by omega) (by omega)]; exact i17,hR4.upd (by omega) _,?_,?_,?_,il,?_⟩
+    · simp only [Function.update_apply]; rw [if_neg (by omega)]; exact k14
+    · simp only [Function.update_apply]; rw [if_neg (by omega)]; exact k15
+    · show σ4.mem = _; rw [km,im,← e2]
+    · intro t ht; exact iw t (by rw [← e2]; exact ht)
+
+/-! ### Requests -/
+
+def L2wejCfg.IRe (c : L2wejCfg) (μ : ℕ → ℤ) (live : Set ℤ) (a b : ℕ) (σ : State) (r : Set ℤ) : Prop :=
+  c.Regs σ ∧ σ.loc 21 = a ∧ σ.loc 22 = (c.rowv a : ℤ) ∧ σ.loc 19 = ((a*c.nc : ℕ) : ℤ) ∧
+  σ.mem = c.memR μ (a*c.nc+b) ∧ live ⊆ r ∧ (∀ t < c.nr*c.nc, ((c.off+t : ℕ) : ℤ) ∈ r) ∧
+  ∀ t < a*c.nc+b, ((c.req+t : ℕ) : ℤ) ∈ r
+
+set_option maxHeartbeats 1000000 in
+theorem l2wejREntry_iends {c : L2wejCfg} {μ : ℕ → ℤ} {live : Set ℤ} (ok : c.Ok lim μ live)
+    {a b : ℕ} {σ : State} {r : Set ℤ} (ha : a < c.nr) (hb : b < c.nc)
+    (h20 : σ.loc 20 = (b : ℤ)) (hI : c.IRe μ live a b σ r) :
+    IEnds lim P d l2wejREntry σ r 50 fun σ' r' =>
+      σ'.loc 20 = b ∧ c.IRe μ live a (b+1) { σ' with loc := Function.update σ'.loc 20 ((b : ℤ)+1) } r' := by
+  obtain ⟨hR,h21,h22,h19,hm,hl,ho,hw⟩ := hI
+  have hR0 := hR
+  obtain ⟨g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12,g13⟩ := hR
+  obtain ⟨hR2,hC2,hO⟩ := l2we_RC
+  have hsw := ok.sw
+  have hsp := ok.spReq
+  have hO4 : 4 ≤ l2weO := by rw [hO]; exact le_trans (by norm_num) (Nat.mul_le_mul hR2 hC2)
+  have e3 : (a+1)*c.nc ≤ c.nr*c.nc := Nat.mul_le_mul_right _ (by omega)
+  have e2 : (a+1)*c.nc = a*c.nc+c.nc := by ring
+  obtain ⟨m0,m1,m2,l0,l1,l2,sp,sp'⟩ := ok.cols b hb
+  obtain ⟨p0,p1,pl0,pl1,pq0,po0,pq1,po1⟩ := ok.pres b hb
+  have hNN1 : 1 ≤ c.nr*c.nc := Nat.mul_pos ok.nr0 ok.nc0
+  have ps0 : c.pre+c.c1 b < lim.space := by omega
+  have ps1 : c.lengths+c.c1 b < lim.space := by omega
+  have wsp : ((c.cp+3*b+2 : ℕ) : ℤ) ≤ lim.word := l2we_wle (y := lim.space) (by omega) hsw
+  have hmR (z : ℕ) (h1 : z < c.req) (h2 : z < c.off) : σ.mem z = μ z := by
+    rw [hm]; exact c.memR_below μ h1 h2
+  have eT : ESR lim σ r (v 5 +' k 3 *' v 20) ((c.cp+3*b : ℕ) : ℤ) :=
+    ESR.addN (ESR.var g5) (ESR.mulN (ESR.const (l2we_wle (y := l2weO) (by omega) ok.wO))
+      (ESR.var h20) (l2we_wle (by omega) wsp)) (l2we_wle (by omega) wsp)
+  refine IEnds.setG eT (by simp [Expr.cost]) fun σ1 a1 a2 a3 => ?_
+  have hR1 : c.Regs σ1 := hR0.of fun y hy => a2 y (by omega)
+  obtain ⟨f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13⟩ := hR1
+  have e1 : ESR lim σ1 r (M (v 23 +' k 1)) (c.c1 b : ℤ) :=
+    ESR.load (ESR.addN (ESR.var a1) (ESR.const (l2we_wle (by omega) wsp)) (l2we_wle (by omega) wsp))
+      (by omega) (by rw [a3,hmR _ (by omega) (by omega),m1]) (hl l1)
+  refine IEnds.setG e1 (by simp [Expr.cost]) fun σ2 b1 b2 b3 => ?_
+  have k23 : σ2.loc 23 = ((c.cp+3*b : ℕ) : ℤ) := by rw [b2 23 (by omega)]; exact a1
+  have k22 : σ2.loc 22 = (c.rowv a : ℤ) := by rw [b2 22 (by omega),a2 22 (by omega)]; exact h22
+  have k19 : σ2.loc 19 = ((a*c.nc : ℕ) : ℤ) := by rw [b2 19 (by omega),a2 19 (by omega)]; exact h19
+  have k20 : σ2.loc 20 = (b : ℤ) := by rw [b2 20 (by omega),a2 20 (by omega)]; exact h20
+  have k21 : σ2.loc 21 = (a : ℤ) := by rw [b2 21 (by omega),a2 21 (by omega)]; exact h21
+  have hR2' : c.Regs σ2 := hR0.of fun y hy => by rw [b2 y (by omega),a2 y (by omega)]
+  obtain ⟨n0,n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13⟩ := hR2'
+  have hmem2 : σ2.mem = σ.mem := by rw [b3,a3]
+  have hm2 (z : ℕ) (h1 : z < c.req) (h2 : z < c.off) : σ2.mem z = μ z := by rw [hmem2]; exact hmR z h1 h2
+  -- the value
+  have wR : (c.reqV a b : ℤ) ≤ lim.word := ok.wReq a ha b hb
+  have wQ : (c.Q a b : ℤ) ≤ lim.word := ok.wQ a ha b hb
+  have runs1 := ok.runs1
+  have q1 : c.c0 b*c.nn+c.rowv a ≤ (c.c0 b*c.nn+c.rowv a)*c.runs := Nat.le_mul_of_pos_right _ runs1
+  have hQ : c.Q a b = (c.c0 b*c.nn+c.rowv a)*c.runs+c.run := rfl
+  have hRv : c.reqV a b = 2*(c.Q a b*c.S+c.preV (c.c1 b))+c.side*c.act (c.c1 b)+c.c2 b := rfl
+  have x1 : ESR lim σ2 r (M (v 23)) (c.c0 b : ℤ) :=
+    ESR.load (ESR.var k23) (by omega) (by rw [hm2 _ (by omega) (by omega),m0]) (hl l0)
+  have x5 := ESR.addN (ESR.mulN (ESR.addN (ESR.mulN x1 (ESR.var n9) (l2we_wle (by omega) wQ))
+    (ESR.var k22) (l2we_wle (by omega) wQ)) (ESR.var n10) (l2we_wle (by omega) wQ)) (ESR.var n7)
+    (l2we_wle (by omega) wQ)
+  have x7 : ESR lim σ2 r (M (v 13 +' v 24)) (c.preV (c.c1 b) : ℤ) :=
+    ESR.load (ESR.addN (ESR.var n13) (ESR.var b1) (l2we_wle (y := lim.space) (by omega) hsw))
+      ps0 (by rw [hm2 _ (by omega) (by omega),p0]) (hl pl0)
+  have x10 : ESR lim σ2 r (M (v 12 +' v 24)) (c.act (c.c1 b) : ℤ) :=
+    ESR.load (ESR.addN (ESR.var n12) (ESR.var b1) (l2we_wle (y := lim.space) (by omega) hsw))
+      ps1 (by rw [hm2 _ (by omega) (by omega),p1]) (hl pl1)
+  have x13 : ESR lim σ2 r (M (v 23 +' k 2)) (c.c2 b : ℤ) :=
+    ESR.load (ESR.addN (ESR.var k23) (ESR.const (l2we_wle (by omega) wsp)) (l2we_wle (by omega) wsp))
+      (by omega) (by rw [hm2 _ (by omega) (by omega),m2]) (hl l2)
+  have x6 := ESR.mulN x5 (ESR.var n11) (l2we_wle (by rw [hRv,← hQ]; omega) wR)
+  have x8 := ESR.addN x6 x7 (l2we_wle (by rw [hRv,← hQ]; omega) wR)
+  have x9 := ESR.mulN (ESR.const (n := 2) (l2we_wle (y := l2weO) (by omega) ok.wO)) x8
+    (l2we_wle (by rw [hRv,← hQ]; omega) wR)
+  have x11 := ESR.mulN (ESR.var n8) x10 (l2we_wle (by rw [hRv]; omega) wR)
+  have x14 := ESR.addN (ESR.addN x9 x11 (l2we_wle (by rw [hRv,← hQ]; omega) wR)) x13
+    (l2we_wle (by rw [hRv,← hQ]) wR)
+  have hab := l2we_dm a b c.nc hb
+  have hval : 2*(((c.c0 b*c.nn+c.rowv a)*c.runs+c.run)*c.S+c.preV (c.c1 b))+c.side*c.act (c.c1 b)+c.c2 b =
+      c.reqV ((a*c.nc+b)/c.nc) ((a*c.nc+b)%c.nc) := by rw [hab.1,hab.2]; rfl
+  rw [hval] at x14
+  have wsq : ((c.req+(a*c.nc+b) : ℕ) : ℤ) ≤ lim.word := l2we_wle (y := lim.space) (by omega) hsw
+  have eA : ESR lim σ2 r (v 0 +' v 19 +' v 20) ((c.req+(a*c.nc+b) : ℕ) : ℤ) := by
+    rw [← Nat.add_assoc]
+    exact ESR.addN (ESR.addN (ESR.var n0) (ESR.var k19) (l2we_wle (by omega) wsq)) (ESR.var k20)
+      (l2we_wle (by omega) wsq)
+  refine IEnds.l2vsStoreL eA x14 (by omega) (by simp [Expr.cost]) fun σ3 c1 c2 c3 => ?_
+  have hm3 : σ3.mem = c.memR μ (a*c.nc+b+1) := by
+    rw [← c.memR_succ,l2we_memUpd c2 c3,hmem2,hm]
+  refine ⟨by rw [c1]; exact k20,?_⟩
+  have hR3 : c.Regs σ3 := (show c.Regs σ2 from ⟨n0,n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13⟩).of
+    fun y hy => by rw [c1]
+  refine ⟨hR3.upd (by omega) _,?_,?_,?_,?_,hl.trans (Set.subset_insert _ _),
+    fun t ht => Set.mem_insert_of_mem _ (ho t ht),?_⟩
+  · simp only [Function.update_apply]; rw [if_neg (by omega),c1]; exact k21
+  · simp only [Function.update_apply]; rw [if_neg (by omega),c1]; exact k22
+  · simp only [Function.update_apply]; rw [if_neg (by omega),c1]; exact k19
+  · show σ3.mem = _; rw [hm3]; rfl
+  · intro t ht
+    by_cases h : t = a*c.nc+b
+    · subst h; exact Set.mem_insert _ _
+    · exact Set.mem_insert_of_mem _ (hw t (by omega))
+
+def L2wejCfg.IR (c : L2wejCfg) (μ : ℕ → ℤ) (live : Set ℤ) (a : ℕ) (σ : State) (r : Set ℤ) : Prop :=
+  c.Regs σ ∧ σ.mem = c.memR μ (a*c.nc) ∧ live ⊆ r ∧ (∀ t < c.nr*c.nc, ((c.off+t : ℕ) : ℤ) ∈ r) ∧
+  ∀ t < a*c.nc, ((c.req+t : ℕ) : ℤ) ∈ r
+
+set_option maxHeartbeats 1000000 in
+theorem l2wejRRow_iends {c : L2wejCfg} {μ : ℕ → ℤ} {live : Set ℤ} (ok : c.Ok lim μ live)
+    {a : ℕ} {σ : State} {r : Set ℤ} (ha : a < c.nr) (h21 : σ.loc 21 = (a : ℤ))
+    (hI : c.IR μ live a σ r) :
+    IEnds lim P d l2wejRRow σ r (58*c.nc+20) fun σ' r' =>
+      σ'.loc 21 = a ∧ c.IR μ live (a+1) { σ' with loc := Function.update σ'.loc 21 ((a : ℤ)+1) } r' := by
+  obtain ⟨hR,hm,hl,ho,hw⟩ := hI
+  have hR0 := hR
+  obtain ⟨g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12,g13⟩ := hR
+  have hsw := ok.sw
+  have nc0 := ok.nc0
+  have e3 : (a+1)*c.nc ≤ c.nr*c.nc := Nat.mul_le_mul_right _ (by omega)
+  have e2 : (a+1)*c.nc = a*c.nc+c.nc := by ring
+  have hNN : c.nc ≤ c.nr*c.nc := Nat.le_mul_of_pos_left _ ok.nr0
+  obtain ⟨m0,l0,s0,s0'⟩ := ok.rows a ha
+  have hNN1 : 1 ≤ c.nr*c.nc := Nat.mul_pos ok.nr0 ok.nc0
+  have wsp : ((lim.space : ℕ) : ℤ) ≤ lim.word := hsw
+  have eRow : ESR lim σ r (M (v 3 +' v 21)) (c.rowv a : ℤ) :=
+    ESR.load (ESR.addN (ESR.var g3) (ESR.var h21) (l2we_wle (y := lim.space) (by have := ok.spReq; omega) wsp)) (by have := ok.spReq; omega)
+      (by rw [hm,c.memR_below μ s0 s0',m0]) (hl l0)
+  refine IEnds.setG eRow (by simp [Expr.cost]) fun σ1 a1 a2 a3 => ?_
+  have hR1 : c.Regs σ1 := hR0.of fun y hy => a2 y (by omega)
+  have f21 : σ1.loc 21 = (a : ℤ) := by rw [a2 21 (by omega)]; exact h21
+  have f6 : σ1.loc 6 = (c.nc : ℤ) := hR1.2.2.2.2.2.2.1
+  have eN := ESR.mulN (σ := σ1) (r := r) (ESR.var f21) (ESR.var f6)
+    (l2we_wle (y := lim.space) (show a*c.nc ≤ lim.space by
+      have := ok.spReq; have : a*c.nc ≤ (a+1)*c.nc := Nat.mul_le_mul_right _ (by omega); omega) hsw)
+  refine IEnds.setG eN (by simp [Expr.cost]) fun σ2 b1 b2 b3 => ?_
+  have hR2 : c.Regs σ2 := hR1.of fun y hy => b2 y (by omega)
+  refine IEnds.for (c.IRe μ live a) c.nc 50 ?_
+    (fun b σ r hb h20 hI => l2wejREntry_iends ok ha hb h20 hI) ?_
+    (fun b σ r _ _ hI => ⟨trivial,by simp only [Expr.val]; exact hI.1.2.2.2.2.2.2.1,trivial⟩)
+    (l2we_wle (y := lim.space) (by have := ok.spReq; omega) hsw)
+    (by simp only [Expr.cost]; omega)
+  · refine ⟨hR2.upd (by omega) _,?_,?_,?_,?_,hl,ho,?_⟩
+    · simp only [Function.update_apply]; rw [if_neg (by omega),b2 21 (by omega)]; exact f21
+    · simp only [Function.update_apply]; rw [if_neg (by omega),b2 22 (by omega),a1]
+    · simp only [Function.update_apply]; rw [if_neg (by omega),b1]
+    · show σ2.mem = _; rw [b3,a3,hm]; rfl
+    · intro t ht; exact hw t (by omega)
+  · rintro σ3 r3 - ⟨i0,i21,-,-,im,il,io,iw⟩
+    refine ⟨i21,i0.upd (by omega) _,?_,il,io,?_⟩
+    · show σ3.mem = _; rw [im,e2]
+    · intro t ht; exact iw t (by omega)
 
 set_option maxHeartbeats 2000000 in
-theorem h2Mix_policy_big_done : type_of% @h2Mix_policy_big := by
-  intro C ε hε m
-  have hbudgets : C.g.budgets.length = 3 := by rw [C.hbudgets]; rfl
-  let project (p : Fin (C.g.sizes.length+1) → ℝ) (d : Fin C.g.sizes.length) := p d.succ
-  let B : ℚ := 1
-  let box : Set (Fin (C.g.sizes.length+1) → ℝ) := Set.Icc (fun _ => -(B : ℝ)) (fun _ => (B : ℝ))
-  obtain ⟨F, hF, hmF, ρ, hρ, policy⟩ := PriceTreeReplay.checkDecoded_nearby_assignment_big C.g C.tree
-    C.accepted hbudgets C.hc C.hxi C.hs C.nonneg C.hv C.hv' (0 : Fin (C.g.sizes.length+1)) B
-    (by norm_num [B]) box isCompact_Icc project
-    (continuous_pi fun d => continuous_apply d.succ) ε hε m
-  have hsizeSum : ∑ d, (C.g.sizes.get d : ℝ) = 1 := by
-    rw [← Rat.cast_sum, ← List.sum_ofFn, List.ofFn_get, C.hs, Rat.cast_one]
-  have hsize (d) : 0 ≤ (C.g.sizes.get d : ℝ) := Rat.cast_nonneg.mpr (C.nonneg d)
-  have hsizeOne (d) : (C.g.sizes.get d : ℝ) ≤ 1 := hsizeSum ▸
-    Finset.single_le_sum (fun u _ => hsize u) (Finset.mem_univ d)
-  have hv0 : (0:ℝ) ≤ C.g.v := Rat.cast_nonneg.mpr C.hv
-  have hv1 : (C.g.v : ℝ) ≤ 1 := by exact_mod_cast C.hv'
-  have hFr : (0:ℝ) < F := by exact_mod_cast hF
-  -- the menu is nonempty: run the lemma on constant counts `v·sizes`
-  have hne : Nonempty (PriceTreeReplay.MenuAction C.g C.tree) := by
-    let z : Fin C.g.sizes.length → ℚ := fun j => C.g.v * C.g.sizes.get j
-    let counts : Fin F → Fin (C.g.sizes.length+1) → ℚ := fun _ => Fin.cases 1 z
-    have hcz : ∀ f j, |counts f j| ≤ B := by
-      intro f j
-      refine Fin.cases ?_ (fun j => ?_) j
-      · simp [counts, B]
-      · have h0 : (0:ℚ) ≤ C.g.v * C.g.sizes.get j := mul_nonneg C.hv (C.nonneg j)
-        have hs1 : C.g.sizes.get j ≤ 1 := by exact_mod_cast hsizeOne j
-        have h1 : C.g.v * C.g.sizes.get j ≤ 1 := by nlinarith [C.hv', C.nonneg j]
-        simp only [counts, z, Fin.cases_succ, B]
-        rw [abs_of_nonneg h0]
-        exact h1
-    have hmean : ∀ j, meanPartCounts counts j = ((Fin.cases 1 z j : ℚ) : ℝ) := by
-      intro j
-      simp only [meanPartCounts, counts, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
-        nsmul_eq_mul]
-      field_simp
-    have hbm := meanPartCounts_mem_box hF counts B hcz
-    have hcapz : project (meanPartCounts counts) ∈
-        cappedProfiles (fun i : Fin C.g.sizes.length => (C.g.sizes.get i : ℝ)) (C.g.v : ℝ) := by
-      refine ⟨⟨fun d => ?_, fun d => ?_⟩, ?_⟩
-      · change 0 ≤ meanPartCounts counts d.succ
-        rw [hmean]
-        simp only [Fin.cases_succ, z]
-        push_cast
-        exact mul_nonneg hv0 (hsize d)
-      · change meanPartCounts counts d.succ ≤ (C.g.sizes.get d : ℝ)
-        rw [hmean]
-        simp only [Fin.cases_succ, z]
-        push_cast
-        nlinarith [hsize d]
-      · change ∑ d : Fin C.g.sizes.length, meanPartCounts counts d.succ = (C.g.v : ℝ)
-        simp only [hmean, Fin.cases_succ, z]
-        push_cast
-        rw [← Finset.mul_sum, hsizeSum, mul_one]
-    obtain ⟨quota, assign, -, -, -⟩ := policy counts (fun _ => rfl) hcz hbm
-      (meanPartCounts counts) hbm (fun d => by simpa using hρ) hcapz
-      (fun quota assign hok a => actionPartCounts_mem_box hF counts quota B hcz assign hok a)
-    exact ⟨(Fintype.equivFin _).symm (assign ⟨0, hF⟩)⟩
-  obtain ⟨N0, hN0⟩ := exists_nat_gt ((3*(C.g.sizes.length : ℝ)+5)/ρ)
-  refine ⟨F, hmF, hF, N0+1, ?_⟩
-  intro fam anchor hN hM
-  have hL : fam.L + 1 = C.g.sizes.length := hM.1
-  have hanc := hM.2.2.1
-  have hspread := hM.2.2.2.2
-  let decode := (Fintype.equivFin (PriceTreeReplay.MenuAction C.g C.tree)).symm
-  let idx (j : Fin C.g.sizes.length) : Fin (fam.L+1) := Fin.cast hL.symm j
-  have hcap (f) (j) : ((fam.U f).shellSize (fam.sh f (idx j)) : ℝ) ≤
-      (C.g.sizes.get j : ℝ) * (fam.U f).h + 1 := mixPolicy_shellSize_cap C fam anchor hM f j
-  have hNr : (0:ℝ) < ((N0+1 : ℕ) : ℝ) := by positivity
-  have hhN (f) : ((N0+1 : ℕ) : ℝ) ≤ ((fam.U f).h : ℝ) := by exact_mod_cast hN f
-  have hhpos (f) : (0:ℝ) < ((fam.U f).h : ℝ) := hNr.trans_le (hhN f)
-  have key : ∀ c : fam.Cls, ∃ s : Fin F → PriceTreeReplay.MenuAction C.g C.tree,
-      fam.ValidCls anchor c → PolicyGood C fam s c ε := by
-    intro c
-    by_cases hc : fam.ValidCls anchor c
-    swap
-    · exact ⟨fun _ => Classical.arbitrary _, fun h => (hc h).elim⟩
-    let counts : Fin F → Fin (C.g.sizes.length+1) → ℚ :=
-      fun f => Fin.cases 1 (fun j => ((c f (idx j) : ℕ) : ℚ)/(fam.U f).h)
-    have hcf (f) (j : Fin C.g.sizes.length) :
-        ((c f (idx j) : ℕ) : ℝ) ≤ (fam.U f).shellSize (fam.sh f (idx j)) := by
-      have := hc.2 f (fam.sh f (idx j))
-      exact_mod_cast this
-    have hle_h (f) (j) : ((c f (idx j) : ℕ) : ℝ) ≤ ((fam.U f).h : ℝ) :=
-      (hcf f j).trans (by exact_mod_cast mixPolicy_shellSize_le _ _)
-    have hcnt (f) (j : Fin C.g.sizes.length) :
-        ((counts f j.succ : ℚ) : ℝ) = ((c f (idx j) : ℕ) : ℝ) / ((fam.U f).h : ℝ) := by
-      simp [counts]
-    have hcz : ∀ f j, |counts f j| ≤ B := by
-      intro f j
-      refine Fin.cases ?_ (fun j => ?_) j
-      · simp [counts, B]
-      · have : |((counts f j.succ : ℚ) : ℝ)| ≤ 1 := by
-          rw [hcnt f j, abs_of_nonneg (by positivity), div_le_one (hhpos f)]
-          exact hle_h f j
-        exact_mod_cast this
-    have hbm := meanPartCounts_mem_box hF counts B hcz
-    let prof (j : Fin C.g.sizes.length) : ℝ := meanPartCounts counts j.succ
-    have hprof (j) : prof j = (∑ f, ((c f (idx j) : ℕ) : ℝ) / ((fam.U f).h : ℝ))/F := by
-      simp only [prof, meanPartCounts, hcnt]
-    have hprof0 (j) : 0 ≤ prof j := by rw [hprof]; positivity
-    obtain ⟨z, hz, hrepair⟩ := cappedProfiles_repair (fun d => (C.g.sizes.get d : ℝ)) prof
-      (C.g.v : ℝ) hsize hprof0 hv0 (hsizeSum ▸ hv1)
-    have hpcap (j) : max 0 (prof j - C.g.sizes.get j) ≤ 1/((N0+1 : ℕ) : ℝ) := by
-      refine max_le (by positivity) ?_
-      rw [hprof, sub_le_iff_le_add, div_le_iff₀ hFr]
-      calc ∑ f, ((c f (idx j) : ℕ) : ℝ) / ((fam.U f).h : ℝ)
-          ≤ ∑ _f : Fin F, (1/((N0+1 : ℕ) : ℝ) + C.g.sizes.get j) := by
-            refine Finset.sum_le_sum fun f _ => ?_
-            rw [div_le_iff₀ (hhpos f), add_mul]
-            have h1 := (hcf f j).trans (hcap f j)
-            have h2 : 1 ≤ (1/((N0+1:ℕ):ℝ)) * ((fam.U f).h : ℝ) := by
-              rw [div_mul_eq_mul_div, one_mul, le_div_iff₀ hNr, one_mul]
-              exact hhN f
-            linarith
-        _ = _ := by
-            rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-            ring
-    -- the resolved mass of the mean
-    have ha (f) : (∑ j, ((c f (idx j) : ℕ) : ℝ)) = ((∑ d', fam.clsρ c f d' : ℕ) : ℝ) := by
-      push_cast
-      exact Fintype.sum_equiv (finCongr (by rw [fam.hL f, hL])) _ _ (fun j => rfl)
-    have hA : (∑ f, ∑ j, ((c f (idx j) : ℕ) : ℝ)) = (anchor : ℝ) := by
-      simp only [ha]
-      rw [← Nat.cast_sum]
-      exact_mod_cast hc.1
-    have hmassR : (fam.mass : ℝ) = ∑ f, ((fam.U f).h : ℝ) := by
-      simp [Mix.UnitFam.mass]
-    have hest := mixPolicy_mass_est hF (fun f => ((fam.U f).h : ℝ))
-      (fun f => ∑ j, ((c f (idx j) : ℕ) : ℝ)) ((N0+1 : ℕ) : ℝ) (C.g.sizes.length : ℝ)
-      (C.g.v : ℝ) hNr (by positivity) hhN
-      (fun f f' => by exact_mod_cast hspread f f') (fun f => by positivity)
-      (fun f => by
-        calc (∑ j, ((c f (idx j) : ℕ) : ℝ)) ≤ ∑ _j : Fin C.g.sizes.length, ((fam.U f).h : ℝ) :=
-              Finset.sum_le_sum fun j _ => hle_h f j
-          _ = _ := by rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul])
-      (by rw [hA, ← hmassR]; exact hanc)
-    have hsumprof : ∑ j, prof j =
-        (∑ f, (∑ j, ((c f (idx j) : ℕ) : ℝ)) / ((fam.U f).h : ℝ))/F := by
-      simp only [hprof]
-      rw [← Finset.sum_div, Finset.sum_comm]
-      congr 1
-      refine Finset.sum_congr rfl fun f _ => ?_
-      rw [Finset.sum_div]
-    have hdist : (∑ d, |z d - prof d|) < ρ := by
-      have hsum2 : (∑ d, max 0 (prof d - C.g.sizes.get d)) ≤
-          (C.g.sizes.length : ℝ)*(1/((N0+1 : ℕ) : ℝ)) := by
-        simpa using Finset.sum_le_sum (s := (Finset.univ : Finset (Fin C.g.sizes.length)))
-          (fun d _ => hpcap d)
-      have hN0' : (3*(C.g.sizes.length : ℝ)+5) < ρ*((N0+1 : ℕ) : ℝ) := by
-        have := (div_lt_iff₀ hρ).mp hN0
-        push_cast
-        nlinarith
-      calc _ ≤ |(C.g.v : ℝ) - ∑ d, prof d| + 2 * ∑ d, max 0 (prof d - C.g.sizes.get d) := hrepair
-        _ ≤ ((C.g.sizes.length : ℝ)+2)/((N0+1 : ℕ) : ℝ) +
-            2*((C.g.sizes.length : ℝ)*(1/((N0+1 : ℕ) : ℝ))) := by
-          rw [hsumprof]
-          exact add_le_add hest (mul_le_mul_of_nonneg_left hsum2 (by norm_num))
-        _ = (3*(C.g.sizes.length : ℝ)+2)/((N0+1 : ℕ) : ℝ) := by ring
-        _ < ρ := by
-          rw [div_lt_iff₀ hNr]
-          linarith
-    let ideal : Fin (C.g.sizes.length+1) → ℝ := Fin.cases (meanPartCounts counts 0) z
-    have hideal : ideal ∈ box := by
-      constructor <;> intro d <;> refine Fin.cases ?_ (fun j => ?_) d
-      · exact hbm.1 0
-      · exact (by norm_num [B] : -((B : ℚ) : ℝ) ≤ 0).trans (hz.1.1 j)
-      · exact hbm.2 0
-      · exact ((hz.1.2 j).trans (hsizeOne j)).trans (by norm_num [B])
-    have hnear (d) : |meanPartCounts counts d - ideal d| < ρ := by
-      refine Fin.cases ?_ (fun j => ?_) d
-      · simpa [ideal] using hρ
-      · change |prof j - z j| < ρ
-        rw [abs_sub_comm]
-        exact (Finset.single_le_sum (fun d _ => abs_nonneg (z d - prof d))
-          (Finset.mem_univ j)).trans_lt hdist
-    have hproj : project ideal = z := by
-      funext d
-      simp [project, ideal]
-    obtain ⟨quota, assign, -, hfind, hexc⟩ := policy counts (fun _ => rfl) hcz hbm ideal hideal
-      hnear (by rw [hproj]; exact hz)
-      (fun quota assign hok a => actionPartCounts_mem_box hF counts quota B hcz assign hok a)
-    have hok := chooseAssignment_sound _ _ _ _ _ hfind
-    refine ⟨fun f => decode (assign f), fun _ => ?_⟩
-    intro i
-    refine le_trans (le_of_eq ?_) (hexc i)
-    rw [← Equiv.sum_comp decode]
-    refine Finset.sum_congr rfl fun a _ => ?_
-    have hcard : (Finset.univ.filter fun f => decode (assign f) = decode a).card = quota a := by
-      rw [← hok.1 a]
-      congr 1
-      ext f
-      simp
-    have hw : partWeight (fun f => decode (assign f)) (decode a) = (quota a : ℝ)/F := by
-      unfold partWeight
-      rw [hcard]
-    rw [hw]
-    by_cases hq : quota a = 0
-    · simp [hq]
-    · congr 2
-      unfold meanProf
-      rw [List.ofFn_congr hL]
-      congr 1
-      funext j
-      show _ = actionPartCounts counts quota assign a j.succ
-      simp only [actionPartCounts, hq, ↓reduceIte, hcard, Finset.sum_filter]
-      congr 1
-      refine Finset.sum_congr rfl fun f _ => ?_
-      simp only [Equiv.apply_eq_iff_eq, decode]
-      split_ifs
-      · rw [hcnt]
-      · rfl
-  choose sel hsel using key
-  exact ⟨sel, fun c hc => hsel c hc⟩
+theorem l2wej_iends {c : L2wejCfg} {μ : ℕ → ℤ} {live : Set ℤ} (ok : c.Ok lim μ live) :
+    IEnds lim P d l2wejBody ⟨frame c.vals,μ⟩ live (l2wejTime c.nr c.nc) fun σ' r' =>
+      σ'.mem = c.memR μ (c.nr*c.nc) ∧ live ⊆ r' ∧
+      ∀ t < c.nr*c.nc, ((c.req+t : ℕ) : ℤ) ∈ r' ∧ ((c.off+t : ℕ) : ℤ) ∈ r' := by
+  have hR0 : c.Regs ⟨frame c.vals,μ⟩ := c.regs_frame
+  have hR := hR0
+  obtain ⟨g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12,g13⟩ := hR
+  obtain ⟨hR2,hC2,hO⟩ := l2we_RC
+  have nr0 := ok.nr0
+  have nc0 := ok.nc0
+  have hsw := ok.sw
+  have hNN : c.nc ≤ c.nr*c.nc := Nat.le_mul_of_pos_left _ nr0
+  have hNR : c.nr ≤ c.nr*c.nc := Nat.le_mul_of_pos_right _ nc0
+  have hsp := ok.spOff
+  have wsp : ((lim.space : ℕ) : ℤ) ≤ lim.word := hsw
+  have E1 : (c.nr-1)*(20*c.nc+60)+20*c.nc+60 = 20*(c.nr*c.nc)+60*c.nr := by
+    have h : c.nr = (c.nr-1)+1 := by omega
+    conv_rhs => rw [h]
+    ring
+  have E2 : c.nr*(58*c.nc+28) = 58*(c.nr*c.nc)+28*c.nr := by ring
+  have E3 : (c.nc-1)*50+50 = 50*c.nc := by
+    have h : c.nc = (c.nc-1)+1 := by omega
+    conv_rhs => rw [h]
+    ring
+  have hb0 : (c.offV 0 0 : ℤ) = c.ob := by
+    simp [L2wejCfg.offV,l2we_spreadA_zero _ _ hR2,l2we_spreadB_zero _ _ hC2]
+  unfold l2wejBody l2wejTime
+  have w0 : ((0 : ℕ) : ℤ) ≤ lim.word := l2we_wle (by omega) wsp
+  have w1 : ((1 : ℕ) : ℤ) ≤ lim.word := l2we_wle (y := lim.space) (by omega) wsp
+  refine IEnds.storeG (b := c.off) (ESR.var g1) (ESR.var g2) (by omega) (by simp [Expr.cost])
+    fun σ1 a1 a2 a3 => ?_
+  have hm1 : σ1.mem = c.memO μ 1 := by
+    rw [← Nat.zero_add 1,← c.memO_succ,c.memO_zero,Nat.add_zero,Nat.zero_div,Nat.zero_mod,hb0]
+    exact l2we_memUpd a2 a3
+  refine IEnds.setG (ESR.const w0) (by simp [Expr.cost]) fun σ2 b1 b2 b3 => ?_
+  refine IEnds.setG (ESR.const w1) (by simp [Expr.cost]) fun σ3 c1 c2 c3 => ?_
+  have hR3 : c.Regs σ3 := hR0.of fun y hy => by rw [c2 y (by omega),b2 y (by omega),a1]
+  have e14 : σ3.loc 14 = (((0+1)/l2weCl : ℕ) : ℤ) := by
+    rw [c2 14 (by omega),b1,Nat.div_eq_of_lt (by omega)]
+  have e15 : σ3.loc 15 = (((0+1)%l2weCl : ℕ) : ℤ) := by
+    rw [c1,Nat.mod_eq_of_lt (by omega)]
+  have hn1 : ((c.nc-1 : ℕ) : ℤ) ≤ lim.word := l2we_wle (y := lim.space) (by omega) wsp
+  refine IEnds.seq ((c.nc-1)*50+8) (Q₁ := fun σ r => c.IG μ live (c.nc-1) σ r)
+    (IEnds.for (c.IG μ live) (c.nc-1) 40 ?_ (fun j σ r hj h16 hI => l2wejG_iends ok hj h16 hI)
+      (fun σ r _ h => h)
+      (fun j σ r _ _ hI => ESR.subN (ESR.var hI.1.2.2.2.2.2.2.1) (ESR.const w1) (by omega) (l2we_wle (y := lim.space) (by omega) wsp))
+      hn1 (le_of_eq (by simp only [Expr.cost]))) ?_ (by simp only [Expr.cost]; omega)
+  · refine ⟨hR3.upd (by omega) _,?_,?_,?_,Set.subset_insert _ _,?_⟩
+    · simp only [Function.update_apply]; rw [if_neg (by omega)]; exact e14
+    · simp only [Function.update_apply]; rw [if_neg (by omega)]; exact e15
+    · show σ3.mem = _; rw [c3,b3,hm1]
+    · intro t ht; rw [show t = 0 by omega,Nat.add_zero]; exact Set.mem_insert _ _
+  rintro σ4 r4 ⟨i0,-,-,im,il,iw⟩
+  rw [Nat.sub_add_cancel (by omega : 1 ≤ c.nc)] at im iw
+  refine IEnds.setG (ESR.const w0) (by simp only [Expr.cost]; omega) fun σ5 b1 b2 b3 => ?_
+  refine IEnds.setG (ESR.const w1) (by simp only [Expr.cost]; omega) fun σ6 c1 c2 c3 => ?_
+  have hR6 : c.Regs σ6 := i0.of fun y hy => by rw [c2 y (by omega),b2 y (by omega)]
+  have f14 : σ6.loc 14 = (((0+1)/l2weRw : ℕ) : ℤ) := by
+    rw [c2 14 (by omega),b1,Nat.div_eq_of_lt (by omega)]
+  have f15 : σ6.loc 15 = (((0+1)%l2weRw : ℕ) : ℤ) := by
+    rw [c1,Nat.mod_eq_of_lt (by omega)]
+  have hr1 : ((c.nr-1 : ℕ) : ℤ) ≤ lim.word := l2we_wle (y := lim.space) (by omega) wsp
+  refine IEnds.seq ((c.nr-1)*(20*c.nc+60)+8) (Q₁ := fun σ r => c.IF μ live (c.nr-1) σ r)
+    (IEnds.for (c.IF μ live) (c.nr-1) (20*c.nc+50) ?_ (fun j σ r hj h17 hI => l2wejF_iends ok hj h17 hI)
+      (fun σ r _ h => h)
+      (fun j σ r _ _ hI => ESR.subN (ESR.var hI.1.2.2.2.2.1) (ESR.const w1) (by omega) (l2we_wle (y := lim.space) (by omega) wsp))
+      hr1 (le_of_eq (by simp only [Expr.cost]; ring))) ?_ (by simp only [Expr.cost]; omega)
+  · refine ⟨hR6.upd (by omega) _,?_,?_,?_,il,?_⟩
+    · simp only [Function.update_apply]; rw [if_neg (by omega)]; exact f14
+    · simp only [Function.update_apply]; rw [if_neg (by omega)]; exact f15
+    · show σ6.mem = _; rw [c3,b3,im,Nat.zero_add,Nat.one_mul]
+    · intro t ht; exact iw t (by omega)
+  rintro σ7 r7 ⟨j0,-,-,jm,jl,jw⟩
+  rw [Nat.sub_add_cancel (by omega : 1 ≤ c.nr)] at jm jw
+  refine IEnds.seq (c.nr*(58*c.nc+28)+6) (Q₁ := fun σ r => c.IR μ live c.nr σ r)
+    (IEnds.for (c.IR μ live) c.nr (58*c.nc+20) ?_ (fun a σ r ha h21 hI => l2wejRRow_iends ok ha h21 hI)
+      (fun σ r _ h => h)
+      (fun a σ r _ _ hI => ⟨trivial,by simp only [Expr.val]; exact hI.1.2.2.2.2.1,trivial⟩)
+      (l2we_wle (y := lim.space) (by omega) wsp) (le_of_eq (by simp only [Expr.cost]; ring))) ?_
+    (by simp only [Expr.cost]; omega)
+  · refine ⟨j0.upd (by omega) _,?_,jl,jw,fun t ht => by simp at ht⟩
+    show σ7.mem = _; rw [jm,Nat.zero_mul,c.memR_zero]
+  rintro σ8 r8 ⟨k0,km,kl,ko,kw⟩
+  refine IEnds.l2vsSetL (ESR.const w0) (by simp only [Expr.cost]; omega) fun σ9 d1 d2 d3 => ?_
+  exact ⟨by rw [d3,km],kl,fun t ht => ⟨kw t ht,ko t ht⟩⟩
 
+/-- The per-job writer as a procedure. -/
+theorem l2wej_imeets {lim : Limits} {P : Program} {d entry : ℕ} (hentry : P[entry]? = some l2wejBody)
+    {c : L2wejCfg} {μ : ℕ → ℤ} {live : Set ℤ} (ok : c.Ok lim μ live) :
+    IMeets lim P entry d c.vals μ live (l2wejTime c.nr c.nc) fun _ μ' live' =>
+      μ' = c.memR μ (c.nr*c.nc) ∧ live ⊆ live' ∧
+      ∀ t < c.nr*c.nc, ((c.req+t : ℕ) : ℤ) ∈ live' ∧ ((c.off+t : ℕ) : ℤ) ∈ live' :=
+  IMeets.of_body hentry (l2wej_iends ok)
+
+end Rounds
 
 end
 
 end Frontier
 end APSPResearch
 
-#print axioms APSPResearch.Frontier.h2Mix_policy_big_done
 
 end
 
-/-! ### merged from `FrontierH2_Mix_PackBasic` -/
+/-! ### merged from `FrontierL2_Build_EmitLists` -/
 
 section
 
@@ -7620,191 +6193,196 @@ set_option lincert true
 set_option cse true
 
 /-!
-# Basic facts for `h2Mix_pack`
+# L2 writer, emit lists: the stage `L2WEPanels → L2WELists` (skeleton)
 
-* `H2ADict.count_pos`: the empty mask meets every cap, so the bank has a base.
-* `pack_absorb`: a polynomial in the mass is at most any positive power of `Dm = 2^mass`.
-* `pack_sizes`: `|I|`, `runs ≤ 11·(2 mid)+3`.
-* `pack_incidence`: on the regular set, `len ≤ 2n^(3-b₀)` and `Dm ≤ 8n^(b₀+phase)`.
+## Library (installed at `b`)
+
+`[l2welBody b, l2weGeoBody (b+3), l2wejBody, log2Body, pcClog4Body, pcCeilBody]`
+
+## Code (frame `[0, r, fr]`)
+
+The record at `r` is `[fr₀, pr, bt, lay, B, lt, src, w]`, the plan record at `pr` is
+`[_, tab, t, lay, B]`, and the plan rows at `tab+8j` are `[rp, nr, cp, nc, depth, gp, 0, 0]`.
+
+* **Prelude** (`l2welPre`). It sets these registers:
+  * `3 pr`, `4 lay`, `5 src`, `6 w`, `7 tab`, `8 t`, `9 stop`, `10 hdr`, `11 lengths`, `12 copies`;
+  * `13 n`, `14 nn = n·n`;
+  * `15 M = clog₄(s·p)` and `16 W = pcW` (via the library), `17 k = W-M`, `18 runs = 2W+1`;
+  * `19 slab = hi-lo` (pass context words 10 and 9).
+
+  It writes the period prefix table `pre[0 … copies]` at `fr` (`pre[c+1] = pre[c]+lengths[c]`),
+  then sets `21 S = pre[copies]` and `22 width = 2·slab·S`.
+* **Count pass**: `23 Σ = Σ_j nr_j·nc_j`.
+* **Layout**:
+  * `26 G = fr+copies+1` (4 geo words), `27 src'' = G+4`, `28 cur = src''+4t`;
+  * `29 base = 128+2Σ+width`, `30 P0 = base+11t+k·width`, `31 acc = 0`.
+* **Walk** (`l2welRound`, `i < t`, `j = t-1-i`). For each job:
+  1. Load the plan row, then `cnt = nr·nc`.
+  2. Call `geo [w, depth, G]`.
+  3. Compute `st = P0+acc+cnt+6+bits` and `ob = st+rel`.
+  4. Call `job [cur, cur+cnt, ob, rp, nr, cp, nc, run, side, nn, runs, S, lengths, fr]`.
+  5. Write `src''[j] = [src[j].0, src[j].1, cur, cur+cnt]`.
+  6. Update `acc += cnt+6+bits+span` and `cur += 2cnt`.
+* **Record** at `r' = cur`: `[r'+8, pr, bt, lay, B, lt, src'', w]`, then return `r'`.
+
+## Parts
+
+* `l2welPre_iends`: the prelude, count pass and layout (registers and the prefix table).
+* `L2welInv` / `l2welRound_iends`: the walk invariant and one round (**walk**).
+* `l2welRec_iends`: the record.
+* `frontierL2WE_lists_done`: the stage glue — time, cells, words, the `l2weReq`/`l2weOff`
+  identities (`l2we_target_eq`, `l2we_idx_eq`, `c₁ < copies`), and the allocation facts
+  (**glue**).
 -/
 
-namespace APSPResearch.Frontier
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open scoped BigOperators
-open Classical
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
 noncomputable section
 
-theorem H2ADict.count_pos {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp) :
-    0 < D.count := by
-  let _ := D.fin
-  let _ := D.ord
-  unfold H2ADict.count
-  refine lt_of_lt_of_le ?_ (Finset.single_le_sum (fun _ _ => Nat.zero_le _)
-    (Finset.mem_univ (alignedMaskCode (∅ : Finset D.I))))
-  unfold alignedMaskBlockSize
-  rw [if_pos (by intro g; simp)]
-  positivity
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
 
-/-- Polynomials in the mass are absorbed by any positive power of `2^mass`. -/
-theorem pack_absorb (A : ℝ) (K : ℕ) (γ : ℝ) (hγ : 0 < γ) :
-    ∃ N : ℕ, ∀ m : ℕ, N ≤ m → A*((11*m+3 : ℕ) : ℝ)^K ≤ (2:ℝ)^(γ*m) := by
-  have hb : 0 < γ*Real.log 2 := mul_pos hγ (Real.log_pos one_lt_two)
-  have ho := (isLittleO_pow_exp_pos_mul_atTop K hb).def
-    (show (0:ℝ) < 1/(abs A*14^K+1) by positivity)
-  obtain ⟨a, ha⟩ := Filter.eventually_atTop.1 ho
-  refine ⟨⌈max a 1⌉₊, fun m hm => ?_⟩
-  have hm' : max a 1 ≤ (m : ℝ) := (Nat.le_ceil _).trans (by exact_mod_cast hm)
-  have hm1 : (1:ℝ) ≤ m := (le_max_right _ _).trans hm'
-  have h1 := ha m ((le_max_left _ _).trans hm')
-  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (by positivity),
-    abs_of_pos (Real.exp_pos _)] at h1
-  have h2 : ((11*m+3 : ℕ) : ℝ)^K ≤ 14^K*(m : ℝ)^K := by
-    rw [← mul_pow]
-    exact pow_le_pow_left₀ (by positivity) (by push_cast; linarith) K
-  have h3 : (2:ℝ)^(γ*m) = Real.exp (γ*Real.log 2*m) := by
-    rw [Real.rpow_def_of_pos two_pos]; ring_nf
-  rw [h3]
-  have hA : A ≤ abs A := le_abs_self A
-  have hP : 0 ≤ ((11*m+3 : ℕ) : ℝ)^K := by positivity
-  calc A*((11*m+3 : ℕ) : ℝ)^K ≤ abs A*(14^K*(m : ℝ)^K) :=
-        mul_le_mul hA h2 hP (abs_nonneg A)
-    _ = (abs A*14^K)*(m : ℝ)^K := by ring
-    _ ≤ (abs A*14^K+1)*(1/(abs A*14^K+1)*Real.exp (γ*Real.log 2*m)) := by
-        apply mul_le_mul (by linarith) h1 (by positivity) (by positivity)
-    _ = Real.exp (γ*Real.log 2*m) := by field_simp
+/-! ## Code -/
 
-theorem pack_mid_outer {x : OracleInst} [NeZero x.p] (hp : 0 < x.p) :
-    mid x hp+outer x hp ≤ 11*mid x hp+1 := by
-  have h1 : (⌈(10107/1000 : ℝ)*((mid x hp : ℕ) : ℝ)⌉₊ : ℝ) ≤ 11*mid x hp+1 := by
-    have := Nat.ceil_lt_add_one (show (0:ℝ) ≤ (10107/1000 : ℝ)*((mid x hp : ℕ) : ℝ) by positivity)
-    have h0 : (0:ℝ) ≤ mid x hp := Nat.cast_nonneg _
-    linarith
-  have h2 : ⌈(10107/1000 : ℝ)*((mid x hp : ℕ) : ℝ)⌉₊ ≤ 11*mid x hp+1 := by exact_mod_cast h1
-  show mid x hp+(⌈(10107/1000 : ℝ)*((mid x hp : ℕ) : ℝ)⌉₊-mid x hp) ≤ 11*mid x hp+1
-  omega
+def l2welPre (b : ℕ) : Stmt :=
+  .set 3 (M (v 1 +' k 1)) ;; .set 4 (M (v 1 +' k 3)) ;; .set 5 (M (v 1 +' k 6)) ;;
+  .set 6 (M (v 1 +' k 7)) ;; .set 7 (M (v 3 +' k 1)) ;; .set 8 (M (v 3 +' k 2)) ;;
+  .set 9 (M (v 4 +' k 10)) ;; .set 10 (M (v 4 +' k 1)) ;; .set 11 (M (v 4 +' k 9)) ;;
+  .set 12 (M (v 10 +' k 1)) ;; .set 13 (M (v 9)) ;; .set 14 (v 13 *' v 13) ;;
+  .call (b+4) [M (v 9 +' k 5),M (v 9 +' k 6)] 15 ;;
+  .call (b+5) [v 15] 16 ;;
+  .set 17 (v 16 -' v 15) ;;
+  .set 18 (k 2 *' v 16 +' k 1) ;;
+  .set 19 (M (v 9 +' k 10) -' M (v 9 +' k 9)) ;;
+  .store (v 2) (k 0) ;;
+  Stmt.for 20 (v 12) (.store (v 2 +' v 20 +' k 1) (M (v 2 +' v 20) +' M (v 11 +' v 20))) ;;
+  .set 21 (M (v 2 +' v 12)) ;;
+  .set 22 (k 2 *' v 19 *' v 21) ;;
+  .set 23 (k 0) ;;
+  Stmt.for 24 (v 8) (.set 25 (v 7 +' k 8 *' v 24) ;;
+    .set 23 (v 23 +' M (v 25 +' k 1) *' M (v 25 +' k 3))) ;;
+  .set 26 (v 2 +' v 12 +' k 1) ;;
+  .set 27 (v 26 +' k 4) ;;
+  .set 28 (v 27 +' k 4 *' v 8) ;;
+  .set 29 (k 128 +' k 2 *' v 23 +' v 22) ;;
+  .set 30 (v 29 +' k 11 *' v 8 +' v 17 *' v 22) ;;
+  .set 31 (k 0)
 
-theorem pack_card_I {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp) :
-    @Fintype.card D.I D.fin = 2*(mid x hp+outer x hp) := by
-  rw [@Fintype.card_congr _ _ D.fin _ D.position.symm, Fintype.card_sum, Fintype.card_fin]
-  ring
+def l2welRound (b : ℕ) : Stmt :=
+  .set 33 (v 8 -' k 1 -' v 32) ;;
+  .set 25 (v 7 +' k 8 *' v 33) ;;
+  .set 34 (M (v 25)) ;; .set 35 (M (v 25 +' k 1)) ;; .set 36 (M (v 25 +' k 2)) ;;
+  .set 37 (M (v 25 +' k 3)) ;; .set 38 (M (v 25 +' k 4)) ;; .set 39 (M (v 25 +' k 5)) ;;
+  .set 40 (v 35 *' v 37) ;;
+  .call (b+1) [v 6,v 38,v 26] 41 ;;
+  .set 42 (v 30 +' v 31 +' v 40 +' k 6 +' M (v 26 +' k 1)) ;;
+  .set 43 (v 42 +' M (v 26 +' k 2)) ;;
+  .call (b+2) [v 28,v 28 +' v 40,v 43,v 34,v 35,v 36,v 37,M (v 39 +' k 4),M (v 39 +' k 5),
+    v 14,v 18,v 21,v 11,v 2] 41 ;;
+  .set 44 (v 27 +' k 4 *' v 33) ;;
+  .set 45 (v 5 +' k 4 *' v 33) ;;
+  .store (v 44) (M (v 45)) ;;
+  .store (v 44 +' k 1) (M (v 45 +' k 1)) ;;
+  .store (v 44 +' k 2) (v 28) ;;
+  .store (v 44 +' k 3) (v 28 +' v 40) ;;
+  .set 31 (v 31 +' v 40 +' k 6 +' M (v 26 +' k 1) +' M (v 26)) ;;
+  .set 28 (v 28 +' k 2 *' v 40)
 
-theorem pack_runs_le {x : OracleInst} [NeZero x.p] (hp : 0 < x.p) :
-    runs x hp ≤ 11*(2*mid x hp)+3 := by
-  have := pack_mid_outer hp
-  show 2*(mid x hp+outer x hp)+1 ≤ _
-  omega
+def l2welRec : Stmt :=
+  .store (v 28) (v 28 +' k 8) ;; .store (v 28 +' k 1) (v 3) ;; .store (v 28 +' k 2) (M (v 1 +' k 2)) ;;
+  .store (v 28 +' k 3) (v 4) ;; .store (v 28 +' k 4) (M (v 1 +' k 4)) ;;
+  .store (v 28 +' k 5) (M (v 1 +' k 5)) ;; .store (v 28 +' k 6) (v 27) ;; .store (v 28 +' k 7) (v 6) ;;
+  .set 0 (v 28)
 
-theorem pack_I_le {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp) :
-    @Fintype.card D.I D.fin ≤ 11*(2*mid x hp)+3 := by
-  have := pack_mid_outer hp
-  rw [pack_card_I]
-  omega
+def l2welBody (b : ℕ) : Stmt :=
+  l2welPre b ;; Stmt.for 32 (v 8) (l2welRound b) ;; l2welRec
 
-theorem pack_b0 : (((4460277595135337 : ℕ) : ℝ)/((100000000000000000 : ℕ) : ℝ)) =
-    fullFoldWitnessBlockExponent := by
-  unfold fullFoldWitnessBlockExponent; push_cast; rfl
+def l2welLib (b : ℕ) : Program :=
+  [l2welBody b,l2weGeoBody (b+3),l2wejBody,log2Body,pcClog4Body,pcCeilBody]
 
-/-- **Incidence arithmetic.** On the regular set: `n ≥ 2`, `len ≤ 2n^(3-b₀)` and
-`Dm = 4^mid ≤ 8n^(b₀+phase)`. -/
-theorem pack_incidence {x : OracleInst} [NeZero x.p] (hp : 0 < x.p) {N : ℕ}
-    (hR : h2Regular N (foldedScratchOracleTask.pars x)) :
-    2 ≤ x.n ∧ (x.len : ℝ) ≤ 2*(x.n : ℝ)^(3-fullFoldWitnessBlockExponent) ∧
-    (2:ℝ)^(2*mid x hp) ≤
-      8*(x.n : ℝ)^(fullFoldWitnessBlockExponent+h2Phase (foldedScratchOracleTask.pars x)) := by
-  obtain ⟨-, hs, hp2, hpn⟩ := hR
-  have eN : parN (foldedScratchOracleTask.pars x) = x.n := rfl
-  have eS : parS (foldedScratchOracleTask.pars x) = x.s := rfl
-  have eP : parP (foldedScratchOracleTask.pars x) = x.p := rfl
-  rw [eN, eS] at hs
-  rw [eP] at hp2
-  rw [eN, eP] at hpn
-  have hb0 : fullFoldWitnessBlockExponent = 4460277595135337/100000000000000000 := rfl
-  have hb01 : 0 < fullFoldWitnessBlockExponent ∧ fullFoldWitnessBlockExponent < 1 := by
-    rw [hb0]; constructor <;> norm_num
-  -- n ≥ 2
-  have hn2 : 2 ≤ x.n := by
-    by_contra h
-    push Not at h
-    have hle : ((x.n : ℝ))^(fullFoldWitnessBlockExponent+1/10^14) ≤ 1 := by
-      interval_cases hn : x.n
-      · simp only [Nat.cast_zero]
-        rw [Real.zero_rpow (by linarith [hb01.1])]; norm_num
-      · simp
-    have : (2:ℝ) ≤ x.p := by exact_mod_cast hp2
-    linarith
-  have hn : (2:ℝ) ≤ x.n := by exact_mod_cast hn2
-  have hn0 : (0:ℝ) < x.n := by linarith
-  -- block size
-  obtain ⟨hs1, hs2⟩ := rationalPowerBlockSize_rounding x.n 4460277595135337 100000000000000000
-    (by omega) (by norm_num)
-  rw [pack_b0] at hs1 hs2
-  have hsx : (x.s : ℝ) = (rationalPowerBlockSize x.n 4460277595135337 100000000000000000 : ℕ) := by
-    rw [hs]; rfl
-  rw [← hsx] at hs1 hs2
-  have hnb : (1:ℝ) ≤ (x.n : ℝ)^fullFoldWitnessBlockExponent :=
-    Real.one_le_rpow (by linarith) hb01.1.le
-  have hs0 : (0:ℝ) < x.s := by linarith
-  refine ⟨hn2, ?_, ?_⟩
-  · -- length
-    have hlen : x.len = (x.n+x.s-1)/x.s*(x.n*x.n) := rfl
-    have hq : (((x.n+x.s-1)/x.s : ℕ) : ℝ) ≤ (x.n : ℝ)^(1-fullFoldWitnessBlockExponent)+1 := by
-      have h1 : (((x.n+x.s-1)/x.s : ℕ) : ℝ) ≤ ((x.n+x.s-1 : ℕ) : ℝ)/x.s := Nat.cast_div_le
-      have h2 : ((x.n+x.s-1 : ℕ) : ℝ) ≤ x.n+x.s := by
-        have : x.n+x.s-1 ≤ x.n+x.s := Nat.sub_le _ _
-        exact_mod_cast this
-      have h3 : ((x.n : ℝ)+x.s)/x.s = x.n/x.s+1 := by field_simp
-      have h4 : (x.n : ℝ)/x.s ≤ (x.n : ℝ)^(1-fullFoldWitnessBlockExponent) := by
-        rw [div_le_iff₀ hs0, Real.rpow_sub hn0, Real.rpow_one]
-        rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
-        exact mul_le_mul_of_nonneg_left hs1 hn0.le
-      calc _ ≤ ((x.n+x.s-1 : ℕ) : ℝ)/x.s := h1
-        _ ≤ ((x.n : ℝ)+x.s)/x.s := div_le_div_of_nonneg_right h2 hs0.le
-        _ ≤ _ := by rw [h3]; linarith
-    have h1b : (1:ℝ) ≤ (x.n : ℝ)^(1-fullFoldWitnessBlockExponent) :=
-      Real.one_le_rpow (by linarith) (by linarith [hb01.2])
-    have e3 : (x.n : ℝ)^(3-fullFoldWitnessBlockExponent) =
-        (x.n : ℝ)^(1-fullFoldWitnessBlockExponent)*((x.n : ℝ)*x.n) := by
-      rw [show (3:ℝ)-fullFoldWitnessBlockExponent = (1-fullFoldWitnessBlockExponent)+2 by ring,
-        Real.rpow_add hn0, Real.rpow_two]; ring
-    rw [hlen, e3]
-    push_cast
-    have hnn : (0:ℝ) ≤ (x.n : ℝ)*x.n := by positivity
-    nlinarith
-  · -- Dm
-    have hmid : mid x hp = Nat.clog 4 (x.s*x.p) := rfl
-    have hsp1 : 1 < x.s*x.p := by
-      have : 1 ≤ x.s := by exact_mod_cast (show (1:ℝ) ≤ x.s by linarith)
-      nlinarith
-    have hpow : 4^(mid x hp) ≤ 4*(x.s*x.p) := by
-      rw [hmid]
-      have := Nat.pow_pred_clog_lt_self (by norm_num : 1 < 4) hsp1
-      rcases Nat.eq_zero_or_pos (Nat.clog 4 (x.s*x.p)) with h0 | h0
-      · rw [h0]; omega
-      · rw [← Nat.succ_pred_eq_of_pos h0, pow_succ]; omega
-    have hD : (2:ℝ)^(2*mid x hp) ≤ 4*((x.s : ℝ)*x.p) := by
-      rw [pow_mul]; norm_num
-      exact_mod_cast hpow
-    have hpp : (x.n : ℝ)^h2Phase (foldedScratchOracleTask.pars x) = x.p := by
-      show (x.n : ℝ)^Real.logb ((parN (foldedScratchOracleTask.pars x) : ℕ) : ℝ)
-        ((parP (foldedScratchOracleTask.pars x) : ℕ) : ℝ) = x.p
-      rw [eN, eP]
-      exact Real.rpow_logb hn0 (by linarith) (by exact_mod_cast hp)
-    rw [Real.rpow_add hn0, hpp]
-    have hp0 : (0:ℝ) ≤ x.p := Nat.cast_nonneg _
-    nlinarith
+/-! ## The configuration of a run -/
 
-end
-end APSPResearch.Frontier
+/-- The scalars of a run (`D` the plan, `w` the word width). -/
+structure L2welCfg (M k : ℕ) where
+  r : ℕ
+  fr : ℕ
+  pr : ℕ
+  lay : ℕ
+  src : ℕ
+  w : ℕ
+  tab : ℕ
+  stop : ℕ
+  hdr : ℕ
+  lengths : ℕ
+  copies : ℕ
+  n : ℕ
+  runs : ℕ
+  slab : ℕ
+  S : ℕ
+  D : List (L2WJob M k)
 
-#print axioms APSPResearch.Frontier.H2ADict.count_pos
-#print axioms APSPResearch.Frontier.pack_absorb
-#print axioms APSPResearch.Frontier.pack_I_le
-#print axioms APSPResearch.Frontier.pack_runs_le
-#print axioms APSPResearch.Frontier.pack_incidence
+namespace L2welCfg
+
+variable {M k : ℕ} (c : L2welCfg M k)
+
+def t : ℕ := c.D.length
+def width : ℕ := 2*c.slab*c.S
+def sigma : ℕ := (c.D.map l2weCnt).sum
+def G : ℕ := c.fr+c.copies+1
+def src2 : ℕ := c.G+4
+def L : ℕ := c.src2+4*c.t
+def base : ℕ := 128+2*c.sigma+c.width
+def P0 : ℕ := c.base+11*c.t+k*c.width
+
+/-- The fresh lists of job `j` (jobs are walked from the last one). -/
+def reqPtr (j : ℕ) : ℕ := c.L+2*((c.D.drop (j+1)).map l2weCnt).sum
+def offPtr (j : ℕ) : ℕ := c.reqPtr j+((c.D.map l2weCnt).getD j 0)
+
+/-- The registers `3 … 31` after the prelude (`acc = 0`, `cur = L`). -/
+def Regs (σ : State) : Prop :=
+  σ.loc 1 = c.r ∧ σ.loc 2 = c.fr ∧ σ.loc 3 = c.pr ∧ σ.loc 4 = c.lay ∧ σ.loc 5 = c.src ∧
+  σ.loc 6 = c.w ∧ σ.loc 7 = c.tab ∧ σ.loc 8 = c.t ∧ σ.loc 11 = c.lengths ∧
+  σ.loc 14 = (c.n*c.n : ℕ) ∧ σ.loc 17 = k ∧ σ.loc 18 = c.runs ∧ σ.loc 21 = c.S ∧
+  σ.loc 22 = c.width ∧ σ.loc 26 = c.G ∧ σ.loc 27 = c.src2 ∧ σ.loc 29 = c.base ∧ σ.loc 30 = c.P0
+
+end L2welCfg
+
+/-! ## The walk -/
+
+/-- (walk) The invariant before round `i`: jobs `t-i … t-1` are done. `μ0, live0` are the
+memory and live set after the prelude (prefix table written). -/
+def L2welInv {M k : ℕ} (c : L2welCfg M k) (w : ℕ) (μ0 : ℕ → ℤ) (live0 : Set ℤ)
+    (off : ℕ → ℕ → ℤ) (req : ℕ → ℕ → ℤ) (i : ℕ) (σ : State) (r : Set ℤ) : Prop :=
+  c.Regs σ ∧
+  σ.loc 28 = (c.L+2*((c.D.drop (c.t-i)).map l2weCnt).sum : ℕ) ∧
+  σ.loc 31 = (((c.D.drop (c.t-i)).map (l2weBlk w)).sum : ℕ) ∧
+  live0 ⊆ r ∧
+  (∀ z, z < c.G ∨ c.L+2*((c.D.drop (c.t-i)).map l2weCnt).sum ≤ z →
+    (z < c.src2 ∨ c.L ≤ z) → σ.mem z = μ0 z) ∧
+  ∀ j, c.t-i ≤ j → ∀ hj : j < c.t,
+    Seg σ.mem (c.src2+4*j) [μ0 (c.src+4*j),μ0 (c.src+4*j+1),(c.reqPtr j : ℤ),(c.offPtr j : ℤ)] ∧
+    oracleLightDenseSpan r (c.src2+4*j) 4 ∧
+    oracleLightDenseSpan r (c.reqPtr j) (l2weCnt c.D[j]) ∧
+    oracleLightDenseSpan r (c.offPtr j) (l2weCnt c.D[j]) ∧
+    ∀ e < l2weCnt c.D[j], σ.mem (c.reqPtr j+e) = req j e ∧ σ.mem (c.offPtr j+e) = off j e
+
+/- (walk, to state and prove) `l2welRound_iends`: one round of the walk, under the facts of the plan and the prefix table at `μ0`
+(stated by the walk agent: plan rows, groups and `src` rows live and below `fr`; the prefix
+table `pre[c] = Σ_{i<c} lengths[i]` at `fr`; the word bounds; the bits `w-2-log₂ div ≥ 0`).
+The values are `req j e = l2wej`'s request of entry `e` of job `j` and `off j e =
+ob_j+spreadA (e/nc)+spreadB (e%nc)` with `ob_j = l2weSt w width D j D[j]+l2weRel depth`. -/
 
 end
 
-/-! ### merged from `FrontierH2_Mix_PackGroups` -/
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitListsGeo` -/
 
 section
 
@@ -7813,197 +6391,1361 @@ set_option lincert true
 set_option cse true
 
 /-!
-# The groups of the mixture owner, for `h2Mix_pack`
+# L2 writer, emit lists: the geometry procedure as an initialized call
 
-Groups of `ownerSys` are `((τ, c, g'), t)`: partition, class, class group, tag. Its keys are
-those of the class group, and a request routes to the class routes of its partition.
+`l2weGeo_imeets`: `l2weGeo_meets` with the live set: the four output cells `out … out+3` are live
+afterwards. The run is split into the prefix (through the `log₂` call, which reads no heap and does not
+write register 2) and the four stores.
 -/
 
-namespace APSPResearch.Frontier
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-open scoped BigOperators
-open Classical
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
 noncomputable section
 
-variable (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
-  {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G)
-  (smp : SmpAll C G sel) (hreq : ∀ z, D.request z < D.tags)
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
 
-/-- The class system of `(τ,c)`. -/
-abbrev cSys (τ : Fin T) (c : (G.fam τ).Cls) :=
-  (G.fam τ).classSys D.anchor (selPolicy C (sel τ)) (smp τ) c
+/-- Right-nested sequences of a list of statements. -/
+def l2wsq : List Stmt → Stmt
+  | [] => .skip
+  | [s] => s
+  | s :: t :: l => s ;; l2wsq (t :: l)
 
-/-- The explicit index type of the owner groups. -/
-abbrev OG := (Σ τ : Fin T, Σ c : (G.fam τ).Cls, (cSys C G sel smp τ c).G) × Fin D.tags
+theorem l2wsq_split {lim : Limits} {P : Program} {d : ℕ} :
+    ∀ (l1 l2 : List Stmt) {σ σ' : State} {t : ℕ}, l1 ≠ [] → l2 ≠ [] →
+      Exec lim P d (l2wsq (l1 ++ l2)) σ σ' t →
+      ∃ σm t1 t2, t = t1+t2 ∧ Exec lim P d (l2wsq l1) σ σm t1 ∧ Exec lim P d (l2wsq l2) σm σ' t2 := by
+  intro l1
+  induction l1 with
+  | nil => intro l2 σ σ' t h; exact absurd rfl h
+  | cons s l1 ih =>
+    intro l2 σ σ' t _ hl2 he
+    cases l1 with
+    | nil =>
+      obtain ⟨u, l2', rfl⟩ := List.exists_cons_of_ne_nil hl2
+      have he' : Exec lim P d (s ;; l2wsq (u :: l2')) σ σ' t := he
+      cases he' with
+      | seq h1 h2 => exact ⟨_, _, _, rfl, h1, h2⟩
+    | cons u l1' =>
+      have he' : Exec lim P d (s ;; l2wsq (u :: (l1' ++ l2))) σ σ' t := by
+        simpa [l2wsq] using he
+      cases he' with
+      | seq h1 h2 =>
+        obtain ⟨σm, t1, t2, g0, g1, g2⟩ := ih l2 (σ := _) (σ' := σ') (t := _) (List.cons_ne_nil u l1') hl2
+          (by simpa using h2)
+        subst g0
+        exact ⟨σm, _, t2, by ring, Exec.seq h1 g1, g2⟩
 
-theorem ownerSys_G : (ownerSys C G sel smp hreq).G = OG C G sel smp := rfl
 
-/-- Sums over owner groups are sums over `(τ,c,g',t)`. -/
-theorem ownerSys_sum (Φ : OG C G sel smp → ℝ) :
-    (∑ g : (ownerSys C G sel smp hreq).G, Φ g) =
-      ∑ t : Fin D.tags, ∑ τ : Fin T, ∑ c : (G.fam τ).Cls, ∑ g' : (cSys C G sel smp τ c).G,
-        Φ (⟨τ, c, g'⟩, t) := by
-  have e1 : (∑ g : (ownerSys C G sel smp hreq).G, Φ g) = ∑ g : OG C G sel smp, Φ g :=
-    Fintype.sum_equiv (Equiv.refl _) _ _ (fun _ => rfl)
-  rw [e1, Fintype.sum_prod_type_right]
-  refine Finset.sum_congr rfl fun t _ => ?_
-  rw [Fintype.sum_sigma]
-  exact Finset.sum_congr rfl fun τ _ => Fintype.sum_sigma _
 
-theorem ownerSys_keys (g : OG C G sel smp) :
-    (ownerSys C G sel smp hreq).keys g = (cSys C G sel smp g.1.1 g.1.2.1).keys g.1.2.2 := rfl
+theorem l2wsq_join {lim : Limits} {P : Program} {d : ℕ} :
+    ∀ (l1 l2 : List Stmt) {σ σm σ' : State} {t1 t2 : ℕ} {r r1 r2 : Set ℤ}, l1 ≠ [] → l2 ≠ [] →
+      OracleNativeInitializedExec lim P d (l2wsq l1) σ σm t1 r r1 →
+      OracleNativeInitializedExec lim P d (l2wsq l2) σm σ' t2 r1 r2 →
+      OracleNativeInitializedExec lim P d (l2wsq (l1 ++ l2)) σ σ' (t1+t2) r r2 := by
+  intro l1
+  induction l1 with
+  | nil => intro l2 σ σm σ' t1 t2 r r1 r2 h; exact absurd rfl h
+  | cons s l1 ih =>
+    intro l2 σ σm σ' t1 t2 r r1 r2 _ hl2 i1 i2
+    cases l1 with
+    | nil =>
+      obtain ⟨u, l2', rfl⟩ := List.exists_cons_of_ne_nil hl2
+      exact OracleNativeInitializedExec.seq (s₂ := l2wsq (u :: l2')) i1 i2
+    | cons u l1' =>
+      have i1' : OracleNativeInitializedExec lim P d (s ;; l2wsq (u :: l1')) σ σm t1 r r1 := i1
+      cases i1' with
+      | seq g1 g2 =>
+        have := ih l2 (List.cons_ne_nil u l1') hl2 g2 i2
+        have e : l2wsq ((s :: u :: l1') ++ l2) = (s ;; l2wsq (u :: (l1' ++ l2))) := by
+          simp [l2wsq]
+        rw [e]
+        have := OracleNativeInitializedExec.seq g1 (by simpa using this)
+        simpa [Nat.add_assoc] using this
 
-theorem cSys_keys_pos (τ : Fin T) (c : (G.fam τ).Cls) (g : (cSys C G sel smp τ c).G) :
-    1 ≤ (cSys C G sel smp τ c).keys g := by
-  have key : ∀ S' : Mix.MixSys (G.fam τ).UW (G.fam τ).UW, S' = cSys C G sel smp τ c →
-      ∀ g : S'.G, 1 ≤ S'.keys g := by
-    intro S' hS'
-    unfold cSys Mix.UnitFam.classSys at hS'
-    split_ifs at hS' with hv <;> subst hS' <;> intro g
-    · exact Fintype.card_pos_iff.2 ⟨fun _ => none⟩
-    · exact le_of_eq (Fintype.card_unit).symm
-  exact key _ rfl g
+/-- Registers that a statement never assigns. -/
+def l2wNoSet (x : ℕ) : Stmt → Bool
+  | .skip => true
+  | .set y _ => y != x
+  | .store _ _ => true
+  | .seq a b => l2wNoSet x a && l2wNoSet x b
+  | .ite _ a b => l2wNoSet x a && l2wNoSet x b
+  | .while _ a => l2wNoSet x a
+  | .call _ _ y => y != x
 
-theorem cSys_invalid (τ : Fin T) (c : (G.fam τ).Cls) (h : ¬ (G.fam τ).ValidCls D.anchor c) :
-    (∑ g : (cSys C G sel smp τ c).G, ((cSys C G sel smp τ c).keys g : ℝ)) = 1 ∧
-      ∀ q, (cSys C G sel smp τ c).route q = ∅ := by
-  have key : ∀ S' : Mix.MixSys (G.fam τ).UW (G.fam τ).UW, S' = cSys C G sel smp τ c →
-      (∑ g : S'.G, (S'.keys g : ℝ)) = 1 ∧ ∀ q, S'.route q = ∅ := by
-    intro S' hS'
-    unfold cSys Mix.UnitFam.classSys at hS'
-    simp only [h, ↓reduceIte] at hS'
-    subst hS'
-    refine ⟨?_, fun q => rfl⟩
-    show ∑ g : Unit, ((Fintype.card Unit : ℕ) : ℝ) = 1
-    rw [Fintype.card_unit]; simp
-  exact key _ rfl
+theorem l2w_exec_noSet {lim : Limits} {P : Program} {d t : ℕ} {s : Stmt} {σ σ' : State} {x : ℕ}
+    (he : Exec lim P d s σ σ' t) (h : l2wNoSet x s = true) : σ'.loc x = σ.loc x := by
+  induction he with
+  | skip => rfl
+  | set hs =>
+    simp only [l2wNoSet, bne_iff_ne, ne_eq] at h
+    simp [Function.update_apply, Ne.symm h]
+  | store => rfl
+  | seq _ _ ih1 ih2 =>
+    simp only [l2wNoSet, Bool.and_eq_true] at h
+    rw [ih2 h.2, ih1 h.1]
+  | iteTrue _ _ _ ih => simp only [l2wNoSet, Bool.and_eq_true] at h; exact ih h.1
+  | iteFalse _ _ _ ih => simp only [l2wNoSet, Bool.and_eq_true] at h; exact ih h.2
+  | whileFalse => rfl
+  | whileTrue _ _ _ _ ih1 ih2 =>
+    simp only [l2wNoSet] at h
+    rw [ih2 h, ih1 h]
+  | call _ _ _ _ _ =>
+    simp only [l2wNoSet, bne_iff_ne, ne_eq] at h
+    simp [Function.update_apply, Ne.symm h]
 
-/-- A request routes to the class routes of its partition, under its tag. -/
-theorem ownerSys_route_sum (z : Fin (x.len*runs x hp)) (Φ : (ownerSys C G sel smp hreq).G → ℝ) :
-    (∑ g ∈ (ownerSys C G sel smp hreq).route z, Φ g) =
-      ∑ c : (G.fam (G.pick (D.query z))).Cls,
-        ∑ g' ∈ (cSys C G sel smp (G.pick (D.query z)) c).route
-          (G.qword (G.pick (D.query z)) (D.query z)),
-          Φ ((⟨G.pick (D.query z), c, g'⟩, ⟨D.request z, hreq z⟩) :
-            (ownerSys C G sel smp hreq).G) := by
-  show (∑ g ∈ (Finset.univ.sigma fun τ => (partSys C G sel smp τ).route z) ×ˢ
-      {(⟨D.request z, hreq z⟩ : Fin D.tags)},
-      (fun g : ((τ : Fin T) × (partSys C G sel smp τ).G) × Fin D.tags => Φ g) g) = _
-  rw [Finset.sum_product, Finset.sum_sigma, Finset.sum_eq_single (G.pick (D.query z))]
-  · simp only [Finset.sum_singleton, partSys, Mix.MixSys.restrict, Mix.MixSys.comap,
-      ↓reduceIte, Mix.UnitFam.globalSys, Mix.MixSys.sigma]
-    rw [Finset.sum_sigma]
-  · intro τ _ hτ
-    simp only [Finset.sum_singleton, partSys, Mix.MixSys.restrict, Mix.MixSys.comap]
-    rw [if_neg (Ne.symm hτ)]
-    exact Finset.sum_empty
-  · intro h; exact (h (Finset.mem_univ _)).elim
+def l2weGeoL1 (pLog : ℕ) : List Stmt :=
+  [.set 3 (k 1), .set 4 (k 1), .set 5 (k 1), .set 6 (k 1), .set 7 (k 1), .set 8 (k 1), .set 9 (k 1),
+   .set 10 (k 1), .set 11 (k 1), .set 12 (k 1), .set 13 (k 1), .set 14 (k 0),
+   Stmt.for 15 (v 1) l2weGeoRound,
+   .set 16 (k l2weC0 +' v 4 +' v 5 +' v 7 +' v 8 +' v 3),
+   .set 17 (v 16 +' v 9 +' k 15 *' v 1 +' k l2weC1 +' k l2weG1 *' v 10 +'
+    k l2weG2 *' v 11 +' k l2weG3 *' v 12),
+   .call pLog [v 13] 18]
 
-/-- Routes depend only on the query word and the request (tag). -/
-theorem ownerSys_route_eq (z z' : Fin (x.len*runs x hp)) (hq : D.query z = D.query z')
-    (hr : D.request z = D.request z') :
-    (ownerSys C G sel smp hreq).route z = (ownerSys C G sel smp hreq).route z' := by
-  show (Finset.univ.sigma fun τ => (partSys C G sel smp τ).route z) ×ˢ
-      {(⟨D.request z, hreq z⟩ : Fin D.tags)} =
-    (Finset.univ.sigma fun τ => (partSys C G sel smp τ).route z') ×ˢ
-      {(⟨D.request z', hreq z'⟩ : Fin D.tags)}
-  have e1 : (fun τ => (partSys C G sel smp τ).route z) =
-      fun τ => (partSys C G sel smp τ).route z' := by
-    funext τ
-    simp only [partSys, Mix.MixSys.restrict, Mix.MixSys.comap, hq]
-    split_ifs <;> rfl
-  rw [e1]
-  congr 2
-  exact Fin.ext hr
+def l2weGeoL2 : List Stmt :=
+  [.store (v 2) (v 17), .store (v 2 +' k 1) (v 0 -' k 2 -' v 18),
+   .store (v 2 +' k 2) (v 16 +' v 14), .store (v 2 +' k 3) (v 13), .set 0 (k 0)]
+
+theorem l2weGeoBody_eq (pLog : ℕ) : l2weGeoBody pLog = l2wsq (l2weGeoL1 pLog ++ l2weGeoL2) := rfl
+
+
+theorem l2weGeoL1_noHeap (pLog : ℕ) :
+    oracleNativeNoHeapReads (fun q => q == pLog) (l2wsq (l2weGeoL1 pLog)) = true := by
+  simp [l2weGeoL1, l2wsq, oracleNativeNoHeapReads, oracleNativeRegisterExpr, l2weGeoRound,
+    oracleNativeRegisterCond, Stmt.for]
+
+theorem l2weGeoL1_noSet (pLog : ℕ) : l2wNoSet 2 (l2wsq (l2weGeoL1 pLog)) = true := by
+  simp [l2weGeoL1, l2wsq, l2wNoSet, l2weGeoRound, Stmt.for]
+
+theorem l2weGeo_live {lim : Limits} {P : Program} {d pLog t : ℕ} {σ0 out : State} {r : Set ℤ}
+    (hLog : P[pLog]? = some log2Body)
+    (he : Exec lim P d (l2weGeoBody pLog) σ0 out t) :
+    ∃ r', OracleNativeInitializedExec lim P d (l2weGeoBody pLog) σ0 out t r r' ∧ r ⊆ r' ∧
+      ∀ i : ℕ, i < 4 → σ0.loc 2+(i:ℤ) ∈ r' := by
+  rw [l2weGeoBody_eq] at he ⊢
+  obtain ⟨σm, t1, t2, rfl, e1, e2⟩ := l2wsq_split (l2weGeoL1 pLog) l2weGeoL2 (by simp [l2weGeoL1])
+    (by simp [l2weGeoL2]) he
+  have h2m : σm.loc 2 = σ0.loc 2 := l2w_exec_noSet e1 (l2weGeoL1_noSet pLog)
+  obtain ⟨r1, I1⟩ := oracleNativeInitializedExec_of_noHeapReads (allowed := fun q => q == pLog) e1
+    (by
+      intro p body hp hb
+      have : p = pLog := by simpa using hp
+      subst this
+      rw [hLog, Option.some.injEq] at hb
+      subst hb
+      rfl) (l2weGeoL1_noHeap pLog) r
+  have e2' : Exec lim P d (.store (v 2) (v 17) ;; .store (v 2 +' k 1) (v 0 -' k 2 -' v 18) ;;
+      .store (v 2 +' k 2) (v 16 +' v 14) ;; .store (v 2 +' k 3) (v 13) ;; .set 0 (k 0)) σm out t2 := e2
+  cases e2' with
+  | seq a1 b1 =>
+  cases a1 with
+  | store ha1 he1 hA1 =>
+  cases b1 with
+  | seq a2 b2 =>
+  cases a2 with
+  | store ha2 he2 hA2 =>
+  cases b2 with
+  | seq a3 b3 =>
+  cases a3 with
+  | store ha3 he3 hA3 =>
+  cases b3 with
+  | seq a4 b4 =>
+  cases a4 with
+  | store ha4 he4 hA4 =>
+  cases b4 with
+  | set hs0 =>
+  have rg : ∀ e : Expr, oracleNativeRegisterExpr e = true → ∀ (σ : State) (r : Set ℤ),
+      OracleNativeExpressionReads σ r e := fun e h σ r => oracleNativeRegisterExpr_reads h σ r
+  have tailI : OracleNativeInitializedExec lim P d (l2wsq l2weGeoL2) σm _ _ r1 _ :=
+    OracleNativeInitializedExec.seq (.store ha1 he1 hA1 (rg _ rfl _ _) (rg _ rfl _ _))
+      (.seq (.store ha2 he2 hA2 (rg _ rfl _ _) (rg _ rfl _ _))
+      (.seq (.store ha3 he3 hA3 (rg _ rfl _ _) (rg _ rfl _ _))
+      (.seq (.store ha4 he4 hA4 (rg _ rfl _ _) (rg _ rfl _ _)) (.set hs0 (rg _ rfl _ _)))))
+  refine ⟨_, l2wsq_join (l2weGeoL1 pLog) l2weGeoL2 (by simp [l2weGeoL1]) (by simp [l2weGeoL2]) I1
+    tailI, ?_, ?_⟩
+  · refine I1.keeps.trans ?_
+    intro z hz
+    simp only [Set.mem_insert_iff]
+    exact Or.inr (Or.inr (Or.inr (Or.inr hz)))
+  · intro i hi
+    have hv : ∀ j : ℕ, (v 2 +' k j).val σm = σ0.loc 2 + j := by
+      intro j; simp [Expr.val, Op.eval, h2m]
+    have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
+    rcases this with rfl | rfl | rfl | rfl <;> simp [Expr.val, Op.eval, h2m]
+
+
+theorem l2weGeo_imeets {lim : Limits} {P : Program} {d entry pLog w n out : ℕ} {μ : ℕ → ℤ} {r : Set ℤ}
+    (hentry : P[entry]? = some (l2weGeoBody pLog)) (hLog : P[pLog]? = some log2Body)
+    (hW : ((w+2*l2weDiv n+2*l2weSpan n+4 : ℕ) : ℤ) ≤ lim.word)
+    (hDst : out+4 ≤ lim.space) (hsw : (lim.space : ℤ) ≤ lim.word) (hd : d < lim.depth) :
+    IMeets lim P entry d [(w : ℤ),(n : ℤ),(out : ℤ)] μ r (l2weGeoTime n) fun _ μ' r' =>
+      (μ' out = (l2weSpan n : ℤ) ∧ μ' (out+1) = (w : ℤ)-2-(Nat.log 2 (l2weDiv n) : ℕ) ∧
+      μ' (out+2) = (l2weRel n : ℤ) ∧ μ' (out+3) = (l2weDiv n : ℤ) ∧ SameOutside μ μ' out 4) ∧
+      (r ⊆ r' ∧ ∀ i : ℕ, i < 4 → ((out+i : ℕ) : ℤ) ∈ r') := by
+  refine IMeets.of_meets (Rl := fun _ r' => r ⊆ r' ∧ ∀ i : ℕ, i < 4 → ((out+i : ℕ) : ℤ) ∈ r')
+    (l2weGeo_meets hentry hLog hW hDst hsw hd) ?_
+  intro body o t hb he
+  rw [hentry, Option.some.injEq] at hb
+  subst hb
+  obtain ⟨r', hI, hr, hl⟩ := l2weGeo_live hLog he
+  refine ⟨r', hI, hr, fun i hi => ?_⟩
+  have := hl i hi
+  simpa [frame] using this
 
 end
 
-section Generic
-variable {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
+end Frontier
+end APSPResearch
 
-/-- **Rows.** Distinct query words per group, summed over a set of groups, are at most the
-number of `(word, tag)` pairs times the largest number of those groups on one route. -/
-theorem rows_sum_le (O : H2MOwner D) (A : Finset (Fin O.groups)) (Bd : ℝ)
-    (htag : ∀ z g, g ∈ O.route z → D.request z = O.tag g)
-    (hdep : ∀ z z', D.query z = D.query z' → D.request z = D.request z' → O.route z = O.route z')
-    (hB : ∀ z, (((O.route z).filter (· ∈ A)).card : ℝ) ≤ Bd) :
-    (∑ g ∈ A, (O.rows g : ℝ)) ≤
-      ((Finset.univ.image fun z => (D.query z, D.request z)).card : ℝ)*Bd := by
-  set P := Finset.univ.image fun z : Fin (x.len*runs x hp) => (D.query z, D.request z)
-  let R : Fin O.groups → (D.I → Option (Bool × Bool)) × ℕ → Prop :=
-    fun g p => ∃ z, (D.query z, D.request z) = p ∧ g ∈ O.route z
-  have h1 : ∀ g, (O.rows g : ℝ) ≤ ((P.filter (R g)).card : ℝ) := by
-    intro g
-    unfold H2MOwner.rows
-    have : ((Finset.univ.filter (fun z => g ∈ O.route z)).image D.query).card ≤
-        (P.filter (R g)).card := by
-      refine Finset.card_le_card_of_injOn (fun w => (w, O.tag g)) ?_ ?_
-      · intro w hw
-        obtain ⟨z, hz, rfl⟩ := Finset.mem_image.1 hw
-        have hz' : g ∈ O.route z := (Finset.mem_filter.1 hz).2
-        refine Finset.mem_filter.2 ⟨Finset.mem_image.2 ⟨z, Finset.mem_univ _, ?_⟩, z, ?_, hz'⟩
-        · rw [htag z g hz']
-        · rw [htag z g hz']
-      · intro w _ w' _ h
-        exact (Prod.ext_iff.1 h).1
-    exact_mod_cast this
-  have h2 : (∑ g ∈ A, ((P.filter (R g)).card : ℝ)) =
-      ∑ p ∈ P, ((A.filter fun g => R g p).card : ℝ) := by
-    simp only [Finset.card_filter, Nat.cast_sum]
-    exact Finset.sum_comm
-  have h3 : ∀ p ∈ P, ((A.filter fun g => R g p).card : ℝ) ≤ Bd := by
-    intro p hp'
-    obtain ⟨z0, -, rfl⟩ := Finset.mem_image.1 hp'
-    refine le_trans ?_ (hB z0)
-    have : (A.filter fun g => R g (D.query z0, D.request z0)) ⊆
-        (O.route z0).filter (· ∈ A) := by
-      intro g hg
-      obtain ⟨hgA, z, hz, hgz⟩ := Finset.mem_filter.1 hg
-      obtain ⟨hq, hr⟩ := Prod.ext_iff.1 hz
-      rw [hdep z z0 hq hr] at hgz
-      exact Finset.mem_filter.2 ⟨hgz, hgA⟩
-    exact_mod_cast Finset.card_le_card this
-  calc (∑ g ∈ A, (O.rows g : ℝ)) ≤ ∑ g ∈ A, ((P.filter (R g)).card : ℝ) :=
-        Finset.sum_le_sum fun g _ => h1 g
-    _ = ∑ p ∈ P, ((A.filter fun g => R g p).card : ℝ) := h2
-    _ ≤ ∑ _p ∈ P, Bd := Finset.sum_le_sum h3
-    _ = (P.card : ℝ)*Bd := by rw [Finset.sum_const, nsmul_eq_mul]
 
-/-- Flattening: sums over groups of one entry. -/
-theorem toOwner_keys_sum (S : Mix.MixSys (Fin (x.len*runs x hp)) D.Base) (entry tag : S.G → ℕ)
-    (π : ℕ) :
-    (∑ g ∈ Finset.univ.filter (fun g => (toOwner S entry tag).entry g = π),
-        ((toOwner S entry tag).keys g : ℝ)) =
-      ∑ g : S.G, if entry g = π then (S.keys g : ℝ) else 0 := by
-  rw [Finset.sum_filter]
-  exact Equiv.sum_comp (Fintype.equivFin S.G).symm (fun g => if entry g = π then (S.keys g : ℝ) else 0)
+end
 
-theorem toOwner_route_card (S : Mix.MixSys (Fin (x.len*runs x hp)) D.Base) (entry tag : S.G → ℕ)
-    (z : Fin (x.len*runs x hp)) (P : S.G → Prop) :
-    (((toOwner S entry tag).route z).filter (fun g => P ((Fintype.equivFin S.G).symm g))).card =
-      ((S.route z).filter P).card := by
-  show (((S.route z).map (Fintype.equivFin S.G).toEmbedding).filter _).card = _
-  rw [Finset.filter_map, Finset.card_map]
-  congr 1
-  apply Finset.filter_congr
-  intro g _
+/-! ### merged from `FrontierL2_Build_EmitListsPreLoops` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit lists: the two loops of the prelude
+
+* `l2welPfx_iends`: the prefix table `pre[c+1] = pre[c]+lengths[c]` at `fr`;
+* `l2welCnt_iends`: the count pass `Σ_j nr_j·nc_j`.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
+
+section Loops
+
+variable {lim : Limits} {P : Program} {d : ℕ}
+
+set_option maxHeartbeats 4000000 in
+theorem l2welPfx_iends {σ : State} {r : Set ℤ} {act : ℕ → ℕ} {fr lengths copies : ℕ}
+    (h2 : σ.loc 2 = fr) (h11 : σ.loc 11 = lengths) (h12 : σ.loc 12 = copies)
+    (m0 : σ.mem fr = 0) (l0 : (fr : ℤ) ∈ r)
+    (hlen : ∀ i < copies, σ.mem (lengths+i) = act i)
+    (llen : ∀ i < copies, ((lengths+i : ℕ) : ℤ) ∈ r) (hlt : lengths+copies ≤ fr)
+    (hsp : fr+copies+1 ≤ lim.space) (hS : ∑ i ∈ Finset.range copies, act i ≤ lim.space) (hA : ∀ z, z ≤ lim.space → (z : ℤ) ≤ lim.word) :
+    IEnds lim P d (Stmt.for 20 (v 12)
+        (.store (v 2 +' v 20 +' k 1) (M (v 2 +' v 20) +' M (v 11 +' v 20)))) σ r (50*copies+20)
+      fun σ' r' => (∀ y, y ≠ 20 → σ'.loc y = σ.loc y) ∧
+        (∀ i ≤ copies, σ'.mem (fr+i) = ((∑ j ∈ Finset.range i, act j : ℕ) : ℤ)) ∧
+        (∀ z, (z < fr ∨ fr+copies+1 ≤ z) → σ'.mem z = σ.mem z) ∧ r ⊆ r' ∧
+        ∀ i ≤ copies, ((fr+i : ℕ) : ℤ) ∈ r' := by
+  have hcw : (copies : ℤ) ≤ lim.word := hA _ (by omega)
+  refine IEnds.for (fun j σ' r' => (∀ y, y ≠ 20 → σ'.loc y = σ.loc y) ∧
+      (∀ i ≤ j, σ'.mem (fr+i) = ((∑ t ∈ Finset.range i, act t : ℕ) : ℤ)) ∧
+      (∀ z, (z < fr ∨ fr+j+1 ≤ z) → σ'.mem z = σ.mem z) ∧ r ⊆ r' ∧
+      ∀ i ≤ j, ((fr+i : ℕ) : ℤ) ∈ r') copies 40 ?_ ?_ ?_ ?_ hcw (by simp only [Expr.cost]; omega)
+  · refine ⟨fun y hy => by simp [Function.update_apply, hy], fun i hi => ?_, fun z hz => ?_, le_rfl, fun i hi => ?_⟩
+    · obtain rfl : i = 0 := by omega
+      simpa using m0
+    · rfl
+    · obtain rfl : i = 0 := by omega
+      simpa using l0
+  · rintro j σ1 r1 hj h20 ⟨i1, i2, i3, i4, i5⟩
+    have g2 : σ1.loc 2 = fr := by rw [i1 2 (by omega)]; exact h2
+    have g11 : σ1.loc 11 = lengths := by rw [i1 11 (by omega)]; exact h11
+    have e0 : σ1.mem (fr+j) = ((∑ t ∈ Finset.range j, act t : ℕ) : ℤ) := i2 j le_rfl
+    have e1 : σ1.mem (lengths+j) = act j := by
+      rw [i3 _ (Or.inl (by omega))]; exact hlen j hj
+    have hfa : ESR lim σ1 r1 (v 2 +' v 20 +' k 1) ((fr+j+1 : ℕ) : ℤ) :=
+      ESR.addN (ESR.addN (ESR.var g2) (ESR.var h20) (hA _ (by omega))) (ESR.const (hA _ (by omega)))
+        (hA _ (by omega))
+    have hfj : ESR lim σ1 r1 (v 2 +' v 20) ((fr+j : ℕ) : ℤ) :=
+      ESR.addN (ESR.var g2) (ESR.var h20) (hA _ (by omega))
+    have hlj : ESR lim σ1 r1 (v 11 +' v 20) ((lengths+j : ℕ) : ℤ) :=
+      ESR.addN (ESR.var g11) (ESR.var h20) (hA _ (by omega))
+    have hsj : ∑ t ∈ Finset.range j, act t + act j ≤ lim.space := by
+      rw [← Finset.sum_range_succ]
+      exact le_trans (Finset.sum_le_sum_of_subset (Finset.range_subset_range.2 (by omega))) hS
+    have hv : ESR lim σ1 r1 (M (v 2 +' v 20) +' M (v 11 +' v 20))
+        ((∑ t ∈ Finset.range j, act t + act j : ℕ) : ℤ) :=
+      ESR.addN (ESR.load hfj (by omega) e0 (i5 j le_rfl))
+        (ESR.load hlj (by omega) e1 (i4 (llen j hj))) (hA _ (by omega))
+    refine IEnds.l2vsStoreL (b := fr+j+1) hfa hv (by omega) (by simp only [Expr.cost]; omega)
+      fun σ2 s1 s2 s3 => ?_
+    refine ⟨by rw [s1]; exact h20, fun y hy => by simp [Function.update_apply, hy, s1, i1 y], ?_, ?_, ?_, ?_⟩
+    · intro i hi
+      by_cases hij : i = j+1
+      · subst hij; show σ2.mem (fr+j+1) = _; rw [s2, Finset.sum_range_succ]
+      · show σ2.mem (fr+i) = _; rw [s3 _ (by omega)]; exact i2 i (by omega)
+    · intro z hz
+      show σ2.mem z = _; rw [s3 z (by omega)]; exact i3 z (by omega)
+    · exact i4.trans (Set.subset_insert _ _)
+    · intro i hi
+      by_cases hij : i = j+1
+      · subst hij; exact Set.mem_insert _ _
+      · exact Set.mem_insert_of_mem _ (i5 i (by omega))
+  · rintro σ1 r1 - hI
+    exact hI
+  · rintro j σ1 r1 hj - ⟨i1, -⟩
+    have : σ1.loc 12 = copies := by rw [i1 12 (by omega)]; exact h12
+    exact ⟨trivial, by simpa [Expr.val] using this, trivial⟩
+
+set_option maxHeartbeats 4000000 in
+theorem l2welCnt_iends {σ : State} {r : Set ℤ} {nr nc : ℕ → ℕ} {tab t : ℕ}
+    (h7 : σ.loc 7 = tab) (h8 : σ.loc 8 = t) (h23 : σ.loc 23 = 0)
+    (hrow : ∀ j < t, σ.mem (tab+8*j+1) = nr j ∧ σ.mem (tab+8*j+3) = nc j)
+    (lrow : ∀ j < t, ((tab+8*j+1 : ℕ) : ℤ) ∈ r ∧ ((tab+8*j+3 : ℕ) : ℤ) ∈ r)
+    (hsp : tab+8*t+4 ≤ lim.space) (hS : ∑ j ∈ Finset.range t, nr j*nc j ≤ lim.space)
+    (hA : ∀ z, z ≤ lim.space → (z : ℤ) ≤ lim.word) :
+    IEnds lim P d (Stmt.for 24 (v 8) (.set 25 (v 7 +' k 8 *' v 24) ;;
+        .set 23 (v 23 +' M (v 25 +' k 1) *' M (v 25 +' k 3)))) σ r (50*t+20)
+      fun σ' r' => σ'.loc 23 = ((∑ j ∈ Finset.range t, nr j*nc j : ℕ) : ℤ) ∧
+        (∀ y, y ≠ 23 → y ≠ 24 → y ≠ 25 → σ'.loc y = σ.loc y) ∧ σ'.mem = σ.mem ∧ r' = r := by
+  have htw : (t : ℤ) ≤ lim.word := hA _ (by omega)
+  refine IEnds.for (fun j σ' r' => σ'.loc 23 = ((∑ q ∈ Finset.range j, nr q*nc q : ℕ) : ℤ) ∧
+      (∀ y, y ≠ 23 → y ≠ 24 → y ≠ 25 → σ'.loc y = σ.loc y) ∧ σ'.mem = σ.mem ∧ r' = r) t 40
+    ?_ ?_ ?_ ?_ htw (by simp only [Expr.cost]; omega)
+  · refine ⟨by simpa using h23, fun y h1 h2 h3 => by simp [Function.update_apply, h2], rfl, rfl⟩
+  · rintro j σ1 r1 hj h24 ⟨i1, i2, i3, i4⟩
+    subst i4
+    have g7 : σ1.loc 7 = tab := by rw [i2 7 (by omega) (by omega) (by omega)]; exact h7
+    have hsj : ∑ q ∈ Finset.range j, nr q*nc q + nr j*nc j ≤ lim.space := by
+      rw [← Finset.sum_range_succ]
+      exact le_trans (Finset.sum_le_sum_of_subset (Finset.range_subset_range.2 (by omega))) hS
+    have hnn : j*8 ≤ 8*t := by omega
+    have e25 : ESR lim σ1 r1 (v 7 +' k 8 *' v 24) ((tab+8*j : ℕ) : ℤ) :=
+      ESR.addN (ESR.var g7) (ESR.mulN (ESR.const (hA _ (by omega))) (ESR.var h24) (hA _ (by omega)))
+        (hA _ (by omega))
+    refine IEnds.setG e25 (by simp only [Expr.cost]; omega) fun σ2 a2 o2 n2 => ?_
+    have g25 : σ2.loc 25 = ((tab+8*j : ℕ) : ℤ) := a2
+    have g23 : σ2.loc 23 = ((∑ q ∈ Finset.range j, nr q*nc q : ℕ) : ℤ) := by
+      rw [o2 23 (by omega)]; exact i1
+    obtain ⟨m1, m3⟩ := hrow j hj
+    obtain ⟨l1, l3⟩ := lrow j hj
+    have e1 : ESR lim σ2 r1 (v 25 +' k 1) ((tab+8*j+1 : ℕ) : ℤ) :=
+      ESR.addN (ESR.var g25) (ESR.const (hA _ (by omega))) (hA _ (by omega))
+    have e3 : ESR lim σ2 r1 (v 25 +' k 3) ((tab+8*j+3 : ℕ) : ℤ) :=
+      ESR.addN (ESR.var g25) (ESR.const (hA _ (by omega))) (hA _ (by omega))
+    have ev : ESR lim σ2 r1 (v 23 +' M (v 25 +' k 1) *' M (v 25 +' k 3))
+        ((∑ q ∈ Finset.range j, nr q*nc q + nr j*nc j : ℕ) : ℤ) :=
+      ESR.addN (ESR.var g23) (ESR.mulN (ESR.load e1 (by omega) (by rw [n2, i3]; exact m1) l1)
+        (ESR.load e3 (by omega) (by rw [n2, i3]; exact m3) l3) (hA _ (by omega))) (hA _ (by omega))
+    refine IEnds.l2vsSetL ev (by simp only [Expr.cost]; omega) fun σ3 a3 o3 n3 => ?_
+    have k24 : σ3.loc 24 = j := by rw [o3 24 (by omega), o2 24 (by omega)]; exact h24
+    refine ⟨k24, ?_, fun y h1 h2 h3 => ?_, ?_, rfl⟩
+    · simp only [Function.update_apply, if_neg (show (23 : ℕ) ≠ 24 by omega)]
+      rw [a3, Finset.sum_range_succ]
+    · simp only [Function.update_apply, if_neg h2]
+      rw [o3 y h1, o2 y h3]; exact i2 y h1 h2 h3
+    · show σ3.mem = σ.mem
+      rw [n3, n2, i3]
+  · rintro σ1 r1 - ⟨i1, i2, i3, i4⟩
+    exact ⟨i1, i2, i3, i4⟩
+  · rintro j σ1 r1 hj - ⟨i1, i2, i3, i4⟩
+    have : σ1.loc 8 = t := by rw [i2 8 (by omega) (by omega) (by omega)]; exact h8
+    exact ⟨trivial, by simpa [Expr.val] using this, trivial⟩
+end Loops
+
+end
+
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitListsPre` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit lists: the prelude
+
+`l2welPre_iends`: from the frame `[0, r, fr]`, the prelude sets the registers `3 … 31`
+(`L2welCfg.Regs`, `cur = L`, `acc = 0`) and writes the prefix table `pre[0 … copies]` at `fr`.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedVariables false
+
+/-- Rows and columns of the plan rows, as functions of the job index. -/
+def l2welNr {Mm k : ℕ} (D : List (L2WJob Mm k)) (j : ℕ) : ℕ := (D.map fun J => J.rows.length).getD j 0
+def l2welNc {Mm k : ℕ} (D : List (L2WJob Mm k)) (j : ℕ) : ℕ := (D.map fun J => J.cols.length).getD j 0
+
+theorem l2wel_sum_cnt {Mm k : ℕ} (D : List (L2WJob Mm k)) :
+    ∑ j ∈ Finset.range D.length, l2welNr D j*l2welNc D j = (D.map l2weCnt).sum := by
+  induction D with
+  | nil => simp
+  | cons J D ih =>
+    rw [List.length_cons, Finset.sum_range_succ', List.map_cons, List.sum_cons, ← ih]
+    simp only [l2welNr, l2welNc, List.map_cons, List.getD_cons_succ, List.getD_cons_zero, l2weCnt]
+    ring
+
+/-- The facts the prelude reads. -/
+structure L2welIn (lim : Limits) {Mm k : ℕ} (c : L2welCfg Mm k) (σ : State) (r : Set ℤ) (act : ℕ → ℕ)
+    (s p lo K : ℕ) : Prop where
+  h1 : σ.loc 1 = c.r
+  h2 : σ.loc 2 = c.fr
+  m1 : σ.mem (c.r+1) = c.pr
+  m3 : σ.mem (c.r+3) = c.lay
+  m6 : σ.mem (c.r+6) = c.src
+  m7 : σ.mem (c.r+7) = c.w
+  mt1 : σ.mem (c.pr+1) = c.tab
+  mt2 : σ.mem (c.pr+2) = c.t
+  ml1 : σ.mem (c.lay+1) = c.hdr
+  ml9 : σ.mem (c.lay+9) = c.lengths
+  ml10 : σ.mem (c.lay+10) = c.stop
+  mh1 : σ.mem (c.hdr+1) = c.copies
+  ms0 : σ.mem c.stop = c.n
+  ms5 : σ.mem (c.stop+5) = s
+  ms6 : σ.mem (c.stop+6) = p
+  ms9 : σ.mem (c.stop+9) = lo
+  ms10 : σ.mem (c.stop+10) = ((lo+c.slab : ℕ) : ℤ)
+  hlen : ∀ i < c.copies, σ.mem (c.lengths+i) = act i
+  hrow : ∀ j < c.t, σ.mem (c.tab+8*j+1) = l2welNr c.D j ∧ σ.mem (c.tab+8*j+3) = l2welNc c.D j
+  lr1 : ((c.r+1 : ℕ) : ℤ) ∈ r
+  lr3 : ((c.r+3 : ℕ) : ℤ) ∈ r
+  lr6 : ((c.r+6 : ℕ) : ℤ) ∈ r
+  lr7 : ((c.r+7 : ℕ) : ℤ) ∈ r
+  lpr1 : ((c.pr+1 : ℕ) : ℤ) ∈ r
+  lpr2 : ((c.pr+2 : ℕ) : ℤ) ∈ r
+  ll1 : ((c.lay+1 : ℕ) : ℤ) ∈ r
+  ll9 : ((c.lay+9 : ℕ) : ℤ) ∈ r
+  ll10 : ((c.lay+10 : ℕ) : ℤ) ∈ r
+  lh1 : ((c.hdr+1 : ℕ) : ℤ) ∈ r
+  ls0 : (c.stop : ℤ) ∈ r
+  ls5 : ((c.stop+5 : ℕ) : ℤ) ∈ r
+  ls6 : ((c.stop+6 : ℕ) : ℤ) ∈ r
+  ls9 : ((c.stop+9 : ℕ) : ℤ) ∈ r
+  ls10 : ((c.stop+10 : ℕ) : ℤ) ∈ r
+  llen : ∀ i < c.copies, ((c.lengths+i : ℕ) : ℤ) ∈ r
+  lrow : ∀ j < c.t, ((c.tab+8*j+1 : ℕ) : ℤ) ∈ r ∧ ((c.tab+8*j+3 : ℕ) : ℤ) ∈ r
+  hr8 : c.r+8 ≤ c.fr
+  hpr : c.pr+3 ≤ c.fr
+  hlay : c.lay+11 ≤ c.fr
+  hhdr : c.hdr+2 ≤ c.fr
+  hstop : c.stop+11 ≤ c.fr
+  hlt : c.lengths+c.copies ≤ c.fr
+  htab : c.tab+8*c.t ≤ c.fr
+  hS : c.S = ∑ i ∈ Finset.range c.copies, act i
+  hM : Mm = Nat.clog 4 (s*p)
+  hM4 : 4^Mm ≤ 2*c.n
+  hK : ∀ j, j < K ↔ 1000*j < 10107*Mm
+  hMK : Mm ≤ K
+  hk : k = K-Mm
+  hruns : c.runs = 2*K+1
+  hsp : c.P0+c.L+c.n*c.n+2*c.n+c.runs+10107*Mm+1000*K+20000+(∑ i ∈ Finset.range c.copies, act i) ≤
+    lim.space
+  hlo : lo+c.slab ≤ lim.space
+  hslab2 : 2*c.slab ≤ lim.space
+  hA : ∀ z, z ≤ lim.space → (z : ℤ) ≤ lim.word
+
+/-- The prelude time. -/
+def l2welPreTime {Mm k : ℕ} (c : L2welCfg Mm k) (K : ℕ) : ℕ :=
+  12*Mm+10*K+60*c.copies+60*c.t+1000
+
+/-- The output of the prelude. -/
+def L2welPreOut {Mm k : ℕ} (c : L2welCfg Mm k) (act : ℕ → ℕ) (σ0 σ' : State) (r r' : Set ℤ) : Prop :=
+  c.Regs σ' ∧ σ'.loc 28 = (c.L : ℤ) ∧ σ'.loc 31 = 0 ∧
+  (∀ i ≤ c.copies, σ'.mem (c.fr+i) = ((∑ j ∈ Finset.range i, act j : ℕ) : ℤ)) ∧
+  (∀ z, (z < c.fr ∨ c.fr+c.copies+1 ≤ z) → σ'.mem z = σ0.mem z) ∧ r ⊆ r' ∧
+  ∀ i ≤ c.copies, ((c.fr+i : ℕ) : ℤ) ∈ r'
+
+set_option maxHeartbeats 32000000 in
+theorem l2welPre_iends {lim : Limits} {P : Program} {d b : ℕ} {σ : State} {r : Set ℤ}
+    {Mm k : ℕ} (c : L2welCfg Mm k) {act : ℕ → ℕ} {s p lo K : ℕ}
+    (hb4 : P[b+4]? = some pcClog4Body) (hb5 : P[b+5]? = some pcCeilBody) (hd : d < lim.depth)
+    (I : L2welIn lim c σ r act s p lo K) :
+    IEnds lim P d (l2welPre b) σ r (l2welPreTime c K) (fun σ' r' => L2welPreOut c act σ σ' r r') := by
+  obtain ⟨h1,h2,m1,m3,m6,m7,mt1,mt2,ml1,ml9,ml10,mh1,ms0,ms5,ms6,ms9,ms10,hlen,hrow,lr1,lr3,lr6,lr7,
+    lpr1,lpr2,ll1,ll9,ll10,lh1,ls0,ls5,ls6,ls9,ls10,llen,lrow,hr8,hpr,hlay,hhdr,hstop,hlt,htab,hS,
+    hM,hM4,hK,hMK,hk,hruns,hsp,hlo',hslab2,hA⟩ := I
+  have hL : c.L = c.fr+c.copies+1+4+4*c.t := rfl
+  have hG : c.G = c.fr+c.copies+1 := rfl
+  have hS2 : c.src2 = c.G+4 := rfl
+  have hw : c.width = 2*c.slab*c.S := rfl
+  have hP0 : c.P0 = c.base+11*c.t+k*c.width := rfl
+  have hbase : c.base = 128+2*c.sigma+c.width := rfl
+  have hW : ∀ z, z ≤ lim.space → (z : ℤ) ≤ lim.word := hA
+  have hLs : c.L ≤ lim.space := by omega
+  have hfrL : c.fr ≤ c.L := by omega
+  unfold l2welPre l2welPreTime
+  -- the registers 3 … 14
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.r : ℤ)) (by simp [h1]))
+    (ESR.const (hW 1 (by omega))) (hW _ (by omega))) (by omega) m1 lr1)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.r : ℤ)) (by simp [Function.update_apply, h1]))
+    (ESR.const (hW 3 (by omega))) (hW _ (by omega))) (by omega) m3 lr3)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.r : ℤ)) (by simp [Function.update_apply, h1]))
+    (ESR.const (hW 6 (by omega))) (hW _ (by omega))) (by omega) m6 lr6)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.r : ℤ)) (by simp [Function.update_apply, h1]))
+    (ESR.const (hW 7 (by omega))) (hW _ (by omega))) (by omega) m7 lr7)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.pr : ℤ)) (by simp [Function.update_apply]))
+    (ESR.const (hW 1 (by omega))) (hW _ (by omega))) (by omega) mt1 lpr1)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.pr : ℤ)) (by simp [Function.update_apply]))
+    (ESR.const (hW 2 (by omega))) (hW _ (by omega))) (by omega) mt2 lpr2)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.lay : ℤ)) (by simp [Function.update_apply]))
+    (ESR.const (hW 10 (by omega))) (hW _ (by omega))) (by omega) ml10 ll10)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.lay : ℤ)) (by simp [Function.update_apply]))
+    (ESR.const (hW 1 (by omega))) (hW _ (by omega))) (by omega) ml1 ll1)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.lay : ℤ)) (by simp [Function.update_apply]))
+    (ESR.const (hW 9 (by omega))) (hW _ (by omega))) (by omega) ml9 ll9)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.addN (ESR.var (z := (c.hdr : ℤ)) (by simp [Function.update_apply]))
+    (ESR.const (hW 1 (by omega))) (hW _ (by omega))) (by omega) mh1 lh1)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.load (ESR.var (z := (c.stop : ℤ)) (by simp [Function.update_apply]))
+    (by omega) ms0 ls0) (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  refine IEnds.setE (ESR.mulN (ESR.var (z := (c.n : ℤ)) (by simp [Function.update_apply]))
+    (ESR.var (z := (c.n : ℤ)) (by simp [Function.update_apply])) (hW _ (by omega)))
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  -- M = clog₄ (s p)
+  have hclog := l2_clog_imeets (P := P) (d := d+1) (μ := σ.mem) (r := r) (s := s) (q := p)
+    (B := 2*c.n+4) hb4 (hW _ (by omega)) (by rw [← hM]; omega) (by omega)
+  rw [← hM] at hclog
+  refine IEnds.callG hclog (.cons (ESR.load (ESR.addN (ESR.var (z := (c.stop : ℤ))
+      (by simp [Function.update_apply])) (ESR.const (hW 5 (by omega))) (hW _ (by omega)))
+      (by omega) ms5 ls5)
+    (.cons (ESR.load (ESR.addN (ESR.var (z := (c.stop : ℤ)) (by simp [Function.update_apply]))
+      (ESR.const (hW 6 (by omega))) (hW _ (by omega))) (by omega) ms6 ls6) .nil)) hd
+    (by simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Expr.cost]; omega)
+    fun ret μ1 r1 ⟨e1, e2, e3⟩ σ1 a1 o1 n1 => ?_
+  subst e2
+  have g1 : σ1.loc 15 = Mm := by rw [a1, e1]
+  have hm1 : σ1.mem = σ.mem := n1
+  have hceil := l2wbk_ceil_imeets (P := P) (d := d+1) (p := b+5) (M := Mm) (T := K)
+    (B := 10107*Mm+1000*K+20000) (μ := σ1.mem) (r := r1) hb5 (hW _ (by omega)) hK (by omega)
+    (by omega) (by omega)
+  refine IEnds.callG hceil (.cons (ESR.var g1) .nil) hd
+    (by simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Expr.cost]; omega)
+    fun ret' μ2 r2 ⟨f1, f2, f3⟩ σ2 b1 o2 n2 => ?_
+  subst f2
+  have g16 : σ2.loc 16 = K := by rw [b1, f1]
+  have hm2 : σ2.mem = σ.mem := by rw [n2, hm1]
+  have rr : r ⊆ r2 := e3.trans f3
+  have gl : ∀ y, y ≠ 15 → y ≠ 16 → σ2.loc y = σ.loc y ∨ y ∈ ([3,4,5,6,7,8,9,10,11,12,13,14] : List ℕ) :=
+    fun y h15 h16 => by
+      by_cases hy : y ∈ ([3,4,5,6,7,8,9,10,11,12,13,14] : List ℕ)
+      · exact Or.inr hy
+      · left; rw [o2 y h16, o1 y h15]
+        simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
+        simp [Function.update_apply, hy]
+  have fr1 : σ2.loc 1 = c.r := by
+    rw [o2 1 (by omega), o1 1 (by omega)]; simp [Function.update_apply, h1]
+  have fr2 : σ2.loc 2 = c.fr := by
+    rw [o2 2 (by omega), o1 2 (by omega)]; simp [Function.update_apply, h2]
+  have fr3 : σ2.loc 3 = c.pr := by
+    rw [o2 3 (by omega), o1 3 (by omega)]; simp [Function.update_apply]
+  have fr4 : σ2.loc 4 = c.lay := by
+    rw [o2 4 (by omega), o1 4 (by omega)]; simp [Function.update_apply]
+  have fr5 : σ2.loc 5 = c.src := by
+    rw [o2 5 (by omega), o1 5 (by omega)]; simp [Function.update_apply]
+  have fr6 : σ2.loc 6 = c.w := by
+    rw [o2 6 (by omega), o1 6 (by omega)]; simp [Function.update_apply]
+  have fr7 : σ2.loc 7 = c.tab := by
+    rw [o2 7 (by omega), o1 7 (by omega)]; simp [Function.update_apply]
+  have fr8 : σ2.loc 8 = c.t := by
+    rw [o2 8 (by omega), o1 8 (by omega)]; simp [Function.update_apply]
+  have fr9 : σ2.loc 9 = c.stop := by
+    rw [o2 9 (by omega), o1 9 (by omega)]; simp [Function.update_apply]
+  have fr10 : σ2.loc 10 = c.hdr := by
+    rw [o2 10 (by omega), o1 10 (by omega)]; simp [Function.update_apply]
+  have fr11 : σ2.loc 11 = c.lengths := by
+    rw [o2 11 (by omega), o1 11 (by omega)]; simp [Function.update_apply]
+  have fr12 : σ2.loc 12 = c.copies := by
+    rw [o2 12 (by omega), o1 12 (by omega)]; simp [Function.update_apply]
+  have fr13 : σ2.loc 13 = c.n := by
+    rw [o2 13 (by omega), o1 13 (by omega)]; simp [Function.update_apply]
+  have fr14 : σ2.loc 14 = ((c.n*c.n : ℕ) : ℤ) := by
+    rw [o2 14 (by omega), o1 14 (by omega)]; simp [Function.update_apply]
+  have fr15 : σ2.loc 15 = Mm := by rw [o2 15 (by omega)]; exact g1
+  have hsm : σ2.mem = σ.mem := hm2
+  clear gl
+  have fr16 : σ2.loc 16 = K := g16
+  -- 17 k, 18 runs, 19 slab
+  refine IEnds.setE (r := r2) (z := ((k : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · rw [hk]
+    exact ESR.subN (ESR.var (z := (K : ℤ)) (by simp [fr16])) (ESR.var (z := (Mm : ℤ)) (by simp [fr15]))
+      hMK (hW _ (by omega))
+  refine IEnds.setE (r := r2) (z := ((c.runs : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · rw [hruns]
+    exact ESR.addN (ESR.mulN (ESR.const (hW 2 (by omega)))
+      (ESR.var (z := (K : ℤ)) (by simp [Function.update_apply, fr16])) (hW _ (by omega)))
+      (ESR.const (hW 1 (by omega))) (hW _ (by omega))
+  have hlo : lo ≤ lo+c.slab := Nat.le_add_right _ _
+
+  refine IEnds.setE (r := r2) (z := ((c.slab : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · have e := Nat.add_sub_cancel_left (n := lo) (m := c.slab)
+    rw [← e]
+    exact ESR.subN
+      (ESR.load (ESR.addN (ESR.var (z := (c.stop : ℤ)) (by simp [Function.update_apply, fr9]))
+        (ESR.const (hW 10 (by omega))) (hW _ (by omega))) (by omega) (by show σ2.mem _ = _; rw [hsm]; exact ms10)
+        (rr ls10))
+      (ESR.load (ESR.addN (ESR.var (z := (c.stop : ℤ)) (by simp [Function.update_apply, fr9]))
+        (ESR.const (hW 9 (by omega))) (hW _ (by omega))) (by omega) (by show σ2.mem _ = _; rw [hsm]; exact ms9)
+        (rr ls9)) hlo (hW _ (by omega))
+  -- pre[0] := 0
+  refine IEnds.storeG (b := c.fr) (z := ((0 : ℕ) : ℤ)) (ESR.var (z := (c.fr : ℤ))
+      (by simp [Function.update_apply, fr2])) (ESR.const (hW 0 (by omega))) (by omega)
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) fun σ3 a3 m3' o3' => ?_
+  have s2 : σ3.loc 2 = c.fr := by rw [a3]; simp [Function.update_apply, fr2]
+  have s11 : σ3.loc 11 = c.lengths := by rw [a3]; simp [Function.update_apply, fr11]
+  have s12 : σ3.loc 12 = c.copies := by rw [a3]; simp [Function.update_apply, fr12]
+  have hmem3 : ∀ z, z ≠ c.fr → σ3.mem z = σ.mem z := fun z hz => by
+    rw [o3' z hz]; exact congrFun hsm z
+  have hS' : ∑ i ∈ Finset.range c.copies, act i ≤ lim.space := by omega
+  refine IEnds.seq (50*c.copies+20) (l2welPfx_iends (act := act) (fr := c.fr) (lengths := c.lengths)
+    (copies := c.copies) s2 s11 s12 (by rw [m3']; rfl) (Set.mem_insert _ _)
+    (fun i hi => by rw [hmem3 _ (by omega)]; exact hlen i hi)
+    (fun i hi => Set.mem_insert_of_mem _ (rr (llen i hi))) hlt (by omega) hS' hA) ?_
+    (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega)
+  rintro σ4 r4 ⟨q1, q2, q3, q4, q5⟩
+  have rr4 : r ⊆ r4 := rr.trans ((Set.subset_insert _ _).trans q4)
+  have hmem4' : ∀ z, (z < c.fr ∨ c.fr+c.copies+1 ≤ z) → σ4.mem z = σ.mem z := fun z hz => by
+    rw [q3 z hz, hmem3 z (by omega)]
+  have hmem4 : ∀ z, z < c.fr → σ4.mem z = σ.mem z := fun z hz => hmem4' z (Or.inl hz)
+  have g1 : σ4.loc 1 = c.r := by rw [q1 1 (by omega), a3]; simp [Function.update_apply, fr1]
+  have g2 : σ4.loc 2 = c.fr := by rw [q1 2 (by omega), a3]; simp [Function.update_apply, fr2]
+  have g3 : σ4.loc 3 = c.pr := by rw [q1 3 (by omega), a3]; simp [Function.update_apply, fr3]
+  have g4 : σ4.loc 4 = c.lay := by rw [q1 4 (by omega), a3]; simp [Function.update_apply, fr4]
+  have g5 : σ4.loc 5 = c.src := by rw [q1 5 (by omega), a3]; simp [Function.update_apply, fr5]
+  have g6 : σ4.loc 6 = c.w := by rw [q1 6 (by omega), a3]; simp [Function.update_apply, fr6]
+  have g7 : σ4.loc 7 = c.tab := by rw [q1 7 (by omega), a3]; simp [Function.update_apply, fr7]
+  have g8 : σ4.loc 8 = c.t := by rw [q1 8 (by omega), a3]; simp [Function.update_apply, fr8]
+  have g11 : σ4.loc 11 = c.lengths := by rw [q1 11 (by omega), a3]; simp [Function.update_apply, fr11]
+  have g12 : σ4.loc 12 = c.copies := by rw [q1 12 (by omega), a3]; simp [Function.update_apply, fr12]
+  have g14 : σ4.loc 14 = ((c.n*c.n : ℕ) : ℤ) := by
+    rw [q1 14 (by omega), a3]; simp [Function.update_apply, fr14]
+  have g17 : σ4.loc 17 = k := by rw [q1 17 (by omega), a3]; simp [Function.update_apply]
+  have g18 : σ4.loc 18 = c.runs := by rw [q1 18 (by omega), a3]; simp [Function.update_apply]
+  have g19 : σ4.loc 19 = c.slab := by rw [q1 19 (by omega), a3]; simp [Function.update_apply]
+  clear q1 a3 o3' m3' hmem3 fr1 fr2 fr3 fr4 fr5 fr6 fr7 fr8 fr9 fr10 fr11 fr12 fr13 fr14 fr15 fr16
+    s2 s11 s12 o2 o1 n1 n2 hm1 hm2 hsm
+  have hSS : ((∑ j ∈ Finset.range c.copies, act j : ℕ) : ℤ) = ((c.S : ℕ) : ℤ) := by rw [hS]
+  -- 21 S, 22 width, 23 σ := 0
+  refine IEnds.setE (r := r4) (z := ((c.S : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · exact ESR.load (ESR.addN (ESR.var (z := (c.fr : ℤ)) g2) (ESR.var (z := (c.copies : ℤ)) g12)
+      (hW _ (by omega))) (by omega) (by rw [← hSS]; exact q2 _ le_rfl) (q5 _ le_rfl)
+  refine IEnds.setE (r := r4) (z := ((c.width : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · exact ESR.mulN (ESR.mulN (ESR.const (hW 2 (by omega)))
+      (ESR.var (z := (c.slab : ℤ)) (by simp [Function.update_apply, g19])) (hW _ (by omega)))
+      (ESR.var (z := (c.S : ℤ)) (by simp [Function.update_apply])) (hW _ (by omega))
+  refine IEnds.setE (r := r4) (z := ((0 : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · exact ESR.const (hW 0 (by omega))
+  have hsum : ∑ j ∈ Finset.range c.t, l2welNr c.D j * l2welNc c.D j = c.sigma := l2wel_sum_cnt c.D
+  have hsig : c.sigma ≤ lim.space := by omega
+  refine IEnds.seq (50*c.t+20) (l2welCnt_iends (nr := l2welNr c.D) (nc := l2welNc c.D) (tab := c.tab)
+    (t := c.t) (by simp [Function.update_apply, g7]) (by simp [Function.update_apply, g8])
+    (by simp [Function.update_apply]) (fun j hj => ?_) (fun j hj => ?_) (by omega)
+    (by rw [hsum]; exact hsig) hA) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega)
+  · obtain ⟨a, b⟩ := hrow j hj
+    exact ⟨by show σ4.mem _ = _; rw [hmem4 _ (by omega)]; exact a,
+      by show σ4.mem _ = _; rw [hmem4 _ (by omega)]; exact b⟩
+  · exact ⟨rr4 (lrow j hj).1, rr4 (lrow j hj).2⟩
+  rintro σ5 r5 ⟨cn1, cn2, cn3, cn4⟩
+  subst cn4
+  rw [hsum] at cn1
+  have f1 : σ5.loc 1 = c.r := by rw [cn2 1 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g1]
+  have f2 : σ5.loc 2 = c.fr := by rw [cn2 2 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g2]
+  have f3 : σ5.loc 3 = c.pr := by rw [cn2 3 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g3]
+  have f4 : σ5.loc 4 = c.lay := by rw [cn2 4 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g4]
+  have f5 : σ5.loc 5 = c.src := by rw [cn2 5 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g5]
+  have f6 : σ5.loc 6 = c.w := by rw [cn2 6 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g6]
+  have f7 : σ5.loc 7 = c.tab := by rw [cn2 7 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g7]
+  have f8 : σ5.loc 8 = c.t := by rw [cn2 8 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g8]
+  have f11 : σ5.loc 11 = c.lengths := by rw [cn2 11 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g11]
+  have f12 : σ5.loc 12 = c.copies := by rw [cn2 12 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g12]
+  have f14 : σ5.loc 14 = ((c.n*c.n : ℕ) : ℤ) := by rw [cn2 14 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g14]
+  have f17 : σ5.loc 17 = k := by rw [cn2 17 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g17]
+  have f18 : σ5.loc 18 = c.runs := by rw [cn2 18 (by omega) (by omega) (by omega)]; simp [Function.update_apply, g18]
+  have f21 : σ5.loc 21 = c.S := by rw [cn2 21 (by omega) (by omega) (by omega)]; simp [Function.update_apply]
+  have f22 : σ5.loc 22 = c.width := by rw [cn2 22 (by omega) (by omega) (by omega)]; simp [Function.update_apply]
+  have f23 : σ5.loc 23 = c.sigma := cn1
+  have hm5 : σ5.mem = σ4.mem := cn3
+  -- 26 … 31
+  refine IEnds.setE (r := r5) (z := ((c.G : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · exact ESR.addN (ESR.addN (ESR.var (z := (c.fr : ℤ)) f2) (ESR.var (z := (c.copies : ℤ)) f12)
+      (hW _ (by omega))) (ESR.const (hW 1 (by omega))) (hW _ (by omega))
+  refine IEnds.setE (r := r5) (z := ((c.src2 : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · exact ESR.addN (ESR.var (z := (c.G : ℤ)) (by simp [Function.update_apply]))
+      (ESR.const (hW 4 (by omega))) (hW _ (by omega))
+  refine IEnds.setE (r := r5) (z := ((c.L : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · exact ESR.addN (ESR.var (z := (c.src2 : ℤ)) (by simp [Function.update_apply]))
+      (ESR.mulN (ESR.const (hW 4 (by omega))) (ESR.var (z := (c.t : ℤ)) (by simp [Function.update_apply, f8]))
+        (hW _ (by omega))) (hW _ (by omega))
+  refine IEnds.setE (r := r5) (z := ((c.base : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · exact ESR.addN (ESR.addN (ESR.const (hW 128 (by omega)))
+      (ESR.mulN (ESR.const (hW 2 (by omega))) (ESR.var (z := (c.sigma : ℤ)) (by simp [Function.update_apply, f23]))
+        (hW _ (by omega))) (hW _ (by omega)))
+      (ESR.var (z := (c.width : ℤ)) (by simp [Function.update_apply, f22])) (hW _ (by omega))
+  refine IEnds.setE (r := r5) (z := ((c.P0 : ℕ) : ℤ)) ?_ (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) ?_
+  · exact ESR.addN (ESR.addN (ESR.var (z := (c.base : ℤ)) (by simp [Function.update_apply]))
+      (ESR.mulN (ESR.const (hW 11 (by omega))) (ESR.var (z := (c.t : ℤ)) (by simp [Function.update_apply, f8]))
+        (hW _ (by omega))) (hW _ (by omega)))
+      (ESR.mulN (ESR.var (z := (k : ℤ)) (by simp [Function.update_apply, f17]))
+        (ESR.var (z := (c.width : ℤ)) (by simp [Function.update_apply, f22])) (hW _ (by omega)))
+      (hW _ (by omega))
+  refine IEnds.l2vsSetL (ESR.const (n := 0) (hW 0 (by omega))) (by simp only [Expr.cost, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]; omega) fun σ' a o n => ?_
+  have hmf : σ'.mem = σ4.mem := by
+    have : σ'.mem = σ5.mem := n
+    rw [this, hm5]
+  refine ⟨⟨(by rw [o 1 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 2 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 3 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 4 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 5 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 6 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 7 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 8 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 11 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 14 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]),
+    (by rw [o 17 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 18 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 21 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 22 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 26 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 27 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 29 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), (by rw [o 30 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22])⟩,
+    (by rw [o 28 (by omega)]; simp [Function.update_apply, f1, f2, f3, f4, f5, f6, f7, f8, f11, f14, f17, f18, f21, f22]), by rw [a]; rfl, fun i hi => by rw [hmf]; exact q2 i hi, fun z hz => by rw [hmf]; exact hmem4' z hz,
+    rr4.trans (le_refl _), fun i hi => q5 i hi⟩
+
+end
+
+end Frontier
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitListsWalk` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit lists: the walk (sub-skeleton)
+
+The walk `for 32 < t: l2welRound b` visits job `j = t-1-i` in round `i`. Its inputs are the
+per-job data `L2welData` (row/column/group pointers and the words they point at) and the walk facts
+`L2welWF` (all at addresses `< fr`, so the prelude keeps them). For job `j`:
+
+* `cnt = nrF j·ncF j`, `cur = reqPtr j = L+2·Σ_{i>j} cnt_i`, `acc = accF w j = Σ_{i>j} blk_i`;
+* the arena start `stF w j = P0+acc+cnt+6+bits` and `obF w j = stF w j+l2weRel depth`;
+* the per-job writer is called on `jcfg w E j` (`L2wejCfg`), so the lists are
+  `reqF w E j e = reqV (e/nc) (e%nc)` and `offF w E j e = offV (e/nc) (e%nc)`.
+
+## Parts
+
+* `l2welRound_iends` (native, L): one round, `L2welInv i → L2welInv (i+1)`.
+* `l2welWalk_iends` (native, M): the loop (`IEnds.forVar`, `j = t-1-i`).
+* `l2welRec_iends` (native, S): the record at `cur = L+2σ`.
+* `l2welBody_iends` (native, M): prelude ⋙ walk ⋙ record, from the three above and
+  `l2welPre_iends`.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+/-- The per-job data that the walk reads (functions of the job index `j`; `pre`, `act` of the copy
+index). `side` is `0/1`. -/
+structure L2welData where
+  rp : ℕ → ℕ
+  cp : ℕ → ℕ
+  gp : ℕ → ℕ
+  rowv : ℕ → ℕ → ℕ
+  c0 : ℕ → ℕ → ℕ
+  c1 : ℕ → ℕ → ℕ
+  c2 : ℕ → ℕ → ℕ
+  run : ℕ → ℕ
+  side : ℕ → ℕ
+  pre : ℕ → ℕ
+  act : ℕ → ℕ
+
+namespace L2welCfg
+
+variable {Mm k : ℕ} (c : L2welCfg Mm k)
+
+def nrF (j : ℕ) : ℕ := l2welNr c.D j
+def ncF (j : ℕ) : ℕ := l2welNc c.D j
+def depF (j : ℕ) : ℕ := (c.D.map (·.depth)).getD j 0
+
+/-- The blocks of the jobs after `j` (allocated before it). -/
+def accF (w j : ℕ) : ℕ := ((c.D.drop (j+1)).map (l2weBlk w)).sum
+
+/-- The arena start of job `j` and the output trace base `ob`. -/
+def stF (w j : ℕ) : ℕ := c.P0+c.accF w j+c.nrF j*c.ncF j+6+l2weBits w (c.depF j)
+def obF (w j : ℕ) : ℕ := c.stF w j+l2weRel (c.depF j)
+
+/-- The configuration of the per-job writer for job `j`. -/
+def jcfg (w : ℕ) (E : L2welData) (j : ℕ) : L2wejCfg where
+  req := c.reqPtr j
+  off := c.offPtr j
+  ob := c.obF w j
+  rp := E.rp j
+  nr := c.nrF j
+  cp := E.cp j
+  nc := c.ncF j
+  run := E.run j
+  side := E.side j
+  nn := c.n*c.n
+  runs := c.runs
+  S := c.S
+  lengths := c.lengths
+  pre := c.fr
+  rowv := E.rowv j
+  c0 := E.c0 j
+  c1 := E.c1 j
+  c2 := E.c2 j
+  preV := E.pre
+  act := E.act
+
+/-- The request and offset words of entry `e` of job `j`. -/
+def reqF (w : ℕ) (E : L2welData) (j e : ℕ) : ℤ := ((c.jcfg w E j).reqV (e/c.ncF j) (e%c.ncF j) : ℤ)
+def offF (w : ℕ) (E : L2welData) (j e : ℕ) : ℤ := ((c.jcfg w E j).offV (e/c.ncF j) (e%c.ncF j) : ℤ)
+
+end L2welCfg
+
+/-- (walk) The facts the walk reads, at memory `μ` and live set `live`: everything lies below `fr`
+(so the prelude, which writes `[fr, fr+copies]`, keeps it). -/
+structure L2welWF (lim : Limits) {Mm k : ℕ} (c : L2welCfg Mm k) (E : L2welData) (μ : ℕ → ℤ)
+    (live : Set ℤ) : Prop where
+  row : ∀ j < c.t, μ (c.tab+8*j) = E.rp j ∧ μ (c.tab+8*j+1) = c.nrF j ∧ μ (c.tab+8*j+2) = E.cp j ∧
+    μ (c.tab+8*j+3) = c.ncF j ∧ μ (c.tab+8*j+4) = c.depF j ∧ μ (c.tab+8*j+5) = E.gp j
+  rowL : ∀ j < c.t, ∀ q < 6, ((c.tab+8*j+q : ℕ) : ℤ) ∈ live
+  htab : c.tab+8*c.t ≤ c.fr
+  grp : ∀ j < c.t, μ (E.gp j+4) = E.run j ∧ μ (E.gp j+5) = E.side j ∧
+    ((E.gp j+4 : ℕ) : ℤ) ∈ live ∧ ((E.gp j+5 : ℕ) : ℤ) ∈ live ∧ E.gp j+6 ≤ c.fr
+  srcL : ∀ j < c.t, ((c.src+4*j : ℕ) : ℤ) ∈ live ∧ ((c.src+4*j+1 : ℕ) : ℤ) ∈ live
+  hsrc : c.src+4*c.t ≤ c.fr
+  rows : ∀ j < c.t, ∀ a < c.nrF j, μ (E.rp j+a) = E.rowv j a ∧ ((E.rp j+a : ℕ) : ℤ) ∈ live ∧
+    E.rp j+a < c.fr
+  cols : ∀ j < c.t, ∀ b < c.ncF j, μ (E.cp j+3*b) = E.c0 j b ∧ μ (E.cp j+3*b+1) = E.c1 j b ∧
+    μ (E.cp j+3*b+2) = E.c2 j b ∧ ((E.cp j+3*b : ℕ) : ℤ) ∈ live ∧ ((E.cp j+3*b+1 : ℕ) : ℤ) ∈ live ∧
+    ((E.cp j+3*b+2 : ℕ) : ℤ) ∈ live ∧ E.cp j+3*b+2 < c.fr
+  c1lt : ∀ j < c.t, ∀ b < c.ncF j, E.c1 j b < c.copies
+  lens : ∀ q < c.copies, μ (c.lengths+q) = E.act q ∧ ((c.lengths+q : ℕ) : ℤ) ∈ live
+  hlen : c.lengths+c.copies ≤ c.fr
+  pos : ∀ j < c.t, 0 < c.nrF j ∧ 0 < c.ncF j
+  runs1 : 1 ≤ c.runs
+  sw : (lim.space : ℤ) ≤ lim.word
+  wO : (l2weO : ℤ) ≤ lim.word
+  bits : ∀ j < c.t, Nat.log 2 (l2weDiv (c.depF j))+2 ≤ c.w
+  wGeo : ∀ j < c.t, ((c.w+2*l2weDiv (c.depF j)+2*l2weSpan (c.depF j)+4 : ℕ) : ℤ) ≤ lim.word
+  wTop : ((c.P0+(c.D.map (l2weBlk c.w)).sum : ℕ) : ℤ) ≤ lim.word
+  wOff : ∀ j < c.t, ∀ a < c.nrF j, ∀ b < c.ncF j, ((c.jcfg c.w E j).offV a b : ℤ) ≤ lim.word
+  wQ : ∀ j < c.t, ∀ a < c.nrF j, ∀ b < c.ncF j, ((c.jcfg c.w E j).Q a b : ℤ) ≤ lim.word
+  wReq : ∀ j < c.t, ∀ a < c.nrF j, ∀ b < c.ncF j, ((c.jcfg c.w E j).reqV a b : ℤ) ≤ lim.word
+  hsp : c.L+2*c.sigma+8 ≤ lim.space
+
+/-! ## Times -/
+
+/-- The steps of round `j` (job `j`). -/
+def l2welRoundTime {Mm k : ℕ} (c : L2welCfg Mm k) (j : ℕ) : ℕ :=
+  l2weGeoTime (c.depF j)+l2wejTime (c.nrF j) (c.ncF j)+400
+
+/-- The steps of the walk. -/
+def l2welWalkTime {Mm k : ℕ} (c : L2welCfg Mm k) : ℕ :=
+  ∑ j ∈ Finset.range c.t, (l2welRoundTime c j+8)+6
+
+/-- The steps of the body. -/
+def l2welBodyTime {Mm k : ℕ} (c : L2welCfg Mm k) (K : ℕ) : ℕ :=
+  l2welPreTime c K+l2welWalkTime c+100
+
+/-- The walk time as a sum over the jobs. -/
+def l2welDTime {Mm k : ℕ} (D : List (L2WJob Mm k)) : ℕ :=
+  (D.map fun J => l2weGeoTime J.depth+l2wejTime J.rows.length J.cols.length+408).sum
+
+/-! ## The output of the body -/
+
+/-- After the body (from `σ0`, live set `r0`): the record at `L+2σ`, the memory below `fr` kept,
+the fresh `src` rows and the lists. -/
+def L2welBodyOut {Mm k : ℕ} (c : L2welCfg Mm k) (E : L2welData) (σ0 : State) (r0 : Set ℤ)
+    (σ' : State) (r' : Set ℤ) : Prop :=
+  σ'.loc 0 = ((c.L+2*c.sigma : ℕ) : ℤ) ∧
+  Seg σ'.mem (c.L+2*c.sigma) [((c.L+2*c.sigma+8 : ℕ) : ℤ),(c.pr : ℤ),σ0.mem (c.r+2),(c.lay : ℤ),
+    σ0.mem (c.r+4),σ0.mem (c.r+5),(c.src2 : ℤ),(c.w : ℤ)] ∧
+  oracleLightDenseSpan r' (c.L+2*c.sigma) 8 ∧
+  (∀ z < c.fr, σ'.mem z = σ0.mem z) ∧ r0 ⊆ r' ∧
+  ∀ j < c.t,
+    Seg σ'.mem (c.src2+4*j) [σ0.mem (c.src+4*j),σ0.mem (c.src+4*j+1),(c.reqPtr j : ℤ),(c.offPtr j : ℤ)] ∧
+    oracleLightDenseSpan r' (c.src2+4*j) 4 ∧
+    oracleLightDenseSpan r' (c.reqPtr j) (c.nrF j*c.ncF j) ∧
+    oracleLightDenseSpan r' (c.offPtr j) (c.nrF j*c.ncF j) ∧
+    ∀ e < c.nrF j*c.ncF j, σ'.mem (c.reqPtr j+e) = c.reqF c.w E j e ∧
+      σ'.mem (c.offPtr j+e) = c.offF c.w E j e
+
+/-! ## The parts -/
+
+set_option linter.unusedVariables false in
+/-- (round, native L) One round of the walk: job `j = t-1-i`. -/
+def l2welRound_iends.stmt {lim : Limits} {P : Program} {d b : ℕ} {Mm k : ℕ} (c : L2welCfg Mm k)
+    (E : L2welData) {μ0 : ℕ → ℤ} {live0 : Set ℤ}
+    (hb1 : P[b+1]? = some (l2weGeoBody (b+3))) (hb2 : P[b+2]? = some l2wejBody)
+    (hb3 : P[b+3]? = some log2Body) (hd : d+1 < lim.depth) (F : L2welWF lim c E μ0 live0)
+    (hpre : ∀ q < c.copies, μ0 (c.fr+q) = E.pre q ∧ ((c.fr+q : ℕ) : ℤ) ∈ live0)
+    {i : ℕ} (hi : i < c.t) {σ : State} {r : Set ℤ} (h32 : σ.loc 32 = i)
+    (hI : L2welInv c c.w μ0 live0 (c.offF c.w E) (c.reqF c.w E) i σ r) (_ :
+    IEnds lim P d (l2welRound b) σ r (l2welRoundTime c (c.t-1-i)) fun σ' r' =>
+      σ'.loc 32 = i ∧ L2welInv c c.w μ0 live0 (c.offF c.w E) (c.reqF c.w E) (i+1) σ' r') :
+    Prop := True
+
+set_option linter.unusedVariables false in
+/-- (walk, native M) The loop, from `L2welInv 0` to `L2welInv t`. -/
+def l2welWalk_iends.stmt {lim : Limits} {P : Program} {d b : ℕ} {Mm k : ℕ} (c : L2welCfg Mm k)
+    (E : L2welData) {μ0 : ℕ → ℤ} {live0 : Set ℤ}
+    (hb1 : P[b+1]? = some (l2weGeoBody (b+3))) (hb2 : P[b+2]? = some l2wejBody)
+    (hb3 : P[b+3]? = some log2Body) (hd : d+1 < lim.depth) (F : L2welWF lim c E μ0 live0)
+    (hpre : ∀ q < c.copies, μ0 (c.fr+q) = E.pre q ∧ ((c.fr+q : ℕ) : ℤ) ∈ live0)
+    {σ : State} {r : Set ℤ} (hI : L2welInv c c.w μ0 live0 (c.offF c.w E) (c.reqF c.w E) 0 σ r) (_ :
+    IEnds lim P d (Stmt.for 32 (v 8) (l2welRound b)) σ r (l2welWalkTime c) fun σ' r' =>
+      L2welInv c c.w μ0 live0 (c.offF c.w E) (c.reqF c.w E) c.t σ' r') :
+    Prop := True
+
+
+set_option linter.unusedVariables false in
+/-- (body, native M) The prelude, the walk and the record. -/
+def l2welBody_iends.stmt {lim : Limits} {P : Program} {d b : ℕ} {σ : State} {r : Set ℤ}
+    {Mm k : ℕ} (c : L2welCfg Mm k) (E : L2welData) {s p lo K : ℕ}
+    (hb1 : P[b+1]? = some (l2weGeoBody (b+3))) (hb2 : P[b+2]? = some l2wejBody)
+    (hb3 : P[b+3]? = some log2Body) (hb4 : P[b+4]? = some pcClog4Body)
+    (hb5 : P[b+5]? = some pcCeilBody) (hd : d+1 < lim.depth)
+    (I : L2welIn lim c σ r E.act s p lo K) (F : L2welWF lim c E σ.mem r)
+    (hpre : ∀ q ≤ c.copies, E.pre q = ∑ i ∈ Finset.range q, E.act i)
+    (l2 : ((c.r+2 : ℕ) : ℤ) ∈ r) (l4 : ((c.r+4 : ℕ) : ℤ) ∈ r) (l5 : ((c.r+5 : ℕ) : ℤ) ∈ r) (_ :
+    IEnds lim P d (l2welBody b) σ r (l2welBodyTime c K) (L2welBodyOut c E σ r)) :
+    Prop := True
+
+end
+
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitListsGlue` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit lists: the stage glue (sub-skeleton)
+
+`frontierL2WE_lists_of` proves `type_of% @frontierL2WE_lists` from the parts below (the body
+`l2welBody_iends` of `FrontierL2_Build_EmitListsWalk.lean` and the four glue parts).
+
+## Need
+
+`w = l2weWid pars`; word `4·(2^w)²+4·2^w+16` (as `frontierL2WE_tiles`), cells `64·2^w` (every
+allocated or addressed quantity, `P0 ≤ hi < 2^(w-1)` by `l2et_hi_done`, is below `2^w`), depth `3`
+(body → geo → log₂).
+
+## Parts
+
+* `l2wel_decode` (glue, L): from the unpacked `L2WEPanels` and the need, the configuration `c`, the
+  data `E`, `L2welIn` (prelude facts, with `K = pcW`), `L2welWF` (walk facts: plan rows, groups,
+  lengths, word bounds via `l2et_hi_done`, bits `log₂(scale^d)+2 ≤ w`, `c₁ < copies` from
+  `L2WPlanGood` clause 2), and the identities `reqF = l2weReq` (`l2we_target_eq`,
+  `l2we_packed_eq`) and `offF = l2weOff` (`l2we_idx_eq`, `l2we_rel_eq`).
+* `l2wel_post` (glue, M): the body output gives `L2WELists` (kept data transported, the fresh `src''`
+  with `L2WEAlloc`/`L2WEApart`).
+* `l2wel_clockFits` (math, M): the body time fits `h2Clock` (`Σ cnt ≤ outer·l2Packed`
+  (`l2w_entries_le`, `l2w_entriesFits_done`), geo time and overhead per job via `hPanel`,
+  `copies ≤ …`).
+* `l2welNeed_poly` (math, S): `PolyNeedN l2welNeed`.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+/-- The need of the lists stage. -/
+def l2welNeed (pars : List ℕ) : Need :=
+  ⟨4*(2^l2weWid pars)^2+4*2^l2weWid pars+16,64*2^l2weWid pars,3⟩
+
+/-- `L2WEPanels` with its witnesses named. -/
+def L2welPanelsAt (ps : PlanStage) (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p)
+    (hn : 0 < x.n) (source : ℕ → ℤ) (plan : Plan x hp) (gh : L2Ghost) (mem : ℕ → ℤ) (live : Set ℤ)
+    (r fr pr bt lt src r₀ : ℕ) (D : List (L2WJob (mid x hp) (outer x hp)))
+    (aPtr bPtr reqPtr offPtr : ℕ → ℕ) : Prop :=
+  L2LaidAt ps lim x hp source plan gh mem live gh.lay ∧ gh.lay+11 ≤ r ∧
+  Seg mem r [(fr : ℤ),(pr : ℤ),(bt : ℤ),(gh.lay : ℤ),
+      ((selectorPhysicalGoodCatalog (mid x hp) (outer x hp)).card : ℤ),(lt : ℤ),(src : ℤ),
+      (l2weWid (foldedScratchOracleTask.pars x) : ℤ)] ∧
+  oracleLightDenseSpan live r 8 ∧ r+8 ≤ fr ∧ r₀ ≤ r ∧
+  L2WEKept x hp hn source plan gh.lay D mem live pr bt lt r₀ ∧
+  L2WEAlloc D mem live src r₀ r aPtr bPtr reqPtr offPtr ∧ L2WEBPtr D mem bt bPtr ∧
+  L2WEApart D src aPtr reqPtr offPtr ∧ L2WEAAt x hp hn source plan D mem aPtr
+
+/-- The identities of the lists. -/
+def L2welIds (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (plan : Plan x hp)
+    (c : L2welCfg (mid x hp) (outer x hp)) (E : L2welData) (D : List (L2WJob (mid x hp) (outer x hp))) :
+    Prop :=
+  ∀ j (hj : j < D.length), ∀ e < l2weCnt D[j],
+    c.reqF c.w E j e = l2weReq x hp plan D[j] e ∧
+    c.offF c.w E j e = l2weOff x hp (l2weWid (foldedScratchOracleTask.pars x)) (l2Packed x hp plan) D j D[j] e
+
+/-! ## The parts -/
+
+set_option linter.unusedVariables false in
+/-- (decode, glue L) The configuration, the data, the prelude and walk facts, and the identities. -/
+def l2wel_decode.stmt {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
+    {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {gh : L2Ghost} {mem : ℕ → ℤ} {live : Set ℤ}
+    {r fr pr bt lt src r₀ d : ℕ} {D : List (L2WJob (mid x hp) (outer x hp))}
+    {aPtr bPtr reqPtr offPtr : ℕ → ℕ}
+    (hP : L2welPanelsAt ps lim x hp hn source plan gh mem live r fr pr bt lt src r₀ D aPtr bPtr reqPtr
+      offPtr)
+    (hOk : (l2welNeed (foldedScratchOracleTask.pars x)).Ok lim fr d) (_ :
+    ∃ (c : L2welCfg (mid x hp) (outer x hp)) (E : L2welData) (s p lo K : ℕ),
+      c.r = r ∧ c.fr = fr ∧ c.pr = pr ∧ c.lay = gh.lay ∧ c.src = src ∧ c.D = D ∧
+      c.w = l2weWid (foldedScratchOracleTask.pars x) ∧ c.copies = l2Copies x hp plan ∧
+      K ≤ 11*mid x hp+1 ∧
+      L2welIn lim c ⟨frame [0,(r : ℤ),(fr : ℤ)],mem⟩ live E.act s p lo K ∧ L2welWF lim c E mem live ∧
+      (∀ q ≤ c.copies, E.pre q = ∑ i ∈ Finset.range q, E.act i) ∧
+      ((r+2 : ℕ) : ℤ) ∈ live ∧ ((r+4 : ℕ) : ℤ) ∈ live ∧ ((r+5 : ℕ) : ℤ) ∈ live ∧
+      c.L+2*c.sigma+8 ≤ fr+(l2welNeed (foldedScratchOracleTask.pars x)).cells ∧
+      L2welIds x hp plan c E D) :
+    Prop := True
+
+set_option linter.unusedVariables false in
+/-- (post, glue M) The output of the body gives `L2WELists`. -/
+def l2wel_post.stmt {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
+    {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {gh : L2Ghost} {mem : ℕ → ℤ} {live : Set ℤ}
+    {r fr pr bt lt src r₀ : ℕ} {D : List (L2WJob (mid x hp) (outer x hp))}
+    {aPtr bPtr reqPtr offPtr : ℕ → ℕ}
+    (hP : L2welPanelsAt ps lim x hp hn source plan gh mem live r fr pr bt lt src r₀ D aPtr bPtr reqPtr
+      offPtr)
+    (c : L2welCfg (mid x hp) (outer x hp)) (E : L2welData) (hr : c.r = r) (hfr : c.fr = fr)
+    (hpr : c.pr = pr) (hlay : c.lay = gh.lay) (hsrc : c.src = src) (hD : c.D = D)
+    (hw : c.w = l2weWid (foldedScratchOracleTask.pars x)) (hid : L2welIds x hp plan c E D)
+    {σ' : State} {live' : Set ℤ}
+    (hOut : L2welBodyOut c E ⟨frame [0,(r : ℤ),(fr : ℤ)],mem⟩ live σ' live') (_ :
+    L2WELists ps lim x hp hn source plan gh σ'.mem live' (c.L+2*c.sigma) (c.L+2*c.sigma+8)) :
+    Prop := True
+
+set_option linter.unusedVariables false in
+/-- (clock, math M) The body time fits the H2 clock. -/
+def l2wel_clockFits.stmt (pairC : ℕ) (hPanel : L2WPanelFits pairC) (_ : ∃ (Kc Nc : ℕ) (g : List ℕ → ℕ),
+    ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n) (source : ℕ → ℤ) (plan : Plan x hp)
+      (D : List (L2WJob (mid x hp) (outer x hp))), PlanGood x hp plan pairC →
+      L2WPlanOut x hp hn source plan D →
+      12*mid x hp+10*(11*mid x hp+1)+60*l2Copies x hp plan+60*D.length+1200+l2welDTime D ≤
+        h2Clock Kc Nc g (foldedScratchOracleTask.pars x)) :
+    Prop := True
+
+set_option linter.unusedVariables false in
+/-- (need, math S) -/
+def l2welNeed_poly.stmt (_ : PolyNeedN l2welNeed) :
+    Prop := True
+
+/-! ## Composition (proved) -/
+
+theorem l2welBodyTime_le {Mm k : ℕ} (c : L2welCfg Mm k) (K : ℕ) :
+    l2welBodyTime c K ≤ 12*Mm+10*K+60*c.copies+60*c.t+1200+l2welDTime c.D := by
+  have h : ∑ j ∈ Finset.range c.t, (l2welRoundTime c j+8) = l2welDTime c.D := by
+    unfold l2welDTime l2welRoundTime L2welCfg.t L2welCfg.depF L2welCfg.nrF L2welCfg.ncF l2welNr l2welNc
+    generalize c.D = D
+    induction D with
+    | nil => simp
+    | cons J D ih =>
+      rw [List.length_cons,Finset.sum_range_succ']
+      simp only [List.map_cons,List.getD_cons_succ,List.getD_cons_zero,List.sum_cons]
+      rw [← ih]
+      ring
+  unfold l2welBodyTime l2welWalkTime l2welPreTime
+  omega
+
+theorem l2welPanels_unpack {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p]
+    {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {gh : L2Ghost}
+    {mem : ℕ → ℤ} {live : Set ℤ} {r fr : ℕ}
+    (h : L2WEPanels ps lim x hp hn source plan gh mem live r fr) :
+    ∃ (pr bt lt src r₀ : ℕ) (D : List (L2WJob (mid x hp) (outer x hp))) (aPtr bPtr reqPtr offPtr : ℕ → ℕ),
+      L2welPanelsAt ps lim x hp hn source plan gh mem live r fr pr bt lt src r₀ D aPtr bPtr reqPtr
+        offPtr := by
+  obtain ⟨h1,h2,pr,bt,lt,src,r₀,D,aPtr,bPtr,reqPtr,offPtr,h3⟩ := h
+  exact ⟨pr,bt,lt,src,r₀,D,aPtr,bPtr,reqPtr,offPtr,h1,h2,h3⟩
+
+theorem l2welLib_get {P : Program} {base : ℕ} (h : Installed P base (l2welLib base)) :
+    P[base+0]? = some (l2welBody base) ∧ P[base+1]? = some (l2weGeoBody (base+3)) ∧
+    P[base+2]? = some l2wejBody ∧ P[base+3]? = some log2Body ∧ P[base+4]? = some pcClog4Body ∧
+    P[base+5]? = some pcCeilBody :=
+  ⟨h 0 (by simp [l2welLib]),h 1 (by simp [l2welLib]),h 2 (by simp [l2welLib]),
+    h 3 (by simp [l2welLib]),h 4 (by simp [l2welLib]),h 5 (by simp [l2welLib])⟩
+
+set_option maxHeartbeats 4000000 in
+/-- (composition) `frontierL2WE_lists` from the parts. -/
+theorem frontierL2WE_lists_of (hBody : stub_pi% @l2welBody_iends.stmt)
+    (hDec : stub_pi% @l2wel_decode.stmt) (hPost : stub_pi% @l2wel_post.stmt)
+    (hClk : stub_pi% @l2wel_clockFits.stmt) (hNeed : stub_pi% @l2welNeed_poly.stmt) :
+    stub_pi% @frontierL2WE_lists.stmt := by
+  intro ps hPanel
+  obtain ⟨Kc,Nc,g,hC⟩ := hClk ps.pairC hPanel
+  refine ⟨{
+    lib := l2welLib
+    entry := 0
+    K := Kc
+    N := Nc
+    g := g
+    need := l2welNeed
+    need_poly := hNeed
+    spec := ?_ }⟩
+  intro base P hInst lim d x _ hp hn source plan gh mem live r fr hPre hOk
+  obtain ⟨hb0,hb1,hb2,hb3,hb4,hb5⟩ := l2welLib_get hInst
+  obtain ⟨pr,bt,lt,src,r₀,D,aPtr,bPtr,reqPtr,offPtr,hP⟩ := l2welPanels_unpack hPre
+  obtain ⟨c,E,s,p,lo,K,cr,cfr,cpr,clay,csrc,cD,cw,ccop,hK,I,F,hpre,l2,l4,l5,hcells,hid⟩ :=
+    hDec hP hOk
+  have hd : d+1 < lim.depth := by have := hOk.depth; simp only [l2welNeed] at this; omega
+  have hR := hBody (P := P) (d := d) (b := base) (σ := ⟨frame [0,(r : ℤ),(fr : ℤ)],mem⟩) (r := live)
+    c E hb1 hb2 hb3 hb4 hb5 hd I F hpre (by rw [cr]; exact l2) (by rw [cr]; exact l4)
+    (by rw [cr]; exact l5)
+  obtain ⟨σ',t,live',hExec,ht,hOut⟩ := hR
+  have hPG : PlanGood x hp plan ps.pairC := hP.1.1.2.2.1
+  have hPO : L2WPlanOut x hp hn source plan D := by
+    obtain ⟨-,-,-,-,-,-,⟨-,-,-,hPan,-⟩,-⟩ := hP
+    rcases hPan with h0|⟨inst,hW,hG,-⟩
+    · exact Or.inl h0
+    · exact Or.inr ⟨inst,hW,hG⟩
+  have hTime := hC x hp hn source plan D hPG hPO
+  have hBT := l2welBodyTime_le c K
+  have ht' : c.t = D.length := by rw [L2welCfg.t,cD]
+  have hDT : l2welDTime c.D = l2welDTime D := by rw [cD]
+  rw [ccop,ht',hDT] at hBT
+  obtain ⟨o0,oseg,ospan,olow,olive,ojobs⟩ := hOut
+  have hLfr : c.fr ≤ c.L := by unfold L2welCfg.L L2welCfg.src2 L2welCfg.G; omega
+  refine ⟨_,by simpa using hb0,σ',t,live',c.L+2*c.sigma,c.L+2*c.sigma+8,?_,hExec,o0,by omega,
+    by omega,by omega,?_,?_,?_,?_⟩
+  · have : t ≤ 12*mid x hp+10*(11*mid x hp+1)+60*l2Copies x hp plan+60*D.length+1200+l2welDTime D := by
+      omega
+    exact this.trans hTime
+  · simpa using oseg 0 (by simp)
+  · have := ospan 0 (le_refl _) (by norm_num); simpa using this
+  · intro z hz; rw [olow z (by omega)]
+  · exact hPost hP c E cr cfr cpr clay csrc cD cw hid ⟨o0,oseg,ospan,olow,olive,ojobs⟩
+
+end
+
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitListsWalkFacts` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit lists: list and register facts of the walk
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam ThreeSumApsp
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option linter.unusedSimpArgs false
+
+/-! ## Lists -/
+
+theorem l2wel_getD_map {α : Type*} (D : List α) (f : α → ℕ) (j : ℕ) (hj : j < D.length) :
+    (D.map f).getD j 0 = f D[j] := by
+  rw [List.getD_eq_getElem _ _ (by simpa using hj)]
   simp
 
-end Generic
+theorem l2wel_drop_sum {α : Type*} (D : List α) (f : α → ℕ) (j : ℕ) (hj : j < D.length) :
+    ((D.drop j).map f).sum = f D[j]+((D.drop (j+1)).map f).sum := by
+  rw [List.drop_eq_getElem_cons hj,List.map_cons,List.sum_cons]
 
-end APSPResearch.Frontier
+theorem l2wel_drop_le {α : Type*} (D : List α) (f : α → ℕ) (j : ℕ) :
+    ((D.drop j).map f).sum ≤ (D.map f).sum := by
+  exact ((List.drop_sublist j D).map f).sum_le_sum (fun _ _ => Nat.zero_le _)
 
-#print axioms APSPResearch.Frontier.ownerSys_route_sum
-#print axioms APSPResearch.Frontier.ownerSys_route_eq
-#print axioms APSPResearch.Frontier.rows_sum_le
-#print axioms APSPResearch.Frontier.toOwner_keys_sum
-#print axioms APSPResearch.Frontier.toOwner_route_card
-#print axioms APSPResearch.Frontier.ownerSys_sum
-#print axioms APSPResearch.Frontier.cSys_invalid
+theorem l2wel_drop_mono {α : Type*} (D : List α) (f : α → ℕ) {i j : ℕ} (h : i ≤ j) :
+    ((D.drop j).map f).sum ≤ ((D.drop i).map f).sum := by
+  obtain ⟨e,rfl⟩ : ∃ e, j = i+e := ⟨j-i,by omega⟩
+  rw [← List.drop_drop]
+  exact l2wel_drop_le _ f e
+
+theorem l2wel_len_le {M k : ℕ} (D : List (L2WJob M k)) (h : ∀ J ∈ D, 1 ≤ l2weCnt J) :
+    D.length ≤ (D.map l2weCnt).sum := by
+  induction D with
+  | nil => simp
+  | cons J D ih =>
+    simp only [List.length_cons,List.map_cons,List.sum_cons]
+    have h1 := h J (by simp)
+    have h2 := ih (fun J' hJ' => h J' (by simp [hJ']))
+    omega
+
+namespace L2welCfg
+
+variable {Mm k : ℕ} (c : L2welCfg Mm k)
+
+theorem cnt_eq (j : ℕ) (hj : j < c.t) : l2weCnt c.D[j] = c.nrF j*c.ncF j := by
+  unfold nrF ncF l2welNr l2welNc
+  rw [l2wel_getD_map _ _ _ hj,l2wel_getD_map _ _ _ hj]
+  rfl
+
+theorem cntD_eq (j : ℕ) (hj : j < c.t) : (c.D.map l2weCnt).getD j 0 = c.nrF j*c.ncF j := by
+  rw [l2wel_getD_map _ _ _ hj]; exact c.cnt_eq j hj
+
+theorem dep_eq (j : ℕ) (hj : j < c.t) : c.D[j].depth = c.depF j := by
+  unfold depF; rw [l2wel_getD_map _ _ _ hj]
+
+theorem blk_eq (w j : ℕ) (hj : j < c.t) :
+    l2weBlk w c.D[j] = c.nrF j*c.ncF j+6+l2weBits w (c.depF j)+l2weSpan (c.depF j) := by
+  unfold l2weBlk; rw [c.cnt_eq j hj,c.dep_eq j hj]
+
+theorem offPtr_eq (j : ℕ) (hj : j < c.t) : c.offPtr j = c.reqPtr j+c.nrF j*c.ncF j := by
+  unfold offPtr; rw [c.cntD_eq j hj]
+
+theorem cnt_drop (j : ℕ) (hj : j < c.t) :
+    ((c.D.drop j).map l2weCnt).sum = c.nrF j*c.ncF j+((c.D.drop (j+1)).map l2weCnt).sum := by
+  rw [l2wel_drop_sum _ _ _ hj,c.cnt_eq j hj]
+
+theorem blk_drop (w j : ℕ) (hj : j < c.t) :
+    ((c.D.drop j).map (l2weBlk w)).sum =
+      c.nrF j*c.ncF j+6+l2weBits w (c.depF j)+l2weSpan (c.depF j)+c.accF w j := by
+  rw [l2wel_drop_sum _ _ _ hj,c.blk_eq w j hj]; rfl
+
+/-- The fresh lists of job `j` end where those of job `j-1` start. -/
+theorem reqPtr_end (j : ℕ) (hj : j < c.t) :
+    c.reqPtr j+2*(c.nrF j*c.ncF j) = c.L+2*((c.D.drop j).map l2weCnt).sum := by
+  unfold reqPtr; rw [c.cnt_drop j hj]; ring
+
+theorem reqPtr_le (j : ℕ) (hj : j < c.t) : c.reqPtr j+2*(c.nrF j*c.ncF j) ≤ c.L+2*c.sigma := by
+  rw [c.reqPtr_end j hj]
+  have := l2wel_drop_le c.D l2weCnt j
+  unfold sigma; omega
+
+theorem reqPtr_ge (j : ℕ) : c.L ≤ c.reqPtr j := by unfold reqPtr; omega
+
+theorem reqPtr_lt {i j : ℕ} (hij : i < j) (hj : j < c.t) :
+    c.reqPtr j+2*(c.nrF j*c.ncF j) ≤ c.reqPtr i := by
+  rw [c.reqPtr_end j hj]
+  unfold reqPtr
+  have := l2wel_drop_mono c.D l2weCnt (show i+1 ≤ j by omega)
+  omega
+
+theorem acc_le (w j : ℕ) (hj : j < c.t) :
+    c.accF w j+(c.nrF j*c.ncF j+6+l2weBits w (c.depF j)+l2weSpan (c.depF j)) ≤ (c.D.map (l2weBlk w)).sum := by
+  have h1 := c.blk_drop w j hj
+  have h2 := l2wel_drop_le c.D (l2weBlk w) j
+  omega
+
+theorem cnt_le_sigma (j : ℕ) (hj : j < c.t) : c.nrF j*c.ncF j ≤ c.sigma := by
+  have h1 := c.cnt_drop j hj
+  have h2 := l2wel_drop_le c.D l2weCnt j
+  unfold sigma; omega
+
+theorem t_le_sigma (h : ∀ j < c.t, 0 < c.nrF j ∧ 0 < c.ncF j) : c.t ≤ c.sigma := by
+  unfold sigma t
+  have : ∀ J ∈ c.D, 1 ≤ l2weCnt J := by
+    intro J hJ
+    obtain ⟨j,hj,rfl⟩ := List.getElem_of_mem hJ
+    rw [c.cnt_eq j hj]
+    obtain ⟨a,b⟩ := h j hj
+    exact Nat.one_le_iff_ne_zero.mpr (Nat.mul_ne_zero (by omega) (by omega))
+  clear h
+  exact l2wel_len_le c.D this
+
+theorem L_eq : c.L = c.fr+c.copies+5+4*c.t := by unfold L src2 G; omega
+
+end L2welCfg
+
+/-! ## Registers -/
+
+/-- The registers of the walk: `Regs`, `cur` and `acc`. -/
+def L2welRg {Mm k : ℕ} (c : L2welCfg Mm k) (cur acc : ℕ) (σ : State) : Prop :=
+  c.Regs σ ∧ σ.loc 28 = (cur : ℤ) ∧ σ.loc 31 = (acc : ℤ)
+
+theorem L2welCfg.Regs.of {Mm k : ℕ} {c : L2welCfg Mm k} {σ σ' : State} (h : c.Regs σ)
+    (hl : ∀ y, y < 31 → y ≠ 9 → y ≠ 10 → y ≠ 12 → y ≠ 13 → y ≠ 15 → y ≠ 16 → y ≠ 19 → y ≠ 20 →
+      y ≠ 23 → y ≠ 24 → y ≠ 25 → y ≠ 28 → σ'.loc y = σ.loc y) : c.Regs σ' := by
+  obtain ⟨h1,h2,h3,h4,h5,h6,h7,h8,h11,h14,h17,h18,h21,h22,h26,h27,h29,h30⟩ := h
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  · rw [hl 1 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h1
+  · rw [hl 2 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h2
+  · rw [hl 3 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h3
+  · rw [hl 4 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h4
+  · rw [hl 5 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h5
+  · rw [hl 6 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h6
+  · rw [hl 7 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h7
+  · rw [hl 8 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h8
+  · rw [hl 11 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h11
+  · rw [hl 14 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h14
+  · rw [hl 17 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h17
+  · rw [hl 18 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h18
+  · rw [hl 21 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h21
+  · rw [hl 22 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h22
+  · rw [hl 26 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h26
+  · rw [hl 27 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h27
+  · rw [hl 29 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h29
+  · rw [hl 30 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h30
+
+/-- Setting a register `x ≥ 32` or `x = 25` keeps `Regs`, `cur` and `acc`. -/
+theorem L2welRg.upd {Mm k : ℕ} {c : L2welCfg Mm k} {cur acc : ℕ} {σ σ' : State} {x : ℕ}
+    (h : L2welRg c cur acc σ) (hx : x = 25 ∨ 32 ≤ x) (hl : ∀ y, y ≠ x → σ'.loc y = σ.loc y) :
+    L2welRg c cur acc σ' := by
+  obtain ⟨hR,h28,h31⟩ := h
+  refine ⟨hR.of fun y hy _ _ _ _ _ _ _ _ _ _ h25 _ => hl y (by omega),?_,?_⟩
+  · rw [hl 28 (by omega)]; exact h28
+  · rw [hl 31 (by omega)]; exact h31
+
+
+/-- `L2welInv` ignores register `32`. -/
+theorem L2welInv.upd32 {Mm k : ℕ} {c : L2welCfg Mm k} {w : ℕ} {μ0 : ℕ → ℤ} {live0 : Set ℤ}
+    {off req : ℕ → ℕ → ℤ} {i : ℕ} {σ : State} {r : Set ℤ} (z : ℤ)
+    (h : L2welInv c w μ0 live0 off req i σ r) :
+    L2welInv c w μ0 live0 off req i { σ with loc := Function.update σ.loc 32 z } r := by
+  obtain ⟨hR,h28,h31,rest⟩ := h
+  refine ⟨hR.of fun y hy _ _ _ _ _ _ _ _ _ _ _ _ => by simp [Function.update_apply,show y ≠ 32 by omega],
+    by simp [Function.update_apply,h28],by simp [Function.update_apply,h31],rest⟩
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerDecMenu` -/
+end Frontier
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitTilesMeta` -/
 
 section
 
@@ -8011,132 +7753,329 @@ section
 set_option lincert true
 set_option cse true
 
-namespace APSPResearch.Frontier
-open APSP.PriceCertificate
-open scoped BigOperators
-open Classical
+/-!
+# L2 writer, emit tiles: generic arena words
+
+The 51 packed metadata words of any fitting arena lie in `[-end, end]`.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+
 noncomputable section
 
-theorem h2Mix_menu_dec_done : type_of% @h2Mix_menu_dec := by
-  intro C Cp Cs hCp hCs
-  obtain ⟨hBt, hBq, hBk⟩ := menu_budgets_nonneg
-  have hξ : (0:ℝ) ≤ C.g.xi := by exact_mod_cast C.hxi
-  obtain ⟨hkm0, -⟩ := menuKmax_spec C
-  obtain ⟨ham0, -⟩ := menuAmin_spec C
-  have hD0 : 0 < 2*(menuBk+2)+3*menuKmax C+20 := by positivity
-  obtain ⟨ε, hεdef⟩ : ∃ ε : ℝ, ε = 1/(10^12*(2*(menuBk+2)+3*menuKmax C+20)) := ⟨_, rfl⟩
-  have hε0 : 0 < ε := by rw [hεdef]; positivity
-  have hεD : ε*(2*(menuBk+2)+3*menuKmax C+20) = 1/10^12 := by
-    rw [hεdef]; field_simp
-  have hε1 : ε ≤ 1/10^12 := by nlinarith
-  obtain ⟨Nm, hNm0, hκ⟩ := menuKappa_small C (ε/(2+(C.g.xi : ℝ)+menuKmax C)) (by positivity)
-  have hκ0 := menuKappa_nonneg C Nm
-  have hκ' : menuKappa C Nm*(2+(C.g.xi : ℝ)+menuKmax C) ≤ ε := by
-    rwa [le_div_iff₀ (by positivity)] at hκ
-  have hkκ := mul_nonneg hkm0 hκ0
-  obtain ⟨N, hNdef⟩ : ∃ N : ℕ, N = ⌈1/ε+1/menuAmin C⌉₊+1 := ⟨_, rfl⟩
-  have hN : 0 < N := by omega
-  have hNr : (0:ℝ) < N := by exact_mod_cast hN
-  have hNge : 1/ε+1/menuAmin C ≤ N := by
-    have := Nat.le_ceil (1/ε+1/menuAmin C)
-    rw [hNdef]; push_cast; linarith
-  have hia := one_div_pos.2 ham0
-  have hie := one_div_pos.2 hε0
-  have hNε : 1/(N : ℝ) ≤ ε := by
-    rw [div_le_iff₀ hNr]
-    have h : 1/ε ≤ N := by linarith
-    rw [div_le_iff₀ hε0] at h; linarith
-  have hNa : 1/(N : ℝ) ≤ menuAmin C := by
-    rw [div_le_iff₀ hNr]
-    have h : 1/menuAmin C ≤ N := by linarith
-    rw [div_le_iff₀ ham0] at h; linarith
-  refine ⟨ε, hε0, hε1, menuMenu Cs hCs.le hN ε hε0 hε1 (⌈menuKmax C*N⌉₊+N) ⌈(menuBk+2+1)*N⌉₊,
-    menuEntryOf N (⌈menuKmax C*N⌉₊+N) ⌈(menuBk+2+1)*N⌉₊ ε, Nm, ?_, rfl, ?_, menuCap_pos.le,
-    h2Q3_menuCap_rat, ⟨1/10^11, by norm_num, ?_⟩, ?_⟩
-  · rw [menuMenu_length]; positivity
-  · intro e he
-    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 he
-    obtain ⟨y, rfl⟩ := List.mem_ofFn.1 hx
+theorem l2et_chain (p : SelectorTileArena) :
+    p.start ≤ p.leftCoef ∧ p.leftCoef ≤ p.rightCoef ∧ p.rightCoef ≤ p.outCoef ∧
+    p.outCoef ≤ p.metadata.start ∧ p.metadata.start ≤ p.leftInput ∧
+    p.leftInput ≤ p.rightInput ∧ p.rightInput ≤ p.leftWork ∧ p.leftWork ≤ p.rightWork ∧
+    p.rightWork ≤ p.products ∧ p.products ≤ p.outputWork ∧ p.outputWork ≤ p.power ∧
+    p.power ≤ p.space ∧ p.space ≤ p.offset ∧ p.offset ≤ p.stack ∧ p.stack ≤ p.records ∧
+    p.records ≤ p.endAddress := by
+  simp only [SelectorTileArena.leftCoef,SelectorTileArena.rightCoef,SelectorTileArena.outCoef,
+    SelectorTileArena.metadata,SelectorTileArena.leftInput,SelectorTileMetadataLayout.limit,
+    SelectorTileArena.rightInput,SelectorTileArena.leftWork,SelectorTileArena.rightWork,
+    SelectorTileArena.products,SelectorTileArena.outputWork,SelectorTileArena.power,
+    SelectorTileArena.space,SelectorTileArena.offset,SelectorTileArena.stack,
+    SelectorTileArena.records,SelectorTileArena.endAddress]
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> omega
+
+theorem l2et_traceOffset_le (a b n : ℕ) : selectorTraceOffset a b n ≤ selectorTraceSpace a b n := by
+  cases n with
+  | zero => simp [selectorTraceOffset]
+  | succ n => simp only [selectorTraceOffset,selectorTraceSpace]; omega
+
+
+set_option maxHeartbeats 2000000 in
+/-- Every packed metadata word lies in `[-end, end]`. -/
+theorem l2et_meta_bound {w : ℕ} (p : SelectorTileArena) (h : p.Fits w) :
+    ∀ z ∈ p.packedMetadata h, -(p.endAddress : ℤ) ≤ z ∧ z ≤ p.endAddress := by
+  obtain ⟨h0,h1,h2,h3,h4,h5,h6,h7,h8,h9,h10,h11,h12,h13,h14,h15⟩ := l2et_chain p
+  have eL : (p.leftPhase h).outputStart ≤ p.rightWork := by
+    change p.leftWork+selectorTraceOffset p.rank p.leftWidth p.depth ≤
+      p.leftWork+selectorTraceSpace p.rank p.leftWidth p.depth
+    have := l2et_traceOffset_le p.rank p.leftWidth p.depth; omega
+  have eR : (p.rightPhase h).outputStart ≤ p.products := by
+    change p.rightWork+selectorTraceOffset p.rank p.rightWidth p.depth ≤
+      p.rightWork+selectorTraceSpace p.rank p.rightWidth p.depth
+    have := l2et_traceOffset_le p.rank p.rightWidth p.depth; omega
+  have hPow : p.products+p.rank^p.depth = p.outputWork := rfl
+  have hWid : p.leftWidth+p.rightWidth+p.outWidth+p.rank ≤ p.endAddress := by
+    unfold SelectorTileArena.endAddress; omega
+  have hDep : p.depth ≤ p.space := by unfold SelectorTileArena.space; omega
+  have hRec : p.stack+6 ≤ p.records := by unfold SelectorTileArena.records; omega
+  have hZ : p.zero = p.start := rfl
+  have hT : p.temp = p.start+1 := rfl
+  have hLC : p.leftCoef = p.start+2 := rfl
+  have hMS : p.leftInput = p.metadata.start+51 := rfl
+  have cL : (p.leftConfig h).temp = (p.temp : ℤ) ∧ (p.leftConfig h).depth = p.depth ∧
+      (p.leftConfig h).stack = (p.stack : ℤ) ∧ (p.leftConfig h).space = (p.space : ℤ) ∧
+      (p.leftConfig h).offset = (p.offset : ℤ) ∧ (p.leftConfig h).coefficient = (p.leftCoef : ℤ) ∧
+      (p.leftConfig h).zero = (p.zero : ℤ) ∧ (p.leftConfig h).power = (p.power : ℤ) ∧
+      (p.leftConfig h).records = (p.records : ℤ) :=
+    ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have cR : (p.rightConfig h).temp = (p.temp : ℤ) ∧ (p.rightConfig h).depth = p.depth ∧
+      (p.rightConfig h).stack = (p.stack : ℤ) ∧ (p.rightConfig h).space = (p.space : ℤ) ∧
+      (p.rightConfig h).offset = (p.offset : ℤ) ∧ (p.rightConfig h).coefficient = (p.rightCoef : ℤ) ∧
+      (p.rightConfig h).zero = (p.zero : ℤ) ∧ (p.rightConfig h).power = (p.power : ℤ) ∧
+      (p.rightConfig h).records = (p.records : ℤ) :=
+    ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have cO : (p.outputConfig h).temp = (p.temp : ℤ) ∧ (p.outputConfig h).depth = p.depth ∧
+      (p.outputConfig h).stack = (p.stack : ℤ) ∧ (p.outputConfig h).space = (p.space : ℤ) ∧
+      (p.outputConfig h).offset = (p.offset : ℤ) ∧ (p.outputConfig h).coefficient = (p.outCoef : ℤ) ∧
+      (p.outputConfig h).zero = (p.zero : ℤ) ∧ (p.outputConfig h).power = (p.power : ℤ) ∧
+      (p.outputConfig h).records = (p.records : ℤ) :=
+    ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  have hJ : (p.rank : ℤ)^p.depth ≤ p.endAddress := by exact_mod_cast (show p.rank^p.depth ≤ p.endAddress by omega)
+  have hJ0 : (0 : ℤ) ≤ (p.rank : ℤ)^p.depth := by positivity
+  obtain ⟨l1,l2,l3,l4,l5,l6,l7,l8,l9⟩ := cL
+  obtain ⟨r1,r2,r3,r4,r5,r6,r7,r8,r9⟩ := cR
+  obtain ⟨o1,o2,o3,o4,o5,o6,o7,o8,o9⟩ := cO
+  simp only [SelectorTileArena.packedMetadata,SelectorTileArena.leftHeader,SelectorTileArena.rightHeader,
+    SelectorTileArena.productsHeader,SelectorTileArena.outputHeader,
+    SelectorGeneratorConfig.descriptorWithPointer,SelectorGeneratorConfig.descriptor,
+    selectorProductDescriptorWords,List.forall_mem_append,List.forall_mem_cons,
+    l1,l2,l3,l4,l5,l6,l7,l8,l9,r1,r2,r3,r4,r5,r6,r7,r8,r9,o1,o2,o3,o4,o5,o6,o7,o8,o9,
+    SelectorTileMetadataLayout.leftPointer,SelectorTileMetadataLayout.rightPointer,
+    SelectorTileMetadataLayout.outputPointer,and_true]
+  repeat' apply And.intro
+  all_goals (try rw [o1]); all_goals (try rw [o2]); all_goals (try rw [o3]); all_goals (try rw [o4])
+  all_goals (try rw [o5]); all_goals (try rw [o6]); all_goals (try rw [o7]); all_goals (try rw [o8])
+  all_goals (try rw [o9]); all_goals (try rw [r6]); all_goals (try rw [l6])
+  all_goals (try intro x hx; simp at hx)
+  all_goals push_cast
+  all_goals omega
+
+end
+
+end Frontier
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitTilesOk` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# L2 writer, emit tiles: `l2et_ok`
+
+The arithmetic of the explicit placement: the prefix sums `l2weR` and `l2weP` (reverse order)
+place job `j`'s request/result arrays below the stage and its block `[P j, P j+blk j)` below `hi`.
+-/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+
+noncomputable section
+
+theorem l2et_take_add {α : Type*} (D : List α) (f : α → ℕ) (j : ℕ) (hj : j < D.length) :
+    ((D.take j).map f).sum+f D[j] = ((D.take (j+1)).map f).sum := by
+  rw [List.take_add_one,List.map_append,List.sum_append,List.getElem?_eq_getElem hj]
+  simp
+
+theorem l2et_take_drop {α : Type*} (D : List α) (f : α → ℕ) (j : ℕ) :
+    ((D.take j).map f).sum+((D.drop j).map f).sum = (D.map f).sum := by
+  rw [← List.sum_append,← List.map_append,List.take_append_drop]
+
+theorem l2et_take_le {α : Type*} (D : List α) (f : α → ℕ) (j : ℕ) :
+    ((D.take j).map f).sum ≤ (D.map f).sum := by
+  have := l2et_take_drop D f j; omega
+
+/-- The block of job `j` ends below `hi`. -/
+theorem l2et_block_le {M k : ℕ} (w width : ℕ) (D : List (L2WJob M k)) (j : Fin D.length) :
+    l2weP w width D j+l2weBlk w D[j] ≤ l2weHi w width D := by
+  unfold l2weP l2weHi
+  have h1 : ((D.take j).map (l2weBlk w)).sum+l2weBlk w D[j] = ((D.take (j+1)).map (l2weBlk w)).sum :=
+    l2et_take_add D (l2weBlk w) j j.2
+  have h2 := l2et_take_drop D (l2weBlk w) (j+1)
+  omega
+
+/-- The request/result arrays of job `j` end below the stage. -/
+theorem l2et_req_le {M k : ℕ} (D : List (L2WJob M k)) (j : Fin D.length) :
+    l2weR D j+2*l2weCnt D[j] ≤ l2weStage D := by
+  unfold l2weR l2weStage
+  have h1 : ((D.take j).map l2weCnt).sum+l2weCnt D[j] = ((D.take (j+1)).map l2weCnt).sum :=
+    l2et_take_add D l2weCnt j j.2
+  have h2 := l2et_take_le D l2weCnt (j+1)
+  omega
+
+/-- The read bits fit the word. -/
+theorem l2et_div (w d : ℕ) :
+    l2weBits w d = 0 ∨ l2weDiv d*2^(l2weBits w d) < 2^(w-1) := by
+  unfold l2weBits
+  by_cases h : Nat.log 2 (l2weDiv d) < w-2
+  · right
+    have hd : l2weDiv d < 2^(Nat.log 2 (l2weDiv d)+1) := Nat.lt_pow_succ_log_self (by norm_num) _
+    have hp : 0 < 2^(w-2-Nat.log 2 (l2weDiv d)) := by positivity
+    have he : 2^(Nat.log 2 (l2weDiv d)+1)*2^(w-2-Nat.log 2 (l2weDiv d)) = 2^(w-1) := by
+      rw [← pow_add]; congr 1; omega
+    rw [← he]; exact Nat.mul_lt_mul_of_pos_right hd hp
+  · left; omega
+
+theorem l2et_ok_done : stub_pi% @l2et_ok.stmt := by
+  intro x _ hp plan D Aof Bof hStart hTgt hVal hHi j
+  set w := l2weWid (foldedScratchOracleTask.pars x)
+  set W := l2Packed x hp plan
+  have hw := l2weWid_ge (foldedScratchOracleTask.pars x)
+  have hs := hStart j
+  have hmod : D[j].grp.start%outer x hp = D[j].grp.start := Nat.mod_eq_of_lt hs
+  have hsW : D[j].grp.start*W+W ≤ outer x hp*W := by
+    have := Nat.mul_le_mul_right W (show D[j].grp.start+1 ≤ outer x hp by omega)
+    rw [Nat.add_mul,Nat.one_mul] at this; exact this
+  have hReq := l2et_req_le D j
+  have hBlk := l2et_block_le w W D j
+  have hPk : l2weBank W D+outer x hp*W ≤ l2weP w W D j := by unfold l2weP; omega
+  have hBank : l2weStage D+W ≤ l2weBank W D := by unfold l2weBank l2weBase; omega
+  have hR : 128 ≤ l2weR D j := by unfold l2weR; omega
+  have hE := l2we_arena_end (l2weP w W D j+l2weCnt D[j]+6+l2weBits w D[j].depth) D[j].depth
+  have hB : l2weBlk w D[j] = l2weCnt D[j]+6+l2weBits w D[j].depth+((l2weArena 0 D[j].depth).endAddress+1) :=
     rfl
-  · intro e he
-    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 he
-    obtain ⟨y, rfl⟩ := List.mem_ofFn.1 hx
-    exact le_rfl
-  · intro F fam anchor sel c hNm hM hc hgood
-    obtain ⟨S1, S2, S3, hZ0, hS1, hS2, hZS3, hT, hR, hK, hJ⟩ :=
-      menu_class_concrete C fam anchor Nm hNm0 sel c ε hNm hM hc hgood
-    exact menu_dominates Cs hCs.le hN ε hε0 hε1 (menuKmax C) (menuAmin C) hkm0 hεD.le hNε hNa _
-      S1 S2 S3 hZ0 hS1 hS2 hZS3 (by nlinarith) (by nlinarith) (by nlinarith)
-      (fun hpos => by
-        obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hJ hpos
-        exact ⟨h1, by linarith, h3, h4, h5, h6, h7⟩)
+  have hS : 0 ≤ l2weSpan 0 := Nat.zero_le _
+  unfold l2etOk
+  rw [hmod]
+  refine ⟨by omega,rfl,hR,hReq,by omega,by omega,?_,?_,l2et_div w D[j].depth,hVal j⟩
+  · intro i hi
+    have := hTgt j i hi
+    omega
+  · have hlt : (l2weArena (l2weP w W D j+l2weCnt D[j]+6+l2weBits w D[j].depth) D[j].depth).endAddress <
+        2^(w-1) := by omega
+    exact_mod_cast hlt
 
 end
-end APSPResearch.Frontier
-
-#print axioms APSPResearch.Frontier.h2Mix_menu_dec_done
-
-end
-
-/-! ### merged from `FrontierH2_Q3_OwnerOwned` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# `h2Q3O_owned`, proved (`h2Q3O_owned_proof`)
-
-Same statement as `h2Q3O_owned` (FrontierH2_Q3_Owner), which is a plain `sorry` there.
--/
-
-namespace APSPResearch
-namespace Frontier
-
-open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
-
-theorem h2Q3O_owned_proof {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
-    {ps : PlanStage}
-    (hCost : H2MOwnerCost C Q.Cp Q.Cs M Q.F Q.Nh ε) (hU : Q.U = M.U) (hη : Q.η = ε/4)
-    {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ}
-    {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
-    {mem : ℕ → ℤ} {live : Set ℤ} {r fr : ℕ}
-    (h : H2Q3OMarg C Q Nb M ε ps lim x hp hn source plan b hb mem live r fr) :
-    H2MOwned' (M.withN (max Q.N (max Nb M.N))) ps lim x hp hn source plan b hb mem live r fr := by
-  obtain ⟨rd, frd, ng, grp, rOff, aOff, D, hc, F, T, G, sel, entC, smp, hreq, hseg, hspan, hfrd,
-    hr6, hDict, hPol, hSmp, hTabs⟩ := h
-  obtain ⟨gs, slot, valPtr, rl, sk, rPtr, aPtr, hT⟩ := hTabs
-  refine ⟨rd, frd, ng, grp, rOff, aOff, D, hc, F, T, G, h2Q3Owner C G sel smp hreq entC, gs, slot,
-    valPtr, rl, sk, rPtr, aPtr, hseg, hspan, hfrd, hr6, hDict.2.1, ?_, ?_, hT⟩
-  · obtain ⟨hcorr, htag⟩ := ownerSys_correct C G sel smp hSmp.1 hreq
-    exact toOwner_facts hc _ _ _ hcorr htag
-  · intro hreg
-    have mono : ∀ N, N ≤ max Q.N (max Nb M.N) → h2Regular N (foldedScratchOracleTask.pars x) :=
-      fun N hN => ⟨le_trans hN hreg.1, hreg.2⟩
-    have hQ := mono Q.N (le_max_left _ _)
-    have hNb := mono Nb (le_trans (le_max_left _ _) (le_max_right _ _))
-    have hM := mono M.N (le_trans (le_max_right _ _) (le_max_right _ _))
-    obtain ⟨hF0, -, -, -, hReg⟩ := hDict
-    obtain ⟨hFQ, hSz, hNh, hUM, hPack⟩ := hReg hQ
-    subst hFQ
-    rw [hU, hη] at hPack
-    obtain ⟨hpol, hdom⟩ : (∀ τ c, (G.fam τ).ValidCls D.anchor c →
-          PolicyGood C (G.fam τ) (sel τ c) c ε) ∧
-        (∀ τ c, (G.fam τ).ValidCls D.anchor c → ∃ h : entC τ c < M.entries.length,
-          Dominates ε M.U M.rate (M.entries.get ⟨_, h⟩) (classRate C (G.fam τ) (sel τ c) c)) :=
-      ⟨fun τ c hv => (hPol hNb τ c hv).1, fun τ c hv => (hPol hNb τ c hv).2⟩
-    exact hCost D hc G hSz hNh hUM hPack sel hpol smp (hSmp.2.2 hNb) entC hdom hreq hM
 
 end Frontier
 end APSPResearch
 
-#print axioms APSPResearch.Frontier.h2Q3O_owned_proof
 
 end
 
-/-! ### merged from `FrontierH2_Mix_BalanceShell` -/
+/-! ### merged from `FrontierL2_Build_WMathSigned` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-! # L2 writer, math part `signed`
+
+`frontierL2W_signed` as first stated had no hypothesis tying `mid = clog₄(s·p)` to `n`: the word width
+`l2wWLow` only depends on `n`, while the ragged values are only bounded by
+`12^{M+k}·2^{M+k}·2^k·2^{2M}`. The docstring's proof uses `(s·p)^4 ≤ n`, the guard
+`oracleLightPhysicalTrialFits 4 n s p` of `InputFacts` (available in `l2wEmitted_densed` as
+`hLaid.1.1.guard.2`). The stub now carries that guard; `frontierL2W_signed_done` proves it. -/
+
+namespace APSPResearch
+namespace Frontier
+
+open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+open scoped Matrix Polynomial
+
+/-- The bound of `physicalFullFoldRunFactors_channel_abs_le` at the L2 geometry. -/
+theorem l2wm_read_abs_le (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
+    (source : ℕ → ℤ) (plan : Plan x hp) (j : ℕ) (side : Bool) (i : ℕ) :
+    |l2Read x hp hn source plan j side i| ≤
+      (12 : ℤ)^(mid x hp+outer x hp)*((2 : ℤ)^(mid x hp+outer x hp)*2^(outer x hp))*
+        2^(2*mid x hp) := by
+  unfold l2Read
+  by_cases hj : j%l2Copies x hp plan < l2Copies x hp plan
+  · by_cases he : j/l2Copies x hp plan < slabWidth x hp
+    · rw [dif_pos hj, dif_pos he]
+      exact oracleLightPhysicalLowEndpointFactors_coeff_abs_le x hp hn source plan true
+        ⟨j/l2Copies x hp plan,he⟩ ((l2Rank x hp plan).symm ⟨j%l2Copies x hp plan,hj⟩).2.1
+        ((l2Rank x hp plan).symm ⟨j%l2Copies x hp plan,hj⟩).2.2 side
+        ((l2Rank x hp plan).symm ⟨j%l2Copies x hp plan,hj⟩).1.val i
+    · rw [dif_pos hj, dif_neg he, abs_zero]; positivity
+  · rw [dif_neg hj, abs_zero]; positivity
+
+/-- `M ≤ log₂ n/8+1` from `(s·p)^4 ≤ n`. -/
+theorem l2wm_mid_le {x : OracleInst} (hp : 0 < x.p) (hFit : (x.s*x.p)^4 ≤ x.n) :
+    mid x hp ≤ Nat.log 2 x.n/8+1 := by
+  set L := Nat.log 2 x.n
+  have hsp : x.s*x.p ≤ 4^(L/8+1) := (Nat.pow_le_pow_iff_left (by decide : 4 ≠ 0)).mp (calc
+    _ ≤ x.n := hFit
+    _ ≤ 2^(L+1) := (Nat.lt_pow_succ_log_self (by decide) x.n).le
+    _ ≤ 2^(2*(L/8+1)*4) := Nat.pow_le_pow_right (by decide) (by omega)
+    _ = (4^(L/8+1))^4 := by simp only [pow_mul]; rfl)
+  exact (Nat.clog_le_iff_le_pow (by decide : 1 < 4)).mpr hsp
+
+theorem l2wm_mid_outer_le (x : OracleInst) (hp : 0 < x.p) :
+    mid x hp+outer x hp ≤ 11*mid x hp := by
+  have h : ⌈(10107/1000 : ℝ)*((mid x hp : ℕ) : ℝ)⌉₊ ≤ 11*mid x hp := by
+    apply Nat.ceil_le.mpr
+    push_cast
+    have : (0 : ℝ) ≤ (mid x hp : ℝ) := Nat.cast_nonneg _
+    nlinarith
+  show mid x hp+(⌈(10107/1000 : ℝ)*((mid x hp : ℕ) : ℝ)⌉₊-mid x hp) ≤ 11*mid x hp
+  omega
+
+/-- (corrected `signed`) With the guard `(s·p)^4 ≤ n`, every ragged value fits `l2wWLow`. -/
+theorem frontierL2W_signed_fit {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
+    {source : ℕ → ℤ} {plan : Plan x hp} {pairC : ℕ} (_hGood : PlanGood x hp plan pairC)
+    (hFit : (x.s*x.p)^4 ≤ x.n) {w : ℕ}
+    (hw : l2wWLow (foldedScratchOracleTask.pars x) ≤ w) :
+    ∀ c < l2Packed x hp plan, h2QSigned w (l2RaggedValue x hp hn source plan c) := by
+  intro c _
+  classical
+  set M := mid x hp
+  set k := outer x hp
+  set L := Nat.log 2 x.n
+  have hpn : parN (foldedScratchOracleTask.pars x) = x.n := rfl
+  have hw' : 9*(L+2)+64 ≤ w := by
+    have := hw; unfold l2wWLow at this; rw [hpn] at this; exact this
+  have hM := l2wm_mid_le hp hFit
+  have hT := l2wm_mid_outer_le x hp
+  -- the exponent
+  have hE : 6*(M+k)+2*M < w-1 := by
+    have : 8*(L/8) ≤ L := Nat.mul_div_le L 8
+    omega
+  -- the bound
+  have hB : (12 : ℤ)^(M+k)*((2 : ℤ)^(M+k)*2^k)*2^(2*M) < (2 : ℤ)^(w-1) := by
+    have h12 : (12 : ℤ)^(M+k) ≤ 2^(4*(M+k)) := by
+      rw [pow_mul]; exact pow_le_pow_left₀ (by norm_num) (by norm_num) _
+    have hk : (2 : ℤ)^k ≤ 2^(M+k) := pow_le_pow_right₀ (by norm_num) (by omega)
+    calc (12 : ℤ)^(M+k)*((2 : ℤ)^(M+k)*2^k)*2^(2*M)
+        ≤ 2^(4*(M+k))*(2^(M+k)*2^(M+k))*2^(2*M) := by gcongr
+      _ = 2^(6*(M+k)+2*M) := by rw [← pow_add, ← pow_add, ← pow_add]; ring_nf
+      _ < 2^(w-1) := pow_lt_pow_right₀ (by norm_num) hE
+  -- the value is a single read or zero
+  have hval : |l2RaggedValue x hp hn source plan c| ≤
+      (12 : ℤ)^(M+k)*((2 : ℤ)^(M+k)*2^k)*2^(2*M) := by
+    by_cases hex : ∃ j side i, j < l2Jobs x hp plan ∧ i < l2Active x hp plan j ∧
+        selectorLowRaggedTarget (l2Active x hp plan) j side i = c
+    · obtain ⟨j,side,i,hj,hi,rfl⟩ := hex
+      rw [l2RaggedValue_target x hp hn source plan hj side hi]
+      exact l2wm_read_abs_le x hp hn source plan j side i
+    · have h0 : l2RaggedValue x hp hn source plan c = 0 := by
+        unfold l2RaggedValue
+        refine Finset.sum_eq_zero fun j hj => Finset.sum_eq_zero fun side _ =>
+          Finset.sum_eq_zero fun i hi => ?_
+        rw [ite_eq_right_iff.2]
+        intro h
+        exact (hex ⟨j,side,i,Finset.mem_range.1 hj,Finset.mem_range.1 hi,h⟩).elim
+      rw [h0,abs_zero]; positivity
+  have := abs_le.1 (hval.trans hB.le)
+  exact ⟨this.1,lt_of_le_of_lt (le_abs_self _) (hval.trans_lt hB)⟩
+
+theorem frontierL2W_signed_done : stub_pi% @APSPResearch.Frontier.frontierL2W_signed.stmt :=
+  fun hGood hFit _ hw => frontierL2W_signed_fit hGood hFit hw
+
+end Frontier
+end APSPResearch
+
+
+end
+
+/-! ### merged from `FrontierL2_Build_EmitTilesValueSum` -/
 
 section
 
@@ -8145,127 +8084,69 @@ set_option lincert true
 set_option cse true
 
 /-!
-# Proof of `UnitSpec.shell_card` of `FrontierH2_Mix`
+# L2 writer, emit tiles: the product bound and the arithmetic of the value part
 
-Every level `t ≤ L` of a catalog history has the catalog size `sizes t` (`histLevel_card`), so
-shell `d < L` (level `d+1` minus the nested level `d`) has `sizes (d+1) - sizes d` sites, and
-the last shell (the private set minus the top level) has `h - sizes L`.
--/
-
-namespace APSPResearch.Mix
-
-open scoped BigOperators
-open APSP.PriceCertificate
-
-namespace UnitSpec
-
-variable (U : UnitSpec)
-
-/-- Every level of a depth-`t` catalog history has its catalog size. -/
-theorem histLevel_card : ∀ t, t ≤ U.L → ∀ fp ∈ U.catalog t, ∀ r ≤ t,
-    (histLevel t fp r).card = U.sizes r := by
-  intro t
-  induction t with
-  | zero =>
-    intro _ fp hfp r hr
-    obtain rfl : r = 0 := by omega
-    simp only [catalog, buildNestedMaskCatalog, List.mem_singleton] at hfp
-    subst hfp
-    simp [histLevel, U.hzero]
-  | succ t ih =>
-    intro ht fp hfp r hr
-    have hsz : U.sizes (t+1) ≤ U.h := (U.hmono ht).trans U.hsize
-    rcases Nat.eq_or_lt_of_le hr with rfl | hr'
-    · rw [histLevel_top]
-      exact ((U.catalog_spec (t+1) hsz).2 fp hfp).1
-    have hfp' := hfp
-    simp only [catalog, buildNestedMaskCatalog, List.mem_flatMap, List.mem_map] at hfp'
-    obtain ⟨parent, hpar, child, -, rfl⟩ := hfp'
-    have hlev : histLevel (t+1) (child, parent.1 :: parent.2) r = histLevel t parent r := by
-      unfold histLevel
-      rw [if_neg (by omega)]
-      by_cases hrt : r = t
-      · subst hrt; simp
-      · rw [if_neg hrt]
-        have : t + 1 - 1 - r = (t - 1 - r) + 1 := by omega
-        rw [this]; simp
-    rw [hlev]
-    exact ih (by omega) parent hpar r (by omega)
-
-theorem shell_card_proof (q b : Word U.n) (h : U.Fits q b) (d : Fin (U.L+1)) :
-    (U.shell q d).card = U.shellSize d := by
-  obtain ⟨hpriv, hsome, -⟩ := h
-  obtain ⟨fp, hfp⟩ := Option.isSome_iff_exists.mp hsome
-  obtain ⟨hmem, hsub⟩ := U.fullPath_spec hfp
-  rw [U.shell_eq hfp]
-  unfold shellSize
-  split_ifs with hd
-  · rw [Finset.card_sdiff_of_subset (U.histLevel_mono U.hsize hmem (Nat.le_succ _) hd),
-      U.histLevel_card U.L le_rfl fp hmem _ hd, U.histLevel_card U.L le_rfl fp hmem _ (by omega)]
-  · rw [histLevel_top, Finset.card_sdiff_of_subset hsub, hpriv,
-      ← U.histLevel_top (t := U.L) fp, U.histLevel_card U.L le_rfl fp hmem _ le_rfl]
-
-end UnitSpec
-
-theorem UnitSpec.shell_card_done : type_of% @UnitSpec.shell_card :=
-  fun U q b h d => U.shell_card_proof q b h d
-
-end APSPResearch.Mix
-
-#print axioms APSPResearch.Mix.UnitSpec.shell_card_done
-
-end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesJobLay` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-/-!
-# H2 / Q3, c1' `jobs` tiles: raw layout arithmetic of the placed jobs
+`ev_val_bound`: a product of a panel `A` with entries of absolute value at most `1`, vanishing
+from column `m` on, and a panel `B` with entries at most `Bb`, is at most `m·Bb`.
+`ev_arith`: the exponent budget `11(M+k)+2+d·act < w`.
 -/
 
 namespace APSPResearch
 namespace Frontier
 
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
+open scoped Matrix
 
 noncomputable section
 
-section Lay
+theorem ev_val_bound (d nc : ℕ) (A B : ℕ → ℕ → ℤ) (m : ℕ) (Bb : ℤ)
+    (hA : ∀ r c, |A r c| ≤ 1) (hA0 : ∀ r c, m ≤ c → A r c = 0) (hB : ∀ c v, |B c v| ≤ Bb) (t : ℕ) :
+    |l2etVal d nc A B t| ≤ m*Bb := by
+  have hB0 : 0 ≤ Bb := (abs_nonneg _).trans (hB 0 0)
+  unfold l2etVal
+  rw [Matrix.mul_apply]
+  refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
+  calc _ ≤ ∑ c : Fin d → Fin l2wAction.inner,
+        (if (finFunctionFinEquiv c).val < m then Bb else 0) := by
+        apply Finset.sum_le_sum
+        intro c _
+        split_ifs with h
+        · rw [abs_mul]
+          calc _ ≤ 1 * Bb := mul_le_mul (hA _ _) (hB _ _) (abs_nonneg _) zero_le_one
+            _ = Bb := one_mul _
+        · have : A (finFunctionFinEquiv (l2etRow d nc t)).val (finFunctionFinEquiv c).val = 0 :=
+            hA0 _ _ (not_lt.mp h)
+          have e : l2etMA d A (l2etRow d nc t) c = 0 := this
+          change |l2etMA d A (l2etRow d nc t) c * _| ≤ 0
+          rw [e]; simp
+    _ = ∑ i : Fin (l2wAction.inner^d), (if i.val < m then Bb else 0) :=
+        Fintype.sum_equiv finFunctionFinEquiv _ _ (fun c => rfl)
+    _ = ∑ i ∈ Finset.range (l2wAction.inner^d), (if i < m then Bb else 0) :=
+        Fin.sum_univ_eq_sum_range (fun i => if i < m then Bb else 0) _
+    _ ≤ m*Bb := by
+        rw [← Finset.sum_filter]
+        simp only [Finset.sum_const, nsmul_eq_mul]
+        refine mul_le_mul_of_nonneg_right ?_ hB0
+        have : (Finset.range (l2wAction.inner^d)).filter (fun i => i < m) ⊆ Finset.range m := by
+          intro i hi
+          simpa using (Finset.mem_filter.mp hi).2
+        exact_mod_cast (Finset.card_le_card this).trans (by simp)
 
-variable (M : H2MMenu) (w : ℕ) (S : List H2Q3CJShape)
-
-theorem h2q3ctjl_sum_split (f : H2Q3CJShape → ℕ) (j : ℕ) (hj : j < S.length) :
-    (S.map f).sum = ((S.take j).map f).sum + f S[j] + ((S.drop (j+1)).map f).sum := by
-  have h1 : S = S.take j ++ S[j] :: S.drop (j+1) := by
-    conv_lhs => rw [← List.take_append_drop j S, List.drop_eq_getElem_cons hj]
-  conv_lhs => rw [h1]
-  simp only [List.map_append, List.map_cons, List.sum_append, List.sum_cons]
+theorem ev_arith (M k L d act w : ℕ) (hM : M ≤ L/8+1) (hMk : M+k ≤ 11*M) (hd : d ≤ k+1)
+    (hw : w = (200+64*act)*(L+2)) : 11*(M+k)+2+d*act < w := by
+  have h1 : (k+1)*act ≤ 64*((L+2)*act) := by
+    have : k+1 ≤ 64*(L+2) := by omega
+    calc (k+1)*act ≤ (64*(L+2))*act := Nat.mul_le_mul_right _ this
+      _ = _ := by ring
+  have h2 : d*act ≤ (k+1)*act := Nat.mul_le_mul_right _ hd
+  have h3 : w = 200*(L+2)+64*((L+2)*act) := by rw [hw]; ring
   omega
-
-theorem h2q3ctjl_req (j : ℕ) (hj : j < S.length) :
-    128 ≤ h2q3cjReq S j ∧ h2q3cjReq S j+2*S[j].c ≤ h2q3cjStage S := by
-  have := h2q3ctjl_sum_split S (·.c) j hj
-  simp only [h2q3cjReq, h2q3cjStage, h2q3cjWidth]
-  omega
-
-theorem h2q3ctjl_chain (j : ℕ) (hj : j < S.length) :
-    h2q3cjStage S ≤ h2q3cjBank S ∧ h2q3cjBank S ≤ h2q3cjP M w S j ∧
-      h2q3cjBank S+h2q3cjWidth S ≤ h2q3cjP M w S j ∧
-      h2q3cjP M w S j+h2q3cjBlk M w S[j] ≤ h2q3cjHi M w S := by
-  have := h2q3ctjl_sum_split S (h2q3cjBlk M w) j hj
-  simp only [h2q3cjStage, h2q3cjBank, h2q3cjBase, h2q3cjP, h2q3cjHi, h2q3cjWidth]
-  omega
-
-end Lay
 
 end
+
 end Frontier
 end APSPResearch
+
 
 end
 

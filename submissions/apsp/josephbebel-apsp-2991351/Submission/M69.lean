@@ -1,15 +1,24 @@
-import Submission.M32
-import Submission.M39
+import Submission.M35
+import Submission.M37
+import Submission.M38
 import Submission.M4
-import Submission.M43
-import Submission.M44
-import Submission.M45
+import Submission.M40
+import Submission.M41
+import Submission.M58
+import Submission.M59
+import Submission.M60
+import Submission.M61
+import Submission.M62
+import Submission.M63
+import Submission.M64
+import Submission.M65
+import Submission.M67
 import Submission.M68
 
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorLowPrivateLayerRAM` -/
+/-! ### merged from `SelectorGoodBinaryRowRAM` -/
 
 section
 
@@ -18,6718 +27,253 @@ set_option lincert true
 set_option cse true
 
 namespace APSPResearch
-
 open Light
 
-/-- Transform the next private coordinate for every untransformed prefix.
-Each input block has four streams of transformed suffixes, and each
-output block has three streams in the same suffix order. -/
-def selectorLowPrivateLayerBody (pStage : ℕ) : Stmt :=
-  .for 4 (v 3)
-    (.call pStage [v 0 +' v 4 *' (k 4 *' v 2),v 1 +' v 4 *' (k 3 *' v 2),v 2] 5) ;;
+/-- Add a pivot row to a distinct destination row over GF(2), in place.
+Both rows have one Boolean word per column. -/
+def selectorGoodBinaryRowAddBody : Stmt :=
+  .for 3 (v 2) (
+    .ite (M (v 0 +' v 3) =' M (v 1 +' v 3))
+      (.store (v 0 +' v 3) (k 0)) (.store (v 0 +' v 3) (k 1))) ;;
   .set 0 (k 0)
 
-def selectorLowPrivateLayerTime (blocks width : ℕ) : ℕ :=
-  blocks*(selectorLowPrivateStageTime width+55)+25
+def selectorGoodBinaryRowAddTime (width : ℕ) : ℕ := 45*width+20
 
-theorem selectorLowPrivateLayer_meets {lim : Limits} {P : Program}
-    {d entry pStage src dst width blocks B : ℕ} {μ : ℕ → ℤ}
-    (he : P[entry]? = some (selectorLowPrivateLayerBody pStage))
-    (hStage : P[pStage]? = some selectorLowPrivateStageBody)
-    (hDepth : d < lim.depth)
-    (hSrc : src+blocks*(4*width) ≤ lim.space) (hDst : dst+blocks*(3*width) ≤ lim.space)
-    (hSep : Apart src (blocks*(4*width)) dst (blocks*(3*width)))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : 4 ≤ lim.word)
-    (hWidth : 0 < width) (hBlocks : 0 < blocks)
-    (hWord : ((3*B : ℕ) : ℤ) ≤ lim.word)
-    (hValue : ∀ z < blocks*(4*width), |μ (src+z)| ≤ (B : ℤ)) :
-    Meets lim P entry d [src,dst,width,blocks] μ (selectorLowPrivateLayerTime blocks width)
-      (fun ret out => ret = 0 ∧
-        (∀ i < blocks, ∀ label : Option Bool, ∀ j < width,
-          out (dst+i*(3*width)+selectorLowPrivateRow label*width+j) =
-            ∑ a : Fin 4, selectorLowPrivateBasis label a * μ (src+i*(4*width)+a.val*width+j)) ∧
-        SameOutside μ out dst (blocks*(3*width))) := by
-  let inv (done : ℕ) (mem : ℕ → ℤ) := (∀ i < done, ∀ label : Option Bool, ∀ j < width,
-          mem (dst+i*(3*width)+selectorLowPrivateRow label*width+j) =
-            ∑ a : Fin 4, selectorLowPrivateBasis label a * μ (src+i*(4*width)+a.val*width+j)) ∧
-    SameOutside μ mem dst (blocks*(3*width))
-  have hCW : blocks ≤ blocks*(4*width) := Nat.le_mul_of_pos_right _ (by positivity)
-  have hBlocksWord : (blocks : ℤ) ≤ lim.word := by omega
-  have hScale (v : ℕ) (hv : v ≤ 4*width) : (v : ℤ) ≤ lim.word := by
-    have h := (Nat.le_mul_of_pos_left (4*width) hBlocks)
-    omega
-  have hFourW := hScale (4*width) le_rfl
-  have hThreeW := hScale (3*width) (by omega)
-  have hW := hScale width (by omega)
-  apply Meets.of_body he
-  unfold selectorLowPrivateLayerBody selectorLowPrivateLayerTime
-  refine Ends.next (blocks*(selectorLowPrivateStageTime width+55)+10)
-    (Ends.forScratch [5] inv blocks (selectorLowPrivateStageTime width+45) ?_ ?_ ?_ ?_
-      (by simp) (by simp) hBlocksWord ?_) ?_
-  · exact ⟨fun _ h => (Nat.not_lt_zero _ h).elim,SameOutside.refl⟩
-  · intro i loc mem hi hInv
-    let src' := src+i*(4*width)
-    let dst' := dst+i*(3*width)
-    have hSrcStep : src'+4*width ≤ src+blocks*(4*width) := by
-      have hh := Nat.mul_le_mul_right (4*width) (Nat.succ_le_of_lt hi)
-      rw [Nat.succ_mul] at hh
-      dsimp [src']; omega
-    have hDstStep : dst'+3*width ≤ dst+blocks*(3*width) := by
-      have hh := Nat.mul_le_mul_right (3*width) (Nat.succ_le_of_lt hi)
-      rw [Nat.succ_mul] at hh
-      dsimp [dst']; omega
-    have hSep' : Apart src' (4*width) dst' (3*width) := by
-      unfold Apart at *
-      dsimp [src',dst'] at *
-      omega
-    have hInput (a j : ℕ) (ha : a < 4) (hj : j < width) :
-        mem (src'+a*width+j) = μ (src'+a*width+j) := by
-      apply hInv.2
-      have hh := Nat.mul_le_mul_right width (Nat.succ_le_of_lt ha)
-      rw [Nat.succ_mul] at hh
-      unfold Outside
-      unfold Apart at hSep
-      dsimp [src'] at *
-      omega
-    have hV (a : ℕ) (ha : a < 4) (j : ℕ) (hj : j < width) :
-        |mem (src'+a*width+j)| ≤ (B : ℤ) := by
-      rw [hInput a j ha hj]
-      have hh := Nat.mul_le_mul_right width (Nat.succ_le_of_lt ha)
-      rw [Nat.succ_mul] at hh
-      simpa only [src',Nat.add_assoc] using hValue (i*(4*width)+a*width+j) (by
-        dsimp [src'] at hSrcStep
-        omega)
-    have hRun := selectorLowPrivateStage_basis_meets (d := d+1) hStage (hSrcStep.trans hSrc)
-      (hDstStep.trans hDst) hSep' hSpace (by omega) hWord hV
-    have hS0 : (src' : ℤ) ≤ lim.word := by have := hSrcStep.trans hSrc; omega
-    have hD0 : (dst' : ℤ) ≤ lim.word := by have := hDstStep.trans hDst; omega
-    have hS1 : (src : ℤ)+i*(4*(width : ℤ)) ≤ lim.word := by exact_mod_cast hS0
-    have hD1 : (dst : ℤ)+i*(3*(width : ℤ)) ≤ lim.word := by exact_mod_cast hD0
-    have hSP : 0 ≤ (i : ℤ)*(4*(width : ℤ)) := by positivity
-    have hDP : 0 ≤ (i : ℤ)*(3*(width : ℤ)) := by positivity
-    refine Ends.callTo hRun ?_ (by light_side [src',dst',Nat.cast_add,Nat.cast_mul]) hDepth (by light_time)
-    intro ret out hOut
-    dsimp only
-    refine ⟨?_,?_⟩
-    · intro q hq label j hj
-      by_cases hqi : q = i
-      · subst q
-        exact (hOut.2.1 label j hj).trans (Finset.sum_congr rfl fun a _ => by
-          rw [hInput a.val j a.isLt hj])
-      · have hlt : q < i := by omega
-        have hLabel : selectorLowPrivateRow label < 3 := by cases label with
-          | none => decide
-          | some b => cases b <;> decide
-        have hRow := Nat.mul_le_mul_right width (Nat.succ_le_of_lt hLabel)
-        have hNext := Nat.mul_le_mul_right (3*width) (Nat.succ_le_of_lt hlt)
-        rw [Nat.succ_mul] at hRow hNext
-        rw [hOut.2.2 _ (by unfold Outside; dsimp [dst']; omega)]
-        exact hInv.1 q hlt label j hj
-    · intro z hz
-      have hz' := hz
-      unfold Outside at hz'
-      have hh : Outside dst' (3*width) z := by
-        unfold Outside
-        dsimp [dst'] at *
-        omega
-      exact (hOut.2.2 z hh).trans (hInv.2 z hz)
-  · intro loc mem h
-    exact Ends.setTo 0 ⟨rfl,h⟩ (by light_side) (by light_time)
-  · intro
-    light_side
-  · simp only [Expr.cost]
-    have hb := Nat.mul_le_mul_left blocks (show
-      1+(selectorLowPrivateStageTime width+45)+7 ≤ selectorLowPrivateStageTime width+55 by omega)
-    omega
-  · light_time
+def selectorGoodBinaryWord (a : Bool) : ℤ := if a then 1 else 0
 
-/-- Complete layer schedule from the rightmost private coordinate to the
-leftmost. The 25-step outer charge covers a fixed driver per layer. -/
-def selectorLowPrivateLayersFuel (M : ℕ) : ℕ :=
-  ∑ j ∈ Finset.range M,
-    (selectorLowPrivateLayerTime (4^(M-(j+1))) (3^j)+25)
-
-theorem selectorLowPrivateLayersFuel_le (M : ℕ) :
-    selectorLowPrivateLayersFuel M ≤ 240*4^M := by
-  have hPotential : selectorLowPrivateLayersFuel M + 240*3^M ≤ 240*4^M := by
-    induction M with
-    | zero => simp [selectorLowPrivateLayersFuel]
-    | succ M ih =>
-      have hStep : selectorLowPrivateLayersFuel (M+1) ≤
-          4*selectorLowPrivateLayersFuel M+240*3^M := by
-        unfold selectorLowPrivateLayersFuel
-        rw [Finset.sum_range_succ,Finset.mul_sum]
-        apply Nat.add_le_add
-        · apply Finset.sum_le_sum
-          intro j hj
-          have hj' := Finset.mem_range.mp hj
-          rw [show M+1-(j+1) = M-(j+1)+1 by omega,pow_succ]
-          unfold selectorLowPrivateLayerTime
-          rw [Nat.mul_comm (4^(M-(j+1))) 4,Nat.mul_assoc]
-          rw [Nat.mul_add]
-          omega
-        · simp only [Nat.sub_self,pow_zero,selectorLowPrivateLayerTime,one_mul,
-            selectorLowPrivateStageTime]
-          have h : 0 < (3 : ℕ)^M := by positivity
-          omega
-      calc
-        _ ≤ 4*selectorLowPrivateLayersFuel M+240*3^M+240*3^(M+1) :=
-          Nat.add_le_add_right hStep _
-        _ = 4*(selectorLowPrivateLayersFuel M+240*3^M) := by rw [pow_succ]; ring
-        _ ≤ _ := by rw [pow_succ,Nat.mul_comm (4^M) 4,← Nat.mul_assoc,Nat.mul_comm 240 4,Nat.mul_assoc]
-                    exact Nat.mul_le_mul_left 4 ih
-  omega
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowPrivateDriver` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- The two private arrays exchange roles after each layer. -/
-def selectorLowPrivateBuffers (src dst : ℕ) : ℕ → ℕ × ℕ
-  | 0 => (src,dst)
-  | j+1 => (selectorLowPrivateBuffers src dst j).swap
-
-theorem selectorLowPrivateBuffers_cases (src dst j : ℕ) :
-    selectorLowPrivateBuffers src dst j = (src,dst) ∨
-      selectorLowPrivateBuffers src dst j = (dst,src) := by
-  induction j with
-  | zero => exact Or.inl rfl
-  | succ j ih =>
-    rcases ih with h | h
-    · exact Or.inr (by simp [selectorLowPrivateBuffers,h])
-    · exact Or.inl (by simp [selectorLowPrivateBuffers,h])
-
-/-- Starting with a width-one suffix, process the rightmost remaining
-coordinate and swap the two buffers. The return value is the output base. -/
-def selectorLowPrivateDriverBody (pLayer : ℕ) : Stmt :=
-  .set 4 (k 1) ;;
-  .while (k 0 <' v 3)
-    (.set 3 (v 3 -' k 1) ;;
-     .call pLayer [v 0,v 1,v 4,M (v 2 +' v 3)] 6 ;;
-     .set 5 (v 0) ;;
-     .set 0 (v 1) ;;
-     .set 1 (v 5) ;;
-     .set 4 (k 3 *' v 4))
-
-def selectorLowPrivateDriverTime (dim : ℕ) : ℕ :=
-  (∑ j ∈ Finset.range dim, (selectorLowPrivateLayerTime (4^(dim-(j+1))) (3^j)+45))+20
-
-theorem selectorLowPrivateDriverTime_le (dim : ℕ) :
-    selectorLowPrivateDriverTime dim ≤ 280*4^dim := by
-  have h := selectorLowPrivateLayersFuel_le dim
-  have hExact : selectorLowPrivateDriverTime dim = selectorLowPrivateLayersFuel dim+20*dim+20 := by
-    unfold selectorLowPrivateDriverTime selectorLowPrivateLayersFuel
-    simp_rw [show ∀ u : ℕ, u+45 = u+25+20 by omega,Finset.sum_add_distrib]
-    simp [Nat.mul_comm]
-  have hD : dim+1 ≤ 4^dim := by
-    clear h hExact
-    induction dim with
-    | zero => decide
-    | succ dim ih => rw [pow_succ]; omega
-  omega
-
-/-- Iterate the checked layers with an arbitrary table invariant. The
-power-of-four list is protected throughout the driver. -/
-theorem selectorLowPrivateDriver_meets {lim : Limits} {P : Program}
-    {d entry pLayer src dst powers dim : ℕ} {μ : ℕ → ℤ}
-    (I : ℕ → ℕ → (ℕ → ℤ) → Prop)
-    (he : P[entry]? = some (selectorLowPrivateDriverBody pLayer))
-    (hDepth : d < lim.depth)
-    (hSrc : src+4^dim ≤ lim.space) (hDst : dst+4^dim ≤ lim.space)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : 4 ≤ lim.word)
-    (hPow : powers+dim ≤ lim.space)
-    (hSeg : ∀ j < dim, μ (powers+j) = ((4^j : ℕ) : ℤ))
-    (hStart : I 0 src μ)
-    (hLayer : ∀ j < dim, ∀ mem,
-      I j (selectorLowPrivateBuffers src dst j).1 mem →
-      (∀ z, Outside src (4^dim) z → Outside dst (4^dim) z → mem z = μ z) →
-      Meets lim P pLayer (d+1) [(selectorLowPrivateBuffers src dst j).1,
-        (selectorLowPrivateBuffers src dst j).2,((3^j : ℕ) : ℤ),
-        ((4^(dim-(j+1)) : ℕ) : ℤ)] mem (selectorLowPrivateLayerTime (4^(dim-(j+1))) (3^j))
-        (fun ret out => ret = 0 ∧ I (j+1) (selectorLowPrivateBuffers src dst (j+1)).1 out ∧
-          ∀ z, Outside src (4^dim) z → Outside dst (4^dim) z → out z = mem z))
-    (hSrcPowers : Apart src (4^dim) powers dim) (hDstPowers : Apart dst (4^dim) powers dim) :
-    Meets lim P entry d [src,dst,powers,dim] μ (selectorLowPrivateDriverTime dim)
-      (fun ret out => ret = ((selectorLowPrivateBuffers src dst dim).1 : ℤ) ∧
-        I dim (selectorLowPrivateBuffers src dst dim).1 out ∧
-        ∀ z, Outside src (4^dim) z → Outside dst (4^dim) z → out z = μ z) := by
-  let pair := selectorLowPrivateBuffers src dst
-  let args (j : ℕ) (tmp : ℤ) : List ℤ :=
-    [(pair j).1,(pair j).2,powers,(dim-j : ℕ),((3^j : ℕ) : ℤ),tmp,0]
-  let Inv (j : ℕ) (σ : State) := ∃ (tmp : ℤ) (mem : ℕ → ℤ),
-    σ = ⟨frame (args j tmp),mem⟩ ∧ I j (pair j).1 mem ∧
-      ∀ z, Outside src (4^dim) z → Outside dst (4^dim) z → mem z = μ z
-  let cost (j : ℕ) := selectorLowPrivateLayerTime (4^(dim-(j+1))) (3^j)+40
-  let body :=
-    .set 3 (v 3 -' k 1) ;;
-     .call pLayer [v 0,v 1,v 4,M (v 2 +' v 3)] 6 ;;
-     .set 5 (v 0) ;;
-     .set 0 (v 1) ;;
-     .set 1 (v 5) ;;
-     .set 4 (k 3 *' v 4)
-  have hCap : ((4^dim : ℕ) : ℤ) ≤ lim.word := by omega
-  have hAddr (a : ℕ) (ha : a ≤ dim) : ((3^a : ℕ) : ℤ) ≤ lim.word := by
-    have h : 3^a ≤ 4^dim :=
-      (Nat.pow_le_pow_left (by decide : 3 ≤ 4) a).trans (Nat.pow_le_pow_right (by decide) ha)
-    exact (Nat.cast_le.mpr h).trans hCap
-  have hSrcWord : (src : ℤ) ≤ lim.word := (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hSrc)).trans hSpace
-  have hDstWord : (dst : ℤ) ≤ lim.word := (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hDst)).trans hSpace
-  have hDimWord : (dim : ℤ) ≤ lim.word := by omega
-  have hPtr (j : ℕ) : ((pair j).1 : ℤ) ≤ lim.word ∧ ((pair j).2 : ℤ) ≤ lim.word := by
-    rcases selectorLowPrivateBuffers_cases src dst j with h | h
-    · change pair j = (src,dst) at h
-      rw [h]
-      exact ⟨hSrcWord,hDstWord⟩
-    · change pair j = (dst,src) at h
-      rw [h]
-      exact ⟨hDstWord,hSrcWord⟩
-  apply Meets.of_body he
-  unfold selectorLowPrivateDriverBody
-  have hInitialBudget : 20 ≤ selectorLowPrivateDriverTime dim := by
-    unfold selectorLowPrivateDriverTime
-    omega
-  have hInitCost : (k 1).cost = 1 := rfl
-  light_set (1 : ℤ)
-  have hRun : Ends lim P d (.while (k 0 <' v 3) body)
-      ⟨frame [src,dst,powers,dim,1],μ⟩ (selectorLowPrivateDriverTime dim-5) (Inv dim) := by
-    refine (Ends.while (Q := Inv dim) Inv dim cost ?_ ?_ ?_).mono ?_ (fun _ h => h)
-    · refine ⟨0,μ,?_,hStart,fun _ _ _ => rfl⟩
-      change State.mk (frame [src,dst,powers,dim,1]) μ =
-        State.mk (frame (([src,dst,powers,dim,1] : List ℤ) ++ [0,0])) μ
-      exact congrArg (fun loc => State.mk loc μ) (frame_append_zeros [src,dst,powers,dim,1] 2).symm
-    · intro j σ hj hInv
-      obtain ⟨tmp,mem,rfl,hI,hFrame⟩ := hInv
-      have hLeft : 0 < dim-j := by omega
-      have hReadIdx : dim-(j+1) < dim := by omega
-      have hLoc : ((powers : ℤ)+(dim-(j+1) : ℕ)).toNat = powers+(dim-(j+1)) := by omega
-      have hRead : mem (powers+(dim-(j+1))) = ((4^(dim-(j+1)) : ℕ) : ℤ) := by
-        rw [hFrame]
-        · exact hSeg _ hReadIdx
-        · unfold Apart at hSrcPowers; unfold Outside; omega
-        · unfold Apart at hDstPowers; unfold Outside; omega
-      have hMinus : ((dim-j : ℕ) : ℤ)-1 = ((dim-(j+1) : ℕ) : ℤ) := by omega
-      have hPowAddr : (powers : ℤ)+(dim-(j+1) : ℕ) ≤ lim.word := by omega
-      have hPowWord : ((4^(dim-(j+1)) : ℕ) : ℤ) ≤ lim.word :=
-        (Nat.cast_le.mpr (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _))).trans hCap
-      obtain ⟨hP,hQ⟩ := hPtr j
-      have hW := hAddr j (by omega)
-      have hW' := hAddr (j+1) (by omega)
-      have h3Pos : 0 ≤ (3 : ℤ)^j := by positivity
-      have hWInt : (3 : ℤ)^(j+1) ≤ lim.word := by exact_mod_cast hW'
-      have h3Mul : 3*(3 : ℤ)^j ≤ lim.word := by rw [mul_comm, ← pow_succ]; exact hWInt
-      have hMul : (3 : ℤ)*((3^j : ℕ) : ℤ) = ((3^(j+1) : ℕ) : ℤ) := by
-        rw [pow_succ,Nat.mul_comm,Nat.cast_mul]
-        rfl
-      refine ⟨by light_side [args],by light_side [args],?_⟩
-      have hBodyFuel : 40 ≤ cost j := by dsimp [cost]; omega
-      unfold body
-      light_set (((dim-(j+1) : ℕ) : ℤ)) using args,hMinus
-      have hCall := hLayer j hj mem hI hFrame
-      change Meets lim P pLayer (d+1) [(pair j).1,(pair j).2,((3^j : ℕ) : ℤ),
-        ((4^(dim-(j+1)) : ℕ) : ℤ)] mem _ _ at hCall
-      light_call hCall using args,hLoc,hRead,cost with ret out hOut
-      obtain ⟨rfl,hI',hOut⟩ := hOut
-      have hRemain : 27 ≤ cost j-(4+(9+
-          selectorLowPrivateLayerTime (4^(dim-(1+j))) (3^j))) := by
-        simp only [cost,Nat.add_comm 1 j]
-        omega
-      light_set ((pair j).1 : ℤ) using args
-      light_set ((pair j).2 : ℤ) using args
-      light_set ((pair j).1 : ℤ) using args
-      refine Ends.setTo (((3^(j+1) : ℕ) : ℤ)) ?_ (by light_side [args,hMul]) (by light_time [cost])
-      refine ⟨(pair j).1,out,?_,hI',?_⟩
-      · simp [args,pair,selectorLowPrivateBuffers,setLocal]
-      · intro z hs hd
-        exact (hOut z hs hd).trans (hFrame z hs hd)
-    · intro σ hInv
-      obtain ⟨tmp,mem,rfl,hI,hF⟩ := hInv
-      exact ⟨by light_side [args],by light_side [args],⟨tmp,mem,rfl,hI,hF⟩⟩
-    · unfold selectorLowPrivateDriverTime
-      simp only [Cond.cost,Expr.cost]
-      have hEach : ∑ j ∈ Finset.range dim, (1+1+1+1+cost j) ≤
-          ∑ j ∈ Finset.range dim, (selectorLowPrivateLayerTime (4^(dim-(j+1))) (3^j)+45) := by
-        apply Finset.sum_le_sum
-        intro j _
-        dsimp [cost]
-        omega
-      omega
-  refine hRun.mono (by omega) ?_
-  intro σ hInv
-  obtain ⟨tmp,mem,rfl,hI,hFrame⟩ := hInv
-  exact ⟨rfl,hI,hFrame⟩
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowPrivateMixedRadix` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-/-- The first letter is the most significant digit. -/
-def selectorLowWordRank (b : ℕ) : (n : ℕ) → (Fin n → Fin b) ≃ Fin (b^n)
-  | 0 => finFunctionFinEquiv
-  | n+1 => (Fin.consEquiv (fun _ : Fin (n+1) => Fin b)).symm.trans
-      ((Equiv.prodCongr (Equiv.refl (Fin b)) (selectorLowWordRank b n)).trans
-      (finProdFinEquiv.trans (finCongr (pow_succ' b n).symm)))
-
-@[simp] theorem selectorLowWordRank_zero {b : ℕ} (word : Fin 0 → Fin b) :
-    (selectorLowWordRank b 0 word).val = 0 := by
-  have h := (selectorLowWordRank b 0 word).isLt
-  simp only [pow_zero] at h
-  omega
-
-@[simp] theorem selectorLowWordRank_cons {b n : ℕ} (a : Fin b) (word : Fin n → Fin b) :
-    (selectorLowWordRank b (n+1) (Fin.cons a word)).val =
-      a.val*b^n+(selectorLowWordRank b n word).val := by
-  change (selectorLowWordRank b n (Fin.tail (Fin.cons (α := fun _ => Fin b) a word))).val+
-    b^n*(Fin.cons (α := fun _ => Fin b) a word 0).val = _
-  simp only [Fin.tail_cons,Fin.cons_zero]
-  ring
-
-theorem selectorLowWordRank_snoc {b n : ℕ} (a : Fin b) (word : Fin n → Fin b) :
-    (selectorLowWordRank b (n+1) (Fin.snoc word a)).val =
-      (selectorLowWordRank b n word).val*b+a.val := by
-  induction n with
-  | zero =>
-    have he : Fin.snoc word a = Fin.cons (α := fun _ => Fin b) a word := by
-      ext i
-      refine Fin.lastCases ?_ (fun j => Fin.elim0 j) i
-      rw [Fin.snoc_last]
-      rfl
-    rw [he,selectorLowWordRank_cons]
-    simp
-  | succ n ih =>
-    generalize htail : Fin.tail word = tail
-    have he : word = Fin.cons (word 0) tail := by rw [← htail,Fin.cons_self_tail]
-    conv_lhs => rw [he, ← Fin.cons_snoc_eq_snoc_cons]
-    rw [selectorLowWordRank_cons,ih tail,he,selectorLowWordRank_cons,pow_succ]
-    simp only [Fin.cons_zero]
-    ring
-
-/-- RAM stream digits for the three private normal basis rows. -/
-def selectorLowPrivateDigit : Option Bool ≃ Fin 3 where
-  toFun label := ⟨selectorLowPrivateRow label,by
-    cases label with
-    | none => decide
-    | some b => cases b <;> decide⟩
-  invFun i := if i.val = 0 then none else some (i.val = 2)
-  left_inv label := by cases label with
-    | none => decide
-    | some b => cases b <;> decide
-  right_inv i := by fin_cases i <;> decide
-
-def selectorLowPrivateMixedRank {r s : ℕ}
-    (front : Fin r → Fin 4) (suffix : Fin s → Option Bool) : ℕ :=
-  (selectorLowWordRank 4 r front).val * 3^s +
-    (selectorLowWordRank 3 s (selectorLowPrivateDigit ∘ suffix)).val
-
-def selectorLowPrivateMixedEquiv (r s : ℕ) :
-    ((Fin r → Fin 4) × (Fin s → Option Bool)) ≃ Fin (4^r*3^s) :=
-  (Equiv.prodCongr (selectorLowWordRank 4 r)
-    ((Equiv.piCongrRight fun _ => selectorLowPrivateDigit).trans (selectorLowWordRank 3 s))).trans
-      finProdFinEquiv
-
-theorem selectorLowPrivateMixedEquiv_val {r s : ℕ}
-    (front : Fin r → Fin 4) (suffix : Fin s → Option Bool) :
-    (selectorLowPrivateMixedEquiv r s (front,suffix)).val =
-      selectorLowPrivateMixedRank front suffix := by
-  unfold selectorLowPrivateMixedEquiv selectorLowPrivateMixedRank
-  change _ + 3^s * _ = _
-  rw [Nat.mul_comm (3^s),Nat.add_comm]
-  rfl
-
-theorem selectorLowPrivateMixedRank_src {r s : ℕ}
-    (front : Fin r → Fin 4) (suffix : Fin s → Option Bool) (a : Fin 4) :
-    selectorLowPrivateMixedRank (Fin.snoc front a) suffix =
-      (selectorLowWordRank 4 r front).val*(4*3^s)+a.val*3^s+
-        (selectorLowWordRank 3 s (selectorLowPrivateDigit ∘ suffix)).val := by
-  unfold selectorLowPrivateMixedRank
-  rw [selectorLowWordRank_snoc]
-  ring
-
-theorem selectorLowPrivateMixedRank_dst {r s : ℕ}
-    (front : Fin r → Fin 4) (suffix : Fin s → Option Bool) (label : Option Bool) :
-    selectorLowPrivateMixedRank front (Fin.cons label suffix) =
-      (selectorLowWordRank 4 r front).val*(3*3^s)+selectorLowPrivateRow label*3^s+
-        (selectorLowWordRank 3 s (selectorLowPrivateDigit ∘ suffix)).val := by
-  have he : selectorLowPrivateDigit ∘ Fin.cons (α := fun _ => Option Bool) label suffix =
-      Fin.cons (selectorLowPrivateDigit label) (selectorLowPrivateDigit ∘ suffix) := by
-    funext i
-    exact Fin.cases (by simp) (fun j => by simp) i
-  unfold selectorLowPrivateMixedRank
-  rw [he,selectorLowWordRank_cons,pow_succ]
-  change _ + (selectorLowPrivateRow label*3^s+_) = _
-  ring
-
-/-- All intermediate buffers read the same immutable base-four input. -/
-noncomputable def selectorLowPrivateMixedValue {r s : ℕ} (raw : ℕ → ℤ)
-    (front : Fin r → Fin 4) (suffix : Fin s → Option Bool) : ℤ :=
-  ∑ word : Fin s → Fin 4, (∏ j, selectorLowPrivateBasis (suffix j) (word j)) *
-    raw ((selectorLowWordRank 4 r front).val*4^s+(selectorLowWordRank 4 s word).val)
-
-theorem selectorLowPrivateMixedValue_initial {r : ℕ} (raw : ℕ → ℤ)
-    (front : Fin r → Fin 4) (suffix : Fin 0 → Option Bool) :
-    selectorLowPrivateMixedValue raw front suffix = raw (selectorLowWordRank 4 r front).val := by
-  simp [selectorLowPrivateMixedValue]
-
-theorem selectorLowPrivateMixedValue_final {s : ℕ} (raw : ℕ → ℤ)
-    (front : Fin 0 → Fin 4) (suffix : Fin s → Option Bool) :
-    selectorLowPrivateMixedValue raw front suffix =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun word => raw (selectorLowWordRank 4 s word).val) suffix := by
-  simp [selectorLowPrivateMixedValue,lowWindowForward]
-
-/-- Contract the next leading letter of the suffix at the exact runtime
-layer dimensions: four-letter prefixes and three-letter suffixes. -/
-theorem selectorLowPrivateMixedValue_step {r s : ℕ} (raw : ℕ → ℤ)
-    (front : Fin r → Fin 4) (suffix : Fin s → Option Bool) (label : Option Bool) :
-    selectorLowPrivateMixedValue raw front (Fin.cons label suffix) =
-      ∑ a : Fin 4, selectorLowPrivateBasis label a *
-        selectorLowPrivateMixedValue raw (Fin.snoc front a) suffix := by
-  classical
-  let e := Fin.consEquiv (fun _ : Fin (s+1) => Fin 4)
-  unfold selectorLowPrivateMixedValue
-  let f (word : Fin (s+1) → Fin 4) :=
-    (∏ j, selectorLowPrivateBasis (Fin.cons (α := fun _ => Option Bool) label suffix j) (word j)) *
-      raw ((selectorLowWordRank 4 r front).val*4^(s+1)+(selectorLowWordRank 4 (s+1) word).val)
-  change ∑ word, f word = _
-  rw [← Equiv.sum_comp e f, Fintype.sum_prod_type]
-  apply Finset.sum_congr rfl
-  intro a _
-  rw [Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro word _
-  have hIndex : (selectorLowWordRank 4 r front).val*4^(s+1)+
-      (selectorLowWordRank 4 (s+1) (Fin.cons a word)).val =
-      (selectorLowWordRank 4 (r+1) (Fin.snoc front a)).val*4^s+(selectorLowWordRank 4 s word).val := by
-    rw [selectorLowWordRank_cons,selectorLowWordRank_snoc,pow_succ]
-    ring
-  change f (Fin.cons a word) = _
-  dsimp only [f]
-  rw [Fin.prod_univ_succ,hIndex]
-  simp only [Fin.cons_zero,Fin.cons_succ]
-  ring
-
-/-- The semantic invariant a ping-pong buffer carries after each layer. -/
-def SelectorLowPrivateMixedLoaded (raw mem : ℕ → ℤ) (base r s : ℕ) : Prop :=
-  ∀ (front : Fin r → Fin 4) (suffix : Fin s → Option Bool),
-    mem (base+selectorLowPrivateMixedRank front suffix) =
-      selectorLowPrivateMixedValue raw front suffix
-
-theorem selectorLowPrivateMixedLoaded_initial {raw mem : ℕ → ℤ} {base r : ℕ}
-    (hInput : ∀ i < 4^r, mem (base+i) = raw i) :
-    SelectorLowPrivateMixedLoaded raw mem base r 0 := by
-  intro front suffix
-  rw [selectorLowPrivateMixedValue_initial]
-  simpa only [selectorLowPrivateMixedRank,pow_zero,Nat.mul_one,selectorLowWordRank_zero,Nat.add_zero]
-    using hInput _ (selectorLowWordRank 4 r front).isLt
-
-theorem selectorLowPrivateMixedLoaded_final {raw mem : ℕ → ℤ} {base s : ℕ}
-    (hInput : SelectorLowPrivateMixedLoaded raw mem base 0 s) (suffix : Fin s → Option Bool) :
-    mem (base+(selectorLowWordRank 3 s (selectorLowPrivateDigit ∘ suffix)).val) =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun word => raw (selectorLowWordRank 4 s word).val) suffix := by
-  have h := hInput (fun i => Fin.elim0 i) suffix
-  rw [selectorLowPrivateMixedValue_final] at h
-  simpa only [selectorLowPrivateMixedRank,selectorLowWordRank_zero,Nat.zero_mul,Nat.zero_add] using h
-
-/-- The numerical layer contract preserves the mixed-radix semantic
-invariant across a change of buffer and one 4→3 coordinate conversion. -/
-theorem selectorLowPrivateMixedLoaded_step {raw mem out : ℕ → ℤ} {src dst r s : ℕ}
-    (hInput : SelectorLowPrivateMixedLoaded raw mem src (r+1) s)
-    (hLayer : ∀ i < 4^r, ∀ label : Option Bool, ∀ j < 3^s,
-      out (dst+i*(3*3^s)+selectorLowPrivateRow label*3^s+j) =
-        ∑ a : Fin 4, selectorLowPrivateBasis label a *
-          mem (src+i*(4*3^s)+a.val*3^s+j)) :
-    SelectorLowPrivateMixedLoaded raw out dst r (s+1) := by
-  intro front labels
-  let label := labels 0
-  let suffix := Fin.tail labels
-  have he : Fin.cons label suffix = labels := Fin.cons_self_tail labels
-  rw [← he,selectorLowPrivateMixedRank_dst,selectorLowPrivateMixedValue_step]
-  simp only [← Nat.add_assoc]
-  rw [hLayer _ (selectorLowWordRank 4 r front).isLt label _
-    (selectorLowWordRank 3 s (selectorLowPrivateDigit ∘ suffix)).isLt]
-  apply Finset.sum_congr rfl
-  intro a _
-  congr 1
-  have h := hInput (Fin.snoc front a) suffix
-  rw [selectorLowPrivateMixedRank_src] at h
-  simpa only [← Nat.add_assoc] using h
-
-theorem selectorLowPrivateLayer_abs_le (label : Option Bool) (f : Fin 4 → ℤ) {B : ℤ}
-    (h : ∀ j, |f j| ≤ B) :
-    |∑ j : Fin 4, selectorLowPrivateBasis label j * f j| ≤ 3*B := by
-  have h0 := abs_le.mp (h 0)
-  have h1 := abs_le.mp (h 1)
-  have h2 := abs_le.mp (h 2)
-  have h3 := abs_le.mp (h 3)
-  rw [abs_le,Fin.sum_univ_four]
-  cases label with
-  | none => norm_num [selectorLowPrivateBasis]; omega
-  | some b => cases b <;> norm_num [selectorLowPrivateBasis] <;> omega
-
-theorem selectorLowPrivateMixedValue_abs_le {r s : ℕ} (raw : ℕ → ℤ)
-    (front : Fin r → Fin 4) (suffix : Fin s → Option Bool) {B : ℤ}
-    (hRaw : ∀ i < 4^(r+s), |raw i| ≤ B) :
-    |selectorLowPrivateMixedValue raw front suffix| ≤ (3 : ℤ)^s*B := by
-  induction s generalizing r with
-  | zero =>
-    rw [selectorLowPrivateMixedValue_initial,pow_zero,one_mul]
-    exact hRaw _ (by simpa using (selectorLowWordRank 4 r front).isLt)
-  | succ s ih =>
-    let tail := Fin.tail suffix
-    let label := suffix 0
-    have he : Fin.cons label tail = suffix := Fin.cons_self_tail suffix
-    rw [← he,selectorLowPrivateMixedValue_step,pow_succ']
-    calc
-      _ ≤ 3*((3 : ℤ)^s*B) := selectorLowPrivateLayer_abs_le label _ (fun a =>
-        ih (Fin.snoc front a) tail (fun i hi => hRaw i (by
-          rwa [show r+(s+1) = r+1+s by omega])))
-      _ = _ := by ring
-
-/-- The layer's word bound holds for every numerical cell of the mixed
-buffer, including cells addressed through the inverse rank map. -/
-theorem selectorLowPrivateMixedLoaded_abs_le {raw mem : ℕ → ℤ} {base r s : ℕ} {B : ℤ}
-    (hInput : SelectorLowPrivateMixedLoaded raw mem base r s)
-    (hRaw : ∀ i < 4^(r+s), |raw i| ≤ B) (i : ℕ) (hi : i < 4^r*3^s) :
-    |mem (base+i)| ≤ (3 : ℤ)^s*B := by
-  let e := selectorLowPrivateMixedEquiv r s
-  let pair := e.symm ⟨i,hi⟩
-  have hRank : selectorLowPrivateMixedRank pair.1 pair.2 = i := by
-    rw [← selectorLowPrivateMixedEquiv_val]
-    exact congrArg Fin.val (e.apply_symm_apply ⟨i,hi⟩)
-  rw [← hRank,hInput]
-  exact selectorLowPrivateMixedValue_abs_le raw pair.1 pair.2 hRaw
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowPrivateFullRAM` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- Generate the powers of four and pass the initialized table to the
-shared transform. -/
-def selectorLowPrivateInitBody (pPow pDriver : ℕ) : Stmt :=
-  .call pPow [v 2,v 3,k 4] 4 ;;
-  .call pDriver [v 0,v 1,v 2,v 3] 0
-
-def selectorLowPrivateInitTime (dim : ℕ) : ℕ :=
-  powTableTime dim+selectorLowPrivateDriverTime dim+35
-
-/-- The ping-pong driver computes the entire shared private transform in
-mixed-radix order, using only the two preallocated contiguous arrays. -/
-theorem selectorLowPrivateFull_meets {lim : Limits} {P : Program}
-    {d entry pLayer pStage src dst powers dim B : ℕ} {μ : ℕ → ℤ}
-    (raw : ℕ → ℤ)
-    (he : P[entry]? = some (selectorLowPrivateDriverBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowPrivateLayerBody pStage))
-    (hStage : P[pStage]? = some selectorLowPrivateStageBody)
-    (hDepth : d+1 < lim.depth)
-    (hSrc : src+4^dim ≤ lim.space) (hDst : dst+4^dim ≤ lim.space)
-    (hSep : Apart src (4^dim) dst (4^dim))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : 4 ≤ lim.word)
-    (hPow : powers+dim ≤ lim.space)
-    (hSeg : ∀ j < dim, μ (powers+j) = ((4^j : ℕ) : ℤ))
-    (hSrcPowers : Apart src (4^dim) powers dim) (hDstPowers : Apart dst (4^dim) powers dim)
-    (hInput : ∀ i < 4^dim, μ (src+i) = raw i)
-    (hRaw : ∀ i < 4^dim, |raw i| ≤ (B : ℤ))
-    (hWord : ((3^dim*B : ℕ) : ℤ) ≤ lim.word) :
-    Meets lim P entry d [src,dst,powers,dim] μ (selectorLowPrivateDriverTime dim)
-      (fun ret out => ret = ((selectorLowPrivateBuffers src dst dim).1 : ℤ) ∧
-        (∀ suffix : Fin dim → Option Bool,
-          out ((selectorLowPrivateBuffers src dst dim).1+
-            (selectorLowWordRank 3 dim (selectorLowPrivateDigit ∘ suffix)).val) =
-          lowWindowForward (fun _ => selectorLowPrivateBasis)
-            (fun word => raw (selectorLowWordRank 4 dim word).val) suffix) ∧
-        ∀ z, Outside src (4^dim) z → Outside dst (4^dim) z → out z = μ z) := by
-  let I := fun j base mem => SelectorLowPrivateMixedLoaded raw mem base (dim-j) j
-  have hInitial : I 0 src μ := by simpa [I] using selectorLowPrivateMixedLoaded_initial hInput
-  refine (selectorLowPrivateDriver_meets I he (by omega) hSrc hDst hSpace hSmall hPow
-    hSeg hInitial ?_ hSrcPowers hDstPowers).mono le_rfl ?_
-  · intro j hj mem hI _
-    let r := dim-(j+1)
-    let pair := selectorLowPrivateBuffers src dst j
-    have hR : dim-j = r+1 := by dsimp [r]; omega
-    have hRJ : r+1+j = dim := by dsimp [r]; omega
-    have hRJ' : r+(j+1) = dim := by omega
-    have hTotal : 4^r*(4*3^j) = 4^(r+1)*3^j := by rw [pow_succ]; ring
-    have hOutTotal : 4^r*(3*3^j) = 4^r*3^(j+1) := by rw [pow_succ]; ring
-    have hGeom (a b : ℕ) (hab : a+b = dim) : 4^a*3^b ≤ 4^dim := by
-      rw [← hab,pow_add]
-      exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by decide : 3 ≤ 4) _)
-    have hSSize : 4^r*(4*3^j) ≤ 4^dim := hTotal.le.trans (hGeom (r+1) j hRJ)
-    have hDSize : 4^r*(3*3^j) ≤ 4^dim := hOutTotal.le.trans (hGeom r (j+1) hRJ')
-    have hBounds : pair.1+4^dim ≤ lim.space ∧ pair.2+4^dim ≤ lim.space ∧
-        Apart pair.1 (4^dim) pair.2 (4^dim) := by
-      rcases selectorLowPrivateBuffers_cases src dst j with h | h
-      · change pair = (src,dst) at h
-        rw [h]
-        exact ⟨hSrc,hDst,hSep⟩
-      · change pair = (dst,src) at h
-        rw [h]
-        exact ⟨hDst,hSrc,by unfold Apart at *; omega⟩
-    have hSource : pair.1+4^r*(4*3^j) ≤ lim.space :=
-      (Nat.add_le_add_left hSSize _).trans hBounds.1
-    have hTarget : pair.2+4^r*(3*3^j) ≤ lim.space :=
-      (Nat.add_le_add_left hDSize _).trans hBounds.2.1
-    have hDisjoint : Apart pair.1 (4^r*(4*3^j)) pair.2 (4^r*(3*3^j)) := by
-      have hh := hBounds.2.2
-      unfold Apart at *
-      omega
-    have hIn : SelectorLowPrivateMixedLoaded raw mem pair.1 (r+1) j := by
-      change SelectorLowPrivateMixedLoaded raw mem pair.1 (dim-j) j at hI
-      rwa [hR] at hI
-    have hData (i : ℕ) (hi : i < 4^r*(4*3^j)) :
-        |mem (pair.1+i)| ≤ ((3^j*B : ℕ) : ℤ) := by
-      rw [hTotal] at hi
-      have hRaw' : ∀ i < 4^(r+1+j), |raw i| ≤ (B : ℤ) := by rwa [hRJ]
-      simpa only [Nat.cast_mul,Nat.cast_pow,Nat.cast_ofNat] using
-        selectorLowPrivateMixedLoaded_abs_le hIn hRaw' i hi
-    have hLayerWord : ((3*(3^j*B) : ℕ) : ℤ) ≤ lim.word := by
-      have hN : 3*(3^j*B) ≤ 3^dim*B := by
-        rw [show 3*(3^j*B) = 3^(j+1)*B by rw [pow_succ]; ring]
-        exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (by omega))
-      exact (Nat.cast_le.mpr hN).trans hWord
-    refine (selectorLowPrivateLayer_meets (d := d+1) hLayer hStage (by omega)
-      hSource hTarget hDisjoint hSpace hSmall (by positivity) (by positivity) hLayerWord hData).mono le_rfl ?_
-    intro ret out hOut
-    refine ⟨hOut.1,?_,?_⟩
-    · change SelectorLowPrivateMixedLoaded raw out pair.2 r (j+1)
-      exact selectorLowPrivateMixedLoaded_step hIn hOut.2.1
-    · intro z h1 h2
-      apply hOut.2.2
-      have hz : Outside pair.2 (4^dim) z := by
-        rcases selectorLowPrivateBuffers_cases src dst j with hp | hp
-        · change pair = (src,dst) at hp
-          simpa only [hp] using h2
-        · change pair = (dst,src) at hp
-          simpa only [hp] using h1
-      unfold Outside at *
-      omega
-  · intro ret out ⟨hr,hI,hKeep⟩
-    have hFinal : SelectorLowPrivateMixedLoaded raw out (selectorLowPrivateBuffers src dst dim).1 0 dim :=
-      by simpa only [I,Nat.sub_self] using hI
-    exact ⟨hr,selectorLowPrivateMixedLoaded_final hFinal,hKeep⟩
-
-theorem selectorLowPrivateInit_meets {lim : Limits} {P : Program}
-    {d entry pPow pDriver pLayer pStage src dst powers dim B : ℕ} {μ : ℕ → ℤ}
-    (raw : ℕ → ℤ)
-    (he : P[entry]? = some (selectorLowPrivateInitBody pPow pDriver))
-    (hPowCode : P[pPow]? = some powTableBody)
-    (hDriver : P[pDriver]? = some (selectorLowPrivateDriverBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowPrivateLayerBody pStage))
-    (hStage : P[pStage]? = some selectorLowPrivateStageBody)
-    (hDepth : d+2 < lim.depth)
-    (hSrc : src+4^dim ≤ lim.space) (hDst : dst+4^dim ≤ lim.space)
-    (hSep : Apart src (4^dim) dst (4^dim))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : 4 ≤ lim.word)
-    (hPow : powers+dim ≤ lim.space)
-    (hSrcPowers : Apart src (4^dim) powers dim) (hDstPowers : Apart dst (4^dim) powers dim)
-    (hInput : ∀ i < 4^dim, μ (src+i) = raw i)
-    (hRaw : ∀ i < 4^dim, |raw i| ≤ (B : ℤ))
-    (hWord : ((3^dim*B : ℕ) : ℤ) ≤ lim.word) :
-    Meets lim P entry d [src,dst,powers,dim] μ (selectorLowPrivateInitTime dim)
-      (fun ret out => ret = ((selectorLowPrivateBuffers src dst dim).1 : ℤ) ∧
-        (∀ suffix : Fin dim → Option Bool,
-          out ((selectorLowPrivateBuffers src dst dim).1+
-            (selectorLowWordRank 3 dim (selectorLowPrivateDigit ∘ suffix)).val) =
-          lowWindowForward (fun _ => selectorLowPrivateBasis)
-            (fun word => raw (selectorLowWordRank 4 dim word).val) suffix) ∧
-        ∀ z, Outside src (4^dim) z → Outside dst (4^dim) z → Outside powers dim z → out z = μ z) := by
-  have hCap : ((4^dim : ℕ) : ℤ) ≤ lim.word := by omega
-  have hBound (j : ℕ) (hj : j ≤ dim) : ((4^j : ℕ) : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr (Nat.pow_le_pow_right (by decide) hj)).trans hCap
-  have hDim : (dim : ℤ) ≤ lim.word := by omega
-  have hs : (src : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hSrc)).trans hSpace
-  have hd : (dst : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hDst)).trans hSpace
-  apply Meets.of_body he
-  unfold selectorLowPrivateInitBody selectorLowPrivateInitTime
-  refine Ends.callToThen (powTable_meets (d := d+1) (μ := μ) (b := 4)
-    hPowCode hSpace hPow hBound) ?_ (by light_side) (by omega) (by light_time)
-  rintro ret mid ⟨hSeg,hMid⟩
-  have hInput' (i : ℕ) (hi : i < 4^dim) : mid (src+i) = raw i := by
-    exact (hMid _ (by unfold Apart at hSrcPowers; unfold Outside; omega)).trans (hInput i hi)
-  have hReads (j : ℕ) (hj : j < dim) : mid (powers+j) = ((4^j : ℕ) : ℤ) := by
-    have hJ : j < (powList 4 dim).length := by simpa only [length_powList]
-    simpa [powList] using hSeg.get hJ
-  refine Ends.callTo (selectorLowPrivateFull_meets (d := d+1) raw hDriver hLayer hStage
-    (by omega) hSrc hDst hSep hSpace hSmall hPow hReads hSrcPowers hDstPowers hInput' hRaw hWord)
-    ?_ (by light_side) (by omega) (by light_time)
-  intro result out ⟨hRet,hOut,hFrame⟩
-  exact ⟨hRet,hOut,fun z ha hb hp => (hFrame z ha hb).trans (hMid z hp)⟩
-
-theorem selectorLowPrivateInitTime_le (dim : ℕ) :
-    selectorLowPrivateInitTime dim ≤ 400*4^dim := by
-  have h := selectorLowPrivateDriverTime_le dim
-  have hDim : dim+1 ≤ 4^dim := by
-    clear h
-    induction dim with
-    | zero => decide
-    | succ dim ih => rw [pow_succ]; omega
-  unfold selectorLowPrivateInitTime powTableTime
-  omega
-
-theorem selectorLowPrivateInitTime_all_le (M k : ℕ) :
-    2^M*12^k*selectorLowPrivateInitTime M ≤ 400*16^(M+k) := by
-  calc
-    _ ≤ 2^M*12^k*(400*4^M) := Nat.mul_le_mul_left _ (selectorLowPrivateInitTime_le M)
-    _ = 400*(8^M*12^k) := by rw [show (8 : ℕ)^M = 2^M*4^M from mul_pow 2 4 M]; ring
-    _ ≤ 400*(16^M*16^k) := by gcongr <;> decide
-    _ = _ := by rw [pow_add]
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowPrivateInputRAM` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- Populate the base-four raw input buffer in descriptor order, then
-run the shared private transform on that buffer. -/
-def selectorLowPrivateInputBody (pRead pTransform : ℕ) : Stmt :=
-  .call pRead [v 5,v 1,k 1,v 0] 6 ;;
-  .call pTransform [v 1,v 2,v 3,v 4] 0
-
-def selectorLowPrivateInputTime (dim fuel : ℕ) : ℕ :=
-  walshDenseSweepTime (4^dim) (walshWeightedReadJobTime fuel)+selectorLowPrivateInitTime dim+50
-
-theorem selectorLowPrivateInput_meets {lim : Limits} {P : Program}
-    {d entry pRead pTransform pJob pOperand pPow pDriver pLayer pStage
-      descriptors src dst powers dim fr B fuel : ℕ} {μ : ℕ → ℤ}
-    (raw : ℕ → ℤ)
-    (he : P[entry]? = some (selectorLowPrivateInputBody pRead pTransform))
-    (hRead : P[pRead]? = some (walshDenseSweepBody pJob))
-    (hJob : P[pJob]? = some (walshWeightedReadJobBody pOperand))
-    (hTransform : P[pTransform]? = some (selectorLowPrivateInitBody pPow pDriver))
-    (hPowCode : P[pPow]? = some powTableBody)
-    (hDriver : P[pDriver]? = some (selectorLowPrivateDriverBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowPrivateLayerBody pStage))
-    (hStage : P[pStage]? = some selectorLowPrivateStageBody)
-    (hDepth : d+3 < lim.depth)
-    (hSrc : src+4^dim ≤ fr) (hDst : dst+4^dim ≤ fr) (hPow : powers+dim ≤ fr)
-    (hDesc : descriptors+7*4^dim ≤ fr)
-    (hSep : Apart src (4^dim) dst (4^dim))
-    (hDescSep : Apart descriptors (7*4^dim) src (4^dim))
-    (hSrcPow : Apart src (4^dim) powers dim) (hDstPow : Apart dst (4^dim) powers dim)
-    (hFr : fr ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : 7 ≤ lim.word)
-    (hRaw : ∀ i < 4^dim, |raw i| ≤ (B : ℤ))
-    (hWord : ((3^dim*B : ℕ) : ℤ) ≤ lim.word)
-    (hOperand : ∀ i < 4^dim, ∀ mem,
-      (∀ z < fr, Outside src (4^dim) z → mem z = μ z) →
-      Meets lim P pOperand (d+3) ((List.range 7).map fun j => μ (descriptors+7*i+j))
-        mem fuel (fun ret out => ret = raw i ∧ Kept mem out fr)) :
-    Meets lim P entry d [descriptors,src,dst,powers,dim,((4^dim : ℕ) : ℤ)] μ
-      (selectorLowPrivateInputTime dim fuel)
-      (fun ret out => ret = ((selectorLowPrivateBuffers src dst dim).1 : ℤ) ∧
-        (∀ suffix : Fin dim → Option Bool,
-          out ((selectorLowPrivateBuffers src dst dim).1+
-            (selectorLowWordRank 3 dim (selectorLowPrivateDigit ∘ suffix)).val) =
-          lowWindowForward (fun _ => selectorLowPrivateBasis)
-            (fun word => raw (selectorLowWordRank 4 dim word).val) suffix) ∧
-        ∀ z < fr, Outside src (4^dim) z → Outside dst (4^dim) z → Outside powers dim z → out z = μ z) := by
-  have hB : (B : ℤ) ≤ lim.word := by
-    have h : B ≤ 3^dim*B := Nat.le_mul_of_pos_left _ (by positivity)
-    exact (Nat.cast_le.mpr h).trans hWord
-  have hV (i : ℕ) (hi : i < 4^dim) : |raw i| ≤ lim.word := (hRaw i hi).trans hB
-  have hSrcW : (src : ℤ) ≤ lim.word := by omega
-  have hDstW : (dst : ℤ) ≤ lim.word := by omega
-  have hCountW : ((4^dim : ℕ) : ℤ) ≤ lim.word := by omega
-  have hDimW : (dim : ℤ) ≤ lim.word := by omega
-  have hDescW : (descriptors : ℤ) ≤ lim.word := by omega
-  have hPowW : (powers : ℤ) ≤ lim.word := by omega
-  have hReads := walshWeightedReadBatch_meets (d := d+1) raw hRead hJob (by omega)
-    hSpace hFr (by omega) hDesc hSrc hDescSep hSmall hV hOperand
-  apply Meets.of_body he
-  unfold selectorLowPrivateInputBody selectorLowPrivateInputTime
-  refine Ends.callToThen hReads ?_ (by light_side) (by omega) (by light_time)
-  rintro ignored mid ⟨_,hIn,hSweepFrame⟩
-  refine Ends.callTo (selectorLowPrivateInit_meets (d := d+1) raw hTransform hPowCode
-    hDriver hLayer hStage (by omega) (hSrc.trans hFr) (hDst.trans hFr) hSep hSpace
-    (by omega) (hPow.trans hFr) hSrcPow hDstPow hIn hRaw hWord) ?_ (by light_side) (by omega) (by light_time)
-  intro ret out ⟨hRet,hValues,hFrame⟩
-  exact ⟨hRet,hValues,fun z hz hs hd hp => (hFrame z hs hd hp).trans (hSweepFrame z hz hs)⟩
-
-/-- Dense source materialization and the shared private transform can
-both be charged to the same base-four source volume. -/
-theorem selectorLowPrivateInputTime_le (dim fuel : ℕ) :
-    selectorLowPrivateInputTime dim fuel ≤ 4^dim*(fuel+580) := by
-  have hActive : 0 < (4 : ℕ)^dim := by positivity
-  have hRead := walshWeightedReadBatchTime_le (fuel := fuel) hActive
-  have hTransform := selectorLowPrivateInitTime_le dim
-  unfold selectorLowPrivateInputTime
-  have hEnd : 50 ≤ 4^dim*50 := by
-    simpa only [Nat.one_mul] using Nat.mul_le_mul_right 50 (Nat.succ_le_of_lt hActive)
-  calc
-    _ ≤ 4^dim*(fuel+130)+400*4^dim+4^dim*50 := by omega
-    _ = _ := by ring
-
-/-- Across all opposite private words and outer words, input materialization
-and the private transform stay within the dense feature volume. The
-per-operand descriptor and read fuel is retained explicitly. -/
-theorem selectorLowPrivateInputTime_all_le (M k fuel : ℕ) :
-    2^M*12^k*selectorLowPrivateInputTime M fuel ≤ 16^(M+k)*(fuel+580) := by
-  calc
-    _ ≤ 2^M*12^k*(4^M*(fuel+580)) :=
-      Nat.mul_le_mul_left _ (selectorLowPrivateInputTime_le M fuel)
-    _ = 8^M*12^k*(fuel+580) := by rw [show (8 : ℕ)^M = 2^M*4^M from mul_pow 2 4 M]; ring
-    _ ≤ 16^M*16^k*(fuel+580) := by gcongr <;> decide
-    _ = _ := by rw [pow_add]
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowPrivateScatter` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light Polynomial
-
-def selectorLowPrivateChannelDegree {M : ℕ} (labels : Fin M → Option Bool) :
-    (Fin M → Bool) × ℕ :=
-  (fun i => (labels i).isNone,
-    (Finset.univ.filter fun i => labels i = some true).card)
-
-theorem selectorLowPrivateChannelDegree_bound {M : ℕ} (labels : Fin M → Option Bool) :
-    (selectorLowPrivateChannelDegree labels).2 ≤ M :=
-  by simpa [selectorLowPrivateChannelDegree] using
-    (Finset.card_filter_le (s := (Finset.univ : Finset (Fin M))) (fun i => labels i = some true))
-
-theorem selectorLowPrivateMarker_coeff {M : ℕ} (rare : Fin M → Bool)
-    (labels : Fin M → Option Bool) (degree : ℕ) (value : ℤ) :
-    ((∏ i, selectorLowPrivateMarker (rare i) (labels i)) * C value).coeff degree =
-      if selectorLowPrivateChannelDegree labels = (rare,degree) then value else 0 := by
-  classical
-  rw [selectorLowPrivateMarker_prod]
-  by_cases h : ∀ i, rare i = (labels i).isNone
-  · have he : rare = (fun i => (labels i).isNone) := funext h
-    simp [Prod.ext_iff,he,selectorLowPrivateChannelDegree,eq_comm]
-  · have he : (selectorLowPrivateChannelDegree labels).1 ≠ rare :=
-      fun he => h fun i => (congrFun he i).symm
-    have hn : selectorLowPrivateChannelDegree labels ≠ (rare,degree) :=
-      fun e => he (congrArg Prod.fst e)
-    simp [h,hn]
-
-/-- The intended packed scatter output is exactly the channel-root
-coefficient, up to one opposite-channel scale shared by all cells. -/
-theorem selectorLowChannelRoot_scatter_coeff {M k : ℕ} (right : Bool)
-    (raw : AlignedRawHalf M k → ℤ) (channel : Finset (LowRunSite M))
-    (outer : LowRunOuterLetters k) (degree : ℕ) :
-    let normalRare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let labels := fun j : Fin (3^M) => ((selectorLowPrivateMixedEquiv 0 M).symm
-      (Fin.cast (by simp) j)).2
-    let transform := lowWindowForward (fun _ => selectorLowPrivateBasis)
-      (fun normal => raw (lowRunJoinOuter (normal,lowRunPrivateOpposite right channel) outer))
-    (lowRunChannelRoot right raw channel outer).coeff degree =
-      (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-        (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card *
-      ∑ j, if selectorLowPrivateChannelDegree (labels j) = (normalRare,degree)
-        then transform (labels j) else 0 := by
-  classical
-  intro normalRare labels transform
-  rw [selectorLowChannelRoot_pretransformed]
-  simp only [coeff_C_mul, finsetSum_coeff, selectorLowPrivateMarker_coeff]
-  congr 1
-  let e : Fin (3^M) ≃ (Fin M → Option Bool) :=
-    (finCongr (by simp)).trans ((selectorLowPrivateMixedEquiv 0 M).symm.trans
-      (Equiv.uniqueProd (Fin M → Option Bool) (Fin 0 → Fin 4)))
-  exact (Equiv.sum_comp e (fun l => if selectorLowPrivateChannelDegree l =
-    (normalRare,degree) then transform l else 0)).symm
-
-/-- Scatter accumulation of transformed coefficients. Each route is a single
-zero-based output offset and may occur more than once. -/
-def selectorLowPrivateScatterBody : Stmt :=
-  .for 4 (v 2) (
-    .store (v 3 +' M (v 1 +' v 4)) (M (v 3 +' M (v 1 +' v 4)) +' M (v 0 +' v 4))) ;;
-  .set 0 (k 0)
-
-def selectorLowPrivateScatterTime (len : ℕ) : ℕ := 60*len+20
-
-theorem selectorLowPrivateScatter_meets
-    {lim : Limits} {P : Program} {d entry src routes len dst capacity : ℕ} {μ : ℕ → ℤ}
-    (rank : ℕ → ℕ) (z : ℕ → ℤ)
-    (he : P[entry]? = some selectorLowPrivateScatterBody)
-    (hspace : (lim.space : ℤ) ≤ lim.word)
-    (hSrc : src+len ≤ lim.space) (hRoute : routes+len ≤ lim.space)
-    (hDst : dst+capacity ≤ lim.space)
-    (hSep : Apart src len dst capacity) (hRouteSep : Apart routes len dst capacity)
-    (hread : ∀ j < len, rank j < capacity ∧ μ (routes+j) = (rank j : ℤ) ∧
-      μ (src+j) = z j ∧ Int.natAbs (z j) ≤ lim.word)
-    (hAcc : ∀ j ≤ len, ∀ i < capacity, Int.natAbs (μ (dst+i) +
-      ∑ q ∈ Finset.range j, if rank q=i then z q else 0) ≤ lim.word) :
-    Meets lim P entry d [src,routes,len,dst] μ (selectorLowPrivateScatterTime len) (fun _ mem =>
-      (∀ i < capacity, mem (dst+i) = μ (dst+i) +
-        ∑ q ∈ Finset.range len, if rank q=i then z q else 0) ∧
-      SameOutside μ mem dst capacity) := by
-  classical
-  apply Meets.of_body he
-  let Inv (j : ℕ) (mem : ℕ → ℤ) :=
-    (∀ i < capacity, mem (dst+i) = μ (dst+i) +
-        ∑ q ∈ Finset.range j, if rank q=i then z q else 0) ∧
-      SameOutside μ mem dst capacity
-  have hLen : (len : ℤ) ≤ lim.word := by omega
-  unfold selectorLowPrivateScatterBody selectorLowPrivateScatterTime
-  refine Ends.next (60*len+10) (Ends.forScratch [] Inv len 50
-    ⟨by simp,SameOn.refl⟩ ?_ ?_ (by intros; light_side)
-    (by decide) (by simp) hLen ?_) ?_
-  · intro j loc mem hj hInv
-    obtain ⟨hWritten,hKeep⟩ := hInv
-    obtain ⟨hr,hRank,hVal,hZ⟩ := hread j hj
-    have hRouteVal : mem ((routes : ℤ)+(j : ℤ)).toNat = (rank j : ℤ) := by
-      rw [show ((routes : ℤ)+(j : ℤ)).toNat = routes+j by omega]
-      rw [hKeep _ (by unfold Outside Apart at *; omega),hRank]
-    have hSourceVal : mem ((src : ℤ)+(j : ℤ)).toNat = z j := by
-      rw [show ((src : ℤ)+(j : ℤ)).toNat = src+j by omega]
-      rw [hKeep _ (by unfold Outside Apart at *; omega),hVal]
-    have hOld := hAcc j (by omega) (rank j) hr
-    have hNew := hAcc (j+1) (by omega) (rank j) hr
-    rw [Finset.sum_range_succ,if_pos rfl,← add_assoc,← hWritten _ hr] at hNew
-    rw [← hWritten _ hr] at hOld
-    have hRouteNat : mem (routes+j) = (rank j : ℤ) := by
-      rw [← show ((routes : ℤ)+(j : ℤ)).toNat = routes+j by omega,hRouteVal]
-    have hSourceNat : mem (src+j) = z j := by
-      rw [← show ((src : ℤ)+(j : ℤ)).toNat = src+j by omega,hSourceVal]
-    have hAddr : ((dst : ℤ)+(rank j : ℤ)).toNat = dst+rank j := by omega
-    light_store (dst+rank j) (mem (dst+rank j)+z j) using hRouteVal,hRouteNat,hSourceVal,hSourceNat,hAddr
-    refine ⟨?_,?_⟩
-    · intro i hi
-      dsimp only
-      rw [Finset.sum_range_succ]
-      by_cases h : rank j=i
-      · subst i
-        rw [Function.update_self,if_pos rfl,hWritten _ hi,add_assoc]
-      · rw [Function.update_of_ne (by omega),hWritten _ hi,if_neg h,add_zero]
-    · exact hKeep.write (by unfold Outside; omega) _
-  · intro loc mem h
-    exact Ends.setTo 0 h (by light_side) (by light_time)
-  · simp only [Expr.cost]
-    omega
-  · light_time
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowPrivateScatterRoutes` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- A rare first letter sets a new high channel bit, a common constant
-sets neither field, and a common linear letter increments the degree. -/
-def selectorLowPrivateRouteOffset (stride : ℕ) : (m : ℕ) → (Fin m → Option Bool) → ℕ
-  | 0, _ => 0
-  | m+1, word => selectorLowPrivateRouteOffset stride m (Fin.tail word) +
-      match word 0 with
-      | none => 2^m*stride
-      | some false => 0
-      | some true => 1
-
-theorem selectorLowPrivateRouteOffset_cons (stride : ℕ) {m : ℕ}
-    (a : Option Bool) (word : Fin m → Option Bool) :
-    selectorLowPrivateRouteOffset stride (m+1) (Fin.cons a word) =
-      selectorLowPrivateRouteOffset stride m word +
-        match a with
-        | none => 2^m*stride
-        | some false => 0
-        | some true => 1 := by
-  simp [selectorLowPrivateRouteOffset]
-
-def selectorLowPrivateChannelRank {m : ℕ} (rare : Fin m → Bool) : Fin (2^m) :=
-  selectorLowWordRank 2 m (fun i => if rare i then 1 else 0)
-
-theorem selectorLowPrivateRouteOffset_eq (stride m : ℕ) (word : Fin m → Option Bool) :
-    selectorLowPrivateRouteOffset stride m word =
-      (selectorLowPrivateChannelRank (selectorLowPrivateChannelDegree word).1).val*stride +
-      (selectorLowPrivateChannelDegree word).2 := by
-  classical
-  induction m with
-  | zero =>
-    simp [selectorLowPrivateRouteOffset,selectorLowPrivateChannelRank,selectorLowPrivateChannelDegree]
-  | succ m ih =>
-    rw [← Fin.cons_self_tail word,selectorLowPrivateRouteOffset_cons,ih]
-    have he (a : Option Bool) (w : Fin m → Option Bool) :
-        (fun i : Fin (m+1) => if (Fin.cons (α := fun _ => Option Bool) a w i).isNone then (1 : Fin 2) else 0) =
-          Fin.cons (if a.isNone then 1 else 0)
-            (fun i : Fin m => if (w i).isNone then (1 : Fin 2) else 0) := by
-      funext i
-      exact Fin.cases (by simp) (fun j => by simp) i
-    have hd (a : Option Bool) (w : Fin m → Option Bool) :
-        (selectorLowPrivateChannelDegree (Fin.cons a w)).2 =
-          (selectorLowPrivateChannelDegree w).2 + if a = some true then 1 else 0 := by
-      unfold selectorLowPrivateChannelDegree
-      have hLeft : (∑ i : Fin (m+1), if Fin.cons (α := fun _ => Option Bool) a w i = some true then 1 else 0 : ℕ) =
-          (Finset.univ.filter fun i : Fin (m+1) => Fin.cons (α := fun _ => Option Bool) a w i = some true).card := by simp
-      have hRight : (∑ i : Fin m, if w i = some true then 1 else 0 : ℕ) =
-          (Finset.univ.filter fun i : Fin m => w i = some true).card := by simp
-      dsimp only
-      rw [← hLeft, ← hRight, Fin.sum_univ_succ]
-      simp only [Fin.cons_zero, Fin.cons_succ]
-      omega
-    rw [hd]
-    unfold selectorLowPrivateChannelRank
-    change _ = (selectorLowWordRank 2 (m+1)
-      (fun i => if (Fin.cons (α := fun _ => Option Bool) (word 0) (Fin.tail word) i).isNone then 1 else 0)).val*stride + _
-    rw [he,selectorLowWordRank_cons]
-    cases h : word 0 with
-    | none => simp [selectorLowPrivateChannelDegree]; ring
-    | some b => cases b <;> simp [selectorLowPrivateChannelDegree,add_assoc]
-
-theorem selectorLowPrivateRouteOffset_lt {stride m : ℕ} (hm : m < stride)
-    (word : Fin m → Option Bool) :
-    selectorLowPrivateRouteOffset stride m word < 2^m*stride := by
-  rw [selectorLowPrivateRouteOffset_eq]
-  have hd := selectorLowPrivateChannelDegree_bound word
-  calc
-    _ < (selectorLowPrivateChannelRank (selectorLowPrivateChannelDegree word).1).val *
-        stride + stride := Nat.add_lt_add_left (hd.trans_lt hm) _
-    _ = ((selectorLowPrivateChannelRank (selectorLowPrivateChannelDegree word).1).val+1) *
-        stride := by rw [Nat.add_mul,one_mul]
-    _ ≤ 2^m*stride := Nat.mul_le_mul_right _ (Fin.isLt _)
-
-theorem selectorLowPrivateChannelRank_injective {m : ℕ} :
-    Function.Injective (@selectorLowPrivateChannelRank m) := by
-  intro a b he
-  have hp := (selectorLowWordRank 2 m).injective he
-  funext i
-  have hi := congrFun hp i
-  cases ha : a i <;> cases hb : b i <;> simp_all
-
-theorem selectorLowPrivateRouteOffset_fiber {stride m : ℕ} (hm : m < stride)
-    (word : Fin m → Option Bool) (channel : Fin m → Bool) (degree : ℕ)
-    (hd : degree < stride) :
-    selectorLowPrivateRouteOffset stride m word =
-      (selectorLowPrivateChannelRank channel).val*stride+degree ↔
-      selectorLowPrivateChannelDegree word = (channel,degree) := by
-  rw [selectorLowPrivateRouteOffset_eq]
-  constructor
-  · intro h
-    have hz : 0 < stride := by omega
-    have hw := (selectorLowPrivateChannelDegree_bound word).trans_lt hm
-    have hr := congrArg (fun n => n / stride) h
-    have hdeg := congrArg (fun n => n % stride) h
-    simp only [Nat.add_comm (_ * stride), Nat.add_mul_div_right _ _ hz,
-      Nat.div_eq_of_lt hw, Nat.div_eq_of_lt hd, zero_add] at hr
-    simp only [Nat.add_comm (_ * stride), Nat.add_mul_mod_self_right,
-      Nat.mod_eq_of_lt hw, Nat.mod_eq_of_lt hd] at hdeg
-    exact Prod.ext (selectorLowPrivateChannelRank_injective (Fin.ext hr)) hdeg
-  · intro h
-    simp [h]
-
-/-- Build the next routing layer in three contiguous slabs. ABI
-`[src,dst,count,channelBit]`. A full table can start at the one zero offset
-and alternate disjoint work buffers. -/
-def selectorLowPrivateRouteLayerBody : Stmt :=
-  .for 4 (v 2) (
-    .store (v 1 +' v 4) (M (v 0 +' v 4) +' v 3) ;;
-    .store (v 1 +' v 2 +' v 4) (M (v 0 +' v 4)) ;;
-    .store (v 1 +' v 2 +' v 2 +' v 4) (M (v 0 +' v 4) +' k 1)) ;;
-  .set 0 (k 0)
-
-def selectorLowPrivateRouteLayerTime (count : ℕ) : ℕ := 120*count+20
-
-theorem selectorLowPrivateRouteLayer_meets
-    {lim : Limits} {P : Program} {d entry src dst count channelBit : ℕ} {μ : ℕ → ℤ}
-    (value : ℕ → ℕ)
-    (he : P[entry]? = some selectorLowPrivateRouteLayerBody)
-    (hspace : (lim.space : ℤ) ≤ lim.word) (hone : (1 : ℤ) ≤ lim.word)
-    (hSrc : src+count ≤ lim.space) (hDst : dst+3*count ≤ lim.space)
-    (hSep : Apart src count dst (3*count))
-    (hRead : ∀ j < count, μ (src+j) = (value j : ℤ) ∧
-      (value j : ℤ)+channelBit ≤ lim.word ∧ (value j : ℤ)+1 ≤ lim.word) :
-    Meets lim P entry d [src,dst,count,channelBit] μ (selectorLowPrivateRouteLayerTime count)
-      (fun _ mem => (∀ j < count,
-        mem (dst+j) = (value j : ℤ)+channelBit ∧
-        mem (dst+count+j) = (value j : ℤ) ∧
-        mem (dst+2*count+j) = (value j : ℤ)+1) ∧
-        SameOutside μ mem dst (3*count)) := by
-  apply Meets.of_body he
-  let Inv (j : ℕ) (mem : ℕ → ℤ) :=
-    (∀ i < j, mem (dst+i) = (value i : ℤ)+channelBit ∧
-        mem (dst+count+i) = (value i : ℤ) ∧
-        mem (dst+2*count+i) = (value i : ℤ)+1) ∧
-    SameOutside μ mem dst (3*count)
-  have hCount : (count : ℤ) ≤ lim.word := by omega
-  unfold selectorLowPrivateRouteLayerBody selectorLowPrivateRouteLayerTime
-  refine Ends.next (120*count+10) (Ends.forScratch [] Inv count 110
-    ⟨by simp,SameOn.refl⟩ ?_ ?_ (by intros; light_side)
-    (by simp) (by simp) hCount ?_) ?_
-  · intro j loc mem hj hInv
-    obtain ⟨hWritten,hFrame⟩ := hInv
-    obtain ⟨hValue,hValueBit,hValueOne⟩ := hRead j hj
-    have hHere : mem (src+j) = (value j : ℤ) := by
-      rw [hFrame _ (by unfold Outside Apart at *; omega),hValue]
-    have hHereZ : mem ((src : ℤ)+(j : ℤ)).toNat = (value j : ℤ) := by
-      rw [show ((src : ℤ)+(j : ℤ)).toNat = src+j by omega,hHere]
-    light_store (dst+j) ((value j : ℤ)+channelBit) using hHere,hHereZ,Nat.cast_add
-    light_store (dst+count+j) (value j : ℤ) using hHere,hHereZ,Nat.cast_add,Function.update_of_ne (show src+j ≠ dst+j by unfold Apart at hSep; omega)
-    light_store (dst+2*count+j) ((value j : ℤ)+1) using hHere,hHereZ,Nat.cast_add,Function.update_of_ne (show src+j ≠ dst+j by unfold Apart at hSep; omega),Function.update_of_ne (show src+j ≠ dst+count+j by unfold Apart at hSep; omega)
-    refine ⟨?_,?_⟩
-    · intro i hi
-      dsimp only
-      by_cases hij : i = j
-      · subst i
-        simp [Function.update_of_ne (show dst+j ≠ dst+count+j by omega),
-          Function.update_of_ne (show dst+j ≠ dst+2*count+j by omega),
-          Function.update_of_ne (show dst+count+j ≠ dst+2*count+j by omega)]
-      · have hi' : i<j := by omega
-        obtain ⟨h1,h2,h3⟩ := hWritten i hi'
-        constructor
-        · rw [Function.update_of_ne (by omega),Function.update_of_ne (by omega),
-            Function.update_of_ne (by omega),h1]
-        constructor
-        · rw [Function.update_of_ne (by omega),Function.update_of_ne (by omega),
-            Function.update_of_ne (by omega),h2]
-        · rw [Function.update_of_ne (by omega),Function.update_of_ne (by omega),
-            Function.update_of_ne (by omega),h3]
-    · exact ((hFrame.write (by unfold Outside; omega) _).write
-        (by unfold Outside; omega) _).write (by unfold Outside; omega) _
-  · intro loc mem h
-    exact Ends.setTo 0 h (by light_side) (by light_time)
-  · simp only [Expr.cost]
-    omega
-  · light_time
-
-theorem selectorLowPrivateRouteLayersTime_le (M : ℕ) :
-    ∑ m ∈ Finset.range M, selectorLowPrivateRouteLayerTime (3^m) ≤ 70*3^M := by
-  induction M with
-  | zero => simp
-  | succ M ih =>
-    rw [Finset.sum_range_succ,pow_succ]
-    have hp : 1 ≤ 3^M := Nat.one_le_pow _ _ (by decide)
-    change (∑ m ∈ Finset.range M, selectorLowPrivateRouteLayerTime (3^m)) + (120*3^M+20) ≤ 70*(3^M*3)
-    omega
-
-/-- Address of a transformed cell after removing the empty base-four
-prefix from the last transform layer. -/
-def selectorLowPrivateLabelsAt (M : ℕ) (j : Fin (3^M)) : Fin M → Option Bool :=
-  ((selectorLowPrivateMixedEquiv 0 M).symm (Fin.cast (by simp) j)).2
-
-theorem selectorLowPrivateLabelsAt_cons (m : ℕ) (a : Option Bool) (j : Fin (3^m)) :
-    selectorLowPrivateLabelsAt (m+1)
-      ⟨selectorLowPrivateRow a * 3^m+j.val,by
-        have ha := (selectorLowPrivateDigit a).isLt
-        change selectorLowPrivateRow a < 3 at ha
-        rw [pow_succ]
-        calc
-          _ < selectorLowPrivateRow a*3^m+3^m := Nat.add_lt_add_left j.isLt _
-          _ = (selectorLowPrivateRow a+1)*3^m := by rw [Nat.add_mul,one_mul]
-          _ ≤ 3^m*3 := by simpa only [Nat.mul_comm (3^m) 3] using Nat.mul_le_mul_right (3^m) (Nat.succ_le_of_lt ha)⟩ =
-    Fin.cons a (selectorLowPrivateLabelsAt m j) := by
-  let q := (selectorLowPrivateMixedEquiv 0 m).symm (Fin.cast (by simp) j)
-  have hq : (selectorLowPrivateMixedRank q.1 q.2) = j.val := by
-    rw [← selectorLowPrivateMixedEquiv_val]
-    simp [q]
-  have hv : (selectorLowPrivateMixedEquiv 0 (m+1) (q.1,Fin.cons a q.2)).val =
-      selectorLowPrivateRow a*3^m+j.val := by
-    rw [selectorLowPrivateMixedEquiv_val,selectorLowPrivateMixedRank_dst]
-    simpa [selectorLowPrivateMixedRank] using congrArg (selectorLowPrivateRow a*3^m+·) hq
-  unfold selectorLowPrivateLabelsAt
-  have he : Fin.cast (by simp) (⟨selectorLowPrivateRow a*3^m+j.val,by
-      have ha := (selectorLowPrivateDigit a).isLt
-      change selectorLowPrivateRow a < 3 at ha
-      rw [pow_succ]
-      calc
-        _ < selectorLowPrivateRow a*3^m+3^m := Nat.add_lt_add_left j.isLt _
-        _ = (selectorLowPrivateRow a+1)*3^m := by rw [Nat.add_mul,one_mul]
-        _ ≤ 3^m*3 := by simpa only [Nat.mul_comm (3^m) 3] using Nat.mul_le_mul_right (3^m) (Nat.succ_le_of_lt ha)⟩ : Fin (3^(m+1))) =
-      selectorLowPrivateMixedEquiv 0 (m+1) (q.1,Fin.cons a q.2) := Fin.ext hv.symm
-  rw [he,Equiv.symm_apply_apply]
-
-/-- A bin of the private transform determines the channel-root coefficient
-after multiplying by the scale of the shared opposite word. -/
-theorem selectorLowPrivateChannelRoot_eq_bin {M k stride : ℕ}
-    (right : Bool) (raw : AlignedRawHalf M k → ℤ) (outer : LowRunOuterLetters k)
-    (channel : Finset (LowRunSite M)) (hm : M < stride)
-    {degree : ℕ} (hd : degree < stride) (z : ℕ → ℤ)
-    (hz : ∀ j : Fin (3^M), z j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun normal => raw (lowRunJoinOuter (normal,lowRunPrivateOpposite right channel) outer))
-        (selectorLowPrivateLabelsAt M j)) :
-    let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let rank (j : ℕ) := if h : j < 3^M then
-      selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨j,h⟩) else 0
-    let offset := (selectorLowPrivateChannelRank rare).val*stride+degree
-    (lowRunChannelRoot right raw channel outer).coeff degree =
-      (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-        (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card *
-      ∑ q ∈ Finset.range (3^M), if rank q = offset then z q else 0 := by
-  classical
-  intro rare rank offset
-  rw [selectorLowChannelRoot_scatter_coeff]
-  congr 1
-  rw [← Fin.sum_univ_eq_sum_range]
-  apply Finset.sum_congr rfl
-  intro j _
-  rw [show rank j.val = selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M j)
-    by simp [rank]]
-  dsimp only [offset]
-  have hf := selectorLowPrivateRouteOffset_fiber hm (selectorLowPrivateLabelsAt M j) rare degree hd
-  by_cases hcj : selectorLowPrivateChannelDegree (selectorLowPrivateLabelsAt M j) = (rare,degree)
-  · rw [if_pos (hf.mpr hcj),hz]
-    exact if_pos hcj
-  · rw [if_neg (fun h => hcj (hf.mp h))]
-    exact if_neg hcj
-
-
-/-- A scatter with authenticated route offsets yields the requested
-channel-root coefficient for every channel with the fixed opposite word. -/
-theorem selectorLowPrivateScatter_coeff_meets
-    {lim : Limits} {P : Program} {d entry src routes dst M k stride : ℕ} {μ : ℕ → ℤ}
-    (right : Bool) (raw : AlignedRawHalf M k → ℤ) (outer : LowRunOuterLetters k)
-    (channel : Finset (LowRunSite M))
-    (he : P[entry]? = some selectorLowPrivateScatterBody)
-    (hm : M < stride)
-    (hspace : (lim.space : ℤ) ≤ lim.word)
-    (hSrc : src+3^M ≤ lim.space) (hRoute : routes+3^M ≤ lim.space)
-    (hDst : dst+2^M*stride ≤ lim.space)
-    (hSep : Apart src (3^M) dst (2^M*stride))
-    (hRouteSep : Apart routes (3^M) dst (2^M*stride))
-    (z : ℕ → ℤ)
-    (hread : ∀ j : Fin (3^M), μ (routes+j.val) =
-      selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M j) ∧
-      μ (src+j.val) = z j.val ∧ Int.natAbs (z j.val) ≤ lim.word)
-    (hz : ∀ j : Fin (3^M), z j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun normal => raw (lowRunJoinOuter (normal,lowRunPrivateOpposite right channel) outer))
-        (selectorLowPrivateLabelsAt M j))
-    (hzero : ∀ i < 2^M*stride, μ (dst+i) = 0)
-    (hAcc : ∀ j ≤ 3^M, ∀ i < 2^M*stride, Int.natAbs
-      (∑ q ∈ Finset.range j, if (if h : q < 3^M then
-        selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩) else 0)=i
-        then z q else 0) ≤ lim.word) :
-    Meets lim P entry d [src,routes,((3^M : ℕ) : ℤ),dst] μ (selectorLowPrivateScatterTime (3^M))
-      (fun _ mem => (∀ degree < stride,
-        let normalRare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-        (lowRunChannelRoot right raw channel outer).coeff degree =
-        (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-          (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card *
-        mem (dst+(selectorLowPrivateChannelRank normalRare).val*stride+degree)) ∧
-      SameOutside μ mem dst (2^M*stride)) := by
-  classical
-  let rank (j : ℕ) := if h : j < 3^M then
-    selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨j,h⟩) else 0
-  have hr (j : ℕ) (hj : j < 3^M) :
-      rank j < 2^M*stride ∧ μ (routes+j) = (rank j : ℤ) ∧
-      μ (src+j) = z j ∧ Int.natAbs (z j) ≤ lim.word := by
-    simpa [rank,hj] using And.intro
-      (selectorLowPrivateRouteOffset_lt hm (selectorLowPrivateLabelsAt M ⟨j,hj⟩)) (hread ⟨j,hj⟩)
-  have hc (j : ℕ) (hj : j ≤ 3^M) (i : ℕ) (hi : i < 2^M*stride) :
-      Int.natAbs (μ (dst+i) + ∑ q ∈ Finset.range j, if rank q=i then z q else 0) ≤ lim.word := by
-    simpa [hzero i hi,rank] using hAcc j hj i hi
-  refine (selectorLowPrivateScatter_meets rank z he hspace hSrc hRoute hDst hSep hRouteSep
-    hr hc).mono le_rfl ?_
-  intro _ mem h
-  refine ⟨?_,h.2⟩
-  intro degree hd rare
-  let offset := (selectorLowPrivateChannelRank rare).val*stride+degree
-  have ho : offset < 2^M*stride := by
-    calc
-      offset < (selectorLowPrivateChannelRank rare).val*stride+stride :=
-        Nat.add_lt_add_left hd _
-      _ = ((selectorLowPrivateChannelRank rare).val+1)*stride := by rw [Nat.add_mul,one_mul]
-      _ ≤ 2^M*stride := Nat.mul_le_mul_right _ (Fin.isLt _)
-  rw [selectorLowPrivateChannelRoot_eq_bin right raw outer channel hm hd z hz]
-  have hmem : mem (dst+offset) = ∑ q ∈ Finset.range (3^M), if rank q=offset then z q else 0 := by
-    simpa [hzero offset ho] using h.1 offset ho
-  rw [show dst+(selectorLowPrivateChannelRank rare).val*stride+degree = dst+offset by
-    simp [offset,add_assoc],hmem]
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowPrivateRouteDriver` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- Build the full route column from a single zero. Arguments are the two
-work buffers, transform dimension, and channel stride. Returns the live base. -/
-def selectorLowPrivateRouteDriverBody (pLayer : ℕ) : Stmt :=
-  .store (v 0) (k 0) ;;
-  .set 4 (k 1) ;;
-  .set 5 (v 3) ;;
-  .while (k 0 <' v 2)
-    (.call pLayer [v 0,v 1,v 4,v 5] 7 ;;
-     .set 6 (v 0) ;;
-     .set 0 (v 1) ;;
-     .set 1 (v 6) ;;
-     .set 2 (v 2 -' k 1) ;;
-     .set 4 (k 3 *' v 4) ;;
-     .set 5 (k 2 *' v 5))
-
-def selectorLowPrivateRouteDriverTime (dim : ℕ) : ℕ :=
-  (∑ j ∈ Finset.range dim, (selectorLowPrivateRouteLayerTime (3^j)+60))+35
-
-theorem selectorLowPrivateRouteDriverTime_le (dim : ℕ) :
-    selectorLowPrivateRouteDriverTime dim ≤ 130*3^dim := by
-  have h := selectorLowPrivateRouteLayersTime_le dim
-  have hd : dim+1 ≤ 3^dim := by
-    clear h
-    induction dim with
-    | zero => decide
-    | succ _ ih => rw [pow_succ]; omega
-  unfold selectorLowPrivateRouteDriverTime
-  rw [Finset.sum_add_distrib]
-  simp only [Finset.sum_const,Finset.card_range,Nat.nsmul_eq_mul]
-  omega
-
-private def RouteLoaded (stride j base : ℕ) (mem : ℕ → ℤ) : Prop :=
-  ∀ x : Fin (3^j), mem (base+x.val) =
-    selectorLowPrivateRouteOffset stride j (selectorLowPrivateLabelsAt j x)
-
-private theorem routeLoaded_step {stride j base : ℕ} {mem : ℕ → ℤ}
-    (hOut : ∀ i : Fin (3^j),
-      let n := (selectorLowPrivateRouteOffset stride j (selectorLowPrivateLabelsAt j i) : ℤ)
-      mem (base+i.val) = n+(2^j*stride : ℕ) ∧
-      mem (base+3^j+i.val) = n ∧ mem (base+2*3^j+i.val) = n+1) :
-    RouteLoaded stride (j+1) base mem := by
-  intro x
-  have hpos : 0 < 3^j := by positivity
-  have hq : x.val / 3^j < 3 := by
-    rw [Nat.div_lt_iff_lt_mul hpos, Nat.mul_comm 3]
-    simpa only [pow_succ] using x.isLt
-  let q : Fin 3 := ⟨x.val / 3^j,hq⟩
-  let r : Fin (3^j) := ⟨x.val % 3^j,Nat.mod_lt _ hpos⟩
-  let a := selectorLowPrivateDigit.symm q
-  have haq : selectorLowPrivateRow a = q.val :=
-    congrArg Fin.val (selectorLowPrivateDigit.apply_symm_apply q)
-  have hx : x.val = selectorLowPrivateRow a*3^j+r.val := by
-    rw [haq]
-    simpa [q,r,Nat.add_comm,Nat.mul_comm] using (Nat.mod_add_div x.val (3^j)).symm
-  have hl : selectorLowPrivateLabelsAt (j+1) x =
-      Fin.cons a (selectorLowPrivateLabelsAt j r) := by
-    have hh := selectorLowPrivateLabelsAt_cons j a r
-    convert hh using 2
-    exact Fin.ext hx
-  rw [hx,hl,selectorLowPrivateRouteOffset_cons]
-  have hh := hOut r
-  dsimp only at hh
-  cases ha : a with
-  | none => simpa [ha,selectorLowPrivateRow,Nat.cast_add,add_assoc] using hh.1
-  | some b =>
-    cases b
-    · simpa [ha,selectorLowPrivateRow,add_assoc] using hh.2.1
-    · simpa [ha,selectorLowPrivateRow,Nat.cast_add,add_assoc] using hh.2.2
-
-theorem selectorLowPrivateRouteDriver_meets {lim : Limits} {P : Program}
-    {d entry pLayer src dst dim stride : ℕ} {μ : ℕ → ℤ}
-    (he : P[entry]? = some (selectorLowPrivateRouteDriverBody pLayer))
-    (hLayer : P[pLayer]? = some selectorLowPrivateRouteLayerBody)
-    (hDepth : d < lim.depth)
-    (hSrc : src+3^dim ≤ lim.space) (hDst : dst+3^dim ≤ lim.space)
-    (hSep : Apart src (3^dim) dst (3^dim))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (3 : ℤ) ≤ lim.word)
-    (hStride : dim < stride)
-    (hBound : ((2^dim*stride : ℕ) : ℤ) ≤ lim.word) :
-    Meets lim P entry d [src,dst,dim,stride] μ (selectorLowPrivateRouteDriverTime dim)
-      (fun ret out => ret = ((selectorLowPrivateBuffers src dst dim).1 : ℤ) ∧
-        (∀ x : Fin (3^dim), out ((selectorLowPrivateBuffers src dst dim).1+x.val) =
-          selectorLowPrivateRouteOffset stride dim (selectorLowPrivateLabelsAt dim x)) ∧
-        ∀ z, Outside src (3^dim) z → Outside dst (3^dim) z → out z = μ z) := by
-  let pair := selectorLowPrivateBuffers src dst
-  let args (j : ℕ) (tmp ret : ℤ) : List ℤ :=
-    [(pair j).1,(pair j).2,(dim-j : ℕ),stride,((3^j : ℕ) : ℤ),
-      ((2^j*stride : ℕ) : ℤ),tmp,ret]
-  let Inv (j : ℕ) (σ : State) := ∃ (tmp ret : ℤ) (mem : ℕ → ℤ),
-    σ = ⟨frame (args j tmp ret),mem⟩ ∧ RouteLoaded stride j (pair j).1 mem ∧
-      ∀ z, Outside src (3^dim) z → Outside dst (3^dim) z → mem z = μ z
-  let cost (j : ℕ) := selectorLowPrivateRouteLayerTime (3^j)+55
-  let body :=
-    .call pLayer [v 0,v 1,v 4,v 5] 7 ;;
-     .set 6 (v 0) ;;
-     .set 0 (v 1) ;;
-     .set 1 (v 6) ;;
-     .set 2 (v 2 -' k 1) ;;
-     .set 4 (k 3 *' v 4) ;;
-     .set 5 (k 2 *' v 5)
-  have hGeom (j : ℕ) : (pair j).1+3^dim ≤ lim.space ∧ (pair j).2+3^dim ≤ lim.space ∧
-      Apart (pair j).1 (3^dim) (pair j).2 (3^dim) := by
-    rcases selectorLowPrivateBuffers_cases src dst j with hp | hp
-    · change pair j = (src,dst) at hp
-      rw [hp]
-      exact ⟨hSrc,hDst,hSep⟩
-    · change pair j = (dst,src) at hp
-      rw [hp]
-      exact ⟨hDst,hSrc,by unfold Apart at *; omega⟩
-  have hBin (j : ℕ) (hj : j ≤ dim) : ((2^j*stride : ℕ) : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr (Nat.mul_le_mul_right stride (Nat.pow_le_pow_right (by decide) hj))).trans hBound
-  have hSize (j : ℕ) (hj : j ≤ dim) : (3^j : ℕ) ≤ 3^dim :=
-    Nat.pow_le_pow_right (by decide) hj
-  have hTime : 35 ≤ selectorLowPrivateRouteDriverTime dim := by
-    unfold selectorLowPrivateRouteDriverTime
-    omega
-  have hS : 0 < (3^dim : ℕ) := by positivity
-  have hStrideWord : (stride : ℤ) ≤ lim.word := by
-    simpa using hBin 0 (Nat.zero_le _)
-  have hd : (dim : ℤ) ≤ lim.word := by omega
-  apply Meets.of_body he
-  unfold selectorLowPrivateRouteDriverBody
-  light_store src (0 : ℤ)
-  light_set (1 : ℤ)
-  light_set (stride : ℤ)
-  have hRun : Ends lim P d (.while (k 0 <' v 2) body)
-      ⟨frame [src,dst,dim,stride,1,stride],Function.update μ src 0⟩
-      (selectorLowPrivateRouteDriverTime dim-20) (Inv dim) := by
-    refine (Ends.while (Q := Inv dim) Inv dim cost ?_ ?_ ?_).mono ?_ (fun _ h => h)
-    · refine ⟨0,0,Function.update μ src 0,?_,?_,?_⟩
-      · rw [show args 0 0 0 = ([src,dst,dim,stride,1,stride] : List ℤ) ++ [0,0] by
-          simp [args,pair,selectorLowPrivateBuffers]]
-        exact congrArg (fun loc => State.mk loc (Function.update μ src 0))
-          (frame_append_zeros [src,dst,dim,stride,1,stride] 2).symm
-      · intro x
-        simp [pair,selectorLowPrivateBuffers,selectorLowPrivateRouteOffset]
-      · intro z hz _
-        rw [Function.update_of_ne (show z ≠ src by unfold Outside at hz; omega)]
-    · intro j σ hj hInv
-      obtain ⟨tmp,ret,mem,rfl,hI,hFrame⟩ := hInv
-      let value (i : ℕ) := if h : i < 3^j then selectorLowPrivateRouteOffset stride j
-        (selectorLowPrivateLabelsAt j ⟨i,h⟩) else 0
-      have hG := hGeom j
-      have hs := hSize j (by omega)
-      have ht := hSize (j+1) (by omega)
-      have hTriple : 3*3^j = (3^(j+1) : ℕ) := by rw [pow_succ,Nat.mul_comm]
-      have hDouble : (2 : ℤ)*((2^j*stride : ℕ) : ℤ) = ((2^(j+1)*stride : ℕ) : ℤ) := by
-        push_cast
-        rw [pow_succ]
-        ring
-      have hPowNonneg : 0 ≤ (3 : ℤ)^j := by positivity
-      have hStepWord : (3 : ℤ)^(j+1) ≤ lim.word := by
-        have : ((3^(j+1) : ℕ) : ℤ) ≤ lim.word := by omega
-        exact_mod_cast this
-      have hMulWord : 3*(3 : ℤ)^j ≤ lim.word := by rw [mul_comm,← pow_succ]; exact hStepWord
-      have hMul : (3 : ℤ)*((3^j : ℕ) : ℤ) = ((3^(j+1) : ℕ) : ℤ) := by
-        push_cast
-        rw [pow_succ,mul_comm]
-      have hb := hBin j (by omega)
-      have hb' := hBin (j+1) (by omega)
-      have hLeft : 0 < dim-j := by omega
-      have hMinus : ((dim-j : ℕ) : ℤ)-1 = ((dim-(j+1) : ℕ) : ℤ) := by omega
-      have hSource : (pair j).1+3^j ≤ lim.space := by omega
-      have hTarget : (pair j).2+3*3^j ≤ lim.space := by omega
-      have hApart : Apart (pair j).1 (3^j) (pair j).2 (3*3^j) := by
-        have := hG.2.2
-        unfold Apart at *
-        omega
-      have hRead (i : ℕ) (hi : i<3^j) : mem ((pair j).1+i) = (value i : ℤ) ∧
-          (value i : ℤ)+(2^j*stride : ℕ) ≤ lim.word ∧ (value i : ℤ)+1 ≤ lim.word := by
-        have hi' := selectorLowPrivateRouteOffset_lt (by omega : j < stride)
-          (selectorLowPrivateLabelsAt j ⟨i,hi⟩)
-        have hv : (value i : ℤ) < ((2^j*stride : ℕ) : ℤ) := by
-          exact_mod_cast (show value i < 2^j*stride by simpa [value,hi] using hi')
-        have h2 : (2* (2^j*stride : ℕ) : ℕ) = 2^(j+1)*stride := by rw [pow_succ]; ring
-        have hw : 2*((2^j*stride : ℕ) : ℤ) ≤ lim.word := by
-          exact_mod_cast (show ((2*(2^j*stride) : ℕ) : ℤ) ≤ lim.word by rwa [h2])
-        exact ⟨by simpa [value,hi] using hI ⟨i,hi⟩,by omega,by omega⟩
-      have hCall := selectorLowPrivateRouteLayer_meets (d := d+1) value hLayer hSpace
-        (by omega) hSource hTarget hApart hRead
-      refine ⟨by light_side [args],by light_side [args],?_⟩
-      unfold body
-      light_call hCall using args,cost with ret' out hOut
-      have hRemain : cost j = selectorLowPrivateRouteLayerTime (3^j)+55 := rfl
-      light_set ((pair j).1 : ℤ) using args
-      light_set ((pair j).2 : ℤ) using args
-      light_set ((pair j).1 : ℤ) using args
-      light_set (((dim-(j+1) : ℕ) : ℤ)) using args,hMinus
-      light_set (((3^(j+1) : ℕ) : ℤ)) using args,hMul
-      have hBinNonneg : 0 ≤ (2 : ℤ)^j * (stride : ℤ) := by positivity
-      have hBinEq : 2*((2 : ℤ)^j*(stride : ℤ)) = (2 : ℤ)^(j+1)*(stride : ℤ) := by rw [pow_succ]; ring
-      have hBinMul : 2*((2 : ℤ)^j*(stride : ℤ)) ≤ lim.word := by
-        rw [hBinEq]
-        exact_mod_cast hb'
-      refine Ends.setTo (((2^(j+1)*stride : ℕ) : ℤ)) ?_
-        (by light_side [args,hDouble,hBinEq]) (by light_time [cost])
-      refine ⟨(pair j).1,ret',out,?_,?_,?_⟩
-      · simp [args,pair,selectorLowPrivateBuffers,setLocal]
-      · change RouteLoaded stride (j+1) (pair j).2 out
-        apply routeLoaded_step
-        intro i
-        simpa only [value,dif_pos i.isLt] using hOut.1 i.val i.isLt
-      · intro z hZ1 hZ2
-        have hz : Outside (pair j).2 (3*3^j) z := by
-          rcases selectorLowPrivateBuffers_cases src dst j with hp | hp
-          · change pair j = (src,dst) at hp
-            rw [hp]
-            unfold Outside at *
-            omega
-          · change pair j = (dst,src) at hp
-            rw [hp]
-            unfold Outside at *
-            omega
-        exact (hOut.2 z hz).trans (hFrame z hZ1 hZ2)
-    · intro σ hInv
-      obtain ⟨tmp,ret,mem,rfl,hI,hFrame⟩ := hInv
-      exact ⟨by light_side [args],by light_side [args],⟨tmp,ret,mem,rfl,hI,hFrame⟩⟩
-    · unfold selectorLowPrivateRouteDriverTime
-      simp only [Cond.cost,Expr.cost]
-      have hEach : ∑ j ∈ Finset.range dim, (1+1+1+1+cost j) ≤
-          ∑ j ∈ Finset.range dim, (selectorLowPrivateRouteLayerTime (3^j)+60) := by
-        apply Finset.sum_le_sum
-        intro j _
-        dsimp [cost]
-        omega
-      omega
-  refine hRun.mono (by simp only [Expr.cost]; omega) ?_
-  intro σ hInv
-  obtain ⟨tmp,ret,mem,rfl,hI,hFrame⟩ := hInv
-  exact ⟨rfl,hI,hFrame⟩
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowPrivateChannelRAM` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- Fill the private input, transform it, clear the channel coefficients,
-then scatter the returned transform buffer to the channel/degree table. -/
-def selectorLowPrivateChannelBody (pInput pFill pScatter : ℕ) : Stmt :=
-  .call pInput [v 0,v 1,v 2,v 3,v 4,v 5] 9 ;;
-  .call pFill [v 8,v 7,k 0] 10 ;;
-  .call pScatter [v 9,v 6,v 11,v 7] 0
-
-def selectorLowPrivateChannelTime (dim fuel capacity : ℕ) : ℕ :=
-  selectorLowPrivateInputTime dim fuel+oracleOneFillTime capacity+
-    selectorLowPrivateScatterTime (3^dim)+65
-
-/-- The three verified passes produce exactly the sums for the supplied
-route column. All materialization takes place in the declared output and
-scratch arrays. -/
-theorem selectorLowPrivateChannel_meets {lim : Limits} {P : Program}
-    {d entry pInput pFill pScatter descriptors src dst powers dim routes target capacity fuel fr : ℕ}
-    {μ : ℕ → ℤ} (rank : ℕ → ℕ) (z : ℕ → ℤ)
-    (he : P[entry]? = some (selectorLowPrivateChannelBody pInput pFill pScatter))
-    (hFill : P[pFill]? = some oracleOneFillBody)
-    (hScatter : P[pScatter]? = some selectorLowPrivateScatterBody)
-    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSrc : src+4^dim ≤ lim.space) (hDst : dst+4^dim ≤ lim.space)
-    (hPow : powers+dim ≤ lim.space) (hDesc : descriptors ≤ lim.space)
-    (hRoute : routes+3^dim ≤ lim.space) (hTarget : target+capacity ≤ lim.space)
-    (hST : Apart src (4^dim) target capacity) (hDT : Apart dst (4^dim) target capacity)
-    (hRT : Apart routes (3^dim) target capacity)
-    (hRouteData : ∀ j < 3^dim, rank j < capacity ∧ μ (routes+j) = (rank j : ℤ))
-    (hWord : ∀ j < 3^dim, Int.natAbs (z j) ≤ lim.word)
-    (hAcc : ∀ j ≤ 3^dim, ∀ i < capacity,
-      Int.natAbs (∑ q ∈ Finset.range j, if rank q = i then z q else 0) ≤ lim.word)
-    (hInput : Meets lim P pInput (d+1)
-      [descriptors,src,dst,powers,dim,((4^dim : ℕ) : ℤ)] μ (selectorLowPrivateInputTime dim fuel)
-      (fun ret out => ret = ((selectorLowPrivateBuffers src dst dim).1 : ℤ) ∧
-        (∀ j < 3^dim, out ((selectorLowPrivateBuffers src dst dim).1+j) = z j) ∧
-        (∀ j < 3^dim, out (routes+j) = μ (routes+j)) ∧
-        ∀ i < fr, Outside src (4^dim) i → Outside dst (4^dim) i → Outside powers dim i → out i = μ i)) :
-    Meets lim P entry d [descriptors,src,dst,powers,dim,((4^dim : ℕ) : ℤ),routes,target,capacity,0,0,
-      ((3^dim : ℕ) : ℤ)] μ (selectorLowPrivateChannelTime dim fuel capacity)
-      (fun _ out => (∀ i < capacity, out (target+i) =
-        ∑ q ∈ Finset.range (3^dim), if rank q = i then z q else 0) ∧
-        ∀ i < fr, Outside src (4^dim) i → Outside dst (4^dim) i → Outside powers dim i →
-          Outside target capacity i → out i = μ i) := by
-  let result := (selectorLowPrivateBuffers src dst dim).1
-  have hVolume : 3^dim ≤ 4^dim := Nat.pow_le_pow_left (by decide) _
-  have hResultFit : result+3^dim ≤ lim.space := by
-    rcases selectorLowPrivateBuffers_cases src dst dim with h | h
-    · change selectorLowPrivateBuffers src dst dim = (src,dst) at h
-      rw [show result = src by simp [result,h]]
-      exact (Nat.add_le_add_left hVolume _).trans hSrc
-    · rw [show result = dst by simp [result,h]]
-      exact (Nat.add_le_add_left hVolume _).trans hDst
-  have hResultSep : Apart result (3^dim) target capacity := by
-    rcases selectorLowPrivateBuffers_cases src dst dim with h | h
-    · rw [show result = src by simp [result,h]]
-      unfold Apart at hST ⊢
-      omega
-    · rw [show result = dst by simp [result,h]]
-      unfold Apart at hDT ⊢
-      omega
-  have hRWord : (result : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hResultFit)).trans hSpace
-  have hSWord : (src : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hSrc)).trans hSpace
-  have hDWord : (dst : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hDst)).trans hSpace
-  have hDescW : (descriptors : ℤ) ≤ lim.word := by omega
-  have hDimW : (dim : ℤ) ≤ lim.word := by omega
-  have hPowW : (powers : ℤ) ≤ lim.word := by omega
-  have hInputW : ((4^dim : ℕ) : ℤ) ≤ lim.word := by omega
-  have hOutputW : ((3^dim : ℕ) : ℤ) ≤ lim.word := (Nat.cast_le.mpr hVolume).trans hInputW
-  have hTWord : (target : ℤ) ≤ lim.word := by omega
-  have hRouteW : (routes : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hRoute)).trans hSpace
-  have hCapWord : (capacity : ℤ) ≤ lim.word := by omega
-  apply Meets.of_body he
-  unfold selectorLowPrivateChannelBody selectorLowPrivateChannelTime
-  refine Ends.callToThen hInput ?_ (by light_side) hDepth (by light_time)
-  rintro ptr mid ⟨hPtr,hValues,hRoutes,hKeep⟩
-  change ptr = (result : ℤ) at hPtr
-  subst ptr
-  refine Ends.callToThen (oracleOneFill_meets (d := d+1) (μ := mid) (value := 0)
-    hFill hSpace hTarget (by omega)) ?_ (by light_side) hDepth (by light_time)
-  rintro ignored zeroed ⟨_,hZero,hZeroFrame⟩
-  have hRead (j : ℕ) (hj : j < 3^dim) :
-      rank j < capacity ∧ zeroed (routes+j) = (rank j : ℤ) ∧ zeroed (result+j) = z j ∧
-        Int.natAbs (z j) ≤ lim.word := by
-    refine ⟨(hRouteData j hj).1,?_,?_,hWord j hj⟩
-    · rw [hZeroFrame _ (by unfold Apart at hRT; unfold Outside; omega),hRoutes j hj]
-      exact (hRouteData j hj).2
-    · rw [hZeroFrame _ (by unfold Apart at hResultSep; unfold Outside; omega)]
-      exact hValues j hj
-  have hAcc' (j : ℕ) (hj : j ≤ 3^dim) (i : ℕ) (hi : i < capacity) :
-      Int.natAbs (zeroed (target+i) + ∑ q ∈ Finset.range j, if rank q = i then z q else 0) ≤ lim.word := by
-    simpa only [hZero i hi,Nat.cast_zero,zero_add] using hAcc j hj i hi
-  refine Ends.callTo (selectorLowPrivateScatter_meets (d := d+1) rank z
-    hScatter hSpace hResultFit hRoute hTarget hResultSep hRT hRead hAcc') ?_
-    (by light_side) hDepth (by light_time)
-  intro ret out ⟨hOut,hFrame⟩
-  dsimp only
-  refine ⟨fun i hi => by rw [hOut i hi,hZero i hi,Nat.cast_zero,zero_add],?_⟩
-  intro i hfr hs hd hp ht
-  exact (hFrame i ht).trans ((hZeroFrame i ht).trans (hKeep i hfr hs hd hp))
-
-theorem selectorLowPrivateLabelsAt_rank {M : ℕ} (j : Fin (3^M)) :
-    (selectorLowWordRank 3 M (selectorLowPrivateDigit ∘ selectorLowPrivateLabelsAt M j)).val = j.val := by
-  let e := selectorLowPrivateMixedEquiv 0 M
-  let p := e.symm (Fin.cast (by simp) j)
-  have hp : (e p).val = j.val := by simp [p]
-  rw [selectorLowPrivateMixedEquiv_val] at hp
-  simpa only [selectorLowPrivateLabelsAt,p,selectorLowPrivateMixedRank,
-    selectorLowWordRank_zero,Nat.zero_mul,Nat.zero_add] using hp
-
-/-- The symbolic final-buffer invariant can be supplied directly to the
-numerically indexed scatter. The route column remains protected. -/
-theorem selectorLowPrivateInput_onBuffer {lim : Limits} {P : Program}
-    {entry d src dst powers M fr routes fuel : ℕ} {args : List ℤ} {μ : ℕ → ℤ}
-    (raw z : ℕ → ℤ)
-    (hRoute : routes+3^M ≤ fr)
-    (hRS : Apart routes (3^M) src (4^M)) (hRD : Apart routes (3^M) dst (4^M))
-    (hRP : Apart routes (3^M) powers M)
-    (hZ : ∀ j : Fin (3^M), z j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun word => raw (selectorLowWordRank 4 M word).val) (selectorLowPrivateLabelsAt M j))
-    (hInput : Meets lim P entry d args μ fuel
-      (fun ret out => ret = ((selectorLowPrivateBuffers src dst M).1 : ℤ) ∧
-        (∀ suffix : Fin M → Option Bool,
-          out ((selectorLowPrivateBuffers src dst M).1+
-            (selectorLowWordRank 3 M (selectorLowPrivateDigit ∘ suffix)).val) =
-          lowWindowForward (fun _ => selectorLowPrivateBasis)
-            (fun word => raw (selectorLowWordRank 4 M word).val) suffix) ∧
-        ∀ i < fr, Outside src (4^M) i → Outside dst (4^M) i → Outside powers M i → out i = μ i)) :
-    Meets lim P entry d args μ fuel
-      (fun ret out => ret = ((selectorLowPrivateBuffers src dst M).1 : ℤ) ∧
-        (∀ j < 3^M, out ((selectorLowPrivateBuffers src dst M).1+j) = z j) ∧
-        (∀ j < 3^M, out (routes+j) = μ (routes+j)) ∧
-        ∀ i < fr, Outside src (4^M) i → Outside dst (4^M) i → Outside powers M i → out i = μ i) := by
-  refine hInput.mono le_rfl ?_
-  intro ret out ⟨hRet,hValues,hKeep⟩
-  refine ⟨hRet,?_,?_,hKeep⟩
-  · intro j hj
-    let row : Fin (3^M) := ⟨j,hj⟩
-    have h := hValues (selectorLowPrivateLabelsAt M row)
-    rw [selectorLowPrivateLabelsAt_rank,← hZ row] at h
-    exact h
-  · intro j hj
-    apply hKeep _ (by omega)
-    all_goals unfold Apart at hRS hRD hRP
-    all_goals unfold Outside
-    all_goals omega
-
-/-- Discharge the routed-bin input contract using the fixed weighted reader and private transform. -/
-theorem selectorLowPrivateWeightedInput_onBuffer {lim : Limits} {P : Program}
-    {d entry pRead pTransform pJob pOperand pPow pDriver pLayer pStage
-      descriptors src dst powers dim fr B fuel routes : ℕ} {μ : ℕ → ℤ}
-    (raw z : ℕ → ℤ)
-    (he : P[entry]? = some (selectorLowPrivateInputBody pRead pTransform))
-    (hRead : P[pRead]? = some (walshDenseSweepBody pJob))
-    (hJob : P[pJob]? = some (walshWeightedReadJobBody pOperand))
-    (hTransform : P[pTransform]? = some (selectorLowPrivateInitBody pPow pDriver))
-    (hPowCode : P[pPow]? = some powTableBody)
-    (hDriver : P[pDriver]? = some (selectorLowPrivateDriverBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowPrivateLayerBody pStage))
-    (hStage : P[pStage]? = some selectorLowPrivateStageBody)
-    (hDepth : d+3 < lim.depth)
-    (hSrc : src+4^dim ≤ fr) (hDst : dst+4^dim ≤ fr) (hPow : powers+dim ≤ fr)
-    (hDesc : descriptors+7*4^dim ≤ fr)
-    (hSep : Apart src (4^dim) dst (4^dim))
-    (hDescSep : Apart descriptors (7*4^dim) src (4^dim))
-    (hSrcPow : Apart src (4^dim) powers dim) (hDstPow : Apart dst (4^dim) powers dim)
-    (hFr : fr ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : 7 ≤ lim.word)
-    (hRaw : ∀ i < 4^dim, |raw i| ≤ (B : ℤ))
-    (hWord : ((3^dim*B : ℕ) : ℤ) ≤ lim.word)
-    (hOperand : ∀ i < 4^dim, ∀ mem,
-      (∀ z < fr, Outside src (4^dim) z → mem z = μ z) →
-      Meets lim P pOperand (d+3) ((List.range 7).map fun j => μ (descriptors+7*i+j))
-        mem fuel (fun ret out => ret = raw i ∧ Kept mem out fr))
-    (hRoute : routes+3^dim ≤ fr)
-    (hRS : Apart routes (3^dim) src (4^dim))
-    (hRD : Apart routes (3^dim) dst (4^dim))
-    (hRP : Apart routes (3^dim) powers dim)
-    (hZ : ∀ j : Fin (3^dim), z j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun word => raw (selectorLowWordRank 4 dim word).val) (selectorLowPrivateLabelsAt dim j)) :
-    Meets lim P entry d [descriptors,src,dst,powers,dim,((4^dim : ℕ) : ℤ)] μ
-      (selectorLowPrivateInputTime dim fuel)
-      (fun ret out => ret = ((selectorLowPrivateBuffers src dst dim).1 : ℤ) ∧
-        (∀ j < 3^dim, out ((selectorLowPrivateBuffers src dst dim).1+j) = z j) ∧
-        (∀ j < 3^dim, out (routes+j) = μ (routes+j)) ∧
-        ∀ i < fr, Outside src (4^dim) i → Outside dst (4^dim) i →
-          Outside powers dim i → out i = μ i) := by
-  exact selectorLowPrivateInput_onBuffer raw z hRoute hRS hRD hRP hZ
-    (selectorLowPrivateInput_meets raw he hRead hJob hTransform hPowCode hDriver hLayer hStage
-      hDepth hSrc hDst hPow hDesc hSep hDescSep hSrcPow hDstPow hFr hSpace hSmall hRaw hWord hOperand)
-
-/-- A bound on each transformed entry supplies every intermediate
-accumulator bound, independent of the routing pattern. -/
-theorem selectorLowPrivateChannelAccum_le {M B j i : ℕ} {rank : ℕ → ℕ} {z : ℕ → ℤ}
-    (hj : j ≤ 3^M) (hZ : ∀ q < 3^M, |z q| ≤ (B : ℤ)) :
-    ((Int.natAbs (∑ q ∈ Finset.range j, if rank q = i then z q else 0)) : ℤ) ≤
-      (((3^M : ℕ)*B : ℕ) : ℤ) := by
-  rw [Int.natCast_natAbs]
-  calc
-    _ ≤ ∑ q ∈ Finset.range j, |if rank q = i then z q else 0| :=
-      Finset.abs_sum_le_sum_abs _ _
-    _ ≤ ∑ _q ∈ Finset.range j, (B : ℤ) := by
-      apply Finset.sum_le_sum
-      intro q hq
-      split
-      · exact hZ q ((Finset.mem_range.mp hq).trans_le hj)
-      · simp
-    _ ≤ _ := by
-      simp only [Finset.sum_const,Finset.card_range,nsmul_eq_mul,← Nat.cast_mul]
-      exact Nat.cast_le.mpr (Nat.mul_le_mul_right _ hj)
-
-/-- A raw-entry bound controls both the transformed stream and every
-partial scatter sum. -/
-theorem selectorLowPrivateChannelWordBounds {lim : Limits} {M B : ℕ}
-    (raw z : ℕ → ℤ) (rank : ℕ → ℕ)
-    (hRaw : ∀ i < 4^M, |raw i| ≤ (B : ℤ))
-    (hZ : ∀ j : Fin (3^M), z j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun word => raw (selectorLowWordRank 4 M word).val) (selectorLowPrivateLabelsAt M j))
-    (hWord : ((3^M*(3^M*B) : ℕ) : ℤ) ≤ lim.word) :
-    (∀ j < 3^M, Int.natAbs (z j) ≤ lim.word) ∧
-      ∀ j ≤ 3^M, ∀ i, Int.natAbs
-        (∑ q ∈ Finset.range j, if rank q = i then z q else 0) ≤ lim.word := by
-  have hBound (j : ℕ) (hj : j < 3^M) : |z j| ≤ ((3^M*B : ℕ) : ℤ) := by
-    let row : Fin (3^M) := ⟨j,hj⟩
-    change |z row.val| ≤ _
-    rw [hZ row,← selectorLowPrivateMixedValue_final raw (fun i : Fin 0 => i.elim0)]
-    simpa only [Nat.cast_mul,Nat.cast_pow,Nat.cast_ofNat] using
-      selectorLowPrivateMixedValue_abs_le raw (fun i : Fin 0 => i.elim0)
-        (selectorLowPrivateLabelsAt M row) (by simpa using hRaw)
-  have hPos : 1 ≤ (3 : ℕ)^M := Nat.one_le_iff_ne_zero.mpr (by positivity)
-  have hWidth : ((3^M*B : ℕ) : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr (by simpa only [one_mul] using Nat.mul_le_mul_right (3^M*B) hPos)).trans hWord
-  refine ⟨?_,?_⟩
-  · intro j hj
-    rw [Int.natCast_natAbs]
-    exact (hBound j hj).trans hWidth
-  · intro j hj i
-    exact (selectorLowPrivateChannelAccum_le (rank := rank) (z := z) (i := i) hj hBound).trans hWord
-
-/-- Zeroing and scattering the channel table add only a constant
-multiple of the private source volume. -/
-theorem selectorLowPrivateChannelTime_le (M fuel : ℕ) :
-    selectorLowPrivateChannelTime M fuel (2^M*(M+1)) ≤ 4^M*(fuel+760) := by
-  have hM : M+1 ≤ 2^M := by
-    induction M with
-    | zero => decide
-    | succ M ih => rw [pow_succ]; omega
-  have hVolume : 2^M*(M+1) ≤ 4^M := by
-    calc
-      _ ≤ 2^M*2^M := Nat.mul_le_mul_left _ hM
-      _ = _ := (mul_pow (2 : ℕ) 2 M).symm
-  have hTransform := selectorLowPrivateInputTime_le M fuel
-  rw [Nat.mul_add] at hTransform
-  have hOut : 3^M ≤ 4^M := Nat.pow_le_pow_left (by decide) _
-  have hPositive : 0 < (4 : ℕ)^M := by positivity
-  unfold selectorLowPrivateChannelTime oracleOneFillTime selectorLowPrivateScatterTime
-  rw [Nat.mul_add (4^M) fuel 760]
-  omega
-
-/-- The private table supplies every channel root with the chosen opposite
-word, at every degree in the packed stride. -/
-theorem selectorLowPrivateChannelRoots_meets
-    {lim : Limits} {P : Program} {entry d time target M k stride : ℕ}
-    {args : List ℤ} {μ : ℕ → ℤ} {frame : ℤ → (ℕ → ℤ) → Prop}
-    (right : Bool) (raw : AlignedRawHalf M k → ℤ) (outer : LowRunOuterLetters k)
-    (opposite : Fin M → Fin 3) (hm : M < stride) (z : ℕ → ℤ)
-    (hz : ∀ j : Fin (3^M), z j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun normal => raw (lowRunJoinOuter (normal,opposite) outer))
-        (selectorLowPrivateLabelsAt M j))
-    (hRun : Meets lim P entry d args μ time (fun ret out =>
-      (∀ i < 2^M*stride, out (target+i) =
-        ∑ q ∈ Finset.range (3^M), if (if h : q < 3^M then
-          selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩)
-          else 0) = i then z q else 0) ∧ frame ret out)) :
-    Meets lim P entry d args μ time (fun ret out =>
-      (∀ channel : Finset (LowRunSite M), lowRunPrivateOpposite right channel = opposite →
-        ∀ degree < stride,
-        let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-        (lowRunChannelRoot right raw channel outer).coeff degree =
-          (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-            (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card *
-          out (target+((selectorLowPrivateChannelRank rare).val*stride+degree))) ∧
-      frame ret out) := by
-  refine hRun.mono le_rfl ?_
-  intro ret out h
-  refine ⟨?_,h.2⟩
-  intro channel hOpp degree hd rare
-  have ho : (selectorLowPrivateChannelRank rare).val*stride+degree < 2^M*stride := by
-    calc
-      _ < (selectorLowPrivateChannelRank rare).val*stride+stride := Nat.add_lt_add_left hd _
-      _ = ((selectorLowPrivateChannelRank rare).val+1)*stride := by rw [Nat.add_mul,one_mul]
-      _ ≤ _ := Nat.mul_le_mul_right _ (Fin.isLt _)
-  rw [h.1 _ ho]
-  exact selectorLowPrivateChannelRoot_eq_bin right raw outer channel hm hd z
-    (by simpa only [hOpp] using hz)
-
-/-- Generate the route column once and pass its live buffer to the private
-channel pass. The caller's argument array contains the two route work bases
-followed by the dimension and stride, then the channel-pass arguments. -/
-def selectorLowPrivateRoutedChannelBody (pRoute pChannel : ℕ) : Stmt :=
-  .call pRoute [v 0,v 1,v 2,v 3] 13 ;;
-  .call pChannel [v 4,v 5,v 6,v 7,v 2,v 8,v 13,v 9,v 10,k 0,k 0,v 11] 0
-
-theorem selectorLowPrivateRoutedChannel_meets
-    {lim : Limits} {P : Program}
-    {d entry pRoute pLayer pChannel rsrc rdst M stride descriptors src dst powers target : ℕ}
-    {μ : ℕ → ℤ} {time : ℕ} {post : ℤ → (ℕ → ℤ) → Prop}
-    (he : P[entry]? = some (selectorLowPrivateRoutedChannelBody pRoute pChannel))
-    (hRoute : P[pRoute]? = some (selectorLowPrivateRouteDriverBody pLayer))
-    (hLayer : P[pLayer]? = some selectorLowPrivateRouteLayerBody)
-    (hDepth : d+1 < lim.depth)
-    (hSrc : rsrc+3^M ≤ lim.space) (hDst : rdst+3^M ≤ lim.space)
-    (hSep : Apart rsrc (3^M) rdst (3^M))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (3 : ℤ) ≤ lim.word)
-    (hStride : M < stride) (hBound : ((2^M*stride : ℕ) : ℤ) ≤ lim.word)
-    (hChannel : ∀ mid,
-      (∀ j : Fin (3^M), mid ((selectorLowPrivateBuffers rsrc rdst M).1+j.val) =
-        (selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M j) : ℤ)) →
-      (∀ i, Outside rsrc (3^M) i → Outside rdst (3^M) i → mid i = μ i) →
-      Meets lim P pChannel (d+1)
-        [descriptors,src,dst,powers,M,((4^M : ℕ) : ℤ),
-         (selectorLowPrivateBuffers rsrc rdst M).1,target,((2^M*stride : ℕ) : ℤ),
-         0,0,((3^M : ℕ) : ℤ)] mid time post) :
-    Meets lim P entry d [rsrc,rdst,M,stride,descriptors,src,dst,powers,
-      ((4^M : ℕ) : ℤ),target,((2^M*stride : ℕ) : ℤ),((3^M : ℕ) : ℤ)] μ
-      (selectorLowPrivateRouteDriverTime M+time+55) post := by
-  have hRS : (rsrc : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hSrc)).trans hSpace
-  have hRD : (rdst : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr ((Nat.le_add_right ..).trans hDst)).trans hSpace
-  have hCount : ((3^M : ℕ) : ℤ) ≤ lim.word := by omega
-  have hStrideWord : (stride : ℤ) ≤ lim.word := by
-    have hp : 1 ≤ (2 : ℕ)^M := Nat.one_le_iff_ne_zero.mpr (by positivity)
-    have hb := Nat.mul_le_mul_right stride hp
-    rw [one_mul] at hb
-    omega
-  have hDimWord : (M : ℤ) ≤ lim.word := by omega
-  have hLive : ((selectorLowPrivateBuffers rsrc rdst M).1 : ℤ) ≤ lim.word := by
-    rcases selectorLowPrivateBuffers_cases rsrc rdst M with h | h <;> simp [h,hRS,hRD]
-  apply Meets.of_body he
-  unfold selectorLowPrivateRoutedChannelBody
-  refine Ends.callToThen (selectorLowPrivateRouteDriver_meets (d := d+1)
-    (μ := μ) hRoute hLayer (by omega) hSrc hDst hSep hSpace hSmall hStride hBound)
-    ?_ (by light_side) (by omega) (by light_time)
-  rintro ret mid ⟨hRet,hLoaded,hFrame⟩
-  subst ret
-  exact Ends.callTo (hChannel mid hLoaded hFrame) (fun _ _ h => h)
-    (by light_side) (by omega) (by light_time)
-
-/-- Specialization of the routed call to the packed reduction. The input
-callback supplies transformed values and preserves the generated route words. -/
-theorem selectorLowPrivateRoutedBins_meets
-    {lim : Limits} {P : Program}
-    {d entry pRoute pLayer pChannel pInput pFill pScatter rsrc rdst M stride
-      descriptors src dst powers target fuel fr : ℕ} {μ : ℕ → ℤ}
-    (z : ℕ → ℤ)
-    (he : P[entry]? = some (selectorLowPrivateRoutedChannelBody pRoute pChannel))
-    (hRoute : P[pRoute]? = some (selectorLowPrivateRouteDriverBody pLayer))
-    (hLayer : P[pLayer]? = some selectorLowPrivateRouteLayerBody)
-    (hChannel : P[pChannel]? = some (selectorLowPrivateChannelBody pInput pFill pScatter))
-    (hFill : P[pFill]? = some oracleOneFillBody)
-    (hScatter : P[pScatter]? = some selectorLowPrivateScatterBody)
-    (hDepth : d+1 < lim.depth)
-    (hRSrc : rsrc+3^M ≤ lim.space) (hRDst : rdst+3^M ≤ lim.space)
-    (hRSep : Apart rsrc (3^M) rdst (3^M))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (3 : ℤ) ≤ lim.word)
-    (hStride : M < stride)
-    (hSrc : src+4^M ≤ lim.space) (hDst : dst+4^M ≤ lim.space)
-    (hPow : powers+M ≤ lim.space) (hDesc : descriptors ≤ lim.space)
-    (hTarget : target+2^M*stride ≤ lim.space)
-    (hST : Apart src (4^M) target (2^M*stride))
-    (hDT : Apart dst (4^M) target (2^M*stride))
-    (hRT : Apart (selectorLowPrivateBuffers rsrc rdst M).1 (3^M) target (2^M*stride))
-    (hWord : ∀ j < 3^M, Int.natAbs (z j) ≤ lim.word)
-    (hAcc : ∀ j ≤ 3^M, ∀ i < 2^M*stride,
-      Int.natAbs (∑ q ∈ Finset.range j, if (if h : q < 3^M then
-        selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩)
-        else 0) = i then z q else 0) ≤ lim.word)
-    (hInput : ∀ mid,
-      (∀ i, Outside rsrc (3^M) i → Outside rdst (3^M) i → mid i = μ i) →
-      Meets lim P pInput (d+2) [descriptors,src,dst,powers,M,((4^M : ℕ) : ℤ)] mid
-        (selectorLowPrivateInputTime M fuel)
-        (fun ret out => ret = ((selectorLowPrivateBuffers src dst M).1 : ℤ) ∧
-          (∀ j < 3^M, out ((selectorLowPrivateBuffers src dst M).1+j) = z j) ∧
-          (∀ j < 3^M, out ((selectorLowPrivateBuffers rsrc rdst M).1+j) =
-            mid ((selectorLowPrivateBuffers rsrc rdst M).1+j)) ∧
-          ∀ i < fr, Outside src (4^M) i → Outside dst (4^M) i →
-            Outside powers M i → out i = mid i)) :
-    Meets lim P entry d [rsrc,rdst,M,stride,descriptors,src,dst,powers,
-      ((4^M : ℕ) : ℤ),target,((2^M*stride : ℕ) : ℤ),((3^M : ℕ) : ℤ)] μ
-      (selectorLowPrivateRouteDriverTime M+selectorLowPrivateChannelTime M fuel (2^M*stride)+55)
-      (fun _ out => (∀ i < 2^M*stride, out (target+i) =
-        ∑ q ∈ Finset.range (3^M), if (if h : q < 3^M then
-          selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩)
-          else 0) = i then z q else 0) ∧
-        ∀ i < fr, Outside src (4^M) i → Outside dst (4^M) i → Outside powers M i →
-          Outside target (2^M*stride) i → Outside rsrc (3^M) i → Outside rdst (3^M) i →
-          out i = μ i) := by
-  have hBound : ((2^M*stride : ℕ) : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr ((Nat.le_add_left ..).trans hTarget)).trans hSpace
-  have hLive : (selectorLowPrivateBuffers rsrc rdst M).1+3^M ≤ lim.space := by
-    rcases selectorLowPrivateBuffers_cases rsrc rdst M with h | h <;> simp [h,hRSrc,hRDst]
-  refine selectorLowPrivateRoutedChannel_meets he hRoute hLayer hDepth hRSrc hRDst hRSep
-    hSpace hSmall hStride hBound ?_
-  intro mid hLoaded hFrame
-  let rank (j : ℕ) := if h : j < 3^M then
-    selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨j,h⟩) else 0
-  have hRank (j : ℕ) (hj : j < 3^M) :
-      rank j < 2^M*stride ∧ mid ((selectorLowPrivateBuffers rsrc rdst M).1+j) =
-        (rank j : ℤ) := by
-    simpa only [rank,dif_pos hj] using
-      ⟨selectorLowPrivateRouteOffset_lt hStride (selectorLowPrivateLabelsAt M ⟨j,hj⟩),
-        hLoaded ⟨j,hj⟩⟩
-  refine (selectorLowPrivateChannel_meets rank z hChannel hFill hScatter hDepth hSpace hSrc hDst
-    hPow hDesc hLive hTarget hST hDT hRT hRank hWord hAcc (hInput mid hFrame)).mono le_rfl ?_
-  intro _ out ⟨hBins,hKeep⟩
-  exact ⟨hBins,fun i hi hs hd hp ht hr hd' =>
-    (hKeep i hi hs hd hp ht).trans (hFrame i hr hd')⟩
-
-theorem selectorLowPrivateRoutedBinsTime_le (M fuel : ℕ) :
-    selectorLowPrivateRouteDriverTime M+
-        selectorLowPrivateChannelTime M fuel (2^M*(M+1))+55 ≤ 4^M*(fuel+945) := by
-  have hRoute := selectorLowPrivateRouteDriverTime_le M
-  have hBins := selectorLowPrivateChannelTime_le M fuel
-  have hVolume : 3^M ≤ 4^M := Nat.pow_le_pow_left (by decide) _
-  have hPositive : 0 < (4 : ℕ)^M := by positivity
-  rw [Nat.mul_add (4^M) fuel 760] at hBins
-  rw [Nat.mul_add (4^M) fuel 945]
-  omega
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowOuterBlocksRAM` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- Arguments are the context pointer, first output address, remaining
-block count, block width, and first block index (zero). -/
-def selectorLowOuterBlocksBody (pBlock : ℕ) : Stmt :=
-  .while (k 0 <' v 2)
-    (.call pBlock [v 0,v 4,v 1] 5 ;;
-     .set 1 (v 1 +' v 3) ;;
-     .set 2 (v 2 -' k 1) ;;
-     .set 4 (v 4 +' k 1))
-
-/-- The sweep writes successive packed blocks. The callback can reuse
-scratch memory outside the preserved address set and output table. -/
-theorem selectorLowOuterBlocks_meets {lim : Limits} {P : Program}
-    {entry pBlock d context base count width : ℕ} {μ : ℕ → ℤ}
-    (cell : ℕ → ℕ → ℤ) (keep : ℕ → Prop) (cost : ℕ → ℕ)
-    (he : P[entry]? = some (selectorLowOuterBlocksBody pBlock))
-    (hDepth : d < lim.depth)
-    (hCount : (count : ℤ) ≤ lim.word) (hWidth : (width : ℤ) ≤ lim.word)
-    (hEnd : ((base+count*width : ℕ) : ℤ) ≤ lim.word)
-    (hOne : (1 : ℤ) ≤ lim.word)
-    (hBlock : ∀ j < count, ∀ mid,
-      (∀ i, keep i → mid i = μ i) →
-      Meets lim P pBlock (d+1) [context,j,((base+j*width : ℕ) : ℤ)] mid (cost j)
-        (fun _ out => (∀ i < width, out (base+j*width+i) = cell j i) ∧
-          ∀ i, (keep i ∨ base ≤ i ∧ i < base+j*width) → out i = mid i)) :
-    Meets lim P entry d [context,base,count,width,0] μ
-      ((∑ j ∈ Finset.range count, (cost j+55))+5)
-      (fun _ out => (∀ j < count, ∀ i < width, out (base+j*width+i) = cell j i) ∧
-        ∀ i, keep i → out i = μ i) := by
-  let args (j : ℕ) (ret : ℤ) : List ℤ :=
-    [context,((base+j*width : ℕ) : ℤ),((count-j : ℕ) : ℤ),width,j,ret]
-  let Inv (j : ℕ) (σ : State) := ∃ (ret : ℤ) (mem : ℕ → ℤ),
-    σ = ⟨frame (args j ret),mem⟩ ∧
-    (∀ a < j, ∀ i < width, mem (base+a*width+i) = cell a i) ∧
-    ∀ i, keep i → mem i = μ i
-  let step := .call pBlock [v 0,v 4,v 1] 5 ;;
-     .set 1 (v 1 +' v 3) ;;
-     .set 2 (v 2 -' k 1) ;;
-     .set 4 (v 4 +' k 1)
-  let fuel (j : ℕ) := cost j+50
-  have hBase (j : ℕ) (hj : j ≤ count) : ((base+j*width : ℕ) : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr (Nat.add_le_add_left (Nat.mul_le_mul_right width hj) base)).trans hEnd
-  apply Meets.of_body he
-  unfold selectorLowOuterBlocksBody
-  refine (Ends.while (Q := Inv count) Inv count fuel ?_ ?_ ?_).mono ?_ ?_
-  · refine ⟨0,μ,?_,by omega,fun _ _ => rfl⟩
-    rw [show args 0 0 = ([context,base,count,width,0] : List ℤ) ++ [0] by simp [args]]
-    exact congrArg (fun loc => State.mk loc μ)
-      (frame_append_zeros [context,base,count,width,0] 1).symm
-  · intro j σ hj hInv
-    obtain ⟨ret,mem,rfl,hWritten,hProtected⟩ := hInv
-    have hb := hBase j (by omega)
-    have hb' := hBase (j+1) (by omega)
-    have heq : base+(j+1)*width = base+j*width+width := by rw [Nat.add_mul,one_mul,Nat.add_assoc]
-    have hbAdd : ((base+j*width : ℕ) : ℤ) + width ≤ lim.word := by
-      rw [← Nat.cast_add,← heq]
-      exact hb'
-    have hMinus : ((count-j : ℕ) : ℤ)-1 = ((count-(j+1) : ℕ) : ℤ) := by omega
-    refine ⟨by light_side [args],by light_side [args],?_⟩
-    change Ends lim P d step _ _ _
-    unfold step
-    light_call (hBlock j hj mem hProtected) using args,fuel with ret' out hOut
-    have hFuel : fuel j = cost j+50 := rfl
-    light_set (((base+(j+1)*width : ℕ) : ℤ)) using args,heq
-    light_set (((count-(j+1) : ℕ) : ℤ)) using args,hMinus
-    refine Ends.setTo (((j+1 : ℕ) : ℤ)) ?_
-      (by light_side [args]) (by light_time [fuel])
-    refine ⟨ret',out,?_,?_,?_⟩
-    · simp [args,setLocal]
-    · intro a ha i hi
-      rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ ha) with rfl | hj'
-      · exact hOut.1 i hi
-      · have hh := Nat.mul_le_mul_right width (Nat.succ_le_of_lt hj')
-        rw [Nat.succ_mul] at hh
-        exact (hOut.2 _ (Or.inr (by omega))).trans (hWritten a hj' i hi)
-    · intro i hi
-      exact (hOut.2 _ (Or.inl hi)).trans (hProtected i hi)
-  · intro σ hInv
-    obtain ⟨ret,mem,rfl,hWritten,hProtected⟩ := hInv
-    exact ⟨by light_side [args],by light_side [args],⟨ret,mem,rfl,hWritten,hProtected⟩⟩
-  · simp only [Cond.cost,Expr.cost]
-    have hSum : ∑ j ∈ Finset.range count, (1+1+1+1+fuel j) ≤
-        ∑ j ∈ Finset.range count, (cost j+55) := by
-      apply Finset.sum_le_sum
-      intro j _
-      dsimp [fuel]
-      omega
-    omega
-  · intro σ hInv
-    obtain ⟨ret,mem,rfl,hWritten,hProtected⟩ := hInv
-    exact ⟨hWritten,hProtected⟩
-
-/-- Convert a swept table of bins into the coefficient interface used by the
-packed outer-window gather. The transform values may vary by outer block. -/
-theorem selectorLowOuterBlocks_roots_meets
-    {lim : Limits} {P : Program} {entry d time base count M k stride : ℕ}
-    {args : List ℤ} {μ : ℕ → ℤ} {keep : (ℕ → ℤ) → Prop}
-    (right : Bool) (raw : AlignedRawHalf M k → ℤ) (outer : ℕ → LowRunOuterLetters k)
-    (opposite : Fin M → Fin 3) (hm : M < stride) (z : ℕ → ℕ → ℤ)
-    (hz : ∀ a < count, ∀ j : Fin (3^M), z a j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun normal => raw (lowRunJoinOuter (normal,opposite) (outer a)))
-        (selectorLowPrivateLabelsAt M j))
-    (hRun : Meets lim P entry d args μ time (fun _ out =>
-      (∀ a < count, ∀ i < 2^M*stride, out (base+a*(2^M*stride)+i) =
-        ∑ q ∈ Finset.range (3^M), if (if h : q < 3^M then
-          selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩)
-          else 0) = i then z a q else 0) ∧ keep out)) :
-    Meets lim P entry d args μ time (fun _ out =>
-      (∀ a < count, ∀ channel : Finset (LowRunSite M),
-        lowRunPrivateOpposite right channel = opposite →
-        ∀ degree < stride,
-        let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-        (lowRunChannelRoot right raw channel (outer a)).coeff degree =
-          (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-            (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card *
-          out (base+a*(2^M*stride)+((selectorLowPrivateChannelRank rare).val*stride+degree))) ∧
-      keep out) := by
-  refine hRun.mono le_rfl ?_
-  intro _ out h
-  refine ⟨?_,h.2⟩
-  intro a ha channel hOpp degree hd rare
-  have hi : (selectorLowPrivateChannelRank rare).val*stride+degree < 2^M*stride := by
-    calc
-      _ < (selectorLowPrivateChannelRank rare).val*stride+stride := Nat.add_lt_add_left hd _
-      _ = ((selectorLowPrivateChannelRank rare).val+1)*stride := by rw [Nat.add_mul,one_mul]
-      _ ≤ _ := Nat.mul_le_mul_right _ (Fin.isLt _)
-  rw [h.1 a ha _ hi]
-  exact selectorLowPrivateChannelRoot_eq_bin right raw (outer a) channel hm hd (z a)
-    (by simpa only [hOpp] using hz a ha)
-
-/-- Eleven consecutive context words supply the arguments common to a call of
-the routed-channel routine, with one context row per outer block. -/
-def selectorLowOuterBlockBody (pChannel : ℕ) : Stmt :=
-  .set 3 (v 0 +' k 11 *' v 1) ;;
-  .call pChannel
-    [M (v 3),M (v 3 +' k 1),M (v 3 +' k 2),M (v 3 +' k 3),
-     M (v 3 +' k 4),M (v 3 +' k 5),M (v 3 +' k 6),M (v 3 +' k 7),
-     M (v 3 +' k 8),v 2,M (v 3 +' k 9),M (v 3 +' k 10)] 0
-
-/-- Call the packed channel producer with the output base from the sweep,
-the remaining arguments from the context row, including the transform stream size. -/
-def selectorLowOuterBlockArgs (μ : ℕ → ℤ) (context j target : ℕ) : List ℤ :=
-  let row := context+11*j
-  [μ row, μ (row+1), μ (row+2), μ (row+3), μ (row+4), μ (row+5),
-    μ (row+6), μ (row+7), μ (row+8), target, μ (row+9), μ (row+10)]
-
-theorem selectorLowOuterBlock_meets
-    {lim : Limits} {P : Program} {entry pChannel d context j target time : ℕ}
-    {μ : ℕ → ℤ} {post : ℤ → (ℕ → ℤ) → Prop}
-    (he : P[entry]? = some (selectorLowOuterBlockBody pChannel))
-    (hDepth : d < lim.depth)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hEleven : (11 : ℤ) ≤ lim.word)
-    (hRow : context+11*j+11 ≤ lim.space)
-    (hCall : Meets lim P pChannel (d+1) (selectorLowOuterBlockArgs μ context j target)
-      μ time post) :
-    Meets lim P entry d [context,j,target] μ (time+100) post := by
-  let row := context+11*j
-  have hRowWord : ((row+11 : ℕ) : ℤ) ≤ lim.word := (Nat.cast_le.mpr hRow).trans hSpace
-  have hj : (11 : ℤ)*(j : ℤ) ≤ lim.word := by
-    push_cast [row] at hRowWord
-    omega
-  have hr : (row : ℤ) = (context : ℤ)+11*(j : ℤ) := by simp [row]
-  unfold selectorLowOuterBlockArgs at hCall
-  apply Meets.of_body he
-  unfold selectorLowOuterBlockBody
-  light_set (row : ℤ) using hr
-  refine Ends.callTo hCall (fun _ _ h => h) ?_ hDepth (by light_time)
-  simp [Limits.Addr,abs_le,-abs_mul]
-  dsimp only [row]
-  all_goals repeat' apply And.intro
-  all_goals first | omega | congr 1
-
-/-- The outer sweep calls the routed channel entry through the context table. -/
-theorem selectorLowOuterBlocksPacked_meets {lim : Limits} {P : Program}
-    {entry pBlock pChannel d context base count width : ℕ} {μ : ℕ → ℤ}
-    (cell : ℕ → ℕ → ℤ) (keep : ℕ → Prop) (cost : ℕ → ℕ)
-    (he : P[entry]? = some (selectorLowOuterBlocksBody pBlock))
-    (hBlock : P[pBlock]? = some (selectorLowOuterBlockBody pChannel))
-    (hDepth : d+1 < lim.depth)
-    (hCount : (count : ℤ) ≤ lim.word) (hWidth : (width : ℤ) ≤ lim.word)
-    (hEnd : ((base+count*width : ℕ) : ℤ) ≤ lim.word)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hEleven : (11 : ℤ) ≤ lim.word)
-    (hRows : context+11*count ≤ lim.space)
-    (hChannel : ∀ j < count, ∀ mid,
-      (∀ i, keep i → mid i = μ i) →
-      Meets lim P pChannel (d+2) (selectorLowOuterBlockArgs mid context j (base+j*width))
-        mid (cost j) (fun _ out =>
-          (∀ i < width, out (base+j*width+i) = cell j i) ∧
-          ∀ i, (keep i ∨ base ≤ i ∧ i < base+j*width) → out i = mid i)) :
-    Meets lim P entry d [context,base,count,width,0] μ
-      ((∑ j ∈ Finset.range count, (cost j+155))+5)
-      (fun _ out => (∀ j < count, ∀ i < width, out (base+j*width+i) = cell j i) ∧
-        ∀ i, keep i → out i = μ i) := by
-  have hSweep := selectorLowOuterBlocks_meets cell keep (fun j => cost j+100)
-    he (by omega) hCount hWidth hEnd (by omega) (fun j hj mid hKeep =>
-      selectorLowOuterBlock_meets hBlock hDepth hSpace hEleven (by omega)
-        (hChannel j hj mid hKeep))
-  simpa only [Nat.add_assoc] using hSweep
-
-/-- Run the concrete private-bin program for every outer block. The
-context words and prior output blocks are part of the sweep invariant. -/
-theorem selectorLowOuterBlocksBins_meets {lim : Limits} {P : Program}
-    {entry pBlock pRouted pRoute pLayer pChannel pInput pFill pScatter d
-      context base count rsrc rdst M stride src dst powers fr : ℕ}
-    {μ : ℕ → ℤ} (descriptors fuel : ℕ → ℕ) (z : ℕ → ℕ → ℤ) (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowOuterBlocksBody pBlock))
-    (hBlock : P[pBlock]? = some (selectorLowOuterBlockBody pRouted))
-    (hRouted : P[pRouted]? = some (selectorLowPrivateRoutedChannelBody pRoute pChannel))
-    (hRoute : P[pRoute]? = some (selectorLowPrivateRouteDriverBody pLayer))
-    (hLayer : P[pLayer]? = some selectorLowPrivateRouteLayerBody)
-    (hChannel : P[pChannel]? = some (selectorLowPrivateChannelBody pInput pFill pScatter))
-    (hFill : P[pFill]? = some oracleOneFillBody)
-    (hScatter : P[pScatter]? = some selectorLowPrivateScatterBody)
-    (hDepth : d+3 < lim.depth)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hEleven : (11 : ℤ) ≤ lim.word)
-    (hCount : (count : ℤ) ≤ lim.word) (hWidth : ((2^M*stride : ℕ) : ℤ) ≤ lim.word)
-    (hEnd : base+count*(2^M*stride) ≤ lim.space)
-    (hRows : context+11*count ≤ lim.space)
-    (hStride : M < stride)
-    (hRSrc : rsrc+3^M ≤ lim.space) (hRDst : rdst+3^M ≤ lim.space)
-    (hRSep : Apart rsrc (3^M) rdst (3^M))
-    (hSrc : src+4^M ≤ lim.space) (hDst : dst+4^M ≤ lim.space)
-    (hPow : powers+M ≤ lim.space) (hDesc : ∀ a < count, descriptors a ≤ lim.space)
-    (hST : Apart src (4^M) base (count*(2^M*stride)))
-    (hDT : Apart dst (4^M) base (count*(2^M*stride)))
-    (hRT : Apart (selectorLowPrivateBuffers rsrc rdst M).1 (3^M)
-      base (count*(2^M*stride)))
-    (hKeepRows : ∀ a < count, ∀ i < 11, keep (context+11*a+i))
-    (hFrame : ∀ i, (keep i ∨ base ≤ i ∧ i < base+count*(2^M*stride)) →
-      i < fr ∧ Outside src (4^M) i ∧ Outside dst (4^M) i ∧ Outside powers M i ∧
-        Outside rsrc (3^M) i ∧ Outside rdst (3^M) i)
-    (hKeepOutput : ∀ i, keep i → Outside base (count*(2^M*stride)) i)
-    (hArgs : ∀ a < count,
-      selectorLowOuterBlockArgs μ context a (base+a*(2^M*stride)) =
-        ([rsrc,rdst,M,stride,descriptors a,src,dst,powers,((4^M : ℕ) : ℤ),
-          ((base+a*(2^M*stride) : ℕ) : ℤ),((2^M*stride : ℕ) : ℤ),((3^M : ℕ) : ℤ)] : List ℤ))
-    (hWord : ∀ a < count, ∀ j < 3^M, Int.natAbs (z a j) ≤ lim.word)
-    (hAcc : ∀ a < count, ∀ j ≤ 3^M, ∀ i < 2^M*stride,
-      Int.natAbs (∑ q ∈ Finset.range j, if (if h : q < 3^M then
-        selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩)
-        else 0) = i then z a q else 0) ≤ lim.word)
-    (hInput : ∀ a < count, ∀ mid,
-      (∀ i, keep i → mid i = μ i) →
-      Meets lim P pInput (d+4) [descriptors a,src,dst,powers,M,((4^M : ℕ) : ℤ)] mid
-        (selectorLowPrivateInputTime M (fuel a))
-        (fun ret out => ret = ((selectorLowPrivateBuffers src dst M).1 : ℤ) ∧
-          (∀ j < 3^M, out ((selectorLowPrivateBuffers src dst M).1+j) = z a j) ∧
-          (∀ j < 3^M, out ((selectorLowPrivateBuffers rsrc rdst M).1+j) =
-            mid ((selectorLowPrivateBuffers rsrc rdst M).1+j)) ∧
-          ∀ i < fr, Outside src (4^M) i → Outside dst (4^M) i →
-            Outside powers M i → out i = mid i)) :
-    Meets lim P entry d [context,base,count,((2^M*stride : ℕ) : ℤ),0] μ
-      ((∑ a ∈ Finset.range count, (selectorLowPrivateRouteDriverTime M+
-        selectorLowPrivateChannelTime M (fuel a) (2^M*stride)+55+155))+5)
-      (fun _ out => (∀ a < count, ∀ i < 2^M*stride, out (base+a*(2^M*stride)+i) =
-        ∑ q ∈ Finset.range (3^M), if (if h : q < 3^M then
-          selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩)
-          else 0) = i then z a q else 0) ∧
-        ∀ i, keep i → out i = μ i) := by
-  refine selectorLowOuterBlocksPacked_meets _ keep _ he hBlock (by omega) hCount hWidth
-    ((Nat.cast_le.mpr hEnd).trans hSpace) hSpace hEleven hRows ?_
-  intro a ha mid hKeep
-  have hRow (i : ℕ) (hi : i < 11) : mid (context+11*a+i) = μ (context+11*a+i) :=
-    hKeep _ (hKeepRows a ha i hi)
-  have hArgs' : selectorLowOuterBlockArgs mid context a (base+a*(2^M*stride)) =
-      selectorLowOuterBlockArgs μ context a (base+a*(2^M*stride)) := by
-    dsimp only [selectorLowOuterBlockArgs]
-    rw [show mid (context+11*a) = μ (context+11*a) by simpa using hRow 0 (by decide)]
-    simp only [hRow 1 (by decide),hRow 2 (by decide),hRow 3 (by decide),hRow 4 (by decide),
-      hRow 5 (by decide),hRow 6 (by decide),hRow 7 (by decide),hRow 8 (by decide),
-      hRow 9 (by decide),hRow 10 (by decide)]
-  rw [hArgs',hArgs a ha]
-  have hBound := Nat.mul_le_mul_right (2^M*stride) (Nat.succ_le_of_lt ha)
-  rw [Nat.succ_mul] at hBound
-  refine (selectorLowPrivateRoutedBins_meets (d := d+2) (fr := fr) (z a) hRouted hRoute hLayer
-    hChannel hFill hScatter hDepth hRSrc hRDst hRSep hSpace (by omega) hStride hSrc hDst
-    hPow (hDesc a ha) (by omega) ?_ ?_ ?_ (hWord a ha) (hAcc a ha) ?_).mono le_rfl ?_
-  · unfold Apart at hST ⊢
-    omega
-  · unfold Apart at hDT ⊢
-    omega
-  · unfold Apart at hRT ⊢
-    omega
-  · intro afterRoute hRouteFrame
-    exact hInput a ha afterRoute (fun i hi =>
-      let hf := hFrame i (Or.inl hi)
-      (hRouteFrame i hf.2.2.2.2.1 hf.2.2.2.2.2).trans (hKeep i hi))
-  · intro _ out ⟨hBins,hOut⟩
-    refine ⟨hBins,?_⟩
-    intro i hi
-    have hf := hFrame i (by rcases hi with hi | hi; exact Or.inl hi; exact Or.inr (by omega))
-    have ht : Outside (base+a*(2^M*stride)) (2^M*stride) i := by
-      rcases hi with hi | hi
-      · have hw := hKeepOutput i hi
-        unfold Outside at hw ⊢
-        omega
-      · exact Or.inl hi.2
-    exact hOut i hf.1 hf.2.1 hf.2.2.1 hf.2.2.2.1 ht hf.2.2.2.2.1 hf.2.2.2.2.2
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowCoordinateFields` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-def selectorLowCoordinateBit (b : Bool) : ℤ := if b then 1 else 0
-
-/-- Physical row consumed by the sparse outer support scheduler. -/
-def selectorLowCoordinateFields (opposite inside rare a b : Bool)
-    (stride : ℕ) : List ℤ :=
-  [2 * (1-selectorLowCoordinateBit inside) + selectorLowCoordinateBit opposite,
-   if inside then 1-selectorLowCoordinateBit rare else selectorLowCoordinateBit a,
-   if inside then (if opposite then selectorLowCoordinateBit b else selectorLowCoordinateBit a)
-      else selectorLowCoordinateBit b,
-   stride,4-selectorLowCoordinateBit opposite]
-
-private def selectorLowCoordinateFieldExprs : List Expr :=
-  [k 2 *' (k 1 -' v 2) +' v 1,
-   v 2 *' (k 1 -' v 3) +' (k 1 -' v 2) *' v 4,
-   v 2 *' ((k 1 -' v 1) *' v 4 +' v 1 *' v 5) +' (k 1 -' v 2) *' v 5,
-   v 6,k 4 -' v 1]
-
-/-- ABI `[dst,opposite,inside,rare,label₁,label₂,stride]`. -/
-def selectorLowCoordinateFieldsBody : Stmt :=
-  selectorArenaEmit (v 0) 0 selectorLowCoordinateFieldExprs
-
-set_option maxHeartbeats 1600000 in
-theorem selectorLowCoordinateFields_meets {lim : Limits} {P : Program}
-    {d entry dst stride : ℕ} {μ : ℕ → ℤ}
-    (opposite inside rare a b : Bool)
-    (he : P[entry]? = some selectorLowCoordinateFieldsBody)
-    (hDst : dst+5 ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSmall : (4 : ℤ) ≤ lim.word) (_hStride : (stride : ℤ) ≤ lim.word) :
-    Meets lim P entry d [dst,selectorLowCoordinateBit opposite,selectorLowCoordinateBit inside,
-      selectorLowCoordinateBit rare,selectorLowCoordinateBit a,selectorLowCoordinateBit b,stride] μ
-      110 (fun _ out => Seg out dst (selectorLowCoordinateFields opposite inside rare a b stride) ∧
-        SameOutside μ out dst 5) := by
-  let loc : List ℤ := [dst,selectorLowCoordinateBit opposite,selectorLowCoordinateBit inside,
-    selectorLowCoordinateBit rare,selectorLowCoordinateBit a,selectorLowCoordinateBit b,stride]
-  let fields := selectorLowCoordinateFields opposite inside rare a b stride
-  apply Meets.of_body he
-  unfold selectorLowCoordinateFieldsBody
-  refine (selectorArenaEmit_ends loc (v 0) dst 0 selectorLowCoordinateFieldExprs fields μ
-    (by simp [selectorLowCoordinateFieldExprs,fields,selectorLowCoordinateFields])
-    (by simpa [selectorLowCoordinateFieldExprs] using hDst)
-    hSpace (by intro; light_side [loc]) ?_).mono (by decide) ?_
-  · intro i hi mem
-    have hi' : i < 5 := by simpa [selectorLowCoordinateFieldExprs] using hi
-    cases opposite <;> cases inside <;> cases rare <;> cases a <;> cases b <;> interval_cases i
-    all_goals norm_num [selectorLowCoordinateFieldExprs,fields,loc,selectorLowCoordinateFields,
-      selectorLowCoordinateBit,Expr.Gives,abs_le,List.get_eq_getElem]
-    all_goals repeat' apply And.intro
-    all_goals omega
-  · intro out h
-    simpa [fields,selectorLowCoordinateFields,selectorLowCoordinateFieldExprs] using h
-
-def selectorLowCoordinateRadix (opposite : Bool) : ℕ := if opposite then 3 else 4
-
-/-- Process one homogeneous axis backwards. The input contains four words
-per coordinate, in order `[inside,rare,label₁,label₂]`. The inherited stride
-is one for the final axis and the full final-axis radix for the first axis. -/
-def selectorLowCoordinateAxisBody (pRow : ℕ) (opposite : Bool) : Stmt :=
-  .while (k 0 <' v 2)
-    (.set 2 (v 2 -' k 1) ;;
-     .set 4 (v 0 +' k 4 *' v 2) ;;
-     .call pRow [v 1 +' k 5 *' v 2,k (if opposite then 1 else 0),
-       M (v 4),M (v 4 +' k 1),M (v 4 +' k 2),M (v 4 +' k 3),v 3] 5 ;;
-     .set 3 (k (selectorLowCoordinateRadix opposite) *' v 3)) ;;
-  .set 0 (v 3)
-
-def selectorLowCoordinateAxisTime (count : ℕ) : ℕ := 190*count+20
-
-theorem selectorLowCoordinateAxis_meets {lim : Limits} {P : Program}
-    {d entry pRow input dst count initial : ℕ} {μ : ℕ → ℤ}
-    (opposite : Bool) (inside rare a b : ℕ → Bool)
-    (he : P[entry]? = some (selectorLowCoordinateAxisBody pRow opposite))
-    (hRow : P[pRow]? = some selectorLowCoordinateFieldsBody)
-    (hDepth : d < lim.depth)
-    (hInput : input+4*count ≤ lim.space) (hDst : dst+5*count ≤ lim.space)
-    (hSep : Apart input (4*count) dst (5*count))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hStride : ((selectorLowCoordinateRadix opposite^count*initial : ℕ) : ℤ) ≤ lim.word)
-    (hFlags : ∀ i < count,
-      Seg μ (input+4*i) [selectorLowCoordinateBit (inside i),selectorLowCoordinateBit (rare i),
-        selectorLowCoordinateBit (a i),selectorLowCoordinateBit (b i)]) :
-    Meets lim P entry d [input,dst,count,initial] μ (selectorLowCoordinateAxisTime count)
-      (fun ret out => ret = ((selectorLowCoordinateRadix opposite^count*initial : ℕ) : ℤ) ∧
-        (∀ i < count, Seg out (dst+5*i) (selectorLowCoordinateFields opposite
-          (inside i) (rare i) (a i) (b i) (selectorLowCoordinateRadix opposite^(count-(i+1))*initial))) ∧
-        SameOutside μ out dst (5*count)) := by
-  let radix := selectorLowCoordinateRadix opposite
-  let stride (j : ℕ) := radix^j*initial
-  let fields (i : ℕ) := selectorLowCoordinateFields opposite (inside i) (rare i) (a i) (b i)
-    (stride (count-(i+1)))
-  let args (j : ℕ) (ptr ret : ℤ) : List ℤ := [input,dst,(count-j : ℕ),stride j,ptr,ret]
-  let Inv (j : ℕ) (σ : State) := ∃ (ptr ret : ℤ) (mem : ℕ → ℤ),
-    σ = ⟨frame (args j ptr ret),mem⟩ ∧
-      (∀ i < count, count-j ≤ i → Seg mem (dst+5*i) (fields i)) ∧ SameOutside μ mem dst (5*count)
-  have hRadix1 : 1 ≤ radix := by cases opposite <;> decide
-  have hRadix : (radix : ℤ) ≤ lim.word := by cases opposite <;> simp [radix,selectorLowCoordinateRadix] <;> omega
-  have hBound (j : ℕ) (hj : j ≤ count) : ((stride j : ℕ) : ℤ) ≤ lim.word := by
-    apply le_trans _ hStride
-    exact_mod_cast (Nat.mul_le_mul_right initial (Nat.pow_le_pow_right hRadix1 hj))
-  apply Meets.of_body he
-  unfold selectorLowCoordinateAxisBody selectorLowCoordinateAxisTime
-  refine Ends.next (190*count+10)
-    ((Ends.while (Q := Inv count) Inv count (fun _ => 180) ?_ ?_ ?_).mono ?_ ?_) ?_
-  · refine ⟨0,0,μ,?_,(fun i hi hn => by omega),SameOutside.refl⟩
-    rw [show args 0 0 0 = ([input,dst,count,initial] : List ℤ) ++ [0,0] by simp [args,stride]]
-    exact congrArg (fun loc => State.mk loc μ) (frame_append_zeros [input,dst,count,initial] 2).symm
-  · intro j σ hj hInv
-    obtain ⟨ptr,ret,mem,rfl,hDone,hKeep⟩ := hInv
-    let i := count-(j+1)
-    have hi : i < count := by dsimp [i]; omega
-    have hRev : count-(i+1) = j := by dsimp [i]; omega
-    have hMinus : ((count-j : ℕ) : ℤ)-1 = (i : ℤ) := by dsimp [i]; omega
-    have hRemain : 0 < count-j := by omega
-    have hCountWord : (count : ℤ) ≤ lim.word := by omega
-    have hReadSeg : Seg mem (input+4*i) [selectorLowCoordinateBit (inside i),
-        selectorLowCoordinateBit (rare i),selectorLowCoordinateBit (a i),selectorLowCoordinateBit (b i)] := by
-      intro t ht
-      have hNum : t < 4 := by simpa using ht
-      rw [hKeep _ (by unfold Outside Apart at *; omega)]
-      exact hFlags _ hi t ht
-    have hRead0 : mem (input+4*i) = selectorLowCoordinateBit (inside i) := by
-      simpa using hReadSeg 0 (by simp)
-    have hRead1 : mem (input+4*i+1) = selectorLowCoordinateBit (rare i) := hReadSeg 1 (by simp)
-    have hRead2 : mem (input+4*i+2) = selectorLowCoordinateBit (a i) := hReadSeg 2 (by simp)
-    have hRead3 : mem (input+4*i+3) = selectorLowCoordinateBit (b i) := hReadSeg 3 (by simp)
-    have hAddr (t : ℤ) (ht : 0 ≤ t) : ((input : ℤ)+4*(i : ℤ)+t).toNat = input+4*i+t.toNat := by omega
-    have hAddr0 : ((input : ℤ)+4*(i : ℤ)).toNat = input+4*i := by omega
-    have hCastStride : (radix : ℤ)*(stride j : ℤ) = (stride (j+1) : ℤ) := by
-      simp [stride,pow_succ,Nat.cast_mul,mul_comm,mul_left_comm]
-    have hNext := hBound (j+1) (by omega)
-    have hStepWord : (radix : ℤ)*(stride j : ℤ) ≤ lim.word := by rwa [hCastStride]
-    have hPos : 0 ≤ (radix : ℤ)*(stride j : ℤ) := by positivity
-    have hCurrent := hBound j (by omega)
-    have hBits (x : Bool) : 0 ≤ selectorLowCoordinateBit x ∧ selectorLowCoordinateBit x ≤ 1 := by
-      cases x <;> decide
-    have hOppBit := hBits opposite
-    have hInsideBit := hBits (inside i)
-    have hRareBit := hBits (rare i)
-    have hABit := hBits (a i)
-    have hBBit := hBits (b i)
-    have hBitCast : (((if opposite then 1 else 0 : ℕ) : ℤ)) = selectorLowCoordinateBit opposite := by
-      cases opposite <;> rfl
-    have hCall := selectorLowCoordinateFields_meets (d := d+1) (μ := mem)
-      opposite (inside i) (rare i) (a i) (b i) hRow
-      (by omega : dst+5*i+5 ≤ lim.space) hSpace (by omega) hCurrent
-    refine ⟨by light_side [args],by light_side [args],?_⟩
-    light_set (i : ℤ) using args,hMinus
-    light_set ((input : ℤ)+4*(i : ℤ)) using args
-    light_call hCall using args,hBitCast,hAddr0,hAddr _ (by decide : (0 : ℤ) ≤ 1),
-      hAddr _ (by decide : (0 : ℤ) ≤ 2),hAddr _ (by decide : (0 : ℤ) ≤ 3),
-      hRead0,hRead1,hRead2,hRead3,Nat.cast_add,Nat.cast_mul with ret' out hOut
-    have hStrideUpdate : (selectorLowCoordinateRadix opposite : ℤ)*(stride j : ℤ) =
-        (stride (j+1) : ℤ) := hCastStride
-    refine Ends.setTo (stride (j+1) : ℤ) ?_
-      (by light_side [args,hStrideUpdate]) (by light_time)
-    refine ⟨(input : ℤ)+4*(i : ℤ),ret',out,?_,?_,?_⟩
-    · simp [args,setLocal,i]
-    · intro q hq hq'
-      by_cases hqi : q=i
-      · subst q
-        simpa [fields,hRev] using hOut.1
-      · intro t ht
-        have hNum : t < 5 := by simpa [fields,selectorLowCoordinateFields] using ht
-        rw [hOut.2 _ (by unfold Outside; dsimp [i] at *; omega)]
-        exact hDone q hq (by dsimp [i] at *; omega) t ht
-    · intro z hz
-      exact (hOut.2 z (by unfold Outside at *; omega)).trans (hKeep z hz)
-  · intro σ h
-    obtain ⟨ptr,ret,mem,rfl,hDone,hKeep⟩ := h
-    exact ⟨by light_side [args],by light_side [args],⟨ptr,ret,mem,rfl,hDone,hKeep⟩⟩
-  · simp only [Cond.cost,Expr.cost]
-    simp [Nat.mul_comm]
-    omega
-  · intro σ h
-    obtain ⟨ptr,ret,mem',hState,hDone,hKeep⟩ := h
-    cases hState
-    have hFinal := hBound count le_rfl
-    exact Ends.setTo (stride count : ℤ)
-      ⟨rfl,fun i hi => hDone i hi (by omega),hKeep⟩
-      (by light_side [args]) (by light_time)
-  · light_time
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowWindowPack` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light Polynomial APSP.PriceCertificate
-open scoped BigOperators
-
-/-- Observe just the requested degree of the cropped window read. The
-one-sided factor includes the full outer labels, including coordinates
-outside of the scheduled window. -/
-theorem selectorLowRegionalWindow_coeff
-    {M k : ℕ} {Region : Type*} (right : Bool) (operand : WalshOperandWords (M+k) → ℤ)
-    (normalPosition oppositePosition : Fin M ⊕ Fin k ≃ Fin (M+k))
-    (regions : Finset Region) (sites : Region → Finset (Fin (M+k)))
-    (normalCap oppositeCap : Region → ℕ) (rn ro : Region) (hrn : rn ∈ regions) (hro : ro ∈ regions)
-    (channel : Finset (LowRunSite M))
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (hn : ∀ j : Fin k, inside (.inl j) → normalPosition (.inr j) ∈ sites rn)
-    (ho : ∀ j : Fin k, inside (.inr j) → oppositePosition (.inr j) ∈ sites ro)
-    (labels : Fin k ⊕ Fin k → Bool × Bool) (degree : ℕ) :
-    let raw : AlignedRawHalf M k → ℤ := fun w =>
-      walshRegionalCrop regions sites normalCap oppositeCap operand
-        (w.1 ∘ normalPosition.symm, w.2 ∘ oppositePosition.symm)
-    (lowWindowRestrictedMixedRead inside (normalCap rn + oppositeCap ro) labels
-      (lowRunChannelRoot right raw channel)).coeff degree =
-    (lowRunChannelPolynomial right
-      (fun w => raw w *
-        ((∏ j : Fin k, alignedNormalForm (some (labels (.inl j)))
-          (fun i => if i = w.1 (.inr j) then (1 : ℤ) else 0)) *
-          ∏ j : Fin k, alignedOppositeForm (some (labels (.inr j)))
-          (fun i => if i = w.2 (.inr j) then (1 : ℤ) else 0))) channel).coeff degree := by
-  exact congrArg (fun p : ℤ[X] => p.coeff degree)
-    (lowRunWalshRegionalCrop_subwindow right operand normalPosition oppositePosition
-      regions sites normalCap oppositeCap rn ro hrn hro channel inside hn ho labels)
-
-open Classical in
-/-- Both window reads use the same regional factors as the low-entry
-numerator. Each read uses its own labels and the region of each axis. -/
-theorem selectorLowRegionalWindow_operand
-    {M k : ℕ} {Region : Type*}
-    (left right : WalshOperandWords (M+k) → ℤ) (QL QR : WalshBandBlock M k)
-    (normalL normalR signsL signsR : Fin k → Bool)
-    (regions : Finset Region) (sites : Region → Finset (Fin (M+k))) (capL capR : Region → ℕ)
-    (rL rR : Region) (hrL : rL ∈ regions) (hrR : rR ∈ regions)
-    (insideL insideR : Fin k ⊕ Fin k → Prop) [DecidablePred insideL] [DecidablePred insideR]
-    (hLN : ∀ j, insideL (.inl j) → binaryLocatorIndex M k QL (.inr j) ∈ sites rL)
-    (hLO : ∀ j, insideL (.inr j) → binaryLocatorIndex M k QR (.inr j) ∈ sites rR)
-    (hRN : ∀ j, insideR (.inl j) → binaryLocatorIndex M k QR (.inr j) ∈ sites rR)
-    (hRO : ∀ j, insideR (.inr j) → binaryLocatorIndex M k QL (.inr j) ∈ sites rL)
-    (channel : Finset (LowRunSite M)) :
-    let eL := (binaryLocatorIndex M k QL).symm
-    let eR := (binaryLocatorIndex M k QR).symm
-    let cropL := walshRegionalCrop regions sites capL capR left
-    let cropR := walshRegionalCrop regions sites capR capL right
-    let labelsL := fun j => (normalL j, signsL j)
-    let labelsR := fun j => (normalR j, signsR j)
-    let factors := lowRunRawFactors (fun a b => cropL (a,b)) (fun a b => cropR (a,b))
-      QL QR normalL normalR signsL signsR
-    lowWindowRestrictedMixedRead insideL (capL rL + capR rR) (Sum.elim labelsL labelsR)
-      (lowRunChannelRoot false (fun w => cropL (w.1 ∘ eL, w.2 ∘ eR)) channel) =
-        lowRunChannelPolynomial false factors.left channel ∧
-    lowWindowRestrictedMixedRead insideR (capR rR + capL rL) (Sum.elim labelsR labelsL)
-      (lowRunChannelRoot true (fun w => cropR (w.1 ∘ eR, w.2 ∘ eL)) channel) =
-        lowRunChannelPolynomial true factors.right channel := by
-  exact ⟨lowRunWalshRegionalCrop_subwindow false left (binaryLocatorIndex M k QL)
-    (binaryLocatorIndex M k QR) regions sites capL capR rL rR hrL hrR channel insideL hLN hLO
-    (Sum.elim (fun j => (normalL j, signsL j)) (fun j => (normalR j, signsR j))),
-    lowRunWalshRegionalCrop_subwindow true right (binaryLocatorIndex M k QR)
-    (binaryLocatorIndex M k QL) regions sites capR capL rR rL hrR hrL channel insideR hRN hRO
-    (Sum.elim (fun j => (normalR j, signsR j)) (fun j => (normalL j, signsL j)))⟩
-
-open Classical in
-/-- Instantiate the existing grouped tiled multiplication with one
-coefficient observation per stored job. -/
-theorem selectorLowWindowTiled_coeff
-    {N O : Type*} [Fintype N] [Fintype O] [DecidableEq N] [DecidableEq O]
-    {i base j rank rows inner jobs : ℕ}
-    (F : ScaledIntegerSelectorFormula i base j rank) (a b : ℝ)
-    (hk : 1 < base) (hinner : 0 < inner) (ha : 0 ≤ a) (hb : 0 ≤ b)
-    (hi : (i : ℝ) = (base : ℝ)^a) (hj : (j : ℝ) = (base : ℝ)^b)
-    (inside : N ⊕ O → Prop) [DecidablePred inside] (cap : ℕ)
-    (coordinate : Fin inner ≃ LowWindowCoordinate {u // inside u} cap)
-    (group : LowWindowMixedGroup inside)
-    (labels : Fin rows → N ⊕ O → Bool × Bool)
-    (hgroup : ∀ q, lowWindowMixedGroupKey inside (labels q) = group)
-    (raw : Fin jobs → ((u : N ⊕ O) → LowWindowLetter u) → ℤ[X]) (degree : ℕ) :
-    let anchor := lowWindowMixedGroupAnchor inside group
-    let selector : Matrix (Fin rows) (Fin inner) ℤ :=
-      fun q s => lowWindowSelectorRow cap
-        (Finset.univ.filter fun u : {u // inside u} => lowWindowMixedActive (labels q) u.val = true)
-        (coordinate s)
-    let stored : Matrix (Fin inner) (Fin jobs) ℤ :=
-      fun s job => (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun u => lowWindowMixedBasis u.val)
-          (lowWindowRestrictedRaw inside (fun u => lowWindowMixedWeight anchor u.val) (raw job)))
-        (coordinate s)).coeff degree
-    let n := (Nat.log base inner).succ
-    let height := ⌊(inner : ℝ)^a⌋₊
-    let width := ⌊(inner : ℝ)^b⌋₊
-    ∃ (hh : 0 < height) (hw : 0 < width) (hrows : height ≤ i^n) (hcols : width ≤ j^n),
-      ∀ q job, F.tiledProduct n height width hh hw hrows hcols selector stored q job =
-        (lowWindowRestrictedMixedRead inside cap (labels q) (raw job)).coeff degree := by
-  exact lowWindowGroupTiledObserved_correct F a b hk hinner ha hb hi hj inside cap coordinate
-    group labels hgroup raw (Polynomial.lcoeff ℤ degree).toAddMonoidHom
-
-/-- The right degree is the residual degree remaining after the channel
-shift and the chosen left degree. -/
-def selectorLowWindowJobDegree {M degree : ℕ} (right : Bool)
-    (job : SelectorLowDotJob M degree) : ℕ :=
-  if right then degree-job.1.val.card-job.2.val else job.2.val
-
-/-- Gather one operand of one low-entry degree from existing window
-selector outputs. The route may repeat a source slot, allowing reuse
-without additional selector products. -/
-theorem selectorLowWindowPack_meets
-    {lim : Limits} {P : Program} {d entry requests count src capacity dst M k degree : ℕ}
-    {μ : ℕ → ℤ} (right : Bool) (factors : LowRunFactors ℤ M k)
-    (order : Fin count ≃ SelectorLowDotJob M degree) (rank : ℕ → ℕ)
-    (read : SelectorLowDotJob M degree → ℤ[X])
-    (he : P[entry]? = some walshGatherBody)
-    (hspace : (lim.space : ℤ) ≤ lim.word)
-    (hrequests : requests+count ≤ lim.space) (hsrc : src+capacity ≤ lim.space)
-    (hdst : dst+count ≤ lim.space)
-    (hrd : Apart requests count dst count) (hsd : Apart src capacity dst count)
-    (hroute : ∀ i < count, rank i < capacity ∧ μ (requests+i) = (rank i : ℤ))
-    (hword : ∀ i < count, |μ (src+rank i)| ≤ lim.word)
-    (hselected : ∀ i : Fin count, μ (src+rank i.val) =
-      (read (order i)).coeff (selectorLowWindowJobDegree right (order i)))
-    (hwindow : ∀ job, read job = lowRunChannelPolynomial right
-      (if right then factors.right else factors.left) job.1.val) :
-    Meets lim P entry d [requests,count,src,dst] μ (walshGatherTime count) (fun _ out =>
-      (∀ i : Fin count, out (dst+i.val) =
-        (lowRunChannelPolynomial right (if right then factors.right else factors.left)
-          (order i).1.val).coeff (selectorLowWindowJobDegree right (order i))) ∧
-      SameOutside μ out dst count) := by
-  refine (walshGather_meets rank he hspace hrequests hsrc hdst hrd hsd hroute hword).mono le_rfl ?_
-  rintro _ out ⟨_,hout,hframe⟩
-  refine ⟨fun i => ?_,hframe⟩
-  rw [hout _ i.isLt, hselected i, hwindow]
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowLoadedWindow` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light Polynomial ThreeSumApsp
-
-/-- Exact coefficient of the private channel's polynomial weight, before
-multiplying by a loaded scalar raw operand value. -/
-noncomputable def selectorLowPrivateWeight {M k : ℕ} (right : Bool)
-    (channel : Finset (LowRunSite M)) (degree : ℕ)
-    (outer : LowRunOuterLetters k) (inner : (Fin M → Fin 4) × (Fin M → Fin 3)) : ℤ :=
-  (lowRunChannelRoot right (fun w => if w = lowRunJoinOuter inner outer then 1 else 0)
-    channel outer).coeff degree
-
-theorem selectorLowChannelRoot_coeff_expand {M k : ℕ} (right : Bool)
-    (channel : Finset (LowRunSite M)) (degree : ℕ) (raw : AlignedRawHalf M k → ℤ)
-    (outer : LowRunOuterLetters k) :
-    (lowRunChannelRoot right raw channel outer).coeff degree =
-      ∑ inner : (Fin M → Fin 4) × (Fin M → Fin 3),
-        raw (lowRunJoinOuter inner outer) * selectorLowPrivateWeight right channel degree outer inner := by
-  classical
-  have hInject : Function.Injective (fun (inner : (Fin M → Fin 4) × (Fin M → Fin 3)) => lowRunJoinOuter inner outer) := by
-    intro a b hab
-    apply Prod.ext <;> funext i
-    · exact congrArg (fun w => w.1 (.inl i)) hab
-    · exact congrArg (fun w => w.2 (.inl i)) hab
-  simp only [selectorLowPrivateWeight,lowRunChannelRoot,finsetSum_coeff,coeff_C_mul]
-  apply Finset.sum_congr rfl
-  intro i _
-  rw [Finset.sum_eq_single i]
-  · simp
-  · intro j _ hj
-    have hn : lowRunJoinOuter j outer ≠ lowRunJoinOuter i outer := fun h => hj (hInject h)
-    simp [hn]
-  · simp
-
-/-- Taking one coefficient through the forward and outside-window contractions
-commutes with every integer multiplier. The result names exactly the weighted
-raw outer-word observations whose accesses have to be scheduled. -/
-theorem selectorLowStoredWindow_coeff_expand
-    {I : Type*} [Fintype I] [DecidableEq I] {A : I → Type*} [∀ i, Fintype (A i)]
-    (inside : I → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (pair : {i // inside i} → Bool)
-    (basis : (i : {i // inside i}) → Option Bool → A i.val → ℤ)
-    (outsideWeight : (i : {i // ¬inside i}) → A i.val → ℤ)
-    (raw : ((i : I) → A i) → ℤ[X])
-    (slot : LowWindowCoordinate {i // inside i} cap) :
-    (lowWindowStoredVector cap pair
-      (lowWindowForward (fun i label letter => C (basis i label letter))
-        (lowWindowRestrictedRaw inside (fun i letter => C (outsideWeight i letter)) raw)) slot).coeff degree =
-      lowWindowStoredVector cap pair
-        (lowWindowForward basis
-          (lowWindowRestrictedRaw inside outsideWeight (fun w => (raw w).coeff degree))) slot := by
-  classical
-  unfold lowWindowStoredVector lowWindowForward lowWindowRestrictedRaw
-  have hSign : (∏ i ∈ slot.val, (if pair i then (-1 : ℤ[X]) else 1)) =
-      C (∏ i ∈ slot.val, (if pair i then (-1 : ℤ) else 1)) := by
-    rw [map_prod]
-    apply Finset.prod_congr rfl
-    intro i hi
-    split <;> simp
-  simp only [hSign,coeff_C_mul,finsetSum_coeff,← map_prod C]
-
-theorem selectorLowMixedBasis_C {N O : Type*} (i : N ⊕ O)
-    (label : Option Bool) (letter : LowWindowLetter i) :
-    C (lowWindowMixedBasis i label letter : ℤ) =
-      (lowWindowMixedBasis i label letter : ℤ[X]) := by
-  classical
-  cases i with
-  | inl n =>
-      change C (lowWindowNormalBasis label letter : ℤ) = (lowWindowNormalBasis label letter : ℤ[X])
-      unfold lowWindowNormalBasis
-      split_ifs <;> simp
-  | inr o =>
-      change C (lowWindowOppositeBasis label letter : ℤ) = (lowWindowOppositeBasis label letter : ℤ[X])
-      cases label with
-      | none =>
-          unfold lowWindowOppositeBasis
-          split_ifs <;> simp
-      | some bit =>
-          cases bit <;> simp only [lowWindowOppositeBasis,map_add,map_sub] <;>
-            split_ifs <;> simp
-
-theorem selectorLowMixedWeight_C {N O : Type*} (labels : N ⊕ O → Bool × Bool)
-    (i : N ⊕ O) (letter : LowWindowLetter i) :
-    C (lowWindowMixedWeight labels i letter : ℤ) =
-      (lowWindowMixedWeight labels i letter : ℤ[X]) := by
-  classical
-  cases i with
-  | inl n =>
-      simp only [lowWindowMixedWeight]
-      rcases h : labels (.inl n) with ⟨a,b⟩
-      cases a <;> cases b <;> simp [alignedNormalForm] <;> split_ifs <;> simp
-  | inr o =>
-      simp only [lowWindowMixedWeight]
-      rcases h : labels (.inr o) with ⟨a,b⟩
-      cases a <;> cases b <;> simp [alignedOppositeForm] <;> split_ifs <;> simp
-
-abbrev SelectorLowStoredReadIndex (M k : ℕ) (inside : Fin k ⊕ Fin k → Prop) :=
-  ((i : {i // inside i}) → LowWindowLetter i.val) ×
-  ((i : {i // ¬inside i}) → LowWindowLetter i.val) × ((Fin M → Fin 4) × (Fin M → Fin 3))
-
-def selectorLowStoredReadWord {M k : ℕ} (inside : Fin k ⊕ Fin k → Prop)
-    [DecidablePred inside] (idx : SelectorLowStoredReadIndex M k inside) : AlignedRawHalf M k :=
-  lowRunJoinOuter idx.2.2 ((lowWindowSplit inside).symm (idx.1,idx.2.1))
-
-noncomputable def selectorLowStoredReadWeight {M k : ℕ} (right : Bool)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap degree : ℕ)
-    (channel : Finset (LowRunSite M)) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (idx : SelectorLowStoredReadIndex M k inside) : ℤ :=
-  let outer := (lowWindowSplit inside).symm (idx.1,idx.2.1)
-  (∏ i ∈ slot.val, if group.1 i then -1 else 1) *
-  (∏ i : {i // inside i}, lowWindowMixedBasis i.val (lowWindowWord group.1 slot.val i) (idx.1 i)) *
-  (∏ i : {i // ¬inside i},
-    lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val (idx.2.1 i)) *
-  selectorLowPrivateWeight right channel degree outer idx.2.2
-
-/-- The stored coefficient indexed by a window group and rare-set slot is a
-weighted sum of precisely the raw operands selected by its factored kernel. -/
-theorem selectorLowStoredRead_expand {M k : ℕ} (right : Bool)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap degree : ℕ)
-    (channel : Finset (LowRunSite M)) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (raw : AlignedRawHalf M k → ℤ) :
-    (lowWindowStoredVector cap group.1
-      (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-        (lowWindowRestrictedRaw inside
-          (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-          (lowRunChannelRoot right raw channel))) slot).coeff degree =
-      ∑ idx : SelectorLowStoredReadIndex M k inside,
-        selectorLowStoredReadWeight right inside cap degree channel group slot idx *
-          raw (selectorLowStoredReadWord inside idx) := by
-  classical
-  have hBasis : (fun (i : {i // inside i}) => lowWindowMixedBasis (R := ℤ[X]) i.val) =
-      (fun i label letter => C (lowWindowMixedBasis i.val label letter : ℤ)) :=
-    funext (fun i => funext (fun label => funext (fun letter => (selectorLowMixedBasis_C i.val label letter).symm)))
-  have hOutside : (fun (i : {i // ¬inside i}) => lowWindowMixedWeight (R := ℤ[X])
-      (lowWindowMixedGroupAnchor inside group) i.val) =
-      (fun i letter => C (lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val letter : ℤ)) :=
-    funext (fun i => funext (fun letter => (selectorLowMixedWeight_C _ i.val letter).symm))
-  rw [hBasis,hOutside]
-  rw [selectorLowStoredWindow_coeff_expand]
-  simp only [lowWindowStoredVector,lowWindowForward,lowWindowRestrictedRaw,
-    selectorLowChannelRoot_coeff_expand,Fintype.sum_prod_type,selectorLowStoredReadWeight,
-    selectorLowStoredReadWord,Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro a _
-  apply Finset.sum_congr rfl
-  intro b _
-  apply Finset.sum_congr rfl
-  intro c _
-  apply Finset.sum_congr rfl
-  intro e _
-  ring
-
-/-- Gather weighted loaded coefficients without copying the table or
-materializing an intermediate value array. One index may be reused by
-many terms or subsequent slot producers. -/
-def selectorLowWeightedGatherBody : Stmt :=
-  .set 4 (k 0) ;;
-  .for 5 (v 0) (
-    .set 4 (v 4 +' M (v 2 +' v 5) *' M (v 3 +' M (v 1 +' v 5)))) ;;
-  .set 0 (v 4)
-
-def selectorLowWeightedGatherTime (terms : ℕ) : ℕ := 55*terms+25
-
-theorem selectorLowWeightedGather_meets
-    {lim : Limits} {P : Program} {d entry terms indices weights base span : ℕ}
-    {μ : ℕ → ℤ} (rank : ℕ → ℕ) (weight : ℕ → ℤ)
-    (he : P[entry]? = some selectorLowWeightedGatherBody)
-    (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hIndexFit : indices+terms ≤ lim.space) (hWeightFit : weights+terms ≤ lim.space)
-    (hTableFit : base+span ≤ lim.space)
-    (hRead : ∀ j < terms, rank j < span ∧ μ (indices+j) = (rank j : ℤ) ∧ μ (weights+j) = weight j)
-    (hWord : ∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word)
-    (hSum : (∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word) :
-    Meets lim P entry d [terms,indices,weights,base] μ (selectorLowWeightedGatherTime terms)
-      (fun ret out => ret = ∑ j ∈ Finset.range terms, weight j*μ (base+rank j) ∧ out = μ) := by
-  let prod (j : ℕ) := weight j*μ (base+rank j)
-  let sum (j : ℕ) := ∑ i ∈ Finset.range j, prod i
-  have hsum (j : ℕ) (hj : j ≤ terms) : |sum j| ≤ lim.word :=
-    (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum_of_subset_of_nonneg
-      (Finset.range_subset_range.mpr hj) (fun i _ _ => abs_nonneg (prod i))).trans hSum)
-  have hprod (j : ℕ) (hj : j < terms) : |prod j| ≤ lim.word :=
-    (Finset.single_le_sum (fun i _ => abs_nonneg (prod i)) (Finset.mem_range.mpr hj)).trans hSum
-  have hcount : (terms : ℤ) ≤ lim.word := by omega
-  apply Meets.of_body he
-  let Inv (j : ℕ) (σ : State) := σ = ⟨frame [terms,indices,weights,base,sum j,j],μ⟩
-  unfold selectorLowWeightedGatherBody selectorLowWeightedGatherTime
-  light_set (0 : ℤ)
-  refine Ends.next (55*terms+10)
-    ((Ends.for (Q := Inv terms) Inv terms 44 ?_ ?_ ?_ ?_ hcount ?_).mono le_rfl ?_)
-    (by light_time)
-  · simp [Inv,sum,update_frame_setLocal]
-  · intro j σ hj _ hInv
-    subst σ
-    obtain ⟨hr,hIdx,hWt⟩ := hRead j hj
-    obtain ⟨hW,hR⟩ := hWord j hj
-    have hi : ((indices : ℤ)+(j : ℤ)).toNat = indices+j := by omega
-    have hw : ((weights : ℤ)+(j : ℤ)).toNat = weights+j := by omega
-    have hb : ((base : ℤ)+(rank j : ℤ)).toNat = base+rank j := by omega
-    have hIdx' : μ ((indices : ℤ)+(j : ℤ)).toNat = (rank j : ℤ) := by rwa [hi]
-    have hWt' : μ ((weights : ℤ)+(j : ℤ)).toNat = weight j := by rwa [hw]
-    have hstep : sum (j+1) = sum j + weight j*μ (base+rank j) := Finset.sum_range_succ _ _
-    have hWtWord := abs_le.mp hW
-    have hRWord := abs_le.mp hR
-    have hSum0 := abs_le.mp (hsum j hj.le)
-    have hSum1 := abs_le.mp (hsum (j+1) (by omega))
-    have hProd := abs_le.mp (hprod j hj)
-    dsimp only [prod] at hProd
-    light_set (sum (j+1)) using hstep,hi,hw,hb,hIdx,hIdx',hWt,hWt'
-    simp [Inv,update_frame_setLocal,setLocal]
-  · intro _ _ h
-    exact h
-  · intro j σ _ _ h
-    subst σ
-    light_side
-  · light_time
-  · intro σ h
-    subst σ
-    have hW := abs_le.mp (hsum terms le_rfl)
-    exact Ends.setTo (sum terms) ⟨rfl,rfl⟩ (by light_side) (by light_time)
-
-/-- Run one stored-window slot on a supplied sparse read schedule. Its
-omission certificate can use either a zero weight or a zero raw operand.
-The reachable physical-table address and exact raw value are explicit. -/
-theorem selectorLowStoredRead_meets
-    {lim : Limits} {P : Program} {d entry terms indices weights base span M k : ℕ}
-    {μ : ℕ → ℤ} (right : Bool) (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (channel : Finset (LowRunSite M)) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (raw : AlignedRawHalf M k → ℤ)
-    (job : Fin terms ↪ SelectorLowStoredReadIndex M k inside)
-    (rank : ℕ → ℕ) (weight : ℕ → ℤ)
-    (he : P[entry]? = some selectorLowWeightedGatherBody)
-    (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hIndexFit : indices+terms ≤ lim.space) (hWeightFit : weights+terms ≤ lim.space)
-    (hTableFit : base+span ≤ lim.space)
-    (hRead : ∀ j < terms, rank j < span ∧ μ (indices+j) = (rank j : ℤ) ∧ μ (weights+j) = weight j)
-    (hWord : ∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word)
-    (hSum : (∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word)
-    (hTerm : ∀ j : Fin terms, weight j.val*μ (base+rank j.val) =
-      selectorLowStoredReadWeight right inside cap degree channel group slot (job j) *
-        raw (selectorLowStoredReadWord inside (job j)))
-    (hOmit : ∀ idx, (∀ j, job j ≠ idx) →
-      selectorLowStoredReadWeight right inside cap degree channel group slot idx *
-        raw (selectorLowStoredReadWord inside idx) = 0) :
-    Meets lim P entry d [terms,indices,weights,base] μ (selectorLowWeightedGatherTime terms)
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree ∧ out = μ) := by
-  classical
-  refine (selectorLowWeightedGather_meets rank weight he hSpace hIndexFit hWeightFit
-    hTableFit hRead hWord hSum).mono le_rfl ?_
-  intro ret out ⟨hr,hm⟩
-  refine ⟨?_,hm⟩
-  rw [hr,selectorLowStoredRead_expand,← Fin.sum_univ_eq_sum_range]
-  let f := fun idx => selectorLowStoredReadWeight right inside cap degree channel group slot idx *
-    raw (selectorLowStoredReadWord inside idx)
-  change (∑ j : Fin terms, weight j.val*μ (base+rank j.val)) = ∑ idx, f idx
-  simp only [hTerm]
-  apply Fintype.sum_of_injective job job.injective
-  · intro idx hNone
-    exact hOmit idx (fun j hj => hNone ⟨j,hj⟩)
-  · intro j
-    rfl
-
-/-- On an admitted raw word, a single loaded physical read carries the
-unweighted value. The rare-count multiplier belongs in the term weight,
-so the direct low-window gather need not materialize weighted operands. -/
-theorem selectorLowRegionalPhysicalRead_eq {M k base : ℕ} {Region : Type*} {μ : ℕ → ℤ}
-    (right : Bool) (run : ℤ) (good : Finset (WalshBandBlock M k))
-    (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2))
-    (Ξ : Matrix (Fin k) (Fin (M+k)) (ZMod 2))
-    (table : WalshBandTransform ℤ M k)
-    (regions : Finset Region) (sites : Region → Finset (Fin (M+k)))
-    (normalCap oppositeCap : Region → ℕ)
-    (normal : Fin (M+k) → Fin 4) (opposite : Fin (M+k) → Fin 3)
-    (hc : (alignedNormalPrivate normal).card = M)
-    (hg : (⟨alignedNormalPrivate normal,hc⟩ : WalshBandBlock M k) ∈ good)
-    (hRun : walshGlobalRun right normal opposite = run)
-    (hCrop : ∀ r ∈ regions, (alignedNormalRare normal ∩ sites r).card ≤ normalCap r ∧
-      (alignedOppositeRare opposite ∩ sites r).card ≤ oppositeCap r)
-    (hLoaded : WalshPhysicalBandTableLoaded μ base good table) :
-    let Q : ↥good := ⟨⟨alignedNormalPrivate normal,hc⟩,hg⟩
-    let bits := fun j : Fin k => decide
-      (normal (APSP.PriceCertificate.binaryLocatorIndex M k Q.val (.inr j)) = 1)
-    let mid := (walshRawAddress Γ normal 3,walshRawAddress Γ opposite 2)
-    let freq := walshRawAddress Ξ opposite 1
-    walshRegionalCrop regions sites normalCap oppositeCap
-      (fun w => walshGlobalOperand right good Γ Ξ table run w.1 w.2) (normal,opposite) =
-        (2 : ℤ)^(alignedNormalRare normal).card *
-          μ (walshPhysicalBandCell base good Q bits freq (if right then mid.swap else mid)) := by
-  intro Q bits mid freq
-  rw [walshRegionalCrop,if_pos hCrop]
-  simp only [walshGlobalOperand,hRun,ite_true]
-  rw [walshGlobalRead_of_good right good Γ Ξ table normal opposite hc hg]
-  rw [hLoaded Q bits freq (if right then mid.swap else mid)]
-
-/-- Publish one loaded-table contraction directly into the stored-matrix
-slot used by the low rectangular multiplier. -/
-def selectorLowWeightedSlotBody (pGather : ℕ) : Stmt :=
-  .call pGather [v 0,v 1,v 2,v 3] 5 ;;
-  .store (v 4) (v 5) ;;
-  .set 0 (k 0)
-
-theorem selectorLowWeightedSlot_meets {lim : Limits} {P : Program}
-    {d entry pGather terms indices weights base dst : ℕ} {μ : ℕ → ℤ} {value : ℤ}
-    (he : P[entry]? = some (selectorLowWeightedSlotBody pGather))
-    (hGather : Meets lim P pGather (d+1) [terms,indices,weights,base] μ
-      (selectorLowWeightedGatherTime terms) (fun ret out => ret = value ∧ out = μ))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hDst : dst < lim.space)
-    (hArgs : ∀ z ∈ ([terms,indices,weights,base] : List ℤ), |z| ≤ lim.word)
-    (hValue : |value| ≤ lim.word) (hDepth : d < lim.depth) :
-    Meets lim P entry d [terms,indices,weights,base,dst] μ
-      (selectorLowWeightedGatherTime terms+35)
-      (fun ret out => ret = 0 ∧ out dst = value ∧ SameOutside μ out dst 1) := by
-  have hA (z : ℤ) (hz : z ∈ ([terms,indices,weights,base] : List ℤ)) := abs_le.mp (hArgs z hz)
-  have hN := hA terms (by simp)
-  have hI := hA indices (by simp)
-  have hW := hA weights (by simp)
-  have hB := hA base (by simp)
-  have hV := abs_le.mp hValue
-  apply Meets.of_body he
-  unfold selectorLowWeightedSlotBody
-  refine Ends.callToThen hGather ?_ (by light_side) hDepth (by light_time)
-  rintro ret mid ⟨hr,hMid⟩
-  subst ret
-  subst mid
-  light_store dst value
-  refine Ends.setTo 0 ⟨rfl,Function.update_self ..,?_⟩ (by light_side) (by light_time)
-  intro i hi
-  apply Function.update_of_ne
-  unfold Outside at hi
-  omega
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowRootWindowRAM` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light Polynomial
-
-abbrev SelectorLowRootWindowIndex {k : ℕ} (inside : Fin k ⊕ Fin k → Prop) :=
-  ((i : {i // inside i}) → LowWindowLetter i.val) ×
-  ((i : {i // ¬inside i}) → LowWindowLetter i.val)
-
-noncomputable def selectorLowRootWindowWeight {k : ℕ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (idx : SelectorLowRootWindowIndex inside) : ℤ :=
-  (∏ i ∈ slot.val, if group.1 i then -1 else 1) *
-  (∏ i : {i // inside i}, lowWindowMixedBasis i.val (lowWindowWord group.1 slot.val i) (idx.1 i)) *
-  (∏ i : {i // ¬inside i},
-    lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val (idx.2 i))
-
-/-- The sparse outer gather needs only channel roots. It does not enumerate
-the inner private words that the earlier transform already contracted. -/
-theorem selectorLowRootWindow_expand {k : ℕ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap degree : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (root : LowRunOuterLetters k → ℤ[X]) :
-    (lowWindowStoredVector cap group.1
-      (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-        (lowWindowRestrictedRaw inside
-          (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-          root)) slot).coeff degree =
-      ∑ idx : SelectorLowRootWindowIndex inside,
-        selectorLowRootWindowWeight inside cap group slot idx *
-          (root ((lowWindowSplit inside).symm idx)).coeff degree := by
-  classical
-  have hBasis : (fun (i : {i // inside i}) => lowWindowMixedBasis (R := ℤ[X]) i.val) =
-      (fun i label letter => C (lowWindowMixedBasis i.val label letter : ℤ)) :=
-    funext (fun i => funext (fun label => funext (fun letter => (selectorLowMixedBasis_C i.val label letter).symm)))
-  have hOutside : (fun (i : {i // ¬inside i}) => lowWindowMixedWeight (R := ℤ[X])
-      (lowWindowMixedGroupAnchor inside group) i.val) =
-      (fun i letter => C (lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val letter : ℤ)) :=
-    funext (fun i => funext (fun letter => (selectorLowMixedWeight_C _ i.val letter).symm))
-  rw [hBasis,hOutside,selectorLowStoredWindow_coeff_expand]
-  simp only [lowWindowStoredVector,lowWindowForward,lowWindowRestrictedRaw,
-    Fintype.sum_prod_type,selectorLowRootWindowWeight,Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro a _
-  apply Finset.sum_congr rfl
-  intro b _
-  ring
-
-/-- Authenticate a sparse weighted sum as the stored window coefficient. -/
-theorem selectorLowRootWindow_sum_eq {terms base k : ℕ} {μ : ℕ → ℤ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (job : Fin terms ↪ SelectorLowRootWindowIndex inside) (rank : ℕ → ℕ) (weight : ℕ → ℤ)
-    (root : LowRunOuterLetters k → ℤ[X]) (factor : ℤ) :
-    (∀ j : Fin terms, (root
-      ((lowWindowSplit inside).symm (job j))).coeff degree = factor * μ (base+rank j.val)) →
-    (∀ j : Fin terms, weight j.val = selectorLowRootWindowWeight inside cap group slot (job j)*factor) →
-    (∀ idx, (∀ j, job j ≠ idx) →
-      selectorLowRootWindowWeight inside cap group slot idx *
-        (root ((lowWindowSplit inside).symm idx)).coeff degree = 0) →
-    (∑ j ∈ Finset.range terms, weight j * μ (base+rank j)) = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            root)) slot).coeff degree := by
-  classical
-  intro hRoot hWeight hOmit
-  rw [selectorLowRootWindow_expand,← Fin.sum_univ_eq_sum_range]
-  let f := fun idx => selectorLowRootWindowWeight inside cap group slot idx *
-    (root ((lowWindowSplit inside).symm idx)).coeff degree
-  change (∑ j : Fin terms, weight j.val*μ (base+rank j.val)) = ∑ idx, f idx
-  calc
-    _ = ∑ j : Fin terms, f (job j) := Finset.sum_congr rfl (fun j _ => ?_)
-    _ = _ := ?_
-  · simp only [f,hRoot j,hWeight j]
-    ring
-  · apply Fintype.sum_of_injective job job.injective
-    · intro idx hNone
-      exact hOmit idx (fun j hj => hNone ⟨j,hj⟩)
-    · intro j
-      rfl
-
-/-- Run the checked weighted gather directly on the output of the private
-channel transform. Its power-of-two factor is moved into the term weight. -/
-theorem selectorLowRootWindowGather_meets
-    {lim : Limits} {P : Program} {d entry terms indices weights base span M k : ℕ}
-    {μ : ℕ → ℤ} (right : Bool) (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (channel : Finset (LowRunSite M)) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (raw : AlignedRawHalf M k → ℤ)
-    (job : Fin terms ↪ SelectorLowRootWindowIndex inside) (rank : ℕ → ℕ) (weight : ℕ → ℤ)
-    (he : P[entry]? = some selectorLowWeightedGatherBody)
-    (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hIndexFit : indices+terms ≤ lim.space) (hWeightFit : weights+terms ≤ lim.space)
-    (hTableFit : base+span ≤ lim.space)
-    (hRead : ∀ j < terms, rank j < span ∧ μ (indices+j) = (rank j : ℤ) ∧ μ (weights+j) = weight j)
-    (hWord : ∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word)
-    (hSum : (∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word) :
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    (∀ j : Fin terms, (lowRunChannelRoot right raw channel
-      ((lowWindowSplit inside).symm (job j))).coeff degree = factor * μ (base+rank j.val)) →
-    (∀ j : Fin terms, weight j.val = selectorLowRootWindowWeight inside cap group slot (job j)*factor) →
-    (∀ idx, (∀ j, job j ≠ idx) →
-      selectorLowRootWindowWeight inside cap group slot idx *
-        (lowRunChannelRoot right raw channel ((lowWindowSplit inside).symm idx)).coeff degree = 0) →
-    Meets lim P entry d [terms,indices,weights,base] μ (selectorLowWeightedGatherTime terms)
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree ∧ out = μ) := by
-  classical
-  intro factor hRoot hWeight hOmit
-  refine (selectorLowWeightedGather_meets rank weight he hSpace hIndexFit hWeightFit
-    hTableFit hRead hWord hSum).mono le_rfl ?_
-  intro ret out ⟨hr,hm⟩
-  refine ⟨?_,hm⟩
-  exact hr.trans (selectorLowRootWindow_sum_eq inside cap degree group slot job rank weight
-    (lowRunChannelRoot right raw channel) factor hRoot hWeight hOmit)
-
-/-- A channel coefficient resides in the private scatter block for the
-outer word, at its normal channel rank and polynomial degree. -/
-def selectorLowRootWindowOffset {M : ℕ} (stride outerRank : ℕ)
-    (normalRare : Fin M → Bool) (degree : ℕ) : ℕ :=
-  outerRank*(2^M*stride)+(selectorLowPrivateChannelRank normalRare).val*stride+degree
-
-theorem selectorLowRootWindowOffset_lt {M stride degree outerRank count : ℕ}
-    (normalRare : Fin M → Bool) (hd : degree < stride) (ho : outerRank < count) :
-    selectorLowRootWindowOffset stride outerRank normalRare degree < count*(2^M*stride) := by
-  have hInner := Nat.mul_le_mul_right stride
-    (Nat.succ_le_of_lt (selectorLowPrivateChannelRank normalRare).isLt)
-  have hOuter := Nat.mul_le_mul_right (2^M*stride) (Nat.succ_le_of_lt ho)
-  rw [Nat.succ_mul] at hInner hOuter
-  unfold selectorLowRootWindowOffset
-  omega
-
-/-- Specialize the read-only gather to the packed blocks emitted by the
-private scatter, with input offsets authenticated against the outer schedule. -/
-theorem selectorLowRootWindowPackedGather_meets
-    {lim : Limits} {P : Program} {d entry terms indices weights base stride count M k : ℕ}
-    {μ : ℕ → ℤ} (right : Bool) (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (channel : Finset (LowRunSite M)) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (raw : AlignedRawHalf M k → ℤ)
-    (job : Fin terms ↪ SelectorLowRootWindowIndex inside)
-    (outerRank : LowRunOuterLetters k → Fin count) (weight : ℕ → ℤ)
-    (he : P[entry]? = some selectorLowWeightedGatherBody)
-    (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hIndexFit : indices+terms ≤ lim.space) (hWeightFit : weights+terms ≤ lim.space)
-    (hTableFit : base+count*(2^M*stride) ≤ lim.space) (hDegree : degree < stride) :
-    let normalRare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    let offset := fun outer => selectorLowRootWindowOffset stride (outerRank outer).val normalRare degree
-    let rank := fun j => if h : j < terms then offset ((lowWindowSplit inside).symm (job ⟨j,h⟩)) else 0
-    (∀ outer, (lowRunChannelRoot right raw channel outer).coeff degree = factor * μ (base+offset outer)) →
-    (∀ j : Fin terms, μ (indices+j.val) = (rank j.val : ℤ) ∧ μ (weights+j.val) = weight j.val) →
-    (∀ j : Fin terms, weight j.val = selectorLowRootWindowWeight inside cap group slot (job j)*factor) →
-    (∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word) →
-    (∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word →
-    (∀ idx, (∀ j, job j ≠ idx) → selectorLowRootWindowWeight inside cap group slot idx = 0) →
-    Meets lim P entry d [terms,indices,weights,base] μ (selectorLowWeightedGatherTime terms)
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree ∧ out = μ) := by
-  intro normalRare factor offset rank hPacked hRead hWeight hWord hSum hOmit
-  refine selectorLowRootWindowGather_meets right inside cap degree channel group slot raw job rank weight
-    he hSpace hIndexFit hWeightFit hTableFit ?_ hWord hSum ?_ hWeight ?_
-  · intro j hj
-    have hp := selectorLowRootWindowOffset_lt normalRare hDegree
-      (outerRank ((lowWindowSplit inside).symm (job ⟨j,hj⟩))).isLt
-    exact ⟨by simpa [rank,offset,hj] using hp, hRead ⟨j,hj⟩⟩
-  · intro j
-    simpa [rank,j.isLt] using hPacked ((lowWindowSplit inside).symm (job j))
-  · intro idx h
-    rw [hOmit idx h,zero_mul]
-
-open Classical in
-/-- The exact number of potentially nonzero observations is a product
-of the local outer-letter support sizes, with no private-word factor. -/
-theorem selectorLowRootWindowSupport_card {k : ℕ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap) :
-    Fintype.card {idx : SelectorLowRootWindowIndex inside //
-      selectorLowRootWindowWeight inside cap group slot idx ≠ 0} =
-      (∏ i : {i // inside i}, (Finset.univ.filter (fun a : LowWindowLetter i.val =>
-        (lowWindowMixedBasis i.val (lowWindowWord group.1 slot.val i) a : ℤ) ≠ 0)).card) *
-      (∏ i : {i // ¬ inside i}, (Finset.univ.filter (fun a : LowWindowLetter i.val =>
-        (lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val a : ℤ) ≠ 0)).card) := by
-  classical
-  let wi (i : {i // inside i}) (a : LowWindowLetter i.val) :=
-    (lowWindowMixedBasis i.val (lowWindowWord group.1 slot.val i) a : ℤ)
-  let wo (i : {i // ¬ inside i}) (a : LowWindowLetter i.val) :=
-    (lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val a : ℤ)
-  have hSign : (∏ i ∈ slot.val, if group.1 i then (-1 : ℤ) else 1) ≠ 0 := by
-    apply Finset.prod_ne_zero_iff.mpr
-    intro i hi
-    split <;> decide
-  let S (i : {i // inside i}) := Finset.univ.filter (fun a => wi i a ≠ 0)
-  let T (i : {i // ¬ inside i}) := Finset.univ.filter (fun a => wo i a ≠ 0)
-  let e : {idx : SelectorLowRootWindowIndex inside //
-      selectorLowRootWindowWeight inside cap group slot idx ≠ 0} ≃
-      ((i : {i // inside i}) → ↥(S i)) × ((i : {i // ¬inside i}) → ↥(T i)) :=
-    { toFun := fun idx => by
-        have h := idx.property
-        simp only [selectorLowRootWindowWeight,mul_ne_zero_iff,Finset.prod_ne_zero_iff,Finset.mem_univ,forall_const] at h
-        exact (fun i => ⟨idx.val.1 i,by simpa [S,wi] using h.1.2 i⟩,
-          fun i => ⟨idx.val.2 i,by simpa [T,wo] using h.2 i⟩)
-      invFun := fun x => ⟨(fun i => (x.1 i).val,fun i => (x.2 i).val),by
-        have h₁ (i : {i // inside i}) : wi i (x.1 i).val ≠ 0 := by
-          exact (Finset.mem_filter.mp (x.1 i).property).2
-        have h₂ (i : {i // ¬inside i}) : wo i (x.2 i).val ≠ 0 := by
-          exact (Finset.mem_filter.mp (x.2 i).property).2
-        simpa [selectorLowRootWindowWeight,hSign,Finset.prod_ne_zero_iff,wi,wo] using And.intro h₁ h₂⟩
-      left_inv := fun idx => Subtype.ext (Prod.eta _)
-      right_inv := fun x => Prod.ext (by funext i; exact Subtype.ext rfl)
-        (by funext i; exact Subtype.ext rfl) }
-  rw [Fintype.card_congr e,Fintype.card_prod,Fintype.card_pi,Fintype.card_pi]
-  simp only [Fintype.card_coe]
-  rfl
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowSparseScheduleRAM` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light Polynomial
-
-/-- Extend every sparse prefix by one supported outer digit. Its rank
-contribution is added and its weight is multiplied into the prefix. -/
-def selectorLowSparseExtendBody : Stmt :=
-  .for 7 (v 4)
-    (.store (v 2 +' v 7) (M (v 0 +' v 7) +' v 5) ;;
-     .store (v 3 +' v 7) (M (v 1 +' v 7) *' v 6)) ;;
-  .set 0 (k 0)
-
-theorem selectorLowSparseExtend_meets {lim : Limits} {P : Program}
-    {d entry srcRank srcWeight dstRank dstWeight count delta : ℕ} {μ : ℕ → ℤ}
-    (index : ℕ → ℕ) (weight : ℕ → ℤ) (factor : ℤ)
-    (he : P[entry]? = some selectorLowSparseExtendBody)
-    (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSR : srcRank+count ≤ lim.space) (hSW : srcWeight+count ≤ lim.space)
-    (hDR : dstRank+count ≤ lim.space) (hDW : dstWeight+count ≤ lim.space)
-    (hSep : Apart dstRank count dstWeight count)
-    (hSource : ∀ j < count,
-      (Outside dstRank count (srcRank+j) ∧ Outside dstWeight count (srcRank+j)) ∧
-      (Outside dstRank count (srcWeight+j) ∧ Outside dstWeight count (srcWeight+j)))
-    (hData : ∀ j < count, μ (srcRank+j) = (index j : ℤ) ∧ μ (srcWeight+j) = weight j)
-    (hValues : ∀ j < count, (index j : ℤ)+delta ≤ lim.word ∧ |weight j*factor| ≤ lim.word) :
-    Meets lim P entry d [srcRank,srcWeight,dstRank,dstWeight,count,delta,factor] μ (80*count+20)
-      (fun _ out =>
-        (∀ j < count, out (dstRank+j) = (index j : ℤ)+delta ∧
-          out (dstWeight+j) = weight j*factor) ∧
-        ∀ i, Outside dstRank count i → Outside dstWeight count i → out i = μ i) := by
-  let Inv (j : ℕ) (mem : ℕ → ℤ) :=
-    (∀ i < j, mem (dstRank+i) = (index i : ℤ)+delta ∧ mem (dstWeight+i) = weight i*factor) ∧
-      ∀ i, Outside dstRank count i → Outside dstWeight count i → mem i = μ i
-  have hCount : (count : ℤ) ≤ lim.word := by omega
-  apply Meets.of_body he
-  unfold selectorLowSparseExtendBody
-  refine Ends.next (80*count+10) (Ends.forScratch [] Inv count 70
-    ⟨by simp,fun _ _ _ => rfl⟩ ?_ ?_ (by intros; light_side)
-    (by simp) (by simp) hCount ?_) ?_
-  · intro j loc mem hj hInv
-    obtain ⟨hWritten,hFrame⟩ := hInv
-    obtain ⟨⟨hR1,hR2⟩,⟨hW1,hW2⟩⟩ := hSource j hj
-    obtain ⟨hR,hW⟩ := hData j hj
-    obtain ⟨hRFit,hWFit⟩ := hValues j hj
-    have hWBounds := abs_le.mp hWFit
-    have hRank : mem (srcRank+j) = (index j : ℤ) := (hFrame _ hR1 hR2).trans hR
-    have hWeight : mem (srcWeight+j) = weight j := (hFrame _ hW1 hW2).trans hW
-    have hWeightSep : srcWeight+j ≠ dstRank+j := by unfold Outside at hW1; omega
-    have hRankAddr : ((srcRank : ℤ)+(j : ℤ)).toNat = srcRank+j := by omega
-    have hWeightAddr : ((srcWeight : ℤ)+(j : ℤ)).toNat = srcWeight+j := by omega
-    light_store (dstRank+j) ((index j : ℤ)+delta) using hRank,hRankAddr,Nat.cast_add
-    light_store (dstWeight+j) (weight j*factor) using hWeight,hWeightAddr,Nat.cast_add,Function.update_of_ne hWeightSep
-    refine ⟨?_,?_⟩
-    · intro i hi
-      have hDifferent : dstRank+i ≠ dstWeight+j := by unfold Apart at hSep; omega
-      dsimp only
-      by_cases hij : i = j
-      · subst i
-        simp [Function.update_of_ne hDifferent]
-      · have hPrev := hWritten i (by omega)
-        constructor
-        · rw [Function.update_of_ne hDifferent,Function.update_of_ne (by omega),hPrev.1]
-        · rw [Function.update_of_ne (by omega),Function.update_of_ne (by unfold Apart at hSep; omega),
-            hPrev.2]
-    · intro i hR hW
-      dsimp only
-      rw [Function.update_of_ne (by unfold Outside at hW; omega),
-        Function.update_of_ne (by unfold Outside at hR; omega),hFrame i hR hW]
-  · intro loc mem h
-    exact Ends.setTo 0 h (by light_side) (by light_time)
-  · simp only [Expr.cost]
-    omega
-  · light_time
-
-/-- Enumerating a product of local supports creates no duplicate terms
-when both the prior prefixes and the new digit choices are injective. -/
-def selectorLowSparseExtendOrder {A B : Type*} {count choices : ℕ}
-    (prior : Fin count ↪ A) (digit : Fin choices ↪ B) :
-    Fin (choices*count) ↪ A × B where
-  toFun t := (prior (finProdFinEquiv.symm t).2,digit (finProdFinEquiv.symm t).1)
-  inj' := by
-    intro x y h
-    apply finProdFinEquiv.symm.injective
-    exact Prod.ext (digit.injective (congrArg Prod.snd h))
-      (prior.injective (congrArg Prod.fst h))
-
-theorem selectorLowSparseExtendOrder_covers {A B : Type*} {count choices : ℕ}
-    (prior : Fin count ↪ A) (digit : Fin choices ↪ B) (a : A) (b : B)
-    (ha : ∃ j, prior j = a) (hb : ∃ i, digit i = b) :
-    ∃ t, selectorLowSparseExtendOrder prior digit t = (a,b) := by
-  obtain ⟨j,rfl⟩ := ha
-  obtain ⟨i,rfl⟩ := hb
-  refine ⟨finProdFinEquiv (i,j),?_⟩
-  change (prior (finProdFinEquiv.symm (finProdFinEquiv (i,j))).2,
-    digit (finProdFinEquiv.symm (finProdFinEquiv (i,j))).1) = _
-  rw [Equiv.symm_apply_apply]
-
-/-- Extend the schedule by every supported digit at one coordinate.
-Each choice writes one contiguous slab in both output columns. -/
-def selectorLowSparseLayerBody (pExtend : ℕ) : Stmt :=
-  .for 8 (v 5)
-    (.call pExtend [v 0,v 1,v 2 +' v 8 *' v 4,v 3 +' v 8 *' v 4,v 4,
-      M (v 6 +' v 8),M (v 7 +' v 8)] 9) ;;
-  .set 0 (k 0)
-
-theorem selectorLowSparseLayer_meets {lim : Limits} {P : Program}
-    {d entry pExtend srcRank srcWeight dstRank dstWeight count choices deltaPtr factorPtr : ℕ}
-    {μ : ℕ → ℤ} (index delta : ℕ → ℕ) (weight factor : ℕ → ℤ)
-    (he : P[entry]? = some (selectorLowSparseLayerBody pExtend))
-    (hExtend : P[pExtend]? = some selectorLowSparseExtendBody)
-    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSR : srcRank+count ≤ lim.space) (hSW : srcWeight+count ≤ lim.space)
-    (hDR : dstRank+choices*count ≤ lim.space) (hDW : dstWeight+choices*count ≤ lim.space)
-    (hD : deltaPtr+choices ≤ lim.space) (hF : factorPtr+choices ≤ lim.space)
-    (hSep : Apart dstRank (choices*count) dstWeight (choices*count))
-    (hSource : ∀ j < count,
-      (Outside dstRank (choices*count) (srcRank+j) ∧ Outside dstWeight (choices*count) (srcRank+j)) ∧
-      (Outside dstRank (choices*count) (srcWeight+j) ∧ Outside dstWeight (choices*count) (srcWeight+j)))
-    (hChoice : ∀ j < choices,
-      (Outside dstRank (choices*count) (deltaPtr+j) ∧ Outside dstWeight (choices*count) (deltaPtr+j)) ∧
-      (Outside dstRank (choices*count) (factorPtr+j) ∧ Outside dstWeight (choices*count) (factorPtr+j)))
-    (hData : ∀ j < count, μ (srcRank+j) = (index j : ℤ) ∧ μ (srcWeight+j) = weight j)
-    (hDigits : ∀ i < choices, μ (deltaPtr+i) = (delta i : ℤ) ∧ μ (factorPtr+i) = factor i)
-    (hValues : ∀ i < choices, ∀ j < count,
-      (index j : ℤ)+delta i ≤ lim.word ∧ |weight j*factor i| ≤ lim.word) :
-    Meets lim P entry d [srcRank,srcWeight,dstRank,dstWeight,count,choices,deltaPtr,factorPtr] μ
-      (choices*(80*count+75)+20)
-      (fun _ out =>
-        (∀ i < choices, ∀ j < count, out (dstRank+i*count+j) = (index j : ℤ)+delta i ∧
-          out (dstWeight+i*count+j) = weight j*factor i) ∧
-        ∀ i, Outside dstRank (choices*count) i → Outside dstWeight (choices*count) i → out i = μ i) := by
-  let Inv (i : ℕ) (mem : ℕ → ℤ) :=
-    (∀ a < i, ∀ j < count, mem (dstRank+a*count+j) = (index j : ℤ)+delta a ∧
-      mem (dstWeight+a*count+j) = weight j*factor a) ∧
-    ∀ a, Outside dstRank (choices*count) a → Outside dstWeight (choices*count) a → mem a = μ a
-  have hChoices : (choices : ℤ) ≤ lim.word := by omega
-  apply Meets.of_body he
-  unfold selectorLowSparseLayerBody
-  refine Ends.next (choices*(80*count+75)+10) (Ends.forScratch [9] Inv choices (80*count+65)
-    ⟨by simp,fun _ _ _ => rfl⟩ ?_ ?_ (by intros; light_side)
-    (by simp) (by simp) hChoices ?_) ?_
-  · intro i loc mem hi hInv
-    obtain ⟨hWritten,hFrame⟩ := hInv
-    have hEnd := Nat.mul_le_mul_right count (Nat.succ_le_of_lt hi)
-    rw [Nat.succ_mul] at hEnd
-    have hOffset : 0 ≤ (i : ℤ)*(count : ℤ) := by positivity
-    have hRankAddr : (dstRank : ℤ)+(i : ℤ)*(count : ℤ) ≤ lim.word := by
-      exact_mod_cast (show ((dstRank+i*count : ℕ) : ℤ) ≤ lim.word by omega)
-    have hWeightAddr : (dstWeight : ℤ)+(i : ℤ)*(count : ℤ) ≤ lim.word := by
-      exact_mod_cast (show ((dstWeight+i*count : ℕ) : ℤ) ≤ lim.word by omega)
-    have hOutsideR (a : ℕ) (ha : Outside dstRank (choices*count) a) :
-        Outside (dstRank+i*count) count a := by unfold Outside at *; omega
-    have hOutsideW (a : ℕ) (ha : Outside dstWeight (choices*count) a) :
-        Outside (dstWeight+i*count) count a := by unfold Outside at *; omega
-    have hInputs (j : ℕ) (hj : j < count) :
-        (Outside (dstRank+i*count) count (srcRank+j) ∧
-          Outside (dstWeight+i*count) count (srcRank+j)) ∧
-        (Outside (dstRank+i*count) count (srcWeight+j) ∧
-          Outside (dstWeight+i*count) count (srcWeight+j)) := by
-      obtain ⟨⟨h1,h2⟩,⟨h3,h4⟩⟩ := hSource j hj
-      exact ⟨⟨hOutsideR _ h1,hOutsideW _ h2⟩,⟨hOutsideR _ h3,hOutsideW _ h4⟩⟩
-    have hInputData (j : ℕ) (hj : j < count) :
-        mem (srcRank+j) = (index j : ℤ) ∧ mem (srcWeight+j) = weight j := by
-      obtain ⟨⟨h1,h2⟩,⟨h3,h4⟩⟩ := hSource j hj
-      exact ⟨(hFrame _ h1 h2).trans (hData j hj).1,(hFrame _ h3 h4).trans (hData j hj).2⟩
-    obtain ⟨⟨h1,h2⟩,⟨h3,h4⟩⟩ := hChoice i hi
-    have hDelta : mem ((deltaPtr : ℤ)+(i : ℤ)).toNat = (delta i : ℤ) := by
-      rw [show ((deltaPtr : ℤ)+(i : ℤ)).toNat = deltaPtr+i by omega,hFrame _ h1 h2]
-      exact (hDigits i hi).1
-    have hFactor : mem ((factorPtr : ℤ)+(i : ℤ)).toNat = factor i := by
-      rw [show ((factorPtr : ℤ)+(i : ℤ)).toNat = factorPtr+i by omega,hFrame _ h3 h4]
-      exact (hDigits i hi).2
-    have hDelta' : mem (deltaPtr+i) = (delta i : ℤ) :=
-      (hFrame _ h1 h2).trans (hDigits i hi).1
-    have hFactor' : mem (factorPtr+i) = factor i :=
-      (hFrame _ h3 h4).trans (hDigits i hi).2
-    have hCall := selectorLowSparseExtend_meets (d := d+1) (μ := mem)
-      (dstRank := dstRank+i*count) (dstWeight := dstWeight+i*count)
-      index weight (factor i) hExtend hSpace hSR hSW (by omega) (by omega)
-      (by unfold Apart at *; omega) hInputs hInputData (hValues i hi)
-    refine Ends.callTo hCall ?_
-      (by light_side [hDelta,hFactor,hDelta',hFactor',Nat.cast_add,Nat.cast_mul])
-      hDepth (by light_time)
-    intro ret out hOut
-    refine ⟨?_,?_⟩
-    · intro a ha j hj
-      rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ ha) with rfl | ha'
-      · exact hOut.1 j hj
-      · have hPrev := Nat.mul_le_mul_right count (Nat.succ_le_of_lt ha')
-        rw [Nat.succ_mul] at hPrev
-        have hr : Outside (dstRank+i*count) count (dstRank+a*count+j) := Or.inl (by omega)
-        have hw : Outside (dstWeight+i*count) count (dstWeight+a*count+j) := Or.inl (by omega)
-        have hr' : Outside (dstWeight+i*count) count (dstRank+a*count+j) := by
-          unfold Apart at hSep
-          unfold Outside
-          omega
-        have hw' : Outside (dstRank+i*count) count (dstWeight+a*count+j) := by
-          unfold Apart at hSep
-          unfold Outside
-          omega
-        exact ⟨(hOut.2 _ hr hr').trans (hWritten a ha' j hj).1,
-          (hOut.2 _ hw' hw).trans (hWritten a ha' j hj).2⟩
-    · intro a ha hb
-      exact (hOut.2 a (hOutsideR a ha) (hOutsideW a hb)).trans (hFrame a ha hb)
-  · intro loc mem h
-    exact Ends.setTo 0 h (by light_side) (by light_time)
-  · simp only [Expr.cost]
-    have h := Nat.mul_le_mul_left choices (show 1+(80*count+65)+7 ≤ 80*count+75 by omega)
-    omega
-  · omega
-
-/-- With nonempty local supports, intermediate layers are bounded by the
-final support size. The total layer fuel is linear in that size times
-the number of coordinates. -/
-theorem selectorLowSparseLayersTime_le (choices : ℕ → ℕ) (dim : ℕ)
-    (hPositive : ∀ i, 0 < choices i) :
-    (∑ i ∈ Finset.range dim,
-      (choices i*(80*(∏ j ∈ Finset.range i, choices j)+75)+20)) ≤
-      175*dim*(∏ j ∈ Finset.range dim, choices j) := by
-  let size (i : ℕ) := ∏ j ∈ Finset.range i, choices j
-  have hStep (i : ℕ) : size (i+1) = size i*choices i := Finset.prod_range_succ _ _
-  have hSize (i : ℕ) : 1 ≤ size i := by
-    induction i with
-    | zero => simp [size]
-    | succ i ih =>
-      rw [hStep]
-      exact ih.trans (Nat.le_mul_of_pos_right _ (hPositive i))
-  have hMono : Monotone size := monotone_nat_of_le_succ fun i =>
-    (Nat.le_mul_of_pos_right _ (hPositive i)).trans_eq (hStep i).symm
-  calc
-    _ ≤ ∑ i ∈ Finset.range dim, 175*size dim := by
-      apply Finset.sum_le_sum
-      intro i hi
-      have hPrev := hSize i
-      have hAfter := hSize (i+1)
-      have hGrow := hMono (Nat.succ_le_of_lt (Finset.mem_range.mp hi))
-      have hLinear := Nat.mul_le_mul_left (choices i) (show 80*size i+75 ≤ 155*size i by omega)
-      change choices i*(80*size i+75)+20 ≤ _
-      calc
-        _ ≤ choices i*(155*size i)+20 := Nat.add_le_add_right hLinear _
-        _ = 155*size (i+1)+20 := by rw [hStep]; ring
-        _ ≤ 175*size (i+1) := by omega
-        _ ≤ _ := Nat.mul_le_mul_left _ hGrow
-    _ = _ := by simp only [Finset.sum_const,Finset.card_range,Nat.nsmul_eq_mul]; ring
-
-private def sparseScheduleCoordinate (pLayer : ℕ) : Stmt :=
-  .set 10 (M (v 5 +' k 3 *' v 9)) ;;
-  .call pLayer [v 0,v 1,v 2,v 3,v 6,v 10,
-    M (v 5 +' k 3 *' v 9 +' k 1),M (v 5 +' k 3 *' v 9 +' k 2)] 13 ;;
-  .set 11 (v 0) ;;
-  .set 12 (v 1) ;;
-  .set 0 (v 2) ;;
-  .set 1 (v 3) ;;
-  .set 2 (v 11) ;;
-  .set 3 (v 12) ;;
-  .set 6 (v 6 *' v 10)
-
-/-- Alternate the two column pairs while growing the sparse product. The
-descriptor row gives the number of choices and their two column bases. -/
-def selectorLowSparseScheduleBody (pLayer : ℕ) : Stmt :=
-  .while (v 9 <' v 4)
-    (sparseScheduleCoordinate pLayer ;; .set 9 (v 9 +' k 1))
-
-theorem selectorLowSparseSchedule_meets {lim : Limits} {P : Program}
-    {d entry pLayer rankA weightA rankB weightB dim descriptors : ℕ} {μ : ℕ → ℤ}
-    (count choices deltaPtr factorPtr : ℕ → ℕ)
-    (indices : ℕ → ℕ → ℕ) (weights : ℕ → ℕ → ℤ)
-    (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSparseScheduleBody pLayer))
-    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSmall : (3 : ℤ) ≤ lim.word) (hDim : (dim : ℤ) ≤ lim.word)
-    (hDescriptors : descriptors+3*dim ≤ lim.space)
-    (hCount : ∀ i ≤ dim, (count i : ℤ) ≤ lim.word)
-    (hRec : ∀ i < dim, count (i+1) = choices i*count i)
-    (hWords : ∀ i < dim, (choices i : ℤ) ≤ lim.word)
-    (hRead : ∀ i < dim,
-      μ (descriptors+3*i) = (choices i : ℤ) ∧ μ (descriptors+3*i+1) = (deltaPtr i : ℤ) ∧
-      μ (descriptors+3*i+2) = (factorPtr i : ℤ))
-    (hKeep : ∀ i < dim, ∀ j < 3, keep (descriptors+3*i+j))
-    (hInitial : ∀ j < count 0, μ (rankA+j) = (indices 0 j : ℤ) ∧ μ (weightA+j) = weights 0 j)
-    (hLayer : ∀ i < dim, ∀ mem : ℕ → ℤ,
-      (∀ z, keep z → mem z = μ z) →
-      (∀ j < count i,
-        mem ((selectorLowPrivateBuffers rankA rankB i).1+j) = (indices i j : ℤ) ∧
-        mem ((selectorLowPrivateBuffers weightA weightB i).1+j) = weights i j) →
-      Meets lim P pLayer (d+1)
-        [(selectorLowPrivateBuffers rankA rankB i).1,(selectorLowPrivateBuffers weightA weightB i).1,
-         (selectorLowPrivateBuffers rankA rankB i).2,(selectorLowPrivateBuffers weightA weightB i).2,
-         count i,choices i,deltaPtr i,factorPtr i] mem (choices i*(80*count i+75)+20)
-        (fun _ out => (∀ j < count (i+1),
-          out ((selectorLowPrivateBuffers rankA rankB i).2+j) = (indices (i+1) j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB i).2+j) = weights (i+1) j) ∧
-          ∀ z, keep z → out z = mem z)) :
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,count 0] μ
-      ((∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10)
-      (fun ret out => ret = ((selectorLowPrivateBuffers rankA rankB dim).1 : ℤ) ∧
-        (∀ j < count dim,
-          out ((selectorLowPrivateBuffers rankA rankB dim).1+j) = (indices dim j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB dim).1+j) = weights dim j) ∧
-        ∀ z, keep z → out z = μ z) := by
-  let r := selectorLowPrivateBuffers rankA rankB
-  let w := selectorLowPrivateBuffers weightA weightB
-  let args (i : ℕ) (a b c ret : ℤ) : List ℤ :=
-    [(r i).1,(w i).1,(r i).2,(w i).2,dim,descriptors,count i,0,0,i,a,b,c,ret]
-  let Inv (i : ℕ) (σ : State) :=
-    ∃ (a b c ret : ℤ) (mem : ℕ → ℤ), σ = ⟨frame (args i a b c ret),mem⟩ ∧
-      (∀ j < count i, mem ((r i).1+j) = (indices i j : ℤ) ∧ mem ((w i).1+j) = weights i j) ∧
-      ∀ z, keep z → mem z = μ z
-  let fuel (i : ℕ) := choices i*(80*count i+75)+100
-  apply Meets.of_body he
-  unfold selectorLowSparseScheduleBody
-  refine (Ends.while (Q := Inv dim) Inv dim fuel ?_ ?_ ?_).mono ?_ ?_
-  · refine ⟨0,0,0,0,μ,?_,hInitial,fun _ _ => rfl⟩
-    rw [show args 0 0 0 0 0 =
-      ([rankA,weightA,rankB,weightB,dim,descriptors,count 0] : List ℤ) ++ List.replicate 7 0 by
-        simp [args,r,w,selectorLowPrivateBuffers,List.replicate_succ]]
-    exact congrArg (fun loc => State.mk loc μ)
-      (frame_append_zeros [rankA,weightA,rankB,weightB,dim,descriptors,count 0] 7).symm
-  · intro i σ hi hInv
-    obtain ⟨a,b,c,ret,mem,rfl,hData,hFrame⟩ := hInv
-    have hRow (j : ℕ) (hj : j < 3) : mem (descriptors+3*i+j) = μ (descriptors+3*i+j) :=
-      hFrame _ (hKeep i hi j hj)
-    have hRead0 : mem (descriptors+3*i) = (choices i : ℤ) :=
-      (by simpa using hRow 0 (by decide) : mem (descriptors+3*i) = μ (descriptors+3*i)).trans
-        (hRead i hi).1
-    have hRead1 := (hRow 1 (by decide)).trans (hRead i hi).2.1
-    have hRead2 := (hRow 2 (by decide)).trans (hRead i hi).2.2
-    have hAddr (j : ℤ) (hj : 0 ≤ j) :
-        ((descriptors : ℤ)+3*(i : ℤ)+j).toNat = descriptors+3*i+j.toNat := by omega
-    have hAddr0 : ((descriptors : ℤ)+3*(i : ℤ)).toNat = descriptors+3*i := by omega
-    have hN := hCount i (by omega)
-    have hN' := hCount (i+1) (by omega)
-    have hC := hWords i hi
-    have hMul : (count i : ℤ)*(choices i : ℤ) = (count (i+1) : ℤ) := by
-      rw [hRec i hi,Nat.cast_mul,mul_comm]
-    have hRemaining : fuel i = choices i*(80*count i+75)+100 := rfl
-    have hCall := hLayer i hi mem hFrame hData
-    refine ⟨by light_side [args],by light_side [args],?_⟩
-    unfold sparseScheduleCoordinate
-    light_set (choices i : ℤ) using args,hAddr0,hRead0
-    light_call hCall using args,r,w,hAddr _ (by decide : (0 : ℤ) ≤ 1),hAddr _ (by decide : (0 : ℤ) ≤ 2),hRead1,hRead2 with ret' out hOut
-    light_set ((r i).1 : ℤ) using args
-    light_set ((w i).1 : ℤ) using args
-    light_set ((r i).2 : ℤ) using args
-    light_set ((w i).2 : ℤ) using args
-    light_set ((r i).1 : ℤ) using args
-    light_set ((w i).1 : ℤ) using args
-    light_set (count (i+1) : ℤ) using args,hMul
-    refine Ends.setTo ((i+1 : ℕ) : ℤ) ?_ (by light_side [args]) (by light_time)
-    refine ⟨choices i,(r i).1,(w i).1,ret',out,?_,hOut.1,?_⟩
-    · simp [args,r,w,selectorLowPrivateBuffers,setLocal]
-    · exact fun z hz => (hOut.2 z hz).trans (hFrame z hz)
-  · intro σ hInv
-    obtain ⟨a,b,c,ret,mem,rfl,hData,hFrame⟩ := hInv
-    exact ⟨by light_side [args],by light_side [args],⟨a,b,c,ret,mem,rfl,hData,hFrame⟩⟩
-  · simp only [Cond.cost,Expr.cost]
-    have hSum : ∑ i ∈ Finset.range dim, (1+1+1+1+fuel i) ≤
-        ∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110) := by
-      apply Finset.sum_le_sum
-      intro i _
-      dsimp [fuel]
-      omega
-    omega
-  · intro σ hInv
-    obtain ⟨a,b,c,ret,mem,rfl,hData,hFrame⟩ := hInv
-    exact ⟨rfl,hData,hFrame⟩
-
-/-- Buffer swaps and descriptor loads add linear overhead in the number
-of coordinates, which fits the same support-size charge. -/
-theorem selectorLowSparseScheduleTime_le (choices : ℕ → ℕ) (dim : ℕ)
-    (hPositive : ∀ i, 0 < choices i) :
-    (∑ i ∈ Finset.range dim,
-      (choices i*(80*(∏ j ∈ Finset.range i, choices j)+75)+110))+10 ≤
-      265*dim*(∏ j ∈ Finset.range dim, choices j)+10 := by
-  let size := ∏ j ∈ Finset.range dim, choices j
-  have hSize : 1 ≤ size := Nat.one_le_iff_ne_zero.mpr (by
-    unfold size
-    exact Finset.prod_ne_zero_iff.mpr (fun j _ => (hPositive j).ne'))
-  have hDim : dim ≤ dim*size := by
-    simpa only [Nat.mul_one] using Nat.mul_le_mul_left dim hSize
-  have hLayer := selectorLowSparseLayersTime_le choices dim hPositive
-  change _ ≤ 265*dim*size+10
-  change _ ≤ 175*dim*size at hLayer
-  simp only [Finset.sum_add_distrib,Finset.sum_const,Finset.card_range,Nat.nsmul_eq_mul] at hLayer
-  simp_rw [show ∀ t : ℕ, t+110 = (t+20)+90 by omega,Finset.sum_add_distrib]
-  simp only [Finset.sum_const,Finset.card_range,Nat.nsmul_eq_mul]
-  rw [Nat.mul_assoc 175 dim size] at hLayer
-  rw [Nat.mul_assoc 265 dim size]
-  omega
-
-/-- Run the fixed sparse layer at every coordinate. The recurrence is
-specified on the contiguous choice slabs emitted by the layer. -/
-theorem selectorLowSparseScheduleLayers_meets {lim : Limits} {P : Program}
-    {d entry pLayer pExtend rankA weightA rankB weightB dim descriptors : ℕ} {μ : ℕ → ℤ}
-    (count choices deltaPtr factorPtr : ℕ → ℕ) (delta : ℕ → ℕ → ℕ)
-    (factor : ℕ → ℕ → ℤ) (indices : ℕ → ℕ → ℕ) (weights : ℕ → ℕ → ℤ)
-    (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSparseScheduleBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowSparseLayerBody pExtend))
-    (hExtend : P[pExtend]? = some selectorLowSparseExtendBody)
-    (hDepth : d+1 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSmall : (3 : ℤ) ≤ lim.word) (hDim : (dim : ℤ) ≤ lim.word)
-    (hDescriptors : descriptors+3*dim ≤ lim.space)
-    (hCount : ∀ i ≤ dim, (count i : ℤ) ≤ lim.word)
-    (hRec : ∀ i < dim, count (i+1) = choices i*count i)
-    (hWords : ∀ i < dim, (choices i : ℤ) ≤ lim.word)
-    (hRead : ∀ i < dim,
-      μ (descriptors+3*i) = (choices i : ℤ) ∧ μ (descriptors+3*i+1) = (deltaPtr i : ℤ) ∧
-      μ (descriptors+3*i+2) = (factorPtr i : ℤ))
-    (hKeep : ∀ i < dim, ∀ j < 3, keep (descriptors+3*i+j))
-    (hInitial : ∀ j < count 0, μ (rankA+j) = (indices 0 j : ℤ) ∧ μ (weightA+j) = weights 0 j)
-    (hBuffers : ∀ i ≤ dim,
-      (selectorLowPrivateBuffers rankA rankB i).1+count i ≤ lim.space ∧
-      (selectorLowPrivateBuffers weightA weightB i).1+count i ≤ lim.space)
-    (hOutputSep : ∀ i ≤ dim, Apart (selectorLowPrivateBuffers rankA rankB i).1 (count i)
-        (selectorLowPrivateBuffers weightA weightB i).1 (count i))
-    (hInputSep : ∀ i < dim, ∀ j < count i,
-      let r := selectorLowPrivateBuffers rankA rankB i
-      let w := selectorLowPrivateBuffers weightA weightB i
-      (Outside r.2 (count (i+1)) (r.1+j) ∧ Outside w.2 (count (i+1)) (r.1+j)) ∧
-      (Outside r.2 (count (i+1)) (w.1+j) ∧ Outside w.2 (count (i+1)) (w.1+j)))
-    (hKeepSep : ∀ i < dim, ∀ z, keep z →
-      Outside (selectorLowPrivateBuffers rankA rankB i).2 (count (i+1)) z ∧
-        Outside (selectorLowPrivateBuffers weightA weightB i).2 (count (i+1)) z)
-    (hLocal : ∀ i < dim, deltaPtr i+choices i ≤ lim.space ∧ factorPtr i+choices i ≤ lim.space)
-    (hLocalKeep : ∀ i < dim, ∀ a < choices i, keep (deltaPtr i+a) ∧ keep (factorPtr i+a))
-    (hLocalData : ∀ i < dim, ∀ a < choices i,
-      μ (deltaPtr i+a) = (delta i a : ℤ) ∧ μ (factorPtr i+a) = factor i a)
-    (hValues : ∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      (indices i j : ℤ)+delta i a ≤ lim.word ∧ |weights i j*factor i a| ≤ lim.word)
-    (hTransition : ∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      indices (i+1) (a*count i+j) = indices i j+delta i a ∧
-      weights (i+1) (a*count i+j) = weights i j*factor i a) :
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,count 0] μ
-      ((∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10)
-      (fun ret out => ret = ((selectorLowPrivateBuffers rankA rankB dim).1 : ℤ) ∧
-        (∀ j < count dim,
-          out ((selectorLowPrivateBuffers rankA rankB dim).1+j) = (indices dim j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB dim).1+j) = weights dim j) ∧
-        ∀ z, keep z → out z = μ z) := by
-  refine selectorLowSparseSchedule_meets count choices deltaPtr factorPtr indices weights keep
-    he (by omega) hSpace hSmall hDim hDescriptors hCount hRec hWords hRead hKeep hInitial ?_
-  intro i hi mem hFrame hInput
-  let r := selectorLowPrivateBuffers rankA rankB i
-  let w := selectorLowPrivateBuffers weightA weightB i
-  have hr : (selectorLowPrivateBuffers rankA rankB (i+1)).1 = r.2 := rfl
-  have hw : (selectorLowPrivateBuffers weightA weightB (i+1)).1 = w.2 := rfl
-  have hNext : r.2+choices i*count i ≤ lim.space ∧ w.2+choices i*count i ≤ lim.space := by
-    rw [← hRec i hi,← hr,← hw]
-    exact hBuffers (i+1) (by omega)
-  have hSep : Apart r.2 (choices i*count i) w.2 (choices i*count i) := by
-    rw [← hRec i hi,← hr,← hw]
-    exact hOutputSep (i+1) (by omega)
-  have hOutside (z : ℕ) (hz : keep z) :
-      Outside r.2 (choices i*count i) z ∧ Outside w.2 (choices i*count i) z := by
-    rw [← hRec i hi]
-    exact hKeepSep i hi z hz
-  have hSource (j : ℕ) (hj : j < count i) :
-      (Outside r.2 (choices i*count i) (r.1+j) ∧
-       Outside w.2 (choices i*count i) (r.1+j)) ∧
-      (Outside r.2 (choices i*count i) (w.1+j) ∧
-       Outside w.2 (choices i*count i) (w.1+j)) := by
-    rw [← hRec i hi]
-    exact hInputSep i hi j hj
-  have hRun := selectorLowSparseLayer_meets (d := d+1) (μ := mem)
-    (dstRank := r.2) (dstWeight := w.2) (indices i) (delta i) (weights i) (factor i)
-    hLayer hExtend hDepth hSpace (hBuffers i (by omega)).1 (hBuffers i (by omega)).2
-    hNext.1 hNext.2 (hLocal i hi).1 (hLocal i hi).2 hSep hSource
-    (fun a ha => ⟨hOutside _ (hLocalKeep i hi a ha).1,hOutside _ (hLocalKeep i hi a ha).2⟩)
-    hInput (fun a ha => ⟨(hFrame _ (hLocalKeep i hi a ha).1).trans (hLocalData i hi a ha).1,
-      (hFrame _ (hLocalKeep i hi a ha).2).trans (hLocalData i hi a ha).2⟩) (hValues i hi)
-  refine hRun.mono le_rfl ?_
-  intro _ out h
-  refine ⟨?_,fun z hz => h.2 z (hOutside z hz).1 (hOutside z hz).2⟩
-  intro j hj
-  rw [hRec i hi] at hj
-  have hp : 0 < count i := by
-    by_contra! hzero
-    have heq : count i = 0 := by omega
-    simp [heq] at hj
-  let a := j / count i
-  let b := j % count i
-  have ha : a < choices i := by
-    dsimp [a]
-    rw [Nat.div_lt_iff_lt_mul hp]
-    simpa [Nat.mul_comm] using hj
-  have hb : b < count i := Nat.mod_lt _ hp
-  have hAddr : a*count i+b = j := by
-    simpa [a,b,Nat.mul_comm,Nat.add_comm] using Nat.mod_add_div j (count i)
-  have hData := h.1 a ha b hb
-  have hStep := hTransition i hi a ha b hb
-  rw [hAddr] at hStep
-  change out (r.2+a*count i+b) = _ ∧ out (w.2+a*count i+b) = _ at hData
-  rw [Nat.add_assoc,hAddr,Nat.add_assoc,hAddr] at hData
-  exact ⟨hData.1.trans (by exact_mod_cast hStep.1.symm),hData.2.trans hStep.2.symm⟩
-
-/-- The write position of a nonzero local digit is the number of
-nonzero weights at smaller digits. -/
-def selectorLowLocalSupportCount (weight : ℕ → ℤ) : ℕ → ℕ
-  | 0 => 0
-  | j+1 => selectorLowLocalSupportCount weight j + if weight j = 0 then 0 else 1
-
-theorem selectorLowLocalSupportCount_le (weight : ℕ → ℤ) (n : ℕ) :
-    selectorLowLocalSupportCount weight n ≤ n := by
-  induction n with
-  | zero => rfl
-  | succ n ih => unfold selectorLowLocalSupportCount; split <;> omega
-
-theorem selectorLowLocalSupportCount_mono (weight : ℕ → ℤ) :
-    Monotone (selectorLowLocalSupportCount weight) :=
-  monotone_nat_of_le_succ fun j => by
-    rw [selectorLowLocalSupportCount]
-    split <;> omega
-
-theorem selectorLowLocalSupportCount_exact (weight : ℕ → ℤ) (radix : ℕ) :
-    selectorLowLocalSupportCount weight radix =
-      ((Finset.range radix).filter (fun j => weight j ≠ 0)).card := by
-  induction radix with
-  | zero => simp [selectorLowLocalSupportCount]
-  | succ radix ih =>
-    rw [selectorLowLocalSupportCount,Finset.range_add_one,Finset.filter_insert,ih]
-    by_cases h : weight radix = 0
-    · simp [h]
-    · have hn : radix ∉ (Finset.range radix).filter (fun j => weight j ≠ 0) := by simp
-      simp [h,Finset.card_insert_of_notMem hn]
-
-theorem selectorLowLocalSupportCount_covers (weight : ℕ → ℤ) (radix q : ℕ)
-    (hq : q < selectorLowLocalSupportCount weight radix) :
-    ∃ j < radix, weight j ≠ 0 ∧ selectorLowLocalSupportCount weight j = q := by
-  induction radix with
-  | zero => simp [selectorLowLocalSupportCount] at hq
-  | succ radix ih =>
-    by_cases h : q < selectorLowLocalSupportCount weight radix
-    · obtain ⟨j,hj,hw,hj'⟩ := ih h
-      exact ⟨j,by omega,hw,hj'⟩
-    · rw [selectorLowLocalSupportCount] at hq
-      split at hq
-      · omega
-      · exact ⟨radix,by omega,by assumption,by omega⟩
-
-/-- Scan a coordinate's dense local weight row, writing only the supported
-digits as rank contributions and weights. -/
-def selectorLowLocalSupportBody : Stmt :=
-  .for 5 (v 1)
-    (.set 7 (M (v 0 +' v 5)) ;;
-     .ite (v 7 =' k 0) .skip
-       (.store (v 2 +' v 6) (v 5 *' v 4) ;;
-        .store (v 3 +' v 6) (v 7) ;;
-        .set 6 (v 6 +' k 1))) ;;
-  .set 0 (v 6)
-
-theorem selectorLowLocalSupport_meets {lim : Limits} {P : Program}
-    {d entry src radix dstRank dstWeight stride : ℕ} {μ : ℕ → ℤ}
-    (weight : ℕ → ℤ)
-    (he : P[entry]? = some selectorLowLocalSupportBody)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : (1 : ℤ) ≤ lim.word)
-    (hSrc : src+radix ≤ lim.space)
-    (hDR : dstRank+radix ≤ lim.space) (hDW : dstWeight+radix ≤ lim.space)
-    (hSep : Apart dstRank radix dstWeight radix)
-    (hSR : Apart src radix dstRank radix) (hSW : Apart src radix dstWeight radix)
-    (hData : ∀ j < radix, μ (src+j) = weight j ∧ |weight j| ≤ lim.word)
-    (hStride : ((radix*stride : ℕ) : ℤ) ≤ lim.word) :
-    Meets lim P entry d [src,radix,dstRank,dstWeight,stride] μ (90*radix+20)
-      (fun ret out => ret = (selectorLowLocalSupportCount weight radix : ℤ) ∧
-        (∀ j < radix, weight j ≠ 0 →
-          out (dstRank+selectorLowLocalSupportCount weight j) = ((j*stride : ℕ) : ℤ) ∧
-          out (dstWeight+selectorLowLocalSupportCount weight j) = weight j) ∧
-        ∀ a, Outside dstRank radix a → Outside dstWeight radix a → out a = μ a) := by
-  let size := selectorLowLocalSupportCount weight
-  let args (j : ℕ) (last : ℤ) : List ℤ :=
-    [src,radix,dstRank,dstWeight,stride,j,size j,last]
-  let Inv (j : ℕ) (σ : State) :=
-    ∃ (last : ℤ) (mem : ℕ → ℤ), σ = ⟨frame (args j last),mem⟩ ∧
-      (∀ a < j, weight a ≠ 0 →
-        mem (dstRank+size a) = ((a*stride : ℕ) : ℤ) ∧ mem (dstWeight+size a) = weight a) ∧
-      ∀ a, Outside dstRank radix a → Outside dstWeight radix a → mem a = μ a
-  have hRadix : (radix : ℤ) ≤ lim.word := by omega
-  apply Meets.of_body he
-  unfold selectorLowLocalSupportBody
-  refine Ends.pieceThen (T₁ := 90*radix+10)
-    (Ends.for (Q := Inv radix) Inv radix 80 ?_ ?_ ?_ ?_ hRadix ?_) ?_ ?_
-  · refine ⟨0,μ,?_,by simp,fun _ _ _ => rfl⟩
-    change (⟨Function.update (frame [↑src,↑radix,↑dstRank,↑dstWeight,↑stride]) 5 0,μ⟩ : State)
-      = ⟨frame (args 0 0),μ⟩
-    rw [update_frame_setLocal]
-    exact congrArg (fun loc => State.mk loc μ)
-      (frame_append_zeros [↑src,↑radix,↑dstRank,↑dstWeight,↑stride,0] 2).symm
-  · intro j σ hj _ hInv
-    obtain ⟨last,mem,rfl,hWritten,hFrame⟩ := hInv
-    have hRank := selectorLowLocalSupportCount_le weight j
-    have hRank' := selectorLowLocalSupportCount_le weight (j+1)
-    change size j ≤ j at hRank
-    change size (j+1) ≤ j+1 at hRank'
-    have hRead : mem (src+j) = weight j :=
-      (hFrame _ (by unfold Outside Apart at *; omega)
-        (by unfold Outside Apart at *; omega)).trans (hData j hj).1
-    have hAddr : ((src : ℤ)+(j : ℤ)).toNat = src+j := by omega
-    have hProduct : ((j*stride : ℕ) : ℤ) ≤ lim.word :=
-      (Nat.cast_le.mpr (Nat.mul_le_mul_right stride hj.le)).trans hStride
-    have hProductZ : 0 ≤ (j : ℤ)*(stride : ℤ) := by positivity
-    have hWeight := abs_le.mp (hData j hj).2
-    light_set (weight j) using args,hAddr,hRead
-    refine Ends.iteLast ?_ ?_ (by light_side [args]) (by light_time)
-    · intro hZero
-      have hz : weight j = 0 := by simpa [args,Cond.Holds,Expr.val,Op.eval] using hZero
-      have hs : size (j+1) = size j := by simp [size,selectorLowLocalSupportCount,hz]
-      apply Ends.skip
-      refine ⟨rfl,weight j,mem,?_,?_,hFrame⟩
-      · simp [args,hs,update_frame_setLocal,setLocal]
-      · intro a ha ha'
-        rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ ha) with rfl | hPrev
-        · exact (ha' hz).elim
-        · exact hWritten a hPrev ha'
-    · intro hNonzero
-      have hn : weight j ≠ 0 := by simpa [args,Cond.Holds,Expr.val,Op.eval] using hNonzero
-      have hs : size (j+1) = size j+1 := by simp [size,selectorLowLocalSupportCount,hn]
-      have hsZ : (size (j+1) : ℤ) = (size j : ℤ)+1 := by exact_mod_cast hs
-      rw [Nat.cast_mul] at hProduct
-      light_store (dstRank+size j) ((j*stride : ℕ) : ℤ) using args,Nat.cast_add,Nat.cast_mul
-      light_store (dstWeight+size j) (weight j) using args,Nat.cast_add
-      refine Ends.setTo (size (j+1) : ℤ) ?_ (by light_side [args,hsZ]) (by light_time)
-      refine ⟨rfl,weight j,Function.update
-        (Function.update mem (dstRank+size j) ((j*stride : ℕ) : ℤ))
-        (dstWeight+size j) (weight j),?_,?_,?_⟩
-      · simp [args,update_frame_setLocal,setLocal]
-      · intro a ha ha'
-        have hA : size a ≤ a := selectorLowLocalSupportCount_le weight a
-        have hDiff : dstRank+size a ≠ dstWeight+size j := by
-          unfold Apart at hSep
-          omega
-        rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ ha) with rfl | hPrev
-        · simp [Function.update_of_ne hDiff]
-        · have hOld := hWritten a hPrev ha'
-          have hMono := selectorLowLocalSupportCount_mono weight (Nat.succ_le_of_lt hPrev)
-          change size (a+1) ≤ size j at hMono
-          have hNext : size (a+1) = size a+1 := by simp [size,selectorLowLocalSupportCount,ha']
-          have hApart : dstWeight+size a ≠ dstRank+size j := by
-            unfold Apart at hSep
-            omega
-          exact ⟨by rw [Function.update_of_ne hDiff,Function.update_of_ne (by omega),hOld.1],
-            by rw [Function.update_of_ne (by omega),Function.update_of_ne hApart,hOld.2]⟩
-      · intro a ha hb
-        rw [Function.update_of_ne (by unfold Outside at hb; omega),
-          Function.update_of_ne (by unfold Outside at ha; omega),hFrame a ha hb]
-  · intro σ _ hInv
-    obtain ⟨last,mem,rfl,hWritten,hFrame⟩ := hInv
-    exact ⟨last,mem,rfl,hWritten,hFrame⟩
-  · intro j σ hj _ hInv
-    obtain ⟨last,mem,rfl,_,_⟩ := hInv
-    light_side [args]
-  · light_time
-  · intro σ hInv
-    obtain ⟨last,mem,rfl,hWritten,hFrame⟩ := hInv
-    exact Ends.setTo (size radix : ℤ) ⟨rfl,hWritten,hFrame⟩
-      (by light_side [args]) (by light_time)
-  · light_time
-
-inductive SelectorLowLocalRow
-  | insideNormal
-  | insideOpposite
-  | outsideNormal
-  | outsideOpposite
-
-def selectorLowLocalRowBit (b : Bool) : ℤ := if b then 1 else 0
-
-private def selectorLowLocalRowExprs : SelectorLowLocalRow → List Expr
-  | .insideNormal => [v 1 *' (k 1 -' v 2),v 1 *' v 2,k 0,k 1 -' v 1]
-  | .insideOpposite => [v 1,v 1 *' (k 1 -' k 2 *' v 2),v 1 -' k 1]
-  | .outsideNormal => [k 1 -' v 1,v 1,k 0,(k 1 -' v 2) *' (k 1 -' k 2 *' v 1)]
-  | .outsideOpposite => [k 1,k 1 -' k 2 *' v 2,v 1 *' (k 2 *' v 2 -' k 1)]
-
-/-- In an inside row the flags specify whether the label is common and
-its pair bit. Outside rows use the two ordinary-label bits directly. -/
-def selectorLowLocalRowWords (kind : SelectorLowLocalRow) (a b : Bool) : List ℤ :=
-  match kind with
-  | .insideNormal => List.ofFn (lowWindowNormalBasis (if a then some b else none))
-  | .insideOpposite => List.ofFn (lowWindowOppositeBasis (if a then some b else none))
-  | .outsideNormal => List.ofFn fun j : Fin 4 =>
-    alignedNormalForm (some (a,b)) (fun k => if k = j then 1 else 0)
-  | .outsideOpposite => List.ofFn fun j : Fin 3 =>
-    alignedOppositeForm (some (a,b)) (fun k => if k = j then 1 else 0)
-
-def selectorLowLocalRowBody (kind : SelectorLowLocalRow) : Stmt :=
-  selectorArenaEmit (v 0) 0 (selectorLowLocalRowExprs kind)
-
-private theorem selectorLowLocalRow_length (kind : SelectorLowLocalRow) (a b : Bool) :
-    (selectorLowLocalRowExprs kind).length = (selectorLowLocalRowWords kind a b).length := by
-  cases kind <;> simp [selectorLowLocalRowExprs,selectorLowLocalRowWords]
+theorem selectorGoodBinaryWord_xor (a b : Bool) :
+    selectorGoodBinaryWord (xor a b) = if selectorGoodBinaryWord a = selectorGoodBinaryWord b then 0 else 1 := by
+  decide +revert
 
 set_option maxHeartbeats 800000 in
-/-- Build the dense local row from two booleans with constant RAM cost. -/
-theorem selectorLowLocalRow_meets {lim : Limits} {P : Program}
-    {d entry dst : ℕ} {μ : ℕ → ℤ}
-    (kind : SelectorLowLocalRow) (a b : Bool)
-    (he : P[entry]? = some (selectorLowLocalRowBody kind))
-    (hDst : dst+(selectorLowLocalRowWords kind a b).length ≤ lim.space)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hTwo : (2 : ℤ) ≤ lim.word) :
-    Meets lim P entry d [dst,selectorLowLocalRowBit a,selectorLowLocalRowBit b] μ 60
-      (fun _ out => Seg out dst (selectorLowLocalRowWords kind a b) ∧
-        SameOutside μ out dst (selectorLowLocalRowWords kind a b).length) := by
-  let exprs := selectorLowLocalRowExprs kind
-  let words := selectorLowLocalRowWords kind a b
-  let loc : List ℤ := [dst,selectorLowLocalRowBit a,selectorLowLocalRowBit b]
-  have hLen : exprs.length = words.length := selectorLowLocalRow_length kind a b
-  have hTime : selectorArenaEmitTime (v 0) exprs ≤ 60 := by
-    cases kind <;> decide
+theorem selectorGoodBinaryRowAdd_meets
+    {lim : Limits} {P : Program} {d entry row pivot width : ℕ} {μ : ℕ → ℤ}
+    (a b : ℕ → Bool)
+    (he : P[entry]? = some selectorGoodBinaryRowAddBody)
+    (hRow : row+width ≤ lim.space) (hPivot : pivot+width ≤ lim.space)
+    (hApart : Apart row width pivot width)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hA : ∀ i < width, μ (row+i) = selectorGoodBinaryWord (a i))
+    (hB : ∀ i < width, μ (pivot+i) = selectorGoodBinaryWord (b i)) :
+    Meets lim P entry d [row,pivot,width] μ (selectorGoodBinaryRowAddTime width)
+      (fun ret out => ret = 0 ∧
+        (∀ i < width, out (row+i) = selectorGoodBinaryWord (xor (a i) (b i))) ∧
+        SameOutside μ out row width) := by
+  let f (i : ℕ) := selectorGoodBinaryWord (xor (a i) (b i))
+  have hw (x : Bool) : |selectorGoodBinaryWord x| ≤ lim.word := by
+    cases x <;> simp [selectorGoodBinaryWord] <;> omega
+  have hWidth : (width : ℤ) ≤ lim.word := by omega
   apply Meets.of_body he
-  unfold selectorLowLocalRowBody
-  refine (selectorArenaEmit_ends loc (v 0) dst 0 exprs words μ hLen
-    (by simpa only [Nat.add_zero,hLen] using hDst)
-    hSpace (by intro; light_side [loc]) ?_).mono hTime ?_
-  · intro i hi mem
-    have hi' : i < 4 := by
-      cases kind <;> simp [exprs,selectorLowLocalRowExprs] at hi <;> omega
-    cases kind <;> cases a <;> cases b <;> interval_cases i
-    all_goals have hiLocal := hi
-    all_goals simp [exprs,selectorLowLocalRowExprs] at hiLocal
-    all_goals norm_num [exprs,words,loc,selectorLowLocalRowExprs,selectorLowLocalRowWords,
-        selectorLowLocalRowBit,lowWindowNormalBasis,lowWindowOppositeBasis,
-        alignedNormalForm,alignedOppositeForm,Expr.Gives,abs_le,List.get_eq_getElem]
-    all_goals repeat' apply And.intro
-    all_goals first | omega | decide
-  · intro out h
-    simpa [hLen] using h
-
-/-- Materialize a coordinate row and immediately compact its nonzero
-digits into the two columns consumed by the sparse layer. -/
-def selectorLowLocalSupportBuildBody (pRow pCompact : ℕ) : Stmt :=
-  .call pRow [v 0,v 1,v 2] 7 ;;
-  .call pCompact [v 0,v 6,v 3,v 4,v 5] 0
-
-theorem selectorLowLocalSupportBuild_meets {lim : Limits} {P : Program}
-    {d entry pRow pCompact scratch dstRank dstWeight stride : ℕ} {μ : ℕ → ℤ}
-    (kind : SelectorLowLocalRow) (a b : Bool)
-    (he : P[entry]? = some (selectorLowLocalSupportBuildBody pRow pCompact))
-    (hRow : P[pRow]? = some (selectorLowLocalRowBody kind))
-    (hCompact : P[pCompact]? = some selectorLowLocalSupportBody)
-    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word) (hTwo : (2 : ℤ) ≤ lim.word) :
-    let words := selectorLowLocalRowWords kind a b
-    let radix := words.length
-    let weight := fun j => words[j]?.getD 0
-    scratch+radix ≤ lim.space → dstRank+radix ≤ lim.space → dstWeight+radix ≤ lim.space →
-    Apart dstRank radix dstWeight radix → Apart scratch radix dstRank radix →
-    Apart scratch radix dstWeight radix →
-    ((radix*stride : ℕ) : ℤ) ≤ lim.word →
-    (∀ j < radix, |weight j| ≤ lim.word) →
-    Meets lim P entry d [scratch,selectorLowLocalRowBit a,selectorLowLocalRowBit b,
-      dstRank,dstWeight,stride,radix] μ (90*radix+125)
-      (fun ret out => ret = (selectorLowLocalSupportCount weight radix : ℤ) ∧
-        (∀ j < radix, weight j ≠ 0 →
-          out (dstRank+selectorLowLocalSupportCount weight j) = ((j*stride : ℕ) : ℤ) ∧
-          out (dstWeight+selectorLowLocalSupportCount weight j) = weight j) ∧
-        ∀ j, Outside scratch radix j → Outside dstRank radix j → Outside dstWeight radix j →
-          out j = μ j) := by
-  intro words radix weight hScratch hDR hDW hSep hSR hSW hStride hValues
-  have hRowCall := selectorLowLocalRow_meets (d := d+1) (μ := μ) kind a b
-    hRow hScratch hSpace hTwo
-  apply Meets.of_body he
-  unfold selectorLowLocalSupportBuildBody
-  refine Ends.callToThen hRowCall ?_ (by light_side) hDepth (by light_time)
-  intro ret mem ⟨hWords,hFrame⟩
-  have hData (j : ℕ) (hj : j < radix) : mem (scratch+j) = weight j ∧ |weight j| ≤ lim.word := by
-    refine ⟨?_,hValues j hj⟩
-    exact (hWords.get hj).trans (by simp [weight,words,List.getElem?_eq_getElem hj])
-  have hRun := selectorLowLocalSupport_meets (d := d+1) weight hCompact hSpace
-    (by omega) hScratch hDR hDW hSep hSR hSW hData hStride
-  refine Ends.callTo hRun ?_ (by light_side) hDepth (by light_time)
-  intro r out ⟨hCount,hDigits,hKept⟩
-  exact ⟨hCount,hDigits,fun j hS hR hW => (hKept j hR hW).trans (hFrame j hS)⟩
-
-/-- Build one coordinate's compact support and write the descriptor used
-by the sparse schedule controller. -/
-def selectorLowLocalSupportRecordBody (pBuild : ℕ) : Stmt :=
-  .call pBuild [v 0,v 1,v 2,v 3,v 4,v 5,v 6] 8 ;;
-  .store (v 7) (v 8) ;;
-  .store (v 7 +' k 1) (v 3) ;;
-  .store (v 7 +' k 2) (v 4) ;;
-  .set 0 (k 0)
-
-theorem selectorLowLocalSupportRecord_meets {lim : Limits} {P : Program}
-    {d entry pBuild pRow pCompact scratch dstRank dstWeight stride descriptor : ℕ}
-    {μ : ℕ → ℤ} (kind : SelectorLowLocalRow) (a b : Bool)
-    (he : P[entry]? = some (selectorLowLocalSupportRecordBody pBuild))
-    (hBuild : P[pBuild]? = some (selectorLowLocalSupportBuildBody pRow pCompact))
-    (hRow : P[pRow]? = some (selectorLowLocalRowBody kind))
-    (hCompact : P[pCompact]? = some selectorLowLocalSupportBody)
-    (hDepth : d+1 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hTwo : (2 : ℤ) ≤ lim.word) (hDesc : descriptor+3 ≤ lim.space) :
-    let words := selectorLowLocalRowWords kind a b
-    let radix := words.length
-    let weight := fun j => words[j]?.getD 0
-    let count := selectorLowLocalSupportCount weight radix
-    scratch+radix ≤ lim.space → dstRank+radix ≤ lim.space → dstWeight+radix ≤ lim.space →
-    Apart dstRank radix dstWeight radix → Apart scratch radix dstRank radix →
-    Apart scratch radix dstWeight radix →
-    Apart descriptor 3 dstRank radix → Apart descriptor 3 dstWeight radix →
-    ((radix*stride : ℕ) : ℤ) ≤ lim.word →
-    (∀ j < radix, |weight j| ≤ lim.word) →
-    Meets lim P entry d [scratch,selectorLowLocalRowBit a,selectorLowLocalRowBit b,
-      dstRank,dstWeight,stride,radix,descriptor] μ (90*radix+175)
-      (fun _ out => Seg out descriptor ([count,dstRank,dstWeight] : List ℤ) ∧
-        (∀ j < radix, weight j ≠ 0 →
-          out (dstRank+selectorLowLocalSupportCount weight j) = ((j*stride : ℕ) : ℤ) ∧
-          out (dstWeight+selectorLowLocalSupportCount weight j) = weight j) ∧
-        ∀ j, Outside scratch radix j → Outside dstRank radix j → Outside dstWeight radix j →
-          Outside descriptor 3 j → out j = μ j) := by
-  intro words radix weight count hScratch hDR hDW hSep hSR hSW hDSR hDSW hStride hValues
-  have hCall := selectorLowLocalSupportBuild_meets (d := d+1) (μ := μ) kind a b
-    hBuild hRow hCompact hDepth hSpace hTwo hScratch hDR hDW hSep hSR hSW hStride hValues
-  have hRadixEq : (selectorLowLocalRowWords kind a b).length = radix := rfl
-  simp only [hRadixEq] at hCall
-  have hCount : count ≤ radix := selectorLowLocalSupportCount_le weight radix
-  have hCountFit : (count : ℤ) ≤ lim.word :=
-    (Nat.cast_le.mpr (hCount.trans ((Nat.le_add_left ..).trans hScratch))).trans hSpace
-  apply Meets.of_body he
-  unfold selectorLowLocalSupportRecordBody
-  refine Ends.callToThen hCall ?_ (by light_side) (by omega) (by light_time)
-  intro ret mid ⟨hRet,hDigits,hFrame⟩
-  change ret = (count : ℤ) at hRet
-  subst ret
-  light_store descriptor (count : ℤ)
-  light_store (descriptor+1) (dstRank : ℤ)
-  light_store (descriptor+2) (dstWeight : ℤ)
-  refine Ends.setTo 0 ?_ (by light_side) (by light_time)
-  refine ⟨?_,?_,?_⟩
-  · intro j hj
-    have hj' : j < 3 := hj
-    interval_cases j <;> simp
-  · intro j hj hNZ
-    dsimp only [State.mem]
-    have hOff := selectorLowLocalSupportCount_le weight j
-    obtain ⟨hRank,hWeight⟩ := hDigits j hj hNZ
-    have hR : ∀ k < 3, dstRank+selectorLowLocalSupportCount weight j ≠ descriptor+k := by
-      intro k hk
-      unfold Apart at hDSR
-      omega
-    have hW : ∀ k < 3, dstWeight+selectorLowLocalSupportCount weight j ≠ descriptor+k := by
-      intro k hk
-      unfold Apart at hDSW
-      omega
-    have hR0 : dstRank+selectorLowLocalSupportCount weight j ≠ descriptor := by
-      simpa only [Nat.add_zero] using hR 0 (by decide)
-    have hW0 : dstWeight+selectorLowLocalSupportCount weight j ≠ descriptor := by
-      simpa only [Nat.add_zero] using hW 0 (by decide)
-    exact ⟨by rw [Function.update_of_ne (hR 2 (by decide)),
-        Function.update_of_ne (hR 1 (by decide)),Function.update_of_ne hR0]; exact hRank,
-      by rw [Function.update_of_ne (hW 2 (by decide)),
-        Function.update_of_ne (hW 1 (by decide)),Function.update_of_ne hW0]; exact hWeight⟩
-  · intro j hS hR hW hD
-    dsimp only [State.mem]
-    have hNe (k : ℕ) (hk : k < 3) : j ≠ descriptor+k := by unfold Outside at hD; omega
-    have h0 : j ≠ descriptor := by simpa only [Nat.add_zero] using hNe 0 (by decide)
-    rw [Function.update_of_ne (hNe 2 (by decide)),Function.update_of_ne (hNe 1 (by decide)),
-      Function.update_of_ne h0]
-    exact hFrame j hS hR hW
-
-def selectorLowLocalRowTag : SelectorLowLocalRow → ℕ
-  | .insideNormal => 0
-  | .insideOpposite => 1
-  | .outsideNormal => 2
-  | .outsideOpposite => 3
-
-private def selectorLowSupportRecordCall (p : ℕ) : Stmt :=
-  .call p [v 1,v 2,v 3,v 4,v 5,v 6,v 7,v 8] 0
-
-/-- Dispatch the four finite row shapes using the coordinate's integer tag. -/
-def selectorLowSupportDispatchBody (pIN pIO pON pOO : ℕ) : Stmt :=
-  .ite (v 0 =' k 0) (selectorLowSupportRecordCall pIN)
-    (.ite (v 0 =' k 1) (selectorLowSupportRecordCall pIO)
-      (.ite (v 0 =' k 2) (selectorLowSupportRecordCall pON) (selectorLowSupportRecordCall pOO)))
-
-theorem selectorLowSupportDispatch_meets {lim : Limits} {P : Program}
-    {d entry pIN pIO pON pOO time : ℕ} {μ : ℕ → ℤ} {post : ℤ → (ℕ → ℤ) → Prop}
-    (kind : SelectorLowLocalRow) (args : List ℤ) (hLen : args.length = 8)
-    (he : P[entry]? = some (selectorLowSupportDispatchBody pIN pIO pON pOO))
-    (hDepth : d < lim.depth) (hThree : (3 : ℤ) ≤ lim.word)
-    (hRun : Meets lim P (match kind with
-      | .insideNormal => pIN | .insideOpposite => pIO
-      | .outsideNormal => pON | .outsideOpposite => pOO) (d+1) args μ time post) :
-    Meets lim P entry d ((selectorLowLocalRowTag kind : ℤ)::args) μ (time+35) post := by
-  have ha (tag : ℤ) : [v 1,v 2,v 3,v 4,v 5,v 6,v 7,v 8].map
-      (·.val ⟨frame (tag::args),μ⟩) = args := by
-    apply List.ext_getElem
-    · simp [hLen]
-    · intro i h1 h2
-      have hi : i < 8 := by simpa [hLen] using h2
-      interval_cases i <;> simp [frame,List.getD_eq_getElem?_getD,h2]
-  have hSafe (tag : ℤ) : ∀ e ∈ [v 1,v 2,v 3,v 4,v 5,v 6,v 7,v 8],
-      e.Safe lim ⟨frame (tag::args),μ⟩ := by
-    intro e h
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at h
-    rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> trivial
-  apply Meets.of_body he
-  unfold selectorLowSupportDispatchBody
-  cases kind <;> simp only [selectorLowLocalRowTag] at *
-  · refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
-    · intro _
-      exact Ends.callTo hRun (fun r mem h => by simpa using h)
-        ⟨hSafe _,ha _⟩ hDepth (by light_time)
-    · intro h
-      simp [Cond.Holds,Expr.val,Op.eval] at h
-  · refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
-    · intro h
-      simp [Cond.Holds,Expr.val,Op.eval] at h
-    · intro _
-      refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
-      · intro _
-        exact Ends.callTo hRun (fun r mem h => by simpa using h)
-          ⟨hSafe _,ha _⟩ hDepth (by light_time)
-      · intro h
-        simp [Cond.Holds,Expr.val,Op.eval] at h
-  · refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
-    · intro h
-      simp [Cond.Holds,Expr.val,Op.eval] at h
-    · intro _
-      refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
-      · intro h
-        simp [Cond.Holds,Expr.val,Op.eval] at h
-      · intro _
-        refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
-        · intro _
-          exact Ends.callTo hRun (fun r mem h => by simpa using h)
-            ⟨hSafe _,ha _⟩ hDepth (by light_time)
-        · intro h
-          simp [Cond.Holds,Expr.val,Op.eval] at h
-  · refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
-    · intro h
-      simp [Cond.Holds,Expr.val,Op.eval] at h
-    · intro _
-      refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
-      · intro h
-        simp [Cond.Holds,Expr.val,Op.eval] at h
-      · intro _
-        refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
-        · intro h
-          simp [Cond.Holds,Expr.val,Op.eval] at h
-        · intro _
-          exact Ends.callTo hRun (fun r mem h => by simpa using h)
-            ⟨hSafe _,ha _⟩ hDepth (by light_time)
-
-/-- Five input words describe each coordinate. The output contains a
-three-word schedule descriptor and two four-word choice slabs per site. -/
-def selectorLowSupportWindowBody (pDispatch : ℕ) : Stmt :=
-  .for 6 (v 0)
-    (.call pDispatch
-      [M (v 1 +' k 5 *' v 6),v 2,M (v 1 +' k 5 *' v 6 +' k 1),
-       M (v 1 +' k 5 *' v 6 +' k 2),v 3 +' k 4 *' v 6,v 4 +' k 4 *' v 6,
-       M (v 1 +' k 5 *' v 6 +' k 3),M (v 1 +' k 5 *' v 6 +' k 4),v 5 +' k 3 *' v 6] 7) ;;
-  .set 0 (k 0)
-
-theorem selectorLowSupportWindow_meets {lim : Limits} {P : Program}
-    {d entry pDispatch dim input scratch ranks weights descriptors : ℕ} {μ : ℕ → ℤ}
-    (field : ℕ → ℕ → ℤ) (ready : ℕ → (ℕ → ℤ) → Prop) (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSupportWindowBody pDispatch))
-    (hDepth : d < lim.depth)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hInput : input+5*dim ≤ lim.space)
-    (hRank : ranks+4*dim ≤ lim.space) (hWeight : weights+4*dim ≤ lim.space)
-    (hDesc : descriptors+3*dim ≤ lim.space)
-    (hFields : ∀ i < dim, ∀ j < 5, μ (input+5*i+j) = field i j)
-    (hKeep : ∀ i < dim, ∀ j < 5, keep (input+5*i+j))
-    (hCall : ∀ i < dim, ∀ mem,
-      (∀ z, keep z → mem z = μ z) → (∀ j < i, ready j mem) →
-      Meets lim P pDispatch (d+1)
-        [field i 0,scratch,field i 1,field i 2,((ranks+4*i : ℕ) : ℤ),((weights+4*i : ℕ) : ℤ),
-          field i 3,field i 4,((descriptors+3*i : ℕ) : ℤ)] mem 570
-        (fun _ out => (∀ j < i+1, ready j out) ∧ ∀ z, keep z → out z = mem z)) :
-    Meets lim P entry d [dim,input,scratch,ranks,weights,descriptors] μ (640*dim+20)
-      (fun _ out => (∀ j < dim, ready j out) ∧ ∀ z, keep z → out z = μ z) := by
-  let Inv (i : ℕ) (mem : ℕ → ℤ) :=
-    (∀ j < i, ready j mem) ∧ ∀ z, keep z → mem z = μ z
-  have hDim : (dim : ℤ) ≤ lim.word := by omega
-  apply Meets.of_body he
-  unfold selectorLowSupportWindowBody
-  refine Ends.next (640*dim+10) (Ends.forScratch [7] Inv dim 630
-    ⟨by simp,fun _ _ => rfl⟩ ?_ ?_ (by intros; light_side)
-    (by simp) (by simp) hDim ?_) ?_
-  · intro i loc mem hi hInv
-    have hLoad (j : ℕ) (hj : j < 5) : mem (input+5*i+j) = field i j :=
-      (hInv.2 _ (hKeep i hi j hj)).trans (hFields i hi j hj)
-    have hAddr (j : ℤ) (hj : 0 ≤ j) :
-        ((input : ℤ)+5*(i : ℤ)+j).toNat = input+5*i+j.toNat := by omega
-    have hAddr0 : ((input : ℤ)+5*(i : ℤ)).toNat = input+5*i := by omega
-    have hLoad0 : mem (input+5*i) = field i 0 := by simpa using hLoad 0 (by decide)
-    have hLoad1 := hLoad 1 (by decide)
-    have hLoad2 := hLoad 2 (by decide)
-    have hLoad3 := hLoad 3 (by decide)
-    have hLoad4 := hLoad 4 (by decide)
-    refine Ends.callTo (hCall i hi mem hInv.2 hInv.1) ?_
-      (by light_side [hAddr0,hAddr _ (by decide : (0 : ℤ) ≤ 1),
-        hAddr _ (by decide : (0 : ℤ) ≤ 2),hAddr _ (by decide : (0 : ℤ) ≤ 3),
-        hAddr _ (by decide : (0 : ℤ) ≤ 4),hLoad0,hLoad1,hLoad2,hLoad3,hLoad4,
-        Nat.cast_add,Nat.cast_mul]) hDepth (by light_time)
-    intro ret out hOut
-    exact ⟨hOut.1,fun z hz => (hOut.2 z hz).trans (hInv.2 z hz)⟩
+  unfold selectorGoodBinaryRowAddBody selectorGoodBinaryRowAddTime
+  refine Ends.next (45*width+10)
+    (Ends.forScratch [] (fun i mem => mem = wrote μ row f i) width 35 wrote_zero.symm
+      ?_ ?_ ?_ (by simp) (by simp) hWidth ?_) ?_
+  · intro i loc mem hi h
+    subst mem
+    have hReadA : wrote μ row f i (row+i) = selectorGoodBinaryWord (a i) :=
+      (wrote_rest (by unfold Outside; omega)).trans (hA i hi)
+    have hReadB : wrote μ row f i (pivot+i) = selectorGoodBinaryWord (b i) :=
+      (wrote_rest (by unfold Apart at hApart; unfold Outside; omega)).trans (hB i hi)
+    have hAddr (base : ℕ) : ((base : ℤ)+(i : ℤ)).toNat = base+i := by omega
+    have hAW := abs_le.mp (hw (a i))
+    have hBW := abs_le.mp (hw (b i))
+    refine Ends.iteLast ?_ ?_ (by light_side [hAddr,hReadA,hReadB]) (by light_time)
+    · intro hEq
+      have hEq' : selectorGoodBinaryWord (a i) = selectorGoodBinaryWord (b i) := by
+        simpa [Cond.Holds,Expr.val,Op.eval,frame,hAddr,hReadA,hReadB] using hEq
+      have hValue : f i = 0 := by simp [f,selectorGoodBinaryWord_xor,hEq']
+      exact Ends.storeTo (row+i) 0 (by rw [← hValue]; exact wrote_succ (μ := μ) (dst := row) (f := f) (j := i))
+        (by light_side) (by light_time)
+    · intro hNe
+      have hNe' : selectorGoodBinaryWord (a i) ≠ selectorGoodBinaryWord (b i) := by
+        simpa [Cond.Holds,Expr.val,Op.eval,frame,hAddr,hReadA,hReadB] using hNe
+      have hValue : f i = 1 := by simp [f,selectorGoodBinaryWord_xor,hNe']
+      exact Ends.storeTo (row+i) 1 (by rw [← hValue]; exact wrote_succ (μ := μ) (dst := row) (f := f) (j := i))
+        (by light_side) (by light_time)
   · intro loc mem h
-    exact Ends.setTo 0 h (by light_side) (by light_time)
-  · simp only [Expr.cost]
-    omega
+    subst mem
+    refine Ends.setTo 0 ⟨rfl,?_,sameOutside_wrote (μ := μ) (dst := row) (f := f) le_rfl⟩
+      (by light_side) (by light_time)
+    exact fun i hi => wrote_done (μ := μ) (dst := row) (f := f) hi
+  · rintro _ _ _ _ rfl
+    light_side
+  · light_time
   · light_time
 
-def selectorLowSupportRowField (kind : SelectorLowLocalRow) (a b : Bool)
-    (stride j : ℕ) : ℤ :=
-  ([((selectorLowLocalRowTag kind : ℕ) : ℤ),selectorLowLocalRowBit a,
-    selectorLowLocalRowBit b,(stride : ℤ),((selectorLowLocalRowWords kind a b).length : ℤ)] :
-    List ℤ)[j]?.getD 0
 
-def selectorLowSupportRecordLoaded (kind : SelectorLowLocalRow) (a b : Bool)
-    (stride rankPtr weightPtr descriptor : ℕ) (mem : ℕ → ℤ) : Prop :=
-  let words := selectorLowLocalRowWords kind a b
-  let weight := fun j => words[j]?.getD 0
-  Seg mem descriptor ([selectorLowLocalSupportCount weight words.length,rankPtr,weightPtr] : List ℤ) ∧
-    ∀ j < words.length, weight j ≠ 0 →
-      mem (rankPtr+selectorLowLocalSupportCount weight j) = ((j*stride : ℕ) : ℤ) ∧
-      mem (weightPtr+selectorLowLocalSupportCount weight j) = weight j
-
-theorem selectorLowLocalRowWords_length_le (kind : SelectorLowLocalRow) (a b : Bool) :
-    (selectorLowLocalRowWords kind a b).length ≤ 4 := by
-  cases kind <;> simp [selectorLowLocalRowWords]
-
-theorem selectorLowLocalRowWords_abs_le (kind : SelectorLowLocalRow) (a b : Bool)
-    (j : Fin (selectorLowLocalRowWords kind a b).length) :
-    |(selectorLowLocalRowWords kind a b)[j.val]?.getD 0| ≤ (1 : ℤ) := by
-  revert j
-  cases kind <;> cases a <;> cases b <;> decide
-
-/-- The window pass runs the concrete row builders and exposes exactly the
-records and compact columns consumed by the sparse schedule controller. -/
-theorem selectorLowSupportWindowRecords_meets {lim : Limits} {P : Program}
-    {d entry pDispatch pIN pIO pON pOO pCompact dim input scratch ranks weights descriptors : ℕ}
-    {μ : ℕ → ℤ} (kind : ℕ → SelectorLowLocalRow) (a b : ℕ → Bool) (stride : ℕ → ℕ)
-    (pBuild pRow : SelectorLowLocalRow → ℕ) (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSupportWindowBody pDispatch))
-    (hDispatch : P[pDispatch]? = some (selectorLowSupportDispatchBody pIN pIO pON pOO))
-    (hRecord : ∀ k, P[(match k with
-      | .insideNormal => pIN | .insideOpposite => pIO
-      | .outsideNormal => pON | .outsideOpposite => pOO)]? =
-        some (selectorLowLocalSupportRecordBody (pBuild k)))
-    (hBuild : ∀ k, P[pBuild k]? = some (selectorLowLocalSupportBuildBody (pRow k) pCompact))
-    (hRow : ∀ k, P[pRow k]? = some (selectorLowLocalRowBody k))
-    (hCompact : P[pCompact]? = some selectorLowLocalSupportBody)
-    (hDepth : d+3 < lim.depth)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hInput : input+5*dim ≤ lim.space) (hScratch : scratch+4 ≤ lim.space)
-    (hRank : ranks+4*dim ≤ lim.space) (hWeight : weights+4*dim ≤ lim.space)
-    (hDesc : descriptors+3*dim ≤ lim.space)
-    (hSep : Apart ranks (4*dim) weights (4*dim))
-    (hSR : Apart scratch 4 ranks (4*dim)) (hSW : Apart scratch 4 weights (4*dim))
-    (hSD : Apart scratch 4 descriptors (3*dim))
-    (hDR : Apart descriptors (3*dim) ranks (4*dim))
-    (hDW : Apart descriptors (3*dim) weights (4*dim))
-    (hFields : ∀ i < dim, ∀ j < 5,
-      μ (input+5*i+j) = selectorLowSupportRowField (kind i) (a i) (b i) (stride i) j)
-    (hKeep : ∀ i < dim, ∀ j < 5, keep (input+5*i+j))
-    (hProtected : ∀ z, keep z →
-      Outside ranks (4*dim) z ∧ Outside weights (4*dim) z ∧ Outside descriptors (3*dim) z)
-    (hKeepScratch : ∀ z, keep z → Outside scratch 4 z)
-    (hStride : ∀ i < dim, (((selectorLowLocalRowWords (kind i) (a i) (b i)).length*stride i : ℕ) : ℤ)
-      ≤ lim.word) :
-    Meets lim P entry d [dim,input,scratch,ranks,weights,descriptors] μ (640*dim+20)
-      (fun _ out => (∀ i < dim, selectorLowSupportRecordLoaded (kind i) (a i) (b i)
-        (stride i) (ranks+4*i) (weights+4*i) (descriptors+3*i) out) ∧
-        ∀ z, keep z → out z = μ z) := by
-  refine selectorLowSupportWindow_meets _ _ keep he (by omega) hSpace hSmall hInput hRank hWeight
-    hDesc hFields hKeep ?_
-  intro i hi mem hFrame hReady
-  let radix := (selectorLowLocalRowWords (kind i) (a i) (b i)).length
-  have hRadix : radix ≤ 4 := selectorLowLocalRowWords_length_le (kind i) (a i) (b i)
-  have hRun := selectorLowLocalSupportRecord_meets (d := d+2) (μ := mem)
-    (scratch := scratch) (dstRank := ranks+4*i) (dstWeight := weights+4*i)
-    (stride := stride i) (descriptor := descriptors+3*i) (kind i) (a i) (b i)
-    (hRecord (kind i)) (hBuild (kind i)) (hRow (kind i)) hCompact (by omega) hSpace
-    (by omega) (by omega)
-    (by change scratch+radix ≤ lim.space; omega)
-    (by change ranks+4*i+radix ≤ lim.space; omega)
-    (by change weights+4*i+radix ≤ lim.space; omega)
-    (by change Apart (ranks+4*i) radix (weights+4*i) radix; unfold Apart at *; omega)
-    (by change Apart scratch radix (ranks+4*i) radix; unfold Apart at *; omega)
-    (by change Apart scratch radix (weights+4*i) radix; unfold Apart at *; omega)
-    (by change Apart (descriptors+3*i) 3 (ranks+4*i) radix; unfold Apart at *; omega)
-    (by change Apart (descriptors+3*i) 3 (weights+4*i) radix; unfold Apart at *; omega)
-    (hStride i hi) (fun j hj =>
-      (selectorLowLocalRowWords_abs_le (kind i) (a i) (b i) ⟨j,hj⟩).trans (by omega))
-  have hDispatchRun := selectorLowSupportDispatch_meets (kind i) _ rfl hDispatch (by omega) (by omega)
-    hRun
-  refine hDispatchRun.mono (by change 90*radix+175+35 ≤ 570; omega) ?_
-  intro _ out ⟨hD,hDigits,hOut⟩
-  have hSaved (z : ℕ) (hzS : Outside scratch 4 z)
-      (hzR : Outside (ranks+4*i) 4 z) (hzW : Outside (weights+4*i) 4 z)
-      (hzD : Outside (descriptors+3*i) 3 z) : out z = mem z := by
-    apply hOut
-    · change Outside scratch radix z
-      unfold Outside at *
-      omega
-    · change Outside (ranks+4*i) radix z
-      unfold Outside at *
-      omega
-    · change Outside (weights+4*i) radix z
-      unfold Outside at *
-      omega
-    · exact hzD
-  refine ⟨?_,?_⟩
-  · intro j hj
-    rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ hj) with rfl | hPrev
-    · exact ⟨hD,hDigits⟩
-    · obtain ⟨hPrevDesc,hPrevDigits⟩ := hReady j hPrev
-      have hPrevWrites (z : ℕ)
-          (hz : (descriptors+3*j ≤ z ∧ z < descriptors+3*j+3) ∨
-            (ranks+4*j ≤ z ∧ z < ranks+4*j+4) ∨ (weights+4*j ≤ z ∧ z < weights+4*j+4)) :
-          out z = mem z := by
-        apply hSaved <;> unfold Outside <;> unfold Apart at * <;> omega
-      refine ⟨hPrevDesc.congr (fun q hq => hPrevWrites _ (Or.inl (by
-        change q < 3 at hq; omega))),?_⟩
-      intro q hq hn
-      have hBound := selectorLowLocalSupportCount_le
-        (fun p => (selectorLowLocalRowWords (kind j) (a j) (b j))[p]?.getD 0) q
-      have hFour := selectorLowLocalRowWords_length_le (kind j) (a j) (b j)
-      obtain ⟨hr,hw⟩ := hPrevDigits q hq hn
-      exact ⟨(hPrevWrites _ (Or.inr (Or.inl (by omega)))).trans hr,
-        (hPrevWrites _ (Or.inr (Or.inr (by omega)))).trans hw⟩
-  · intro z hz
-    have hS := hKeepScratch z hz
-    obtain ⟨hr,hw,hd⟩ := hProtected z hz
-    exact hSaved z hS (by unfold Outside at *; omega)
-      (by unfold Outside at *; omega) (by unfold Outside at *; omega)
-
-/-- Decode dense digit indices from their compact positions. -/
-noncomputable def selectorLowLocalSupportEquiv (weight : ℕ → ℤ) (radix : ℕ) :
-    {j : Fin radix // weight j.val ≠ 0} ≃ Fin (selectorLowLocalSupportCount weight radix) := by
-  let encode (j : {j : Fin radix // weight j.val ≠ 0}) : Fin (selectorLowLocalSupportCount weight radix) :=
-    ⟨selectorLowLocalSupportCount weight j.val.val,by
-      have h := selectorLowLocalSupportCount_mono weight (Nat.succ_le_of_lt j.val.isLt)
-      rw [selectorLowLocalSupportCount,if_neg j.property] at h
-      omega⟩
-  refine Equiv.ofBijective encode ⟨?_,?_⟩
-  · intro a b heq
-    have hEq : selectorLowLocalSupportCount weight a.val.val =
-        selectorLowLocalSupportCount weight b.val.val := congrArg Fin.val heq
-    apply Subtype.ext
-    apply Fin.ext
-    by_contra! h
-    rcases lt_or_gt_of_ne h with h | h
-    · have hh := selectorLowLocalSupportCount_mono weight (Nat.succ_le_of_lt h)
-      rw [selectorLowLocalSupportCount,if_neg a.property] at hh
-      omega
-    · have hh := selectorLowLocalSupportCount_mono weight (Nat.succ_le_of_lt h)
-      rw [selectorLowLocalSupportCount,if_neg b.property] at hh
-      omega
-  · intro q
-    obtain ⟨j,hj,hNZ,hq⟩ := selectorLowLocalSupportCount_covers weight radix q.val q.isLt
-    exact ⟨⟨⟨j,hj⟩,hNZ⟩,Fin.ext hq⟩
-
-theorem selectorLowLocalSupportEquiv_val (weight : ℕ → ℤ) (radix : ℕ)
-    (j : {j : Fin radix // weight j.val ≠ 0}) :
-    (selectorLowLocalSupportEquiv weight radix j).val = selectorLowLocalSupportCount weight j.val.val :=
-  rfl
-
-/-- Read a coordinate descriptor and its compact columns in the controller's
-numeric order. Each address is justified by the decoded supported digit. -/
-theorem selectorLowSupportRecordLoaded_read
-    {kind : SelectorLowLocalRow} {a b : Bool} {stride rankPtr weightPtr descriptor : ℕ}
-    {mem : ℕ → ℤ}
-    (h : selectorLowSupportRecordLoaded kind a b stride rankPtr weightPtr descriptor mem) :
-    let words := selectorLowLocalRowWords kind a b
-    let weight := fun j => words[j]?.getD 0
-    let count := selectorLowLocalSupportCount weight words.length
-    mem descriptor = (count : ℤ) ∧ mem (descriptor+1) = (rankPtr : ℤ) ∧
-      mem (descriptor+2) = (weightPtr : ℤ) ∧
-      ∀ q : Fin count,
-        let j := (selectorLowLocalSupportEquiv weight words.length).symm q
-        mem (rankPtr+q.val) = ((j.val.val*stride : ℕ) : ℤ) ∧
-          mem (weightPtr+q.val) = weight j.val.val := by
-  intro words weight count
-  have h0 := h.1.get (i := 0) (by change 0 < 3; decide)
-  have h1 := h.1.get (i := 1) (by change 1 < 3; decide)
-  have h2 := h.1.get (i := 2) (by change 2 < 3; decide)
-  refine ⟨by simpa using h0,h1,h2,?_⟩
-  intro q j
-  have hQ : selectorLowLocalSupportCount weight j.val.val = q.val := by
-    rw [← selectorLowLocalSupportEquiv_val weight words.length j]
-    exact congrArg Fin.val ((selectorLowLocalSupportEquiv weight words.length).apply_symm_apply q)
-  have hj := h.2 j.val.val j.val.isLt j.property
-  change mem (rankPtr+selectorLowLocalSupportCount weight j.val.val) = _ ∧
-    mem (weightPtr+selectorLowLocalSupportCount weight j.val.val) = _ at hj
-  rwa [hQ] at hj
-
-/-- The sparse schedule consumes the concrete compact records emitted by the window pass. -/
-theorem selectorLowSparseScheduleRecords_meets {lim : Limits} {P : Program}
-    {d entry pLayer pExtend rankA weightA rankB weightB dim descriptors : ℕ} {μ : ℕ → ℤ}
-    (count deltaPtr factorPtr stride : ℕ → ℕ)
-    (kind : ℕ → SelectorLowLocalRow) (a b : ℕ → Bool) (indices : ℕ → ℕ → ℕ) (weights : ℕ → ℕ → ℤ)
-    (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSparseScheduleBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowSparseLayerBody pExtend))
-    (hExtend : P[pExtend]? = some selectorLowSparseExtendBody)
-    (hDepth : d+1 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSmall : (3 : ℤ) ≤ lim.word) (hDim : (dim : ℤ) ≤ lim.word)
-    (hDescriptors : descriptors+3*dim ≤ lim.space) :
-    let words := fun i => selectorLowLocalRowWords (kind i) (a i) (b i)
-    let localWeight := fun i j => (words i)[j]?.getD 0
-    let choices := fun i => selectorLowLocalSupportCount (localWeight i) (words i).length
-    let digit := fun i q => if h : q < choices i then
-      ((selectorLowLocalSupportEquiv (localWeight i) (words i).length).symm ⟨q,h⟩).val.val else 0
-    let delta := fun i q => digit i q * stride i
-    let factor := fun i q => localWeight i (digit i q)
-    (∀ i ≤ dim, (count i : ℤ) ≤ lim.word) →
-    (∀ i < dim, count (i+1) = choices i*count i) →
-    (∀ i < dim, (choices i : ℤ) ≤ lim.word) →
-    (∀ i < dim, selectorLowSupportRecordLoaded (kind i) (a i) (b i) (stride i)
-      (deltaPtr i) (factorPtr i) (descriptors+3*i) μ) →
-    (∀ i < dim, ∀ j < 3, keep (descriptors+3*i+j)) →
-    (∀ j < count 0, μ (rankA+j) = (indices 0 j : ℤ) ∧ μ (weightA+j) = weights 0 j) →
-    (∀ i ≤ dim,
-      (selectorLowPrivateBuffers rankA rankB i).1+count i ≤ lim.space ∧
-      (selectorLowPrivateBuffers weightA weightB i).1+count i ≤ lim.space) →
-    (∀ i ≤ dim, Apart (selectorLowPrivateBuffers rankA rankB i).1 (count i)
-        (selectorLowPrivateBuffers weightA weightB i).1 (count i)) →
-    (∀ i < dim, ∀ j < count i,
-      let r := selectorLowPrivateBuffers rankA rankB i
-      let w := selectorLowPrivateBuffers weightA weightB i
-      (Outside r.2 (count (i+1)) (r.1+j) ∧ Outside w.2 (count (i+1)) (r.1+j)) ∧
-      (Outside r.2 (count (i+1)) (w.1+j) ∧ Outside w.2 (count (i+1)) (w.1+j))) →
-    (∀ i < dim, ∀ z, keep z →
-      Outside (selectorLowPrivateBuffers rankA rankB i).2 (count (i+1)) z ∧
-        Outside (selectorLowPrivateBuffers weightA weightB i).2 (count (i+1)) z) →
-    (∀ i < dim, deltaPtr i+choices i ≤ lim.space ∧ factorPtr i+choices i ≤ lim.space) →
-    (∀ i < dim, ∀ a < choices i, keep (deltaPtr i+a) ∧ keep (factorPtr i+a)) →
-    (∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      (indices i j : ℤ)+delta i a ≤ lim.word ∧ |weights i j*factor i a| ≤ lim.word) →
-    (∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      indices (i+1) (a*count i+j) = indices i j+delta i a ∧
-      weights (i+1) (a*count i+j) = weights i j*factor i a) →
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,count 0] μ
-      ((∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10)
-      (fun ret out => ret = ((selectorLowPrivateBuffers rankA rankB dim).1 : ℤ) ∧
-        (∀ j < count dim,
-          out ((selectorLowPrivateBuffers rankA rankB dim).1+j) = (indices dim j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB dim).1+j) = weights dim j) ∧
-        ∀ z, keep z → out z = μ z) := by
-  intro words localWeight choices digit delta factor hCount hRec hWords hRecords hKeep hInitial
-    hBuffers hOutputSep hInputSep hKeepSep hLocal hLocalKeep hValues hTransition
-  have hRead (i : ℕ) (hi : i < dim) :
-      μ (descriptors+3*i) = (choices i : ℤ) ∧ μ (descriptors+3*i+1) = (deltaPtr i : ℤ) ∧
-        μ (descriptors+3*i+2) = (factorPtr i : ℤ) := by
-    have h := selectorLowSupportRecordLoaded_read (hRecords i hi)
-    exact ⟨h.1,h.2.1,h.2.2.1⟩
-  have hLocalData (i : ℕ) (hi : i < dim) (q : ℕ) (hq : q < choices i) :
-      μ (deltaPtr i+q) = (delta i q : ℤ) ∧ μ (factorPtr i+q) = factor i q := by
-    have h := (selectorLowSupportRecordLoaded_read (hRecords i hi)).2.2.2 ⟨q,hq⟩
-    simpa only [delta,factor,digit,dif_pos hq] using h
-  exact selectorLowSparseScheduleLayers_meets count choices deltaPtr factorPtr delta factor
-    indices weights keep he hLayer hExtend hDepth hSpace hSmall hDim hDescriptors hCount hRec
-    hWords hRead hKeep hInitial hBuffers hOutputSep hInputSep hKeepSep hLocal hLocalKeep
-    hLocalData hValues hTransition
-
-/-- Generate the sparse schedule, then read the coefficient using the
-live rank and weight columns. The caller supplies the final count and the
-weight buffer selected by the same parity as the rank buffer. -/
-def selectorLowSparseGatherBody (pSchedule pGather : ℕ) : Stmt :=
-  .call pSchedule [v 0,v 1,v 2,v 3,v 4,v 5,v 6] 10 ;;
-  .call pGather [v 7,v 10,v 8,v 9] 0
-
-theorem selectorLowSparseGather_meets {lim : Limits} {P : Program}
-    {d entry pSchedule pGather rankA weightA rankB weightB dim descriptors initial terms
-      base span scheduleTime : ℕ} {μ : ℕ → ℤ}
-    (rank : ℕ → ℕ) (weight : ℕ → ℤ) (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSparseGatherBody pSchedule pGather))
-    (hGather : P[pGather]? = some selectorLowWeightedGatherBody)
-    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hRank : (selectorLowPrivateBuffers rankA rankB dim).1+terms ≤ lim.space)
-    (hWeight : (selectorLowPrivateBuffers weightA weightB dim).1+terms ≤ lim.space)
-    (hBase : base+span ≤ lim.space)
-    (hRange : ∀ j < terms, rank j < span)
-    (hKeep : ∀ j < terms, keep (base+rank j))
-    (hWord : ∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word)
-    (hSum : (∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word)
-    (hSchedule : Meets lim P pSchedule (d+1) [rankA,weightA,rankB,weightB,dim,descriptors,initial]
-      μ scheduleTime (fun ret out => ret = ((selectorLowPrivateBuffers rankA rankB dim).1 : ℤ) ∧
-        (∀ j < terms, out ((selectorLowPrivateBuffers rankA rankB dim).1+j) = (rank j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB dim).1+j) = weight j) ∧
-        ∀ z, keep z → out z = μ z)) :
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,initial,terms,
-      (selectorLowPrivateBuffers weightA weightB dim).1,base] μ
-      (scheduleTime+selectorLowWeightedGatherTime terms+35)
-      (fun ret out => ret = ∑ j ∈ Finset.range terms, weight j*μ (base+rank j) ∧
-        ∀ z, keep z → out z = μ z) := by
-  apply Meets.of_body he
-  unfold selectorLowSparseGatherBody
-  refine Ends.callToThen hSchedule ?_ (by light_side) hDepth (by light_time)
-  intro ret mid ⟨hRet,hData,hFrame⟩
-  subst ret
-  have hCell (j : ℕ) (hj : j < terms) : mid (base+rank j) = μ (base+rank j) :=
-    hFrame _ (hKeep j hj)
-  have hRun := selectorLowWeightedGather_meets (d := d+1) rank weight hGather hSpace
-    hRank hWeight hBase (fun j hj => ⟨hRange j hj,(hData j hj).1,(hData j hj).2⟩)
-    (fun j hj => by rw [hCell j hj]; exact hWord j hj) (by
-      have hAbs : (∑ j ∈ Finset.range terms, |weight j * mid (base+rank j)|) =
-          ∑ j ∈ Finset.range terms, |weight j * μ (base+rank j)| := by
-        apply Finset.sum_congr rfl
-        intro j hj
-        rw [hCell j (Finset.mem_range.mp hj)]
-      rw [hAbs]
-      exact hSum)
-  refine Ends.callTo hRun ?_ (by light_side) hDepth (by light_time)
-  intro r out ⟨hResult,hOut⟩
-  subst out
-  refine ⟨hResult.trans ?_,hFrame⟩
-  apply Finset.sum_congr rfl
-  intro j hj
-  rw [hCell j (Finset.mem_range.mp hj)]
-
-/-- Gather the stored window coefficient from the live sparse schedule buffers. -/
-theorem selectorLowSparseWindowGather_meets {lim : Limits} {P : Program}
-    {d entry pSchedule pGather rankA weightA rankB weightB dim descriptors initial terms
-      base span scheduleTime : ℕ} {μ : ℕ → ℤ}
-    (rank : ℕ → ℕ) (weight : ℕ → ℤ) (keep : ℕ → Prop)
-    {k : ℕ} (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (job : Fin terms ↪ SelectorLowRootWindowIndex inside)
-    (root : LowRunOuterLetters k → ℤ[X]) (factor : ℤ)
-    (hRoot : ∀ j : Fin terms, (root ((lowWindowSplit inside).symm (job j))).coeff degree =
-      factor * μ (base+rank j.val))
-    (hW : ∀ j : Fin terms, weight j.val =
-      selectorLowRootWindowWeight inside cap group slot (job j)*factor)
-    (hOmit : ∀ idx, (∀ j, job j ≠ idx) →
-      selectorLowRootWindowWeight inside cap group slot idx *
-        (root ((lowWindowSplit inside).symm idx)).coeff degree = 0)
-    (he : P[entry]? = some (selectorLowSparseGatherBody pSchedule pGather))
-    (hGather : P[pGather]? = some selectorLowWeightedGatherBody)
-    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hRank : (selectorLowPrivateBuffers rankA rankB dim).1+terms ≤ lim.space)
-    (hWeight : (selectorLowPrivateBuffers weightA weightB dim).1+terms ≤ lim.space)
-    (hBase : base+span ≤ lim.space)
-    (hRange : ∀ j < terms, rank j < span)
-    (hKeep : ∀ j < terms, keep (base+rank j))
-    (hWord : ∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word)
-    (hSum : (∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word)
-    (hSchedule : Meets lim P pSchedule (d+1) [rankA,weightA,rankB,weightB,dim,descriptors,initial]
-      μ scheduleTime (fun ret out => ret = ((selectorLowPrivateBuffers rankA rankB dim).1 : ℤ) ∧
-        (∀ j < terms, out ((selectorLowPrivateBuffers rankA rankB dim).1+j) = (rank j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB dim).1+j) = weight j) ∧
-        ∀ z, keep z → out z = μ z)) :
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,initial,terms,
-      (selectorLowPrivateBuffers weightA weightB dim).1,base] μ
-      (scheduleTime+selectorLowWeightedGatherTime terms+35)
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            root)) slot).coeff degree ∧
-        ∀ z, keep z → out z = μ z) := by
-  refine (selectorLowSparseGather_meets rank weight keep he hGather hDepth hSpace
-    hRank hWeight hBase hRange hKeep hWord hSum hSchedule).mono le_rfl ?_
-  intro ret out ⟨hRet,hFrame⟩
-  exact ⟨hRet.trans (selectorLowRootWindow_sum_eq inside cap degree group slot job rank weight
-    root factor hRoot hW hOmit),hFrame⟩
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowCoordinateSchedule` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-def selectorLowCoordinateKind (opposite inside : Bool) : SelectorLowLocalRow :=
-  if inside then (if opposite then .insideOpposite else .insideNormal)
-  else (if opposite then .outsideOpposite else .outsideNormal)
-
-def selectorLowCoordinateFlagA (inside rare a : Bool) : Bool :=
-  if inside then !rare else a
-
-def selectorLowCoordinateFlagB (opposite inside a b : Bool) : Bool :=
-  if inside && !opposite then a else b
-
-theorem selectorLowCoordinateFields_read (opposite inside rare a b : Bool) (stride j : ℕ) :
-    (selectorLowCoordinateFields opposite inside rare a b stride)[j]?.getD 0 =
-      selectorLowSupportRowField (selectorLowCoordinateKind opposite inside)
-        (selectorLowCoordinateFlagA inside rare a) (selectorLowCoordinateFlagB opposite inside a b)
-        stride j := by
-  cases opposite <;> cases inside <;> cases rare <;> cases a <;> cases b <;>
-    simp [selectorLowCoordinateFields,selectorLowCoordinateKind,selectorLowCoordinateFlagA,
-      selectorLowCoordinateFlagB,selectorLowCoordinateBit,selectorLowSupportRowField,
-      selectorLowLocalRowTag,selectorLowLocalRowBit,selectorLowLocalRowWords]
-
-theorem selectorLowCoordinateFields_loaded {mem : ℕ → ℤ} {dst stride : ℕ}
-    {opposite inside rare a b : Bool}
-    (h : Seg mem dst (selectorLowCoordinateFields opposite inside rare a b stride)) :
-    ∀ j < 5, mem (dst+j) = selectorLowSupportRowField (selectorLowCoordinateKind opposite inside)
-      (selectorLowCoordinateFlagA inside rare a) (selectorLowCoordinateFlagB opposite inside a b)
-      stride j := by
-  intro j hj
-  have hj' : j < (selectorLowCoordinateFields opposite inside rare a b stride).length := by
-    simpa [selectorLowCoordinateFields] using hj
-  rw [← selectorLowCoordinateFields_read]
-  rw [List.getElem?_eq_getElem hj']
-  exact h j hj'
-
-/-- Materialize the opposite suffix first and pass its full radix as the
-initial stride of the normal prefix. ABI `[input,dst,normal,opposite]`. -/
-def selectorLowCoordinateScheduleBody (pOpposite pNormal : ℕ) : Stmt :=
-  .call pOpposite [v 0 +' k 4 *' v 2,v 1 +' k 5 *' v 2,v 3,k 1] 4 ;;
-  .call pNormal [v 0,v 1,v 2,v 4] 0
-
-def selectorLowCoordinateScheduleTime (normal opposite : ℕ) : ℕ :=
-  selectorLowCoordinateAxisTime normal+selectorLowCoordinateAxisTime opposite+70
-
-def selectorLowCoordinateScheduleStride (normal opposite i : ℕ) : ℕ :=
-  if i < normal then 4^(normal-(i+1))*3^opposite else 3^(normal+opposite-(i+1))
-
-theorem selectorLowCoordinateSchedule_rowVolume_le {i normal opposite : ℕ}
-    (hi : i < normal+opposite) (inside a b : Bool) :
-    (selectorLowLocalRowWords (selectorLowCoordinateKind (decide (normal ≤ i)) inside) a b).length *
-      selectorLowCoordinateScheduleStride normal opposite i ≤ 4^normal*3^opposite := by
-  by_cases h : i<normal
-  · have hnormal : ¬ normal ≤ i := by omega
-    have hRow : (selectorLowLocalRowWords
-        (selectorLowCoordinateKind false inside) a b).length = 4 := by
-      cases inside <;> simp [selectorLowCoordinateKind,selectorLowLocalRowWords]
-    simp only [hnormal,decide_false,hRow,selectorLowCoordinateScheduleStride,h,if_pos]
-    rw [← Nat.mul_assoc,Nat.mul_comm 4 (4^(normal-(i+1))),← pow_succ]
-    exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (by omega))
-  · have hnormal : normal ≤ i := by omega
-    have hRow : (selectorLowLocalRowWords
-        (selectorLowCoordinateKind true inside) a b).length = 3 := by
-      cases inside <;> simp [selectorLowCoordinateKind,selectorLowLocalRowWords]
-    simp only [hnormal,decide_true,hRow]
-    rw [selectorLowCoordinateScheduleStride,if_neg h]
-    rw [Nat.mul_comm 3,← pow_succ]
-    exact (Nat.pow_le_pow_right (by decide) (show normal+opposite-(i+1)+1 ≤ opposite by omega)).trans
-      (by simpa using Nat.mul_le_mul_right (3^opposite) (Nat.one_le_pow normal 4 (by decide)))
-
-theorem selectorLowCoordinateSchedule_meets {lim : Limits} {P : Program}
-    {d entry pOpposite pNormal pRow input dst normal opposite : ℕ} {μ : ℕ → ℤ}
-    (inside rare a b : ℕ → Bool)
-    (he : P[entry]? = some (selectorLowCoordinateScheduleBody pOpposite pNormal))
-    (hOpposite : P[pOpposite]? = some (selectorLowCoordinateAxisBody pRow true))
-    (hNormal : P[pNormal]? = some (selectorLowCoordinateAxisBody pRow false))
-    (hRow : P[pRow]? = some selectorLowCoordinateFieldsBody)
-    (hDepth : d+1 < lim.depth)
-    (hInput : input+4*(normal+opposite) ≤ lim.space)
-    (hDst : dst+5*(normal+opposite) ≤ lim.space)
-    (hSep : Apart input (4*(normal+opposite)) dst (5*(normal+opposite)))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hBound : ((4^normal*3^opposite : ℕ) : ℤ) ≤ lim.word)
-    (hFlags : ∀ i < normal+opposite,
-      Seg μ (input+4*i) [selectorLowCoordinateBit (inside i),selectorLowCoordinateBit (rare i),
-        selectorLowCoordinateBit (a i),selectorLowCoordinateBit (b i)]) :
-    Meets lim P entry d [input,dst,normal,opposite] μ
-      (selectorLowCoordinateScheduleTime normal opposite)
-      (fun _ out => (∀ i < normal+opposite, ∀ j < 5,
-        let isOpposite := decide (normal ≤ i)
-        out (dst+5*i+j) = selectorLowSupportRowField (selectorLowCoordinateKind isOpposite (inside i))
-          (selectorLowCoordinateFlagA (inside i) (rare i) (a i))
-          (selectorLowCoordinateFlagB isOpposite (inside i) (a i) (b i))
-          (selectorLowCoordinateScheduleStride normal opposite i) j) ∧ SameOutside μ out dst (5*(normal+opposite))) := by
-  have hOppPow : ((3^opposite : ℕ) : ℤ) ≤ lim.word := by
-    apply le_trans _ hBound
-    exact_mod_cast (show (3^opposite : ℕ) ≤ 4^normal*3^opposite by
-      have h : 1 ≤ (4^normal : ℕ) := Nat.one_le_pow _ _ (by decide)
-      simpa using Nat.mul_le_mul_right (3^opposite) h)
-  have hFlagOpp (i : ℕ) (hi : i < opposite) :
-      Seg μ (input+4*normal+4*i)
-        [selectorLowCoordinateBit (inside (normal+i)),selectorLowCoordinateBit (rare (normal+i)),
-          selectorLowCoordinateBit (a (normal+i)),selectorLowCoordinateBit (b (normal+i))] := by
-    rw [Nat.add_assoc,← Nat.mul_add]
-    exact hFlags _ (by omega)
-  have hOpp := selectorLowCoordinateAxis_meets (d := d+1) (μ := μ) (count := opposite)
-    (initial := 1) true (fun i => inside (normal+i)) (fun i => rare (normal+i))
-    (fun i => a (normal+i)) (fun i => b (normal+i)) hOpposite hRow hDepth
-    (by omega : input+4*normal+4*opposite ≤ lim.space)
-    (by omega : dst+5*normal+5*opposite ≤ lim.space)
-    (by unfold Apart at *; omega) hSpace hSmall (by simpa [selectorLowCoordinateRadix] using hOppPow)
-    hFlagOpp
-  apply Meets.of_body he
-  unfold selectorLowCoordinateScheduleBody selectorLowCoordinateScheduleTime
-  refine Ends.callToThen hOpp ?_ (by light_side [Nat.cast_add,Nat.cast_mul]) (by omega) (by light_time)
-  rintro _ mid ⟨hReturn,hOutputOpp,hOutsideOpp⟩
-  have hret : ((selectorLowCoordinateRadix true ^ opposite * 1 : ℕ) : ℤ) = ((3^opposite : ℕ) : ℤ) := by
-    simp [selectorLowCoordinateRadix]
-  have hFlagNorm (i : ℕ) (hi : i < normal) :
-      Seg mid (input+4*i) [selectorLowCoordinateBit (inside i),selectorLowCoordinateBit (rare i),
-        selectorLowCoordinateBit (a i),selectorLowCoordinateBit (b i)] := by
-    intro q hq
-    have hq' : q<4 := by simpa using hq
-    rw [hOutsideOpp _ (by unfold Outside Apart at *; omega)]
-    exact hFlags _ (by omega) q hq
-  have hNorm := selectorLowCoordinateAxis_meets (d := d+1) (μ := mid) (count := normal)
-    (initial := 3^opposite) false inside rare a b hNormal hRow hDepth
-    (by omega : input+4*normal ≤ lim.space) (by omega : dst+5*normal ≤ lim.space)
-    (by unfold Apart at *; omega) hSpace hSmall (by simpa [selectorLowCoordinateRadix] using hBound)
-    hFlagNorm
-  have hretWord : (3 : ℤ)^opposite ≤ lim.word := by exact_mod_cast hOppPow
-  refine Ends.callTo hNorm ?_ (by light_side [hret,hReturn,selectorLowCoordinateRadix]) (by omega) (by light_time)
-  rintro _ out ⟨_,hOutputNorm,hOutsideNorm⟩
-  refine ⟨?_,?_⟩
-  · intro i hi j hj
-    dsimp only
-    by_cases hn : i < normal
-    · have hh := selectorLowCoordinateFields_loaded (hOutputNorm i hn) j hj
-      simpa [selectorLowCoordinateScheduleStride,selectorLowCoordinateRadix,hn,
-        show ¬ normal ≤ i by omega] using hh
-    · have hh := selectorLowCoordinateFields_loaded (hOutputOpp (i-normal) (by omega)) j hj
-      have hshift : normal+(i-normal)=i := by omega
-      have haddr : dst+5*normal+5*(i-normal)+j = dst+5*i+j := by omega
-      have hsub : opposite-(i-normal+1) = normal+opposite-(i+1) := by omega
-      rw [← haddr,hOutsideNorm _ (by unfold Outside; omega)]
-      simpa [selectorLowCoordinateScheduleStride,selectorLowCoordinateRadix,hn,
-        show normal ≤ i by omega,hshift,hsub] using hh
-  · intro z hz
-    exact (hOutsideNorm z (by unfold Outside at *; omega)).trans
-      (hOutsideOpp z (by unfold Outside at *; omega))
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowCoordinateScaledSchedule` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- Materialize the opposite suffix first and pass its full radix as the
-initial stride of the normal prefix. ABI `[input,dst,normal,opposite,scale]`. -/
-def selectorLowCoordinateScaledScheduleBody (pOpposite pNormal : ℕ) : Stmt :=
-  .call pOpposite [v 0 +' k 4 *' v 2,v 1 +' k 5 *' v 2,v 3,v 4] 5 ;;
-  .call pNormal [v 0,v 1,v 2,v 5] 0
-
-theorem selectorLowCoordinateScaledSchedule_meets {lim : Limits} {P : Program}
-    {d entry pOpposite pNormal pRow input dst normal opposite scale : ℕ} {μ : ℕ → ℤ}
-    (inside rare a b : ℕ → Bool)
-    (he : P[entry]? = some (selectorLowCoordinateScaledScheduleBody pOpposite pNormal))
-    (hOpposite : P[pOpposite]? = some (selectorLowCoordinateAxisBody pRow true))
-    (hNormal : P[pNormal]? = some (selectorLowCoordinateAxisBody pRow false))
-    (hRow : P[pRow]? = some selectorLowCoordinateFieldsBody)
-    (hDepth : d+1 < lim.depth)
-    (hInput : input+4*(normal+opposite) ≤ lim.space)
-    (hDst : dst+5*(normal+opposite) ≤ lim.space)
-    (hSep : Apart input (4*(normal+opposite)) dst (5*(normal+opposite)))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hBound : (((4^normal*3^opposite)*scale : ℕ) : ℤ) ≤ lim.word)
-    (hFlags : ∀ i < normal+opposite,
-      Seg μ (input+4*i) [selectorLowCoordinateBit (inside i),selectorLowCoordinateBit (rare i),
-        selectorLowCoordinateBit (a i),selectorLowCoordinateBit (b i)]) :
-    Meets lim P entry d [input,dst,normal,opposite,scale] μ
-      (selectorLowCoordinateScheduleTime normal opposite)
-      (fun _ out => (∀ i < normal+opposite, ∀ j < 5,
-        let isOpposite := decide (normal ≤ i)
-        out (dst+5*i+j) = selectorLowSupportRowField (selectorLowCoordinateKind isOpposite (inside i))
-          (selectorLowCoordinateFlagA (inside i) (rare i) (a i))
-          (selectorLowCoordinateFlagB isOpposite (inside i) (a i) (b i))
-          (selectorLowCoordinateScheduleStride normal opposite i*scale) j) ∧ SameOutside μ out dst (5*(normal+opposite))) := by
-  have hOppPow : ((3^opposite*scale : ℕ) : ℤ) ≤ lim.word := by
-    apply le_trans _ hBound
-    exact_mod_cast (show (3^opposite*scale : ℕ) ≤ 4^normal*3^opposite*scale by
-      have h : 1 ≤ (4^normal : ℕ) := Nat.one_le_pow _ _ (by decide)
-      simpa using Nat.mul_le_mul_right scale (Nat.mul_le_mul_right (3^opposite) h))
-  have hFlagOpp (i : ℕ) (hi : i < opposite) :
-      Seg μ (input+4*normal+4*i)
-        [selectorLowCoordinateBit (inside (normal+i)),selectorLowCoordinateBit (rare (normal+i)),
-          selectorLowCoordinateBit (a (normal+i)),selectorLowCoordinateBit (b (normal+i))] := by
-    rw [Nat.add_assoc,← Nat.mul_add]
-    exact hFlags _ (by omega)
-  have hOpp := selectorLowCoordinateAxis_meets (d := d+1) (μ := μ) (count := opposite)
-    (initial := scale) true (fun i => inside (normal+i)) (fun i => rare (normal+i))
-    (fun i => a (normal+i)) (fun i => b (normal+i)) hOpposite hRow hDepth
-    (by omega : input+4*normal+4*opposite ≤ lim.space)
-    (by omega : dst+5*normal+5*opposite ≤ lim.space)
-    (by unfold Apart at *; omega) hSpace hSmall (by simpa [selectorLowCoordinateRadix] using hOppPow)
-    hFlagOpp
-  have hScaleWord : (scale : ℤ) ≤ lim.word := by
-    apply le_trans _ hOppPow
-    exact_mod_cast (show scale ≤ 3^opposite*scale by
-      simpa using Nat.mul_le_mul_right scale (Nat.one_le_pow opposite 3 (by decide)))
-  apply Meets.of_body he
-  unfold selectorLowCoordinateScaledScheduleBody selectorLowCoordinateScheduleTime
-  refine Ends.callToThen hOpp ?_ (by light_side [Nat.cast_add,Nat.cast_mul]) (by omega) (by light_time)
-  rintro _ mid ⟨hReturn,hOutputOpp,hOutsideOpp⟩
-  have hret : ((selectorLowCoordinateRadix true ^ opposite * scale : ℕ) : ℤ) = ((3^opposite*scale : ℕ) : ℤ) := by
-    simp [selectorLowCoordinateRadix]
-  have hFlagNorm (i : ℕ) (hi : i < normal) :
-      Seg mid (input+4*i) [selectorLowCoordinateBit (inside i),selectorLowCoordinateBit (rare i),
-        selectorLowCoordinateBit (a i),selectorLowCoordinateBit (b i)] := by
-    intro q hq
-    have hq' : q<4 := by simpa using hq
-    rw [hOutsideOpp _ (by unfold Outside Apart at *; omega)]
-    exact hFlags _ (by omega) q hq
-  have hNorm := selectorLowCoordinateAxis_meets (d := d+1) (μ := mid) (count := normal)
-    (initial := 3^opposite*scale) false inside rare a b hNormal hRow hDepth
-    (by omega : input+4*normal ≤ lim.space) (by omega : dst+5*normal ≤ lim.space)
-    (by unfold Apart at *; omega) hSpace hSmall (by simpa [selectorLowCoordinateRadix,Nat.mul_assoc] using hBound)
-    hFlagNorm
-  have hretWord : (3 : ℤ)^opposite*(scale : ℤ) ≤ lim.word := by exact_mod_cast hOppPow
-  refine Ends.callTo hNorm ?_ (by light_side [hret,hReturn,selectorLowCoordinateRadix,Nat.cast_mul]) (by omega) (by light_time)
-  rintro _ out ⟨_,hOutputNorm,hOutsideNorm⟩
-  refine ⟨?_,?_⟩
-  · intro i hi j hj
-    dsimp only
-    by_cases hn : i < normal
-    · have hh := selectorLowCoordinateFields_loaded (hOutputNorm i hn) j hj
-      simpa [selectorLowCoordinateScheduleStride,selectorLowCoordinateRadix,hn,
-        show ¬ normal ≤ i by omega,Nat.mul_assoc] using hh
-    · have hh := selectorLowCoordinateFields_loaded (hOutputOpp (i-normal) (by omega)) j hj
-      have hshift : normal+(i-normal)=i := by omega
-      have haddr : dst+5*normal+5*(i-normal)+j = dst+5*i+j := by omega
-      have hsub : opposite-(i-normal+1) = normal+opposite-(i+1) := by omega
-      rw [← haddr,hOutsideNorm _ (by unfold Outside; omega)]
-      simpa [selectorLowCoordinateScheduleStride,selectorLowCoordinateRadix,hn,
-        show normal ≤ i by omega,hshift,hsub] using hh
-  · intro z hz
-    exact (hOutsideNorm z (by unfold Outside at *; omega)).trans
-      (hOutsideOpp z (by unfold Outside at *; omega))
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowSparseScheduleSemantics` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-/-- The RAM layers enumerate a new coordinate outside the old prefix:
-the new digit is the major coordinate in the compact index. -/
-def selectorLowProductCount (choices : ℕ → ℕ) : ℕ → ℕ
-  | 0 => 1
-  | n+1 => choices n * selectorLowProductCount choices n
-
-theorem selectorLowProductCount_eq (choices : ℕ → ℕ) (n : ℕ) :
-    selectorLowProductCount choices n = ∏ i ∈ Finset.range n, choices i := by
-  induction n with
-  | zero => simp [selectorLowProductCount]
-  | succ n ih => rw [selectorLowProductCount,Finset.prod_range_succ,ih,Nat.mul_comm]
-
-noncomputable def selectorLowProductWord (choices : ℕ → ℕ) : (n : ℕ) →
-    Fin (selectorLowProductCount choices n) ≃ ((i : Fin n) → Fin (choices i.val))
-  | 0 => by
-    change Fin 1 ≃ _
-    refine ⟨(fun _ i => i.elim0), (fun _ => 0), ?_, ?_⟩
-    · intro i
-      exact Subsingleton.elim _ _
-    · intro w
-      funext i
-      exact i.elim0
-  | n+1 => finProdFinEquiv.symm.trans
-      ((Equiv.prodCongr (Equiv.refl _) (selectorLowProductWord choices n)).trans
-        (Fin.snocEquiv (fun i : Fin (n+1) => Fin (choices i.val))))
-
-theorem selectorLowProductWord_snoc (choices : ℕ → ℕ) {n : ℕ}
-    (a : Fin (choices n)) (j : Fin (selectorLowProductCount choices n)) :
-    selectorLowProductWord choices (n+1) (finProdFinEquiv (a,j)) =
-      Fin.snoc (α := fun i : Fin (n+1) => Fin (choices i.val))
-        (selectorLowProductWord choices n j) a := by
-  rw [selectorLowProductWord]
-  let e := @finProdFinEquiv (choices n) (selectorLowProductCount choices n)
-  change (Fin.snocEquiv (fun i : Fin (n+1) => Fin (choices i.val)))
-    ((Equiv.prodCongr (Equiv.refl (Fin (choices n))) (selectorLowProductWord choices n))
-       (e.symm (e (a,j)))) = _
-  rw [Equiv.symm_apply_apply]
-  rfl
-
-/-- The concrete indices and weights satisfy the schedule controller's
-arithmetic recurrence with index seed and signed weight seed. -/
-theorem selectorLowProductWord_step (choices : ℕ → ℕ)
-    (delta : ℕ → ℕ → ℕ) (factor : ℕ → ℕ → ℤ) (seed : ℕ) (scale : ℤ)
-    {n : ℕ} (a : Fin (choices n)) (j : Fin (selectorLowProductCount choices n)) :
-    let index := fun m (t : Fin (selectorLowProductCount choices m)) =>
-      seed + ∑ i : Fin m, delta i.val (selectorLowProductWord choices m t i).val
-    let weight := fun m (t : Fin (selectorLowProductCount choices m)) =>
-      scale * ∏ i : Fin m, factor i.val (selectorLowProductWord choices m t i).val
-    let t : Fin (selectorLowProductCount choices (n+1)) := finProdFinEquiv (a,j)
-    t.val = a.val*selectorLowProductCount choices n+j.val ∧
-      index (n+1) t = index n j+delta n a.val ∧
-      weight (n+1) t = weight n j*factor n a.val := by
-  intro index weight t
-  have ht : t.val = a.val*selectorLowProductCount choices n+j.val := by
-    change j.val+selectorLowProductCount choices n*a.val = _
-    ac_rfl
-  refine ⟨ht,?_,?_⟩
-  · dsimp only [index,t]
-    rw [selectorLowProductWord_snoc,Fin.sum_univ_castSucc]
-    simp [Nat.add_assoc]
-  · dsimp only [weight,t]
-    rw [selectorLowProductWord_snoc,Fin.prod_univ_castSucc]
-    simp [mul_assoc]
-
-/-- Decode the supported local letters in the exact order compacted by
-the RAM. The resulting outer words enumerate the full nonzero product. -/
-noncomputable def selectorLowProductSupportEquiv
-    (localWeight : ℕ → ℕ → ℤ) (radix : ℕ → ℕ) (n : ℕ) :
-    Fin (selectorLowProductCount
-      (fun i => selectorLowLocalSupportCount (localWeight i) (radix i)) n) ≃
-      ((i : Fin n) → {a : Fin (radix i.val) // localWeight i.val a.val ≠ 0}) :=
-  (selectorLowProductWord _ n).trans (Equiv.piCongrRight fun i =>
-    (selectorLowLocalSupportEquiv (localWeight i.val) (radix i.val)).symm)
-
-/-- Usual dense radix rank as the sum of the digit offsets used by the
-sparse schedule. The raw-channel table uses the dense rank. -/
-theorem selectorLowWordRank_sum {b n : ℕ} (word : Fin n → Fin b) :
-    (selectorLowWordRank b n word).val =
-      ∑ i : Fin n, (word i).val*b^(n-1-i.val) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [show word = Fin.cons (word 0) (Fin.tail word) from (Fin.cons_self_tail _).symm,
-      selectorLowWordRank_cons,Fin.sum_univ_succ,ih]
-    simp only [Fin.cons_zero,Fin.val_zero,Nat.add_sub_cancel,Nat.sub_zero,Fin.cons_succ]
-    congr 1
-    apply Finset.sum_congr rfl
-    intro i _
-    congr 2
-    have hi := i.isLt
-    simp only [Fin.val_succ]
-    omega
-
-def selectorLowOuterWordRank {k : ℕ} : LowRunOuterLetters k ≃ Fin (4^k*3^k) :=
-  (Equiv.sumPiEquivProdPi _).trans
-    ((Equiv.prodCongr (selectorLowWordRank 4 k) (selectorLowWordRank 3 k)).trans finProdFinEquiv)
-
-def selectorLowOuterWordPlace {k : ℕ} : Fin k ⊕ Fin k → ℕ
-  | .inl i => 4^(k-1-i.val)*3^k
-  | .inr i => 3^(k-1-i.val)
-
-theorem selectorLowOuterWordRank_sum {k : ℕ} (word : LowRunOuterLetters k) :
-    (selectorLowOuterWordRank word).val =
-      ∑ i : Fin k ⊕ Fin k, (word i).val*selectorLowOuterWordPlace i := by
-  let a : Fin k → Fin 4 := fun i => word (.inl i)
-  let b : Fin k → Fin 3 := fun i => word (.inr i)
-  change (selectorLowWordRank 3 k b).val + 3^k * (selectorLowWordRank 4 k a).val = _
-  rw [selectorLowWordRank_sum a,selectorLowWordRank_sum b,Fintype.sum_sum_type,Finset.mul_sum]
-  simp only [selectorLowOuterWordPlace]
-  rw [Nat.add_comm]
-  congr 1
-  apply Finset.sum_congr rfl
-  intro i _
-  change _ * ((a i).val * _) = (a i).val * _
-  ac_rfl
-
-/-- Scaling the mixed-radix digit places by a channel block span accounts
-for the actual address recurrence, starting at its channel/degree offset. -/
-theorem selectorLowRootWindowOffset_sum {M k stride degree : ℕ}
-    (normalRare : Fin M → Bool) (outer : LowRunOuterLetters k) :
-    selectorLowRootWindowOffset stride (selectorLowOuterWordRank outer).val normalRare degree =
-      ((selectorLowPrivateChannelRank normalRare).val*stride+degree) +
-        ∑ i : Fin k ⊕ Fin k, (outer i).val*(selectorLowOuterWordPlace i*(2^M*stride)) := by
-  unfold selectorLowRootWindowOffset
-  rw [selectorLowOuterWordRank_sum,Finset.sum_mul]
-  rw [Nat.add_assoc,Nat.add_comm]
-  congr 1
-  apply Finset.sum_congr rfl
-  intro i _
-  rw [Nat.mul_assoc]
-
-/-- At each actual outer coordinate the applicable sparse row is determined
-by its side of the window and by the same group anchor as the gather. -/
-def selectorLowOuterLocalFactors {k : ℕ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (i : Fin k ⊕ Fin k) (digit : LowWindowLetter i) : ℤ :=
-  if h : inside i then
-    lowWindowMixedBasis i (lowWindowWord group.1 slot.val ⟨i,h⟩) digit
-  else
-    lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i digit
-
-theorem selectorLowRootWindowWeight_prod {k : ℕ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (outer : LowRunOuterLetters k) :
-    selectorLowRootWindowWeight inside cap group slot (lowWindowSplit inside outer) =
-      (∏ i ∈ slot.val, if group.1 i then -1 else 1) *
-        ∏ i : Fin k ⊕ Fin k, selectorLowOuterLocalFactors inside cap group slot i (outer i) := by
-  classical
-  let f := fun i => selectorLowOuterLocalFactors inside cap group slot i (outer i)
-  have hSplit :
-      (∏ i, f i) = (∏ i : {i // inside i}, f i.val) * ∏ i : {i // ¬inside i}, f i.val := by
-    rw [← Equiv.prod_comp (Equiv.sumCompl inside) f,Fintype.prod_sum_type]
-    rfl
-  rw [hSplit]
-  unfold selectorLowRootWindowWeight
-  rw [mul_assoc]
-  congr 1
-  congr 1
-  · apply Finset.prod_congr rfl
-    intro i _
-    simp [f,selectorLowOuterLocalFactors,lowWindowSplit,i.property]
-  · apply Finset.prod_congr rfl
-    intro i _
-    simp [f,selectorLowOuterLocalFactors,lowWindowSplit,i.property]
-
-/-- Concrete local row decoding agrees with the signed basis table for an
-inner normal or opposite coordinate and with the ordinary anchor outside. -/
-theorem selectorLowLocalRowWords_inNormal (label : Option Bool) (a : Fin 4) :
-    (selectorLowLocalRowWords .insideNormal label.isSome (label.getD false))[a.val]?.getD 0 =
-      lowWindowNormalBasis label a := by
-  cases label with
-  | none => fin_cases a <;> decide
-  | some b => cases b <;> fin_cases a <;> decide
-
-theorem selectorLowLocalRowWords_inOpposite (label : Option Bool) (a : Fin 3) :
-    (selectorLowLocalRowWords .insideOpposite label.isSome (label.getD false))[a.val]?.getD 0 =
-      lowWindowOppositeBasis label a := by
-  cases label with
-  | none => fin_cases a <;> decide
-  | some b => cases b <;> fin_cases a <;> decide
-
-theorem selectorLowLocalRowWords_outNormal (l : Bool × Bool) (a : Fin 4) :
-    (selectorLowLocalRowWords .outsideNormal l.1 l.2)[a.val]?.getD 0 =
-      alignedNormalForm (some l) (fun b => if b = a then 1 else 0) := by
-  rcases l with ⟨l,r⟩
-  cases l <;> cases r <;> fin_cases a <;> decide
-
-theorem selectorLowLocalRowWords_outOpposite (l : Bool × Bool) (a : Fin 3) :
-    (selectorLowLocalRowWords .outsideOpposite l.1 l.2)[a.val]?.getD 0 =
-      alignedOppositeForm (some l) (fun b => if b = a then 1 else 0) := by
-  rcases l with ⟨l,r⟩
-  cases l <;> cases r <;> fin_cases a <;> decide
-
-/-- The actual five-word window descriptor uses these row tags and bits.
-The stride is supplied independently from the mixed-radix address formula. -/
-def selectorLowOuterRow {k : ℕ} (inside : Fin k ⊕ Fin k → Prop)
-    [DecidablePred inside] (cap : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (i : Fin k ⊕ Fin k) :
-    SelectorLowLocalRow × Bool × Bool :=
-  if h : inside i then
-    let label := lowWindowWord group.1 slot.val ⟨i,h⟩
-    (i.elim (fun _ => .insideNormal) (fun _ => .insideOpposite),
-      label.isSome,label.getD false)
-  else
-    (i.elim (fun _ => .outsideNormal) (fun _ => .outsideOpposite),
-      lowWindowMixedGroupAnchor inside group i)
-
-theorem selectorLowOuterRow_exact {k : ℕ} (inside : Fin k ⊕ Fin k → Prop)
-    [DecidablePred inside] (cap : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (i : Fin k ⊕ Fin k) :
-    let r := selectorLowOuterRow inside cap group slot i
-    let words := selectorLowLocalRowWords r.1 r.2.1 r.2.2
-    words.length = i.elim (fun _ => 4) (fun _ => 3) ∧
-      ∀ digit : LowWindowLetter i, words[digit.val]?.getD 0 =
-        selectorLowOuterLocalFactors inside cap group slot i digit := by
-  intro r words
-  cases i with
-  | inl i =>
-    by_cases h : inside (.inl i)
-    · refine ⟨by simp [words,r,selectorLowOuterRow,h,selectorLowLocalRowWords],?_⟩
-      intro digit
-      simpa [words,r,selectorLowOuterRow,selectorLowOuterLocalFactors,h,lowWindowMixedBasis]
-        using selectorLowLocalRowWords_inNormal (lowWindowWord group.1 slot.val ⟨.inl i,h⟩) digit
-    · refine ⟨by simp [words,r,selectorLowOuterRow,h,selectorLowLocalRowWords],?_⟩
-      intro digit
-      simpa [words,r,selectorLowOuterRow,selectorLowOuterLocalFactors,h,lowWindowMixedWeight]
-        using selectorLowLocalRowWords_outNormal (lowWindowMixedGroupAnchor inside group (.inl i)) digit
-  | inr i =>
-    by_cases h : inside (.inr i)
-    · refine ⟨by simp [words,r,selectorLowOuterRow,h,selectorLowLocalRowWords],?_⟩
-      intro digit
-      simpa [words,r,selectorLowOuterRow,selectorLowOuterLocalFactors,h,lowWindowMixedBasis]
-        using selectorLowLocalRowWords_inOpposite (lowWindowWord group.1 slot.val ⟨.inr i,h⟩) digit
-    · refine ⟨by simp [words,r,selectorLowOuterRow,h,selectorLowLocalRowWords],?_⟩
-      intro digit
-      simpa [words,r,selectorLowOuterRow,selectorLowOuterLocalFactors,h,lowWindowMixedWeight]
-        using selectorLowLocalRowWords_outOpposite (lowWindowMixedGroupAnchor inside group (.inr i)) digit
-
-/-- Runtime rows follow a coordinate ordering, with an empty row outside
-the stored dimension. This function only specifies the records' values. -/
-def selectorLowOuterScheduleWords {k : ℕ}
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (i : ℕ) : List ℤ :=
-  if hi : i < k+k then
-    let r := selectorLowOuterRow inside cap group slot (order ⟨i,hi⟩)
-    selectorLowLocalRowWords r.1 r.2.1 r.2.2
-  else []
-
-/-- The layer enumeration covers each supported outer word once, and its
-compact digit at each coordinate is the actual nonzero local letter. -/
-noncomputable def selectorLowOuterScheduleSupport {k : ℕ}
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap) :
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let choices := fun i => selectorLowLocalSupportCount (fun j => (words i)[j]?.getD 0) (words i).length
-    Fin (selectorLowProductCount choices (k+k)) ≃
-      {word : LowRunOuterLetters k //
-        ∀ i, selectorLowOuterLocalFactors inside cap group slot i (word i) ≠ 0} := by
-  intro words choices
-  let w (i : ℕ) (j : ℕ) := (words i)[j]?.getD 0
-  have he (i : Fin (k+k)) :
-      let rad := (words i.val).length
-      ∃ (e : Fin rad ≃ LowWindowLetter (order i)),
-        (∀ d, (e d).val = d.val) ∧
-        ∀ d, w i.val d.val = selectorLowOuterLocalFactors inside cap group slot (order i) (e d) := by
-    have h := selectorLowOuterRow_exact inside cap group slot (order i)
-    have hf : (words i.val).length = (order i).elim (fun _ => 4) (fun _ => 3) := by
-      simpa [words,selectorLowOuterScheduleWords,i.isLt] using h.1
-    refine ⟨finCongr hf,fun _ => rfl,?_⟩
-    intro d
-    have hh := h.2 (finCongr hf d)
-    change (words i.val)[(finCongr hf d).val]?.getD 0 = _
-    simpa only [words,selectorLowOuterScheduleWords,dif_pos i.isLt] using hh
-  let letter (i : Fin (k+k)) := Classical.choose (he i)
-  have hLetter (i : Fin (k+k)) (d : Fin ((words i.val).length)) :
-      w i.val d.val = selectorLowOuterLocalFactors inside cap group slot (order i) (letter i d) :=
-    (Classical.choose_spec (he i)).2 d
-  let decode (i : Fin (k+k)) :
-      {a : Fin ((words i.val).length) // w i.val a.val ≠ 0} ≃
-      {a : LowWindowLetter (order i) // selectorLowOuterLocalFactors inside cap group slot (order i) a ≠ 0} :=
-    (letter i).subtypeEquiv (fun d => by rw [hLetter])
-  refine (selectorLowProductSupportEquiv w (fun i => (words i).length) (k+k)).trans ?_
-  refine (Equiv.piCongrRight decode).trans ?_
-  let F := fun i : Fin k ⊕ Fin k =>
-    {a : LowWindowLetter i // selectorLowOuterLocalFactors inside cap group slot i a ≠ 0}
-  refine (Equiv.piCongrLeft F order).trans ?_
-  exact ⟨(fun v => ⟨fun i => (v i).val,fun i => (v i).property⟩),
-    (fun v i => ⟨v.val i,v.property i⟩), (fun _ => rfl), (fun _ => rfl)⟩
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowSparseScheduleBridge` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- Total array-index views of the product schedule for the RAM theorem.
-Only valid compact ranks are ever accessed. -/
-noncomputable def selectorLowProductIndices (choices : ℕ → ℕ) (delta : ℕ → ℕ → ℕ)
-    (seed n j : ℕ) : ℕ :=
-  if h : j < selectorLowProductCount choices n then
-    seed + ∑ i : Fin n, delta i.val (selectorLowProductWord choices n ⟨j,h⟩ i).val
-  else 0
-
-noncomputable def selectorLowProductWeights (choices : ℕ → ℕ) (factor : ℕ → ℕ → ℤ)
-    (seed : ℤ) (n j : ℕ) : ℤ :=
-  if h : j < selectorLowProductCount choices n then
-    seed * ∏ i : Fin n, factor i.val (selectorLowProductWord choices n ⟨j,h⟩ i).val
-  else 0
-
-theorem selectorLowProductArrays_step (choices : ℕ → ℕ) (delta : ℕ → ℕ → ℕ)
-    (factor : ℕ → ℕ → ℤ) (seed : ℕ) (scale : ℤ) {n a j : ℕ}
-    (ha : a < choices n) (hj : j < selectorLowProductCount choices n) :
-    selectorLowProductIndices choices delta seed (n+1) (a*selectorLowProductCount choices n+j) =
-      selectorLowProductIndices choices delta seed n j + delta n a ∧
-    selectorLowProductWeights choices factor scale (n+1) (a*selectorLowProductCount choices n+j) =
-      selectorLowProductWeights choices factor scale n j * factor n a := by
-  let t := @finProdFinEquiv (choices n) (selectorLowProductCount choices n) (⟨a,ha⟩,⟨j,hj⟩)
-  have h := selectorLowProductWord_step choices delta factor seed scale ⟨a,ha⟩ ⟨j,hj⟩
-  have ht : t.val = a*selectorLowProductCount choices n+j := h.1
-  have hlt : t.val < selectorLowProductCount choices (n+1) := t.isLt
-  rw [← ht]
-  have he : (⟨t.val,hlt⟩ : Fin (selectorLowProductCount choices (n+1))) = t := Fin.ext rfl
-  simpa only [selectorLowProductIndices,selectorLowProductWeights,dif_pos hlt,dif_pos hj,he,t]
-    using h.2
-
-@[simp] theorem selectorLowProductIndices_initial (choices : ℕ → ℕ) (delta : ℕ → ℕ → ℕ)
-    (seed : ℕ) : selectorLowProductIndices choices delta seed 0 0 = seed := by
-  simp [selectorLowProductIndices,selectorLowProductCount]
-
-@[simp] theorem selectorLowProductWeights_initial (choices : ℕ → ℕ) (factor : ℕ → ℕ → ℤ)
-    (scale : ℤ) : selectorLowProductWeights choices factor scale 0 0 = scale := by
-  simp [selectorLowProductWeights,selectorLowProductCount]
-
-/-- Execute the concrete compact-record schedule. The only mathematical
-input data are the rank and weight seeds. All intermediate rows are forced
-by the actual compact digit and factor columns. -/
-theorem selectorLowSparseProductRecords_meets {lim : Limits} {P : Program}
-    {d entry pLayer pExtend rankA weightA rankB weightB dim descriptors seed : ℕ}
-    {μ : ℕ → ℤ} (scale : ℤ) (deltaPtr factorPtr stride : ℕ → ℕ)
-    (kind : ℕ → SelectorLowLocalRow) (a b : ℕ → Bool) (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSparseScheduleBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowSparseLayerBody pExtend))
-    (hExtend : P[pExtend]? = some selectorLowSparseExtendBody)
-    (hDepth : d+1 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSmall : (3 : ℤ) ≤ lim.word) (hDim : (dim : ℤ) ≤ lim.word)
-    (hDescriptors : descriptors+3*dim ≤ lim.space) :
-    let words := fun i => selectorLowLocalRowWords (kind i) (a i) (b i)
-    let localWeight := fun i j => (words i)[j]?.getD 0
-    let choices := fun i => selectorLowLocalSupportCount (localWeight i) (words i).length
-    let count := selectorLowProductCount choices
-    let digit := fun i q => if h : q < choices i then
-      ((selectorLowLocalSupportEquiv (localWeight i) (words i).length).symm ⟨q,h⟩).val.val else 0
-    let delta := fun i q => digit i q * stride i
-    let factor := fun i q => localWeight i (digit i q)
-    let indices := selectorLowProductIndices choices delta seed
-    let weights := selectorLowProductWeights choices factor scale
-    (∀ i ≤ dim, (count i : ℤ) ≤ lim.word) →
-    (∀ i < dim, (choices i : ℤ) ≤ lim.word) →
-    (∀ i < dim, selectorLowSupportRecordLoaded (kind i) (a i) (b i) (stride i)
-      (deltaPtr i) (factorPtr i) (descriptors+3*i) μ) →
-    (∀ i < dim, ∀ j < 3, keep (descriptors+3*i+j)) →
-    μ rankA = (seed : ℤ) → μ weightA = scale →
-    (∀ i ≤ dim,
-      (selectorLowPrivateBuffers rankA rankB i).1+count i ≤ lim.space ∧
-      (selectorLowPrivateBuffers weightA weightB i).1+count i ≤ lim.space) →
-    (∀ i ≤ dim, Apart (selectorLowPrivateBuffers rankA rankB i).1 (count i)
-        (selectorLowPrivateBuffers weightA weightB i).1 (count i)) →
-    (∀ i < dim, ∀ j < count i,
-      let r := selectorLowPrivateBuffers rankA rankB i
-      let w := selectorLowPrivateBuffers weightA weightB i
-      (Outside r.2 (count (i+1)) (r.1+j) ∧ Outside w.2 (count (i+1)) (r.1+j)) ∧
-      (Outside r.2 (count (i+1)) (w.1+j) ∧ Outside w.2 (count (i+1)) (w.1+j))) →
-    (∀ i < dim, ∀ z, keep z →
-      Outside (selectorLowPrivateBuffers rankA rankB i).2 (count (i+1)) z ∧
-        Outside (selectorLowPrivateBuffers weightA weightB i).2 (count (i+1)) z) →
-    (∀ i < dim, deltaPtr i+choices i ≤ lim.space ∧ factorPtr i+choices i ≤ lim.space) →
-    (∀ i < dim, ∀ a < choices i, keep (deltaPtr i+a) ∧ keep (factorPtr i+a)) →
-    (∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      (indices i j : ℤ)+delta i a ≤ lim.word ∧ |weights i j*factor i a| ≤ lim.word) →
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,1] μ
-      ((∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10)
-      (fun ret out => ret = ((selectorLowPrivateBuffers rankA rankB dim).1 : ℤ) ∧
-        (∀ j < count dim,
-          out ((selectorLowPrivateBuffers rankA rankB dim).1+j) = (indices dim j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB dim).1+j) = weights dim j) ∧
-        ∀ z, keep z → out z = μ z) := by
-  intro words localWeight choices count digit delta factor indices weights
-    hCount hWords hRecords hKeep hSeed hScale hBuffers hPSep hInputSep
-    hKeepSep hLocal hLocalKeep hValues
-  refine selectorLowSparseScheduleRecords_meets count deltaPtr factorPtr stride kind a b indices weights
-    keep he hLayer hExtend hDepth hSpace hSmall hDim hDescriptors
-    hCount (fun _ _ => rfl) hWords hRecords hKeep ?_ hBuffers hPSep hInputSep
-    hKeepSep hLocal hLocalKeep hValues ?_
-  · intro j hj
-    have h0 : j = 0 := by change j < 1 at hj; omega
-    subst j
-    simpa [indices,weights] using And.intro hSeed hScale
-  · intro i _ t ht j hj
-    exact selectorLowProductArrays_step choices delta factor seed scale ht hj
-
-theorem selectorLowOuterScheduleSupport_digit {k : ℕ}
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap) :
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let w := fun i j => (words i)[j]?.getD 0
-    let rad := fun i => (words i).length
-    let choices := fun i => selectorLowLocalSupportCount (w i) (rad i)
-    ∀ (j : Fin (selectorLowProductCount choices (k+k))) (i : Fin (k+k)),
-      let a := selectorLowProductSupportEquiv w rad (k+k) j i
-      let word := (selectorLowOuterScheduleSupport order inside cap group slot j).val
-      (word (order i)).val = a.val.val ∧
-        selectorLowOuterLocalFactors inside cap group slot (order i) (word (order i)) = w i.val a.val.val := by
-  intro words w rad choices j i digit word
-  unfold word selectorLowOuterScheduleSupport
-  simp only [Equiv.trans_apply,Equiv.coe_fn_mk,Equiv.piCongrLeft_apply_apply,Equiv.piCongrRight_apply,Pi.map,Equiv.subtypeEquiv_apply]
-  have he : ∃ (e : Fin (rad i.val) ≃ LowWindowLetter (order i)),
-      (∀ d, (e d).val = d.val) ∧
-      ∀ d, w i.val d.val = selectorLowOuterLocalFactors inside cap group slot (order i) (e d) := by
-    have h := selectorLowOuterRow_exact inside cap group slot (order i)
-    have hf : rad i.val = (order i).elim (fun _ => 4) (fun _ => 3) := by
-      simpa [rad,words,selectorLowOuterScheduleWords,i.isLt] using h.1
-    refine ⟨finCongr hf,fun _ => rfl,?_⟩
-    intro d
-    change (words i.val)[(finCongr hf d).val]?.getD 0 = _
-    simpa only [words,selectorLowOuterScheduleWords,dif_pos i.isLt] using h.2 (finCongr hf d)
-  exact ⟨(Classical.choose_spec he).1 digit.val, ((Classical.choose_spec he).2 digit.val).symm⟩
-
-noncomputable def selectorLowOuterScheduleJob {k : ℕ}
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap) :
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let choices := fun i => selectorLowLocalSupportCount (fun j => (words i)[j]?.getD 0) (words i).length
-    Fin (selectorLowProductCount choices (k+k)) ↪ SelectorLowRootWindowIndex inside :=
-  ((selectorLowOuterScheduleSupport order inside cap group slot).toEmbedding.trans
-    ⟨Subtype.val,Subtype.val_injective⟩).trans (lowWindowSplit inside).toEmbedding
-
-theorem selectorLowOuterScheduleJob_omit {k : ℕ}
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (idx : SelectorLowRootWindowIndex inside)
-    (hOmit : ∀ j, selectorLowOuterScheduleJob order inside cap group slot j ≠ idx) :
-    selectorLowRootWindowWeight inside cap group slot idx = 0 := by
-  by_contra h
-  let w := (lowWindowSplit inside).symm idx
-  have hW : selectorLowRootWindowWeight inside cap group slot (lowWindowSplit inside w) ≠ 0 := by
-    simpa [w] using h
-  rw [selectorLowRootWindowWeight_prod] at hW
-  have hp : ∀ i, selectorLowOuterLocalFactors inside cap group slot i (w i) ≠ 0 := by
-    intro i
-    have h := Finset.prod_ne_zero_iff.mp (mul_ne_zero_iff.mp hW).2
-    exact h i (Finset.mem_univ _)
-  obtain ⟨j,hj⟩ := (selectorLowOuterScheduleSupport order inside cap group slot).surjective ⟨w,hp⟩
-  apply hOmit j
-  change lowWindowSplit inside (((selectorLowOuterScheduleSupport order inside cap group slot) j).val) = idx
-  rw [hj]
-  exact Equiv.apply_symm_apply _ _
-
-/-- The final product columns are the true physical read offsets and signed
-outer-window weights, with seed factors for the selected private channel. -/
-theorem selectorLowOuterScheduleColumns {M k stride degree : ℕ}
-    (normalRare : Fin M → Bool) (channelFactor : ℤ)
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap) :
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let w := fun i j => (words i)[j]?.getD 0
-    let choices := fun i => selectorLowLocalSupportCount (w i) (words i).length
-    let digit := fun i q => if h : q < choices i then
-      ((selectorLowLocalSupportEquiv (w i) (words i).length).symm ⟨q,h⟩).val.val else 0
-    let delta := fun i q => if hi : i < k+k then digit i q *
-      (selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride)) else 0
-    let factor := fun i q => w i (digit i q)
-    let seed := (selectorLowPrivateChannelRank normalRare).val*stride+degree
-    let scale := (∏ i ∈ slot.val, if group.1 i then -1 else 1)*channelFactor
-    ∀ j : Fin (selectorLowProductCount choices (k+k)),
-      let outer := (selectorLowOuterScheduleSupport order inside cap group slot j).val
-      let job := selectorLowOuterScheduleJob order inside cap group slot j
-      selectorLowProductIndices choices delta seed (k+k) j.val =
-        selectorLowRootWindowOffset stride (selectorLowOuterWordRank outer).val normalRare degree ∧
-      selectorLowProductWeights choices factor scale (k+k) j.val =
-        selectorLowRootWindowWeight inside cap group slot job*channelFactor := by
-  intro words w choices digit delta factor seed scale j outer job
-  have hLocal (i : Fin (k+k)) :
-      let z := (selectorLowProductWord choices (k+k) j i).val
-      (outer (order i)).val = digit i.val z ∧
-        selectorLowOuterLocalFactors inside cap group slot (order i) (outer (order i)) = factor i.val z := by
-    have hi := (selectorLowProductWord choices (k+k) j i).isLt
-    simpa only [outer,digit,factor,selectorLowProductSupportEquiv,Equiv.trans_apply,
-      Equiv.piCongrRight_apply,Pi.map,dif_pos hi] using
-      selectorLowOuterScheduleSupport_digit order inside cap group slot j i
-  constructor
-  · rw [selectorLowRootWindowOffset_sum]
-    rw [selectorLowProductIndices,dif_pos j.isLt]
-    congr 1
-    rw [← Equiv.sum_comp order]
-    apply Finset.sum_congr rfl
-    intro i _
-    simp only [delta,dif_pos i.isLt,(hLocal i).1]
-  · change _ = selectorLowRootWindowWeight inside cap group slot (lowWindowSplit inside outer)*channelFactor
-    rw [selectorLowRootWindowWeight_prod]
-    rw [selectorLowProductWeights,dif_pos j.isLt]
-    rw [← Equiv.prod_comp order]
-    have hProd :
-        (∏ i : Fin (k+k), factor i.val (selectorLowProductWord choices (k+k) j i).val) =
-          ∏ i : Fin (k+k), selectorLowOuterLocalFactors inside cap group slot (order i) (outer (order i)) :=
-      Finset.prod_congr rfl (fun i _ => (hLocal i).2.symm)
-    rw [hProd]
-    dsimp only [scale,Function.comp_apply]
-    ac_rfl
-
-/-- The schedule controller consumes the genuine outer-window support
-records and publishes exactly the arrays consumed by the packed gather. -/
-theorem selectorLowSparseOuterSchedule_meets
-    {lim : Limits} {P : Program} {d entry pLayer pExtend rankA weightA rankB weightB
-      descriptors M k stride degree : ℕ} {μ : ℕ → ℤ}
-    (normalRare : Fin M → Bool) (channelFactor : ℤ)
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (deltaPtr factorPtr : ℕ → ℕ) (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSparseScheduleBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowSparseLayerBody pExtend))
-    (hExtend : P[pExtend]? = some selectorLowSparseExtendBody)
-    (hDepth : d+1 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSmall : (3 : ℤ) ≤ lim.word) (hDim : ((k+k : ℕ) : ℤ) ≤ lim.word)
-    (hDescriptors : descriptors+3*(k+k) ≤ lim.space) :
-    let dim := k+k
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let w := fun i j => (words i)[j]?.getD 0
-    let choices := fun i => selectorLowLocalSupportCount (w i) (words i).length
-    let count := selectorLowProductCount choices
-    let digit := fun i q => if h : q < choices i then
-      ((selectorLowLocalSupportEquiv (w i) (words i).length).symm ⟨q,h⟩).val.val else 0
-    let place := fun i => if hi : i < dim then selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride) else 0
-    let delta := fun i q => if hi : i < dim then digit i q *
-      (selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride)) else 0
-    let factor := fun i q => w i (digit i q)
-    let seed := (selectorLowPrivateChannelRank normalRare).val*stride+degree
-    let scale := (∏ i ∈ slot.val, if group.1 i then -1 else 1)*channelFactor
-    let indices := selectorLowProductIndices choices delta seed
-    let weights := selectorLowProductWeights choices factor scale
-    let job := selectorLowOuterScheduleJob order inside cap group slot
-    let rank := fun j => if h : j < count dim then selectorLowRootWindowOffset stride
-      (selectorLowOuterWordRank ((lowWindowSplit inside).symm (job ⟨j,h⟩))).val normalRare degree else 0
-    (∀ i ≤ dim, (count i : ℤ) ≤ lim.word) →
-    (∀ i < dim, (choices i : ℤ) ≤ lim.word) →
-    (∀ i : Fin dim, let r := selectorLowOuterRow inside cap group slot (order i)
-      selectorLowSupportRecordLoaded r.1 r.2.1 r.2.2 (place i.val)
-        (deltaPtr i.val) (factorPtr i.val) (descriptors+3*i.val) μ) →
-    (∀ i < dim, ∀ j < 3, keep (descriptors+3*i+j)) →
-    μ rankA = (seed : ℤ) → μ weightA = scale →
-    (∀ i ≤ dim,
-      (selectorLowPrivateBuffers rankA rankB i).1+count i ≤ lim.space ∧
-      (selectorLowPrivateBuffers weightA weightB i).1+count i ≤ lim.space) →
-    (∀ i ≤ dim, Apart (selectorLowPrivateBuffers rankA rankB i).1 (count i)
-        (selectorLowPrivateBuffers weightA weightB i).1 (count i)) →
-    (∀ i < dim, ∀ j < count i,
-      let r := selectorLowPrivateBuffers rankA rankB i
-      let w := selectorLowPrivateBuffers weightA weightB i
-      (Outside r.2 (count (i+1)) (r.1+j) ∧ Outside w.2 (count (i+1)) (r.1+j)) ∧
-      (Outside r.2 (count (i+1)) (w.1+j) ∧ Outside w.2 (count (i+1)) (w.1+j))) →
-    (∀ i < dim, ∀ z, keep z →
-      Outside (selectorLowPrivateBuffers rankA rankB i).2 (count (i+1)) z ∧
-        Outside (selectorLowPrivateBuffers weightA weightB i).2 (count (i+1)) z) →
-    (∀ i < dim, deltaPtr i+choices i ≤ lim.space ∧ factorPtr i+choices i ≤ lim.space) →
-    (∀ i < dim, ∀ a < choices i, keep (deltaPtr i+a) ∧ keep (factorPtr i+a)) →
-    (∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      (indices i j : ℤ)+delta i a ≤ lim.word ∧ |weights i j*factor i a| ≤ lim.word) →
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,1] μ
-      ((∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10)
-      (fun ret out => ret = ((selectorLowPrivateBuffers rankA rankB dim).1 : ℤ) ∧
-        (∀ j < count dim,
-          out ((selectorLowPrivateBuffers rankA rankB dim).1+j) = (rank j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB dim).1+j) =
-            (if hj : j < count dim then
-              selectorLowRootWindowWeight inside cap group slot (job ⟨j,hj⟩)*channelFactor else 0)) ∧
-        ∀ z, keep z → out z = μ z) := by
-  intro dim words w choices count digit place delta factor seed scale indices weights job rank
-    hCount hWords hRecords hKeep hSeed hScale hBuffers hOutputSep hInputSep hKeepSep
-    hLocal hLocalKeep hValues
-  have hRead (i : ℕ) (hi : i < dim) :
-      μ (descriptors+3*i) = (choices i : ℤ) ∧
-      μ (descriptors+3*i+1) = (deltaPtr i : ℤ) ∧
-      μ (descriptors+3*i+2) = (factorPtr i : ℤ) := by
-    have h := selectorLowSupportRecordLoaded_read (hRecords ⟨i,hi⟩)
-    have hi' : i < k+k := hi
-    simpa only [choices,w,words,selectorLowOuterScheduleWords,dif_pos hi'] using
-      And.intro h.1 (And.intro h.2.1 h.2.2.1)
-  have hLocalData (i : ℕ) (hi : i < dim) (q : ℕ) (hq : q < choices i) :
-      μ (deltaPtr i+q) = (delta i q : ℤ) ∧ μ (factorPtr i+q) = factor i q := by
-    have h := (selectorLowSupportRecordLoaded_read (hRecords ⟨i,hi⟩)).2.2.2
-    have hi' : i < k+k := hi
-    let row := selectorLowOuterRow inside cap group slot (order ⟨i,hi⟩)
-    let xs := selectorLowLocalRowWords row.1 row.2.1 row.2.2
-    have hEq : words i = xs := by
-      simp only [words,selectorLowOuterScheduleWords,dif_pos hi',row,xs]
-    let C (ys : List ℤ) := selectorLowLocalSupportCount (fun j => ys[j]?.getD 0) ys.length
-    let E (ys : List ℤ) := selectorLowLocalSupportEquiv (fun j => ys[j]?.getD 0) ys.length
-    have hData (ys : List ℤ) (hy : ys = xs) (hq : q < C ys) :
-        μ (deltaPtr i+q) = ((((E ys).symm ⟨q,hq⟩).val.val*place i : ℕ) : ℤ) ∧
-          μ (factorPtr i+q) = ys[((E ys).symm ⟨q,hq⟩).val.val]?.getD 0 := by
-      subst ys
-      exact h ⟨q,hq⟩
-    simp only [delta,factor,digit,dif_pos hi,dif_pos hq]
-    simpa only [place,dif_pos hi] using hData (words i) hEq hq
-  have hInit (j : ℕ) (hj : j < count 0) :
-      μ (rankA+j) = (indices 0 j : ℤ) ∧ μ (weightA+j) = weights 0 j := by
-    have hj' : j = 0 := by change j < 1 at hj; omega
-    subst j
-    simpa [indices,weights] using And.intro hSeed hScale
-  have hRun := selectorLowSparseScheduleLayers_meets count choices deltaPtr factorPtr delta factor
-    indices weights keep he hLayer hExtend hDepth hSpace hSmall hDim hDescriptors hCount
-    (fun _ _ => rfl) hWords hRead hKeep hInit hBuffers hOutputSep hInputSep hKeepSep
-    hLocal hLocalKeep hLocalData hValues
-    (fun _ _ _ ha _ hj => selectorLowProductArrays_step choices delta factor seed scale ha hj)
-  refine hRun.mono le_rfl ?_
-  intro ret out h
-  refine ⟨h.1,?_,h.2.2⟩
-  intro j hj
-  have hCol := selectorLowOuterScheduleColumns (stride := stride) (degree := degree) normalRare
-    channelFactor order inside cap group slot ⟨j,hj⟩
-  constructor
-  · rw [(h.2.1 j hj).1]
-    congr 1
-    simpa only [indices,rank,dif_pos hj,job,selectorLowOuterScheduleJob,
-      Function.Embedding.trans_apply,Equiv.toEmbedding_apply,Function.Embedding.coeFn_mk,
-      Equiv.symm_apply_apply] using hCol.1
-  · rw [(h.2.1 j hj).2,dif_pos hj]
-    exact hCol.2
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowOuterGatherRAM` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light Polynomial
-
-/-- Emit the packed private channel roots, then build and consume the sparse
-schedule for one requested window coefficient. -/
-def selectorLowOuterGatherBody (pBlocks pGather : ℕ) : Stmt :=
-  .call pBlocks [v 0,v 1,v 2,v 3,k 0] 13 ;;
-  .call pGather [v 4,v 5,v 6,v 7,v 8,v 9,v 10,v 11,v 12,v 1] 0
-
-theorem selectorLowOuterGather_meets
-    {lim : Limits} {P : Program}
-    {entry pBlocks pGather d context base count width rankA weightA rankB weightB
-      dim descriptors initial terms liveWeight blockTime gatherTime : ℕ} {μ : ℕ → ℤ}
-    (cells : ℕ → ℕ → ℤ) (keep : ℕ → Prop) (value : ℤ)
-    (he : P[entry]? = some (selectorLowOuterGatherBody pBlocks pGather))
-    (hDepth : d < lim.depth)
-    (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hBlocks : Meets lim P pBlocks (d+1) [context,base,count,width,0] μ blockTime
-      (fun _ mid => (∀ j < count, ∀ i < width, mid (base+j*width+i) = cells j i) ∧
-        ∀ z, keep z → mid z = μ z))
-    (hGather : ∀ mid, (∀ j < count, ∀ i < width, mid (base+j*width+i) = cells j i) →
-      (∀ z, keep z → mid z = μ z) →
-      Meets lim P pGather (d+1)
-        [rankA,weightA,rankB,weightB,dim,descriptors,initial,terms,liveWeight,base]
-        mid gatherTime (fun ret out => ret = value ∧ ∀ z, keep z → out z = mid z)) :
-    Meets lim P entry d
-      [context,base,count,width,rankA,weightA,rankB,weightB,dim,descriptors,initial,terms,liveWeight]
-      μ (blockTime+gatherTime+40) (fun ret out => ret = value ∧ ∀ z, keep z → out z = μ z) := by
-  apply Meets.of_body he
-  unfold selectorLowOuterGatherBody
-  refine Ends.callToThen hBlocks ?_ (by light_side) hDepth (by light_time)
-  intro ret mid ⟨hCells,hKeep⟩
-  refine Ends.callTo (hGather mid hCells hKeep) ?_ (by light_side) hDepth (by light_time)
-  intro result out ⟨hValue,hFrame⟩
-  exact ⟨hValue,fun z hz => (hFrame z hz).trans (hKeep z hz)⟩
-
-/-- Reindex the block sweep's output by outer words for the sparse gather. -/
-theorem selectorLowOuterRoots_indexed_meets
-    {lim : Limits} {P : Program} {entry d time base count M k stride degree : ℕ}
-    {args : List ℤ} {μ : ℕ → ℤ} {keep : (ℕ → ℤ) → Prop}
-    (right : Bool) (raw : AlignedRawHalf M k → ℤ) (outer : ℕ → LowRunOuterLetters k)
-    (outerRank : LowRunOuterLetters k → Fin count)
-    (hRank : ∀ word, outer (outerRank word).val = word)
-    (opposite : Fin M → Fin 3) (channel : Finset (LowRunSite M))
-    (hOpp : lowRunPrivateOpposite right channel = opposite) (hDegree : degree < stride)
-    (hm : M < stride) (z : ℕ → ℕ → ℤ)
-    (hz : ∀ a < count, ∀ j : Fin (3^M), z a j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun normal => raw (lowRunJoinOuter (normal,opposite) (outer a)))
-        (selectorLowPrivateLabelsAt M j))
-    (hRun : Meets lim P entry d args μ time (fun _ out =>
-      (∀ a < count, ∀ i < 2^M*stride, out (base+a*(2^M*stride)+i) =
-        ∑ q ∈ Finset.range (3^M), if (if h : q < 3^M then
-          selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩)
-          else 0) = i then z a q else 0) ∧ keep out)) :
-    let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    Meets lim P entry d args μ time (fun _ out =>
-      (∀ word, (lowRunChannelRoot right raw channel word).coeff degree =
-        factor * out (base+selectorLowRootWindowOffset stride (outerRank word).val rare degree)) ∧
-      keep out) := by
-  intro rare factor
-  refine (selectorLowOuterBlocks_roots_meets right raw outer opposite hm z hz hRun).mono le_rfl ?_
-  intro _ out ⟨hRoot,hKeep⟩
-  refine ⟨fun word => ?_,hKeep⟩
-  have h := hRoot (outerRank word).val (outerRank word).isLt channel hOpp degree hDegree
-  rw [hRank word] at h
-  simpa only [factor,rare,selectorLowRootWindowOffset,Nat.add_assoc] using h
-
-/-- Use the physical channel block layout to derive each sparse read address. -/
-theorem selectorLowPackedSparseWindowGather_meets {lim : Limits} {P : Program}
-    {d entry pSchedule pGather rankA weightA rankB weightB dim descriptors initial terms
-      base count stride scheduleTime : ℕ} {μ : ℕ → ℤ}
-    (weight : ℕ → ℤ) (keep : ℕ → Prop)
-    {M k : ℕ} (right : Bool) (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (job : Fin terms ↪ SelectorLowRootWindowIndex inside)
-    (channel : Finset (LowRunSite M)) (raw : AlignedRawHalf M k → ℤ)
-    (outerRank : LowRunOuterLetters k → Fin count)
-    (he : P[entry]? = some (selectorLowSparseGatherBody pSchedule pGather))
-    (hGather : P[pGather]? = some selectorLowWeightedGatherBody)
-    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hRank : (selectorLowPrivateBuffers rankA rankB dim).1+terms ≤ lim.space)
-    (hWeight : (selectorLowPrivateBuffers weightA weightB dim).1+terms ≤ lim.space)
-    (hBase : base+count*(2^M*stride) ≤ lim.space) (hDegree : degree < stride) :
-    let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    let offset := fun outer => selectorLowRootWindowOffset stride (outerRank outer).val rare degree
-    let rank := fun j => if h : j < terms then offset ((lowWindowSplit inside).symm (job ⟨j,h⟩)) else 0
-    (∀ outer, (lowRunChannelRoot right raw channel outer).coeff degree = factor * μ (base+offset outer)) →
-    (∀ j : Fin terms, weight j.val = selectorLowRootWindowWeight inside cap group slot (job j)*factor) →
-    (∀ idx, (∀ j, job j ≠ idx) → selectorLowRootWindowWeight inside cap group slot idx = 0) →
-    (∀ j < terms, keep (base+rank j)) →
-    (∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word) →
-    ((∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word) →
-    (Meets lim P pSchedule (d+1) [rankA,weightA,rankB,weightB,dim,descriptors,initial]
-      μ scheduleTime (fun ret out => ret = ((selectorLowPrivateBuffers rankA rankB dim).1 : ℤ) ∧
-        (∀ j < terms, out ((selectorLowPrivateBuffers rankA rankB dim).1+j) = (rank j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB dim).1+j) = weight j) ∧
-        ∀ z, keep z → out z = μ z)) →
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,initial,terms,
-      (selectorLowPrivateBuffers weightA weightB dim).1,base] μ
-      (scheduleTime+selectorLowWeightedGatherTime terms+35)
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree ∧
-        ∀ z, keep z → out z = μ z) := by
-  intro rare factor offset rank hPacked hW hOmit hKeep hWord hSum hSchedule
-  have hRange : ∀ j < terms, rank j < count*(2^M*stride) := by
-    intro j hj
-    simpa only [rank,offset,dif_pos hj] using selectorLowRootWindowOffset_lt rare hDegree
-      (outerRank ((lowWindowSplit inside).symm (job ⟨j,hj⟩))).isLt
-  refine selectorLowSparseWindowGather_meets rank weight keep inside cap degree group slot job
-    (lowRunChannelRoot right raw channel) factor ?_ hW ?_ he hGather hDepth hSpace
-    hRank hWeight hBase hRange hKeep hWord hSum hSchedule
-  · intro j
-    simpa only [rank,dif_pos j.isLt] using hPacked ((lowWindowSplit inside).symm (job j))
-  · intro idx h
-    rw [hOmit idx h,zero_mul]
-
-theorem selectorLowLocalRowSupport_pos (kind : SelectorLowLocalRow) (a b : Bool) :
-    let words := selectorLowLocalRowWords kind a b
-    0 < selectorLowLocalSupportCount (fun j => words[j]?.getD 0) words.length := by
-  cases kind <;> cases a <;> cases b <;> decide
-
-theorem selectorLowProductCount_monoOn {dim : ℕ} (choices : ℕ → ℕ)
-    (hPositive : ∀ i < dim, 0 < choices i) {i j : ℕ} (hij : i ≤ j) (hj : j ≤ dim) :
-    selectorLowProductCount choices i ≤ selectorLowProductCount choices j := by
-  induction j, hij using Nat.le_induction with
-  | base => exact le_rfl
-  | succ j hij ih =>
-    have h : j < dim := hj
-    change selectorLowProductCount choices i ≤ choices j * selectorLowProductCount choices j
-    exact (ih h.le).trans (Nat.le_mul_of_pos_left _ (hPositive j h))
-
-theorem selectorLowProductScheduleTime_le {dim : ℕ} (choices : ℕ → ℕ)
-    (hPositive : ∀ i < dim, 0 < choices i) :
-    let count := selectorLowProductCount choices
-    (∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10 ≤
-      dim*(155*count dim+110)+10 := by
-  intro count
-  have hMono (i j : ℕ) (hij : i ≤ j) (hj : j ≤ dim) : count i ≤ count j :=
-    selectorLowProductCount_monoOn choices hPositive hij hj
-  have hCount (i : ℕ) (hi : i ≤ dim) : 0 < count i :=
-    (show 0 < (1 : ℕ) by decide).trans_le (hMono 0 i (Nat.zero_le _) hi)
-  apply Nat.add_le_add_right
-  calc
-    _ ≤ ∑ i ∈ Finset.range dim, (155*count dim+110) := by
-      apply Finset.sum_le_sum
-      intro i hi
-      have hi' := Finset.mem_range.mp hi
-      have hScale : choices i ≤ choices i*count i :=
-        Nat.le_mul_of_pos_right _ (hCount i hi'.le)
-      have hPrefix : choices i*count i ≤ count dim := hMono (i+1) dim hi' le_rfl
-      calc
-        _ = 80*(choices i*count i)+75*choices i+110 := by ring
-        _ ≤ 80*count dim+75*count dim+110 := by omega
-        _ = _ := by omega
-    _ = _ := by simp
-
-/-- The sparse phase is linear in the number of supported terms per
-coordinate, including all layer calls and the final coefficient read. -/
-theorem selectorLowCanonicalGatherTime_le {k : ℕ}
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap) :
-    let dim := k+k
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let choices := fun i => selectorLowLocalSupportCount (fun j => (words i)[j]?.getD 0) (words i).length
-    let count := selectorLowProductCount choices
-    (((∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10) +
-      selectorLowWeightedGatherTime (count dim)+35) ≤
-      dim*(155*count dim+110)+55*count dim+70 := by
-  intro dim words choices count
-  have hPositive (i : ℕ) (hi : i < dim) : 0 < choices i := by
-    let row := selectorLowOuterRow inside cap group slot (order ⟨i,hi⟩)
-    have hi' : i < k+k := hi
-    simpa only [choices,words,selectorLowOuterScheduleWords,dif_pos hi'] using
-      selectorLowLocalRowSupport_pos row.1 row.2.1 row.2.2
-  have h := selectorLowProductScheduleTime_le choices hPositive
-  dsimp only [count,selectorLowWeightedGatherTime]
-  omega
-
-/-- The RAM schedule's final count is the exact outer coefficient support. -/
-theorem selectorLowCanonicalCount_eq_support {k : ℕ}
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap) :
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let choices := fun i => selectorLowLocalSupportCount (fun j => (words i)[j]?.getD 0) (words i).length
-    selectorLowProductCount choices (k+k) =
-      Fintype.card {idx : SelectorLowRootWindowIndex inside //
-        selectorLowRootWindowWeight inside cap group slot idx ≠ 0} := by
-  classical
-  intro words choices
-  have hSign : (∏ i ∈ slot.val, if group.1 i then (-1 : ℤ) else 1) ≠ 0 := by
-    apply Finset.prod_ne_zero_iff.mpr
-    intro i _
-    split <;> decide
-  let e : {word : LowRunOuterLetters k //
-      ∀ i, selectorLowOuterLocalFactors inside cap group slot i (word i) ≠ 0} ≃
-      {idx : SelectorLowRootWindowIndex inside //
-        selectorLowRootWindowWeight inside cap group slot idx ≠ 0} :=
-    (lowWindowSplit inside).subtypeEquiv (fun outer => by
-      rw [selectorLowRootWindowWeight_prod, mul_ne_zero_iff, and_iff_right hSign,
-        Finset.prod_ne_zero_iff]
-      simp only [Finset.mem_univ, true_implies])
-  simpa only [Fintype.card_fin] using
-    Fintype.card_congr ((selectorLowOuterScheduleSupport order inside cap group slot).trans e)
-
-/-- The four adjacent work buffers suffice for every rank and weight
-exchange when each live prefix fits in one buffer. -/
-theorem selectorLowSparseContiguousBuffers {lim : Limits}
-    {dim arena capacity : ℕ} (choices : ℕ → ℕ) (keep : ℕ → Prop)
-    (hPositive : ∀ i < dim, 0 < choices i)
-    (hCapacity : selectorLowProductCount choices dim ≤ capacity)
-    (hArena : arena+4*capacity ≤ lim.space)
-    (hProtected : ∀ z, keep z → Outside arena (4*capacity) z) :
-    let count := selectorLowProductCount choices
-    let r := selectorLowPrivateBuffers arena (arena+2*capacity)
-    let w := selectorLowPrivateBuffers (arena+capacity) (arena+3*capacity)
-    (∀ i ≤ dim, (r i).1+count i ≤ lim.space ∧ (w i).1+count i ≤ lim.space) ∧
-    (∀ i ≤ dim, Apart (r i).1 (count i) (w i).1 (count i)) ∧
-    (∀ i < dim, ∀ j < count i,
-      (Outside (r i).2 (count (i+1)) ((r i).1+j) ∧
-        Outside (w i).2 (count (i+1)) ((r i).1+j)) ∧
-      (Outside (r i).2 (count (i+1)) ((w i).1+j) ∧
-        Outside (w i).2 (count (i+1)) ((w i).1+j))) ∧
-    (∀ i < dim, ∀ z, keep z →
-      Outside (r i).2 (count (i+1)) z ∧ Outside (w i).2 (count (i+1)) z) := by
-  intro count r w
-  have hFit (i : ℕ) (hi : i ≤ dim) : count i ≤ capacity :=
-    (selectorLowProductCount_monoOn choices hPositive hi le_rfl).trans hCapacity
-  have hR (i : ℕ) : r i = (arena,arena+2*capacity) ∨ r i = (arena+2*capacity,arena) :=
-    selectorLowPrivateBuffers_cases _ _ i
-  have hW (i : ℕ) : w i = (arena+capacity,arena+3*capacity) ∨
-      w i = (arena+3*capacity,arena+capacity) := selectorLowPrivateBuffers_cases _ _ i
-  refine ⟨?_,?_,?_,?_⟩
-  · intro i hi
-    have hSize := hFit i hi
-    rcases hR i with hr | hr <;> rcases hW i with hw | hw <;> rw [hr,hw] <;> omega
-  · intro i hi
-    have hSize := hFit i hi
-    rcases hR i with hr | hr <;> rcases hW i with hw | hw <;>
-      rw [hr,hw] <;> unfold Apart <;> omega
-  · intro i hi j hj
-    have hSize := hFit i hi.le
-    have hNext := hFit (i+1) hi
-    rcases hR i with hr | hr <;> rcases hW i with hw | hw <;>
-      rw [hr,hw] <;> unfold Outside <;> omega
-  · intro i hi z hz
-    have hNext := hFit (i+1) hi
-    have hOutside := hProtected z hz
-    rcases hR i with hr | hr <;> rcases hW i with hw | hw <;>
-      rw [hr,hw] <;> unfold Outside at hOutside ⊢ <;> omega
-
-/-- The canonical compact schedule supplies every nonzero window term. -/
-theorem selectorLowCanonicalSparseWindowGather_meets {lim : Limits} {P : Program}
-    {d entry pSchedule pGather rankA weightA rankB weightB descriptors
-      base stride scheduleTime : ℕ} {μ : ℕ → ℤ}
-    (keep : ℕ → Prop)
-    {M k : ℕ} (right : Bool) (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (channel : Finset (LowRunSite M)) (raw : AlignedRawHalf M k → ℤ)
-    (he : P[entry]? = some (selectorLowSparseGatherBody pSchedule pGather))
-    (hGather : P[pGather]? = some selectorLowWeightedGatherBody)
-    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hBase : base+(4^k*3^k)*(2^M*stride) ≤ lim.space) (hDegree : degree < stride) :
-    let dim := k+k
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let choices := fun i => selectorLowLocalSupportCount (fun j => (words i)[j]?.getD 0) (words i).length
-    let terms := selectorLowProductCount choices dim
-    let job := selectorLowOuterScheduleJob order inside cap group slot
-    let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    let offset := fun outer => selectorLowRootWindowOffset stride (selectorLowOuterWordRank outer).val rare degree
-    let rank := fun j => if h : j < terms then offset ((lowWindowSplit inside).symm (job ⟨j,h⟩)) else 0
-    let weight := fun j => if h : j < terms then
-      selectorLowRootWindowWeight inside cap group slot (job ⟨j,h⟩)*factor else 0
-    ((selectorLowPrivateBuffers rankA rankB dim).1+terms ≤ lim.space) →
-    ((selectorLowPrivateBuffers weightA weightB dim).1+terms ≤ lim.space) →
-    (∀ outer, (lowRunChannelRoot right raw channel outer).coeff degree = factor * μ (base+offset outer)) →
-    (∀ j < terms, keep (base+rank j)) →
-    (∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word) →
-    ((∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word) →
-    (Meets lim P pSchedule (d+1) [rankA,weightA,rankB,weightB,dim,descriptors,1]
-      μ scheduleTime (fun ret out => ret = ((selectorLowPrivateBuffers rankA rankB dim).1 : ℤ) ∧
-        (∀ j < terms, out ((selectorLowPrivateBuffers rankA rankB dim).1+j) = (rank j : ℤ) ∧
-          out ((selectorLowPrivateBuffers weightA weightB dim).1+j) = weight j) ∧
-        ∀ z, keep z → out z = μ z)) →
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,1,terms,
-      (selectorLowPrivateBuffers weightA weightB dim).1,base] μ
-      (scheduleTime+selectorLowWeightedGatherTime terms+35)
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree ∧
-        ∀ z, keep z → out z = μ z) := by
-  intro dim words choices terms job rare factor offset rank weight hRank hWeight
-    hPacked hKeep hWord hSum hSchedule
-  refine selectorLowPackedSparseWindowGather_meets weight keep right inside cap degree group slot job
-    channel raw selectorLowOuterWordRank he hGather hDepth hSpace hRank hWeight hBase hDegree
-    hPacked ?_ ?_ hKeep hWord hSum hSchedule
-  · intro j
-    exact dif_pos j.isLt
-  · exact selectorLowOuterScheduleJob_omit order inside cap group slot
-
-/-- The canonical compact schedule supplies every nonzero window term. -/
-theorem selectorLowCanonicalRecordsGather_meets {lim : Limits} {P : Program}
-    {d entry pSchedule pGather rankA weightA rankB weightB descriptors
-      base stride pLayer pExtend : ℕ} {μ : ℕ → ℤ}
-    (keep : ℕ → Prop)
-    {M k : ℕ} (right : Bool) (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (channel : Finset (LowRunSite M)) (raw : AlignedRawHalf M k → ℤ)
-    (deltaPtr factorPtr : ℕ → ℕ)
-    (he : P[entry]? = some (selectorLowSparseGatherBody pSchedule pGather))
-    (hGather : P[pGather]? = some selectorLowWeightedGatherBody)
-    (hSchedule : P[pSchedule]? = some (selectorLowSparseScheduleBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowSparseLayerBody pExtend))
-    (hExtend : P[pExtend]? = some selectorLowSparseExtendBody)
-    (hDepth : d+2 < lim.depth) (hSmall : (3 : ℤ) ≤ lim.word)
-    (hDim : ((k+k : ℕ) : ℤ) ≤ lim.word) (hDescriptors : descriptors+3*(k+k) ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hBase : base+(4^k*3^k)*(2^M*stride) ≤ lim.space) (hDegree : degree < stride) :
-    let dim := k+k
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    let w := fun i j => (words i)[j]?.getD 0
-    let choices := fun i => selectorLowLocalSupportCount (w i) (words i).length
-    let count := selectorLowProductCount choices
-    let digit := fun i q => if h : q < choices i then
-      ((selectorLowLocalSupportEquiv (w i) (words i).length).symm ⟨q,h⟩).val.val else 0
-    let place := fun i => if hi : i < dim then selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride) else 0
-    let delta := fun i q => if hi : i < dim then digit i q *
-      (selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride)) else 0
-    let localFactor := fun i q => w i (digit i q)
-    let seed := (selectorLowPrivateChannelRank rare).val*stride+degree
-    let scale := (∏ i ∈ slot.val, if group.1 i then -1 else 1)*factor
-    let indices := selectorLowProductIndices choices delta seed
-    let weights := selectorLowProductWeights choices localFactor scale
-    let terms := selectorLowProductCount choices dim
-    let job := selectorLowOuterScheduleJob order inside cap group slot
-    let offset := fun outer => selectorLowRootWindowOffset stride (selectorLowOuterWordRank outer).val rare degree
-    let rank := fun j => if h : j < terms then offset ((lowWindowSplit inside).symm (job ⟨j,h⟩)) else 0
-    let weight := fun j => if h : j < terms then
-      selectorLowRootWindowWeight inside cap group slot (job ⟨j,h⟩)*factor else 0
-    ((selectorLowPrivateBuffers rankA rankB dim).1+terms ≤ lim.space) →
-    ((selectorLowPrivateBuffers weightA weightB dim).1+terms ≤ lim.space) →
-    (∀ outer, (lowRunChannelRoot right raw channel outer).coeff degree = factor * μ (base+offset outer)) →
-    (∀ j < terms, keep (base+rank j)) →
-    (∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word) →
-    ((∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word) →
-    (∀ i ≤ dim, (count i : ℤ) ≤ lim.word) →
-    (∀ i < dim, (choices i : ℤ) ≤ lim.word) →
-    (∀ i : Fin dim, let r := selectorLowOuterRow inside cap group slot (order i)
-      selectorLowSupportRecordLoaded r.1 r.2.1 r.2.2 (place i.val)
-        (deltaPtr i.val) (factorPtr i.val) (descriptors+3*i.val) μ) →
-    (∀ i < dim, ∀ j < 3, keep (descriptors+3*i+j)) →
-    μ rankA = (seed : ℤ) → μ weightA = scale →
-    (∀ i ≤ dim,
-      (selectorLowPrivateBuffers rankA rankB i).1+count i ≤ lim.space ∧
-      (selectorLowPrivateBuffers weightA weightB i).1+count i ≤ lim.space) →
-    (∀ i ≤ dim, Apart (selectorLowPrivateBuffers rankA rankB i).1 (count i)
-        (selectorLowPrivateBuffers weightA weightB i).1 (count i)) →
-    (∀ i < dim, ∀ j < count i,
-      let r := selectorLowPrivateBuffers rankA rankB i
-      let w := selectorLowPrivateBuffers weightA weightB i
-      (Outside r.2 (count (i+1)) (r.1+j) ∧ Outside w.2 (count (i+1)) (r.1+j)) ∧
-      (Outside r.2 (count (i+1)) (w.1+j) ∧ Outside w.2 (count (i+1)) (w.1+j))) →
-    (∀ i < dim, ∀ z, keep z →
-      Outside (selectorLowPrivateBuffers rankA rankB i).2 (count (i+1)) z ∧
-        Outside (selectorLowPrivateBuffers weightA weightB i).2 (count (i+1)) z) →
-    (∀ i < dim, deltaPtr i+choices i ≤ lim.space ∧ factorPtr i+choices i ≤ lim.space) →
-    (∀ i < dim, ∀ a < choices i, keep (deltaPtr i+a) ∧ keep (factorPtr i+a)) →
-    (∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      (indices i j : ℤ)+delta i a ≤ lim.word ∧ |weights i j*localFactor i a| ≤ lim.word) →
-    let scheduleTime := (∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10
-    Meets lim P entry d [rankA,weightA,rankB,weightB,dim,descriptors,1,terms,
-      (selectorLowPrivateBuffers weightA weightB dim).1,base] μ
-      (scheduleTime+selectorLowWeightedGatherTime terms+35)
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree ∧
-        ∀ z, keep z → out z = μ z) := by
-  intro dim words rare factor w choices count digit place delta localFactor seed scale indices weights
-    terms job offset rank weight hRank hWeight hPacked hKeep hWord hSum hCount hChoices hRecords
-    hDescKeep hSeed hScale hBuffers hSep hInputSep hKeepSep hLocal hLocalKeep hValues scheduleTime
-  have hRun := selectorLowSparseOuterSchedule_meets (d := d+1) (stride := stride)
-    (degree := degree) (μ := μ) rare factor order inside cap group slot deltaPtr factorPtr keep
-    hSchedule hLayer hExtend (by omega) hSpace hSmall hDim hDescriptors hCount hChoices
-    hRecords hDescKeep hSeed hScale hBuffers hSep hInputSep hKeepSep hLocal hLocalKeep hValues
-  exact selectorLowCanonicalSparseWindowGather_meets keep right inside cap degree group slot order
-    channel raw he hGather (by omega) hSpace hBase hDegree hRank hWeight hPacked hKeep hWord hSum hRun
-
-/-- Start the rank and weight product schedule with one empty word. -/
-def selectorLowScheduleSeedBody : Stmt :=
-  .store (v 0) (v 2) ;;
-  .store (v 1) (v 3) ;;
-  .set 0 (k 1)
-
-theorem selectorLowScheduleSeed_meets {lim : Limits} {P : Program}
-    {d entry rank weight seed : ℕ} {scale : ℤ} {μ : ℕ → ℤ}
-    (he : P[entry]? = some selectorLowScheduleSeedBody)
-    (hRank : rank < lim.space) (hWeight : weight < lim.space) (hSep : rank ≠ weight)
-    (hWord : (seed : ℤ) ≤ lim.word) (hScale : |scale| ≤ lim.word) (hOne : (1 : ℤ) ≤ lim.word) :
-    Meets lim P entry d [rank,weight,seed,scale] μ 15
-      (fun ret out => ret = 1 ∧ out rank = (seed : ℤ) ∧ out weight = scale ∧
-        ∀ z, z ≠ rank → z ≠ weight → out z = μ z) := by
-  apply Meets.of_body he
-  unfold selectorLowScheduleSeedBody
-  light_store rank (seed : ℤ) using hRank,hWord
-  light_store weight scale using hWeight,hScale
-  refine Ends.setTo 1 ?_ (by light_side) (by light_time)
-  refine ⟨rfl,by simp [hSep],by simp,?_⟩
-  intro z hzRank hzWeight
-  simp [hzRank,hzWeight]
-
-/-- Build compact support records before evaluating a sparse window.
-The record builder and the gather share the descriptor array. -/
-def selectorLowSupportGatherBody (pRecords pSeed pGather : ℕ) : Stmt :=
-  .call pRecords [v 0,v 1,v 2,v 3,v 4,v 5] 15 ;;
-  .call pSeed [v 6,v 7,v 10,v 14] 15 ;;
-  .call pGather [v 6,v 7,v 8,v 9,v 0,v 5,v 15,v 11,v 12,v 13] 0
-
-theorem selectorLowSupportGather_meets
-    {lim : Limits} {P : Program}
-    {d entry pRecords pSeed pGather dim input scratch ranks weights descriptors
-      rankA weightA rankB weightB seed terms liveWeight base recordTime gatherTime : ℕ}
-    {μ : ℕ → ℤ} {scale : ℤ} (kind : ℕ → SelectorLowLocalRow) (a b : ℕ → Bool) (stride : ℕ → ℕ)
-    (keep : ℕ → Prop) (value : ℤ)
-    (he : P[entry]? = some (selectorLowSupportGatherBody pRecords pSeed pGather))
-    (hSeed : P[pSeed]? = some selectorLowScheduleSeedBody)
-    (hDepth : d < lim.depth) (hSeedRank : rankA < lim.space) (hSeedWeight : weightA < lim.space)
-    (hSeedSep : rankA ≠ weightA) (hSeedWord : (seed : ℤ) ≤ lim.word)
-    (hScale : |scale| ≤ lim.word) (hOne : (1 : ℤ) ≤ lim.word)
-    (hSeedKeep : ∀ z, keep z → z ≠ rankA ∧ z ≠ weightA)
-    (hRecords : Meets lim P pRecords (d+1) [dim,input,scratch,ranks,weights,descriptors]
-      μ recordTime (fun _ mid =>
-        (∀ i < dim, selectorLowSupportRecordLoaded (kind i) (a i) (b i)
-          (stride i) (ranks+4*i) (weights+4*i) (descriptors+3*i) mid) ∧
-        ∀ z, keep z → mid z = μ z))
-    (hGather : ∀ mid seeded,
-      (∀ i < dim, selectorLowSupportRecordLoaded (kind i) (a i) (b i)
-        (stride i) (ranks+4*i) (weights+4*i) (descriptors+3*i) mid) →
-      (∀ z, keep z → mid z = μ z) →
-      seeded rankA = (seed : ℤ) → seeded weightA = scale →
-      (∀ z, z ≠ rankA → z ≠ weightA → seeded z = mid z) →
-      Meets lim P pGather (d+1)
-        [rankA,weightA,rankB,weightB,dim,descriptors,1,terms,liveWeight,base]
-        seeded gatherTime (fun ret out => ret = value ∧ ∀ z, keep z → out z = seeded z)) :
-    Meets lim P entry d
-      [dim,input,scratch,ranks,weights,descriptors,rankA,weightA,rankB,weightB,
-        seed,terms,liveWeight,base,scale]
-      μ (recordTime+gatherTime+75) (fun ret out => ret = value ∧ ∀ z, keep z → out z = μ z) := by
-  apply Meets.of_body he
-  unfold selectorLowSupportGatherBody
-  refine Ends.callToThen hRecords ?_ (by light_side) hDepth (by light_time)
-  intro ret mid ⟨hLoaded,hKeep⟩
-  have hInit := selectorLowScheduleSeed_meets (d := d+1) (μ := mid)
-    hSeed hSeedRank hSeedWeight hSeedSep hSeedWord hScale hOne
-  refine Ends.callToThen hInit ?_ (by light_side) hDepth (by light_time)
-  rintro _ seeded ⟨rfl,hRank,hWeight,hSeedFrame⟩
-  refine Ends.callTo (hGather mid seeded hLoaded hKeep hRank hWeight hSeedFrame) ?_ (by light_side) hDepth (by light_time)
-  intro result out ⟨hValue,hFrame⟩
-  exact ⟨hValue,fun z hz => (hFrame z hz).trans ((hSeedFrame z (hSeedKeep z hz).1 (hSeedKeep z hz).2).trans (hKeep z hz))⟩
-
-/-- Turn input flag rows into support fields, then build and gather the
-sparse window using the total coordinate count computed from both axes. -/
-def selectorLowCoordinateGatherBody (pFields pSupportGather : ℕ) : Stmt :=
-  .call pFields [v 0,v 1,v 2,v 3,v 16] 18 ;;
-  .call pSupportGather [v 2 +' v 3,v 1,v 4,v 5,v 6,v 7,v 8,v 9,v 10,v 11,
-    v 12,v 13,v 14,v 15,v 17] 0
-
-theorem selectorLowCoordinateGather_meets
-    {lim : Limits} {P : Program}
-    {d entry pFields pSupportGather pOpposite pNormal pRow input fields normal opposite
-      scratch ranks weights descriptors rankA weightA rankB weightB seed terms
-      liveWeight base scale gatherTime : ℕ} {μ : ℕ → ℤ} {weightScale : ℤ}
-    (inside rare a b : ℕ → Bool) (keep : ℕ → Prop) (value : ℤ)
-    (he : P[entry]? = some (selectorLowCoordinateGatherBody pFields pSupportGather))
-    (hFields : P[pFields]? = some (selectorLowCoordinateScaledScheduleBody pOpposite pNormal))
-    (hOpposite : P[pOpposite]? = some (selectorLowCoordinateAxisBody pRow true))
-    (hNormal : P[pNormal]? = some (selectorLowCoordinateAxisBody pRow false))
-    (hRow : P[pRow]? = some selectorLowCoordinateFieldsBody)
-    (hDepth : d+2 < lim.depth)
-    (hInput : input+4*(normal+opposite) ≤ lim.space)
-    (hDst : fields+5*(normal+opposite) ≤ lim.space)
-    (hSep : Apart input (4*(normal+opposite)) fields (5*(normal+opposite)))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hBound : ((4^normal*3^opposite*scale : ℕ) : ℤ) ≤ lim.word)
-    (hFlags : ∀ i < normal+opposite,
-      Seg μ (input+4*i) [selectorLowCoordinateBit (inside i),selectorLowCoordinateBit (rare i),
-        selectorLowCoordinateBit (a i),selectorLowCoordinateBit (b i)])
-    (hKeep : ∀ z, keep z → Outside fields (5*(normal+opposite)) z)
-    (hGather : ∀ mid, (∀ i < normal+opposite, ∀ j < 5,
-      let isOpposite := decide (normal ≤ i)
-      mid (fields+5*i+j) = selectorLowSupportRowField (selectorLowCoordinateKind isOpposite (inside i))
-        (selectorLowCoordinateFlagA (inside i) (rare i) (a i))
-        (selectorLowCoordinateFlagB isOpposite (inside i) (a i) (b i))
-        (selectorLowCoordinateScheduleStride normal opposite i*scale) j) →
-      (∀ z, keep z → mid z = μ z) →
-      Meets lim P pSupportGather (d+1)
-        [((normal+opposite : ℕ) : ℤ),fields,scratch,ranks,weights,descriptors,
-          rankA,weightA,rankB,weightB,seed,terms,liveWeight,base,weightScale]
-        mid gatherTime (fun ret out => ret = value ∧ ∀ z, keep z → out z = mid z)) :
-    Meets lim P entry d
-      [input,fields,normal,opposite,scratch,ranks,weights,descriptors,
-        rankA,weightA,rankB,weightB,seed,terms,liveWeight,base,scale,weightScale]
-      μ (selectorLowCoordinateScheduleTime normal opposite+gatherTime+45)
-      (fun ret out => ret = value ∧ ∀ z, keep z → out z = μ z) := by
-  have hRun := selectorLowCoordinateScaledSchedule_meets (d := d+1) (dst := fields)
-    inside rare a b hFields hOpposite hNormal hRow hDepth hInput hDst hSep hSpace hSmall hBound hFlags
-  have hDim : (((normal+opposite : ℕ) : ℤ)) ≤ lim.word := by
-    have hn : normal+opposite ≤ lim.space := by omega
-    exact (Int.ofNat_le.mpr hn).trans hSpace
-  apply Meets.of_body he
-  unfold selectorLowCoordinateGatherBody
-  refine Ends.callToThen hRun ?_ (by light_side) (by omega) (by light_time)
-  intro ret mid ⟨hData,hOutside⟩
-  have hSaved : ∀ z, keep z → mid z = μ z := fun z hz => hOutside z (hKeep z hz)
-  refine Ends.callTo (hGather mid hData hSaved) ?_ (by light_side [Nat.cast_add,hDim])
-    (by omega) (by light_time)
-  intro result out ⟨hValue,hFrame⟩
-  exact ⟨hValue,fun z hz => (hFrame z hz).trans (hSaved z hz)⟩
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowCanonicalGatherPipeline` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light Polynomial
-
-/-- Seed writes cannot invalidate a compact support record whose
-descriptor and compact columns are outside both seed cells. -/
-theorem SelectorLowSupportRecordLoaded.preserve_seed
-    {kind : SelectorLowLocalRow} {a b : Bool} {stride rankPtr weightPtr descriptor rankA weightA : ℕ}
-    {mid seeded : ℕ → ℤ}
-    (h : selectorLowSupportRecordLoaded kind a b stride rankPtr weightPtr descriptor mid)
-    (hFrame : ∀ z, z ≠ rankA → z ≠ weightA → seeded z = mid z)
-    (hDesc : ∀ j < 3, descriptor+j ≠ rankA ∧ descriptor+j ≠ weightA)
-    (hRank : ∀ j < 4, rankPtr+j ≠ rankA ∧ rankPtr+j ≠ weightA)
-    (hWeight : ∀ j < 4, weightPtr+j ≠ rankA ∧ weightPtr+j ≠ weightA) :
-    selectorLowSupportRecordLoaded kind a b stride rankPtr weightPtr descriptor seeded := by
-  refine ⟨?_,?_⟩
-  · intro j hj
-    have hp := hDesc j (show j < 3 from hj)
-    exact (hFrame _ hp.1 hp.2).trans (h.1 j hj)
-  · intro j hj hj'
-    let words := selectorLowLocalRowWords kind a b
-    let w := fun (j : ℕ) => words[j]?.getD 0
-    have hPos : selectorLowLocalSupportCount w j < 4 :=
-      (selectorLowLocalSupportCount_le w j).trans_lt
-        (hj.trans_le (selectorLowLocalRowWords_length_le kind a b))
-    have hr := hRank _ hPos
-    have hw := hWeight _ hPos
-    exact ⟨(hFrame _ hr.1 hr.2).trans (h.2 j hj hj').1,
-      (hFrame _ hw.1 hw.2).trans (h.2 j hj hj').2⟩
-
-/-- Execute the concrete support-record producer, initialize the empty
-word seeds, and evaluate the canonical sparse gather. -/
-theorem selectorLowCanonicalSupportGather_meets {lim : Limits} {P : Program}
-    {d entry pSchedule pGather rankA weightA rankB weightB descriptors
-      base stride pLayer pExtend pMain pRecords pSeed pDispatch pIN pIO pON pOO pCompact
-      input scratch ranks localWeights : ℕ} {μ : ℕ → ℤ}
-    (keep : ℕ → Prop)
-    {M k : ℕ} (right : Bool) (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (channel : Finset (LowRunSite M)) (raw : AlignedRawHalf M k → ℤ)
-    (pBuild pRow : SelectorLowLocalRow → ℕ)
-    (hMain : P[pMain]? = some (selectorLowSupportGatherBody pRecords pSeed entry))
-    (hSeedBody : P[pSeed]? = some selectorLowScheduleSeedBody)
-    (hRecordsBody : P[pRecords]? = some (selectorLowSupportWindowBody pDispatch))
-    (hDispatch : P[pDispatch]? = some (selectorLowSupportDispatchBody pIN pIO pON pOO))
-    (hRecord : ∀ t, P[(match t with
-      | .insideNormal => pIN | .insideOpposite => pIO
-      | .outsideNormal => pON | .outsideOpposite => pOO)]? =
-        some (selectorLowLocalSupportRecordBody (pBuild t)))
-    (hBuild : ∀ t, P[pBuild t]? = some (selectorLowLocalSupportBuildBody (pRow t) pCompact))
-    (hRow : ∀ t, P[pRow t]? = some (selectorLowLocalRowBody t))
-    (hCompact : P[pCompact]? = some selectorLowLocalSupportBody)
-    (he : P[entry]? = some (selectorLowSparseGatherBody pSchedule pGather))
-    (hGather : P[pGather]? = some selectorLowWeightedGatherBody)
-    (hSchedule : P[pSchedule]? = some (selectorLowSparseScheduleBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowSparseLayerBody pExtend))
-    (hExtend : P[pExtend]? = some selectorLowSparseExtendBody)
-    (hDepth : d+4 < lim.depth) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hDim : ((k+k : ℕ) : ℤ) ≤ lim.word) (hDescriptors : descriptors+3*(k+k) ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hBase : base+(4^k*3^k)*(2^M*stride) ≤ lim.space) (hDegree : degree < stride) :
-    let dim := k+k
-    let row := fun i => if hi : i < dim then selectorLowOuterRow inside cap group slot
-      (order ⟨i,hi⟩) else (.insideNormal,false,false)
-    let kind := fun i => (row i).1
-    let a := fun i => (row i).2.1
-    let b := fun i => (row i).2.2
-    let protect := fun z => keep z ∨ ¬ Outside ranks (4*dim) z ∨
-      ¬ Outside localWeights (4*dim) z ∨ ¬ Outside descriptors (3*dim) z
-    let deltaPtr := fun i => ranks+4*i
-    let factorPtr := fun i => localWeights+4*i
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    let w := fun i j => (words i)[j]?.getD 0
-    let choices := fun i => selectorLowLocalSupportCount (w i) (words i).length
-    let count := selectorLowProductCount choices
-    let digit := fun i q => if h : q < choices i then
-      ((selectorLowLocalSupportEquiv (w i) (words i).length).symm ⟨q,h⟩).val.val else 0
-    let place := fun i => if hi : i < dim then selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride) else 0
-    let delta := fun i q => if hi : i < dim then digit i q *
-      (selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride)) else 0
-    let localFactor := fun i q => w i (digit i q)
-    let seed := (selectorLowPrivateChannelRank rare).val*stride+degree
-    let scale := (∏ i ∈ slot.val, if group.1 i then -1 else 1)*factor
-    let indices := selectorLowProductIndices choices delta seed
-    let weights := selectorLowProductWeights choices localFactor scale
-    let terms := selectorLowProductCount choices dim
-    let job := selectorLowOuterScheduleJob order inside cap group slot
-    let offset := fun outer => selectorLowRootWindowOffset stride (selectorLowOuterWordRank outer).val rare degree
-    let rank := fun j => if h : j < terms then offset ((lowWindowSplit inside).symm (job ⟨j,h⟩)) else 0
-    let weight := fun j => if h : j < terms then
-      selectorLowRootWindowWeight inside cap group slot (job ⟨j,h⟩)*factor else 0
-    ((selectorLowPrivateBuffers rankA rankB dim).1+terms ≤ lim.space) →
-    ((selectorLowPrivateBuffers weightA weightB dim).1+terms ≤ lim.space) →
-    (∀ outer, (lowRunChannelRoot right raw channel outer).coeff degree = factor * μ (base+offset outer)) →
-    (∀ outer, keep (base+offset outer)) →
-    (∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word) →
-    ((∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word) →
-    (∀ i ≤ dim, (count i : ℤ) ≤ lim.word) →
-    (∀ i < dim, (choices i : ℤ) ≤ lim.word) →
-    input+5*dim ≤ lim.space → scratch+4 ≤ lim.space →
-    ranks+4*dim ≤ lim.space → localWeights+4*dim ≤ lim.space →
-    Apart ranks (4*dim) localWeights (4*dim) →
-    Apart scratch 4 ranks (4*dim) → Apart scratch 4 localWeights (4*dim) →
-    Apart scratch 4 descriptors (3*dim) →
-    Apart descriptors (3*dim) ranks (4*dim) →
-    Apart descriptors (3*dim) localWeights (4*dim) →
-    (∀ i < dim, ∀ j < 5, μ (input+5*i+j) =
-      selectorLowSupportRowField (kind i) (a i) (b i) (place i) j) →
-    (∀ i < dim, ∀ j < 5, keep (input+5*i+j)) →
-    (∀ z, keep z → Outside ranks (4*dim) z ∧ Outside localWeights (4*dim) z ∧
-      Outside descriptors (3*dim) z) →
-    (∀ z, keep z → Outside scratch 4 z) →
-    (∀ i < dim, (((selectorLowLocalRowWords (kind i) (a i) (b i)).length*place i : ℕ) : ℤ)
-      ≤ lim.word) →
-    rankA < lim.space → weightA < lim.space → rankA ≠ weightA →
-    (seed : ℤ) ≤ lim.word → |scale| ≤ lim.word →
-    (∀ z, protect z → z ≠ rankA ∧ z ≠ weightA) →
-    (∀ i ≤ dim,
-      (selectorLowPrivateBuffers rankA rankB i).1+count i ≤ lim.space ∧
-      (selectorLowPrivateBuffers weightA weightB i).1+count i ≤ lim.space) →
-    (∀ i ≤ dim, Apart (selectorLowPrivateBuffers rankA rankB i).1 (count i)
-        (selectorLowPrivateBuffers weightA weightB i).1 (count i)) →
-    (∀ i < dim, ∀ j < count i,
-      let r := selectorLowPrivateBuffers rankA rankB i
-      let w := selectorLowPrivateBuffers weightA weightB i
-      (Outside r.2 (count (i+1)) (r.1+j) ∧ Outside w.2 (count (i+1)) (r.1+j)) ∧
-      (Outside r.2 (count (i+1)) (w.1+j) ∧ Outside w.2 (count (i+1)) (w.1+j))) →
-    (∀ i < dim, ∀ z, protect z →
-      Outside (selectorLowPrivateBuffers rankA rankB i).2 (count (i+1)) z ∧
-        Outside (selectorLowPrivateBuffers weightA weightB i).2 (count (i+1)) z) →
-    (∀ i < dim, deltaPtr i+choices i ≤ lim.space ∧ factorPtr i+choices i ≤ lim.space) →
-    (∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      (indices i j : ℤ)+delta i a ≤ lim.word ∧ |weights i j*localFactor i a| ≤ lim.word) →
-    let scheduleTime := (∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10
-    Meets lim P pMain d [dim,input,scratch,ranks,localWeights,descriptors,rankA,weightA,
-      rankB,weightB,seed,terms,(selectorLowPrivateBuffers weightA weightB dim).1,base,scale] μ
-      ((640*dim+20)+(scheduleTime+selectorLowWeightedGatherTime terms+35)+75)
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree ∧
-        ∀ z, keep z → out z = μ z) := by
-  intro dim row kind a b protect deltaPtr factorPtr words rare factor w choices count digit place delta
-    localFactor seed scale indices weights terms job offset rank weight
-    hRank hWeight hPacked hRootKeep hWord hSum hCount hChoices
-    hInput hScratch hR hW hSep hSR hSW hSD hDR hDW
-    hFields hFieldKeep hProtected hKeepScratch hStride
-    hSeedRank hSeedWeight hSeedSep hSeedWord hScale hSeedProtect
-    hBuffers hOutSep hInSep hKeepSep hLocal hValues scheduleTime
-  have hRecordRun := selectorLowSupportWindowRecords_meets
-    (d := d+1) (μ := μ) kind a b place pBuild pRow keep
-    hRecordsBody hDispatch hRecord hBuild hRow hCompact (by omega) hSpace hSmall hInput
-    hScratch hR hW hDescriptors hSep hSR hSW hSD hDR hDW hFields hFieldKeep
-    hProtected hKeepScratch hStride
-  refine selectorLowSupportGather_meets kind a b place keep _ hMain hSeedBody (by omega)
-    hSeedRank hSeedWeight hSeedSep hSeedWord hScale (by omega)
-    (fun z hz => hSeedProtect z (Or.inl hz)) hRecordRun ?_
-  intro mid seeded hRows hKeep hRankSeed hWeightSeed hSeedFrame
-  have hExt (z : ℕ) (hz : keep z) : seeded z = μ z :=
-    let h := hSeedProtect z (Or.inl hz)
-    (hSeedFrame z h.1 h.2).trans (hKeep z hz)
-  have hLive : ∀ j < terms, keep (base+rank j) := by
-    intro j hj
-    simpa only [rank,dif_pos hj] using
-      hRootKeep ((lowWindowSplit inside).symm (job ⟨j,hj⟩))
-  have hRows' (i : Fin dim) :
-      let r := selectorLowOuterRow inside cap group slot (order i)
-      selectorLowSupportRecordLoaded r.1 r.2.1 r.2.2 (place i.val)
-        (deltaPtr i.val) (factorPtr i.val) (descriptors+3*i.val) seeded := by
-    have hi := i.isLt
-    have hLoaded := hRows i.val hi
-    have h := SelectorLowSupportRecordLoaded.preserve_seed hLoaded hSeedFrame
-      (fun j hj => hSeedProtect _ (Or.inr (Or.inr (Or.inr (by unfold Outside; omega)))))
-      (fun j hj => hSeedProtect _ (Or.inr (Or.inl (by unfold Outside; omega))))
-      (fun j hj => hSeedProtect _ (Or.inr (Or.inr (Or.inl (by unfold Outside; omega)))))
-    simpa only [kind,a,b,row,dif_pos hi,deltaPtr,factorPtr] using h
-  have hChoiceSmall (i : ℕ) (hi : i < dim) : choices i ≤ 4 := by
-    have hi' : i < k+k := hi
-    exact (selectorLowLocalSupportCount_le (w i) (words i).length).trans (by
-      simpa only [words,selectorLowOuterScheduleWords,dif_pos hi'] using
-        selectorLowLocalRowWords_length_le
-          (selectorLowOuterRow inside cap group slot (order ⟨i,hi⟩)).1
-          (selectorLowOuterRow inside cap group slot (order ⟨i,hi⟩)).2.1
-          (selectorLowOuterRow inside cap group slot (order ⟨i,hi⟩)).2.2)
-  have hD (i : ℕ) (hi : i < dim) (j : ℕ) (hj : j < 3) :
-      protect (descriptors+3*i+j) := Or.inr (Or.inr (Or.inr (by unfold Outside; omega)))
-  have hL (i : ℕ) (hi : i < dim) (j : ℕ) (hj : j < choices i) :
-      protect (deltaPtr i+j) ∧ protect (factorPtr i+j) := by
-    have hSmall := hChoiceSmall i hi
-    exact ⟨Or.inr (Or.inl (by unfold Outside; dsimp [deltaPtr]; omega)),
-      Or.inr (Or.inr (Or.inl (by unfold Outside; dsimp [factorPtr]; omega)))⟩
-  have hPacked' (outer : LowRunOuterLetters k) :
-      (lowRunChannelRoot right raw channel outer).coeff degree =
-        factor * seeded (base+offset outer) := by rw [hExt _ (hRootKeep outer)]; exact hPacked outer
-  have hWord' (j : ℕ) (hj : j < terms) :
-      |weight j| ≤ lim.word ∧ |seeded (base+rank j)| ≤ lim.word := by
-    rw [hExt _ (hLive j hj)]
-    exact hWord j hj
-  have hSum' : (∑ j ∈ Finset.range terms, |weight j*seeded (base+rank j)|) ≤ lim.word := by
-    convert hSum using 1
-    exact Finset.sum_congr rfl (fun j hj => by rw [hExt _ (hLive j (Finset.mem_range.mp hj))])
-  refine (selectorLowCanonicalRecordsGather_meets (d := d+1) (μ := seeded)
-    protect right inside cap degree group slot order channel raw deltaPtr factorPtr he hGather
-    hSchedule hLayer hExtend (by omega) (by omega) hDim hDescriptors hSpace hBase hDegree
-    hRank hWeight hPacked' (fun j hj => Or.inl (hLive j hj)) hWord' hSum'
-    hCount hChoices hRows' hD hRankSeed hWeightSeed hBuffers hOutSep hInSep hKeepSep
-    hLocal hL hValues).mono le_rfl ?_
-  intro ret out h
-  exact ⟨h.1,fun z hz => h.2 z (Or.inl hz)⟩
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowCoordinateWindow` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-theorem selectorLowCoordinateScheduleStride_eq {k : ℕ} (i : Fin k ⊕ Fin k) :
-    selectorLowCoordinateScheduleStride k k (finSumFinEquiv i).val =
-      selectorLowOuterWordPlace i := by
-  cases i with
-  | inl i =>
-    simp [finSumFinEquiv_apply_left,selectorLowCoordinateScheduleStride,selectorLowOuterWordPlace,
-      i.isLt,show k-(i.val+1)=k-1-i.val by omega]
-  | inr i =>
-    simp [finSumFinEquiv_apply_right,selectorLowCoordinateScheduleStride,selectorLowOuterWordPlace,
-      show k+k-(i.val+k+1)=k-1-i.val by omega]
-
-theorem selectorLowCoordinateScheduleStride_flat_eq {k : ℕ} (i : Fin (k+k)) (scale : ℕ) :
-    selectorLowCoordinateScheduleStride k k i.val*scale =
-      selectorLowOuterWordPlace (finSumFinEquiv.symm i)*scale := by
-  simpa using congrArg (·*scale)
-    (selectorLowCoordinateScheduleStride_eq (finSumFinEquiv.symm i))
-
-/-- Canonical Boolean input for a stored-window coordinate. For an inside
-coordinate only its selected label bit is relevant. Both supplied label
-bits agree so that either radix picks the same label. -/
-def selectorLowCoordinateWindowFlags {k : ℕ} (inside : Fin k ⊕ Fin k → Prop)
-    [DecidablePred inside] (cap : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (i : Fin k ⊕ Fin k) :
-    Bool × Bool × Bool × Bool :=
-  if h : inside i then
-    let label := lowWindowWord group.1 slot.val ⟨i,h⟩
-    (true,label.isNone,label.getD false,label.getD false)
-  else
-    (false,false,lowWindowMixedGroupAnchor inside group i)
-
-theorem selectorLowCoordinateWindowFlags_exact {k : ℕ} (inside : Fin k ⊕ Fin k → Prop)
-    [DecidablePred inside] (cap : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (i : Fin k ⊕ Fin k) :
-    let f := selectorLowCoordinateWindowFlags inside cap group slot i
-    let isOpposite := decide (k ≤ (finSumFinEquiv i).val)
-    (selectorLowCoordinateKind isOpposite f.1,
-      selectorLowCoordinateFlagA f.1 f.2.1 f.2.2.1,
-      selectorLowCoordinateFlagB isOpposite f.1 f.2.2.1 f.2.2.2) =
-      selectorLowOuterRow inside cap group slot i := by
-  have hb (b : Option Bool) : (!b.isNone) = b.isSome := by cases b <;> rfl
-  cases i with
-  | inl i =>
-    by_cases h : inside (.inl i) <;>
-      simp [finSumFinEquiv_apply_left,show ¬ k ≤ i.val by omega,h,hb,
-        selectorLowCoordinateWindowFlags,selectorLowCoordinateKind,selectorLowCoordinateFlagA,
-        selectorLowCoordinateFlagB,selectorLowOuterRow]
-  | inr i =>
-    by_cases h : inside (.inr i) <;>
-      simp [finSumFinEquiv_apply_right,h,hb,
-        selectorLowCoordinateWindowFlags,selectorLowCoordinateKind,selectorLowCoordinateFlagA,
-        selectorLowCoordinateFlagB,selectorLowOuterRow]
-
-open Light in
-theorem selectorLowCoordinateWindow_meets {lim : Limits} {P : Program}
-    {d entry pOpposite pNormal pRow input dst k scale : ℕ} {μ : ℕ → ℤ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (he : P[entry]? = some (selectorLowCoordinateScaledScheduleBody pOpposite pNormal))
-    (hOpposite : P[pOpposite]? = some (selectorLowCoordinateAxisBody pRow true))
-    (hNormal : P[pNormal]? = some (selectorLowCoordinateAxisBody pRow false))
-    (hRow : P[pRow]? = some selectorLowCoordinateFieldsBody)
-    (hDepth : d+1 < lim.depth)
-    (hInput : input+4*(k+k) ≤ lim.space) (hDst : dst+5*(k+k) ≤ lim.space)
-    (hSep : Apart input (4*(k+k)) dst (5*(k+k)))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hBound : (((4^k*3^k)*scale : ℕ) : ℤ) ≤ lim.word)
-    (hFlags : ∀ i : Fin (k+k),
-      let f := selectorLowCoordinateWindowFlags inside cap group slot (finSumFinEquiv.symm i)
-      Seg μ (input+4*i.val) [selectorLowCoordinateBit f.1,selectorLowCoordinateBit f.2.1,
-        selectorLowCoordinateBit f.2.2.1,selectorLowCoordinateBit f.2.2.2]) :
-    Meets lim P entry d [input,dst,k,k,scale] μ (selectorLowCoordinateScheduleTime k k)
-      (fun _ out => (∀ i : Fin (k+k), ∀ j < 5,
-        let coord := (finSumFinEquiv.symm i : Fin k ⊕ Fin k)
-        let row := selectorLowOuterRow inside cap group slot coord
-        out (dst+5*i.val+j) = selectorLowSupportRowField row.1 row.2.1 row.2.2
-          (selectorLowOuterWordPlace coord*scale) j) ∧ SameOutside μ out dst (5*(k+k))) := by
-  let flags (i : ℕ) := if h : i < k+k then
-    selectorLowCoordinateWindowFlags inside cap group slot (finSumFinEquiv.symm ⟨i,h⟩)
-    else (false,false,false,false)
-  have hInputRows (i : ℕ) (hi : i<k+k) :
-      Seg μ (input+4*i) [selectorLowCoordinateBit (flags i).1,selectorLowCoordinateBit (flags i).2.1,
-        selectorLowCoordinateBit (flags i).2.2.1,selectorLowCoordinateBit (flags i).2.2.2] := by
-    simpa [flags,hi] using hFlags ⟨i,hi⟩
-  refine (selectorLowCoordinateScaledSchedule_meets (fun i => (flags i).1)
-    (fun i => (flags i).2.1) (fun i => (flags i).2.2.1) (fun i => (flags i).2.2.2)
-    he hOpposite hNormal hRow hDepth hInput hDst hSep hSpace hSmall hBound hInputRows).mono le_rfl ?_
-  intro _ out h
-  refine ⟨?_,h.2⟩
-  intro i j hj coord row
-  have hh := h.1 i.val i.isLt j hj
-  dsimp only at hh
-  rw [hh,selectorLowCoordinateScheduleStride_flat_eq i scale]
-  have heq : (selectorLowCoordinateKind (decide (k ≤ i.val)) (flags i.val).1,
-      selectorLowCoordinateFlagA (flags i.val).1 (flags i.val).2.1 (flags i.val).2.2.1,
-      selectorLowCoordinateFlagB (decide (k ≤ i.val)) (flags i.val).1
-        (flags i.val).2.2.1 (flags i.val).2.2.2) = row := by
-    simpa [coord,row,flags,i.isLt] using selectorLowCoordinateWindowFlags_exact inside cap group slot coord
-  rw [← heq]
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowCoordinateFlagsRAM` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light
-
-/-- Serialize the group anchor and the rare-slot bit in flattened coordinate
-order. A slot bit is relevant only within the window. -/
-def selectorLowCoordinateWindowSource {k : ℕ} (inside : Fin k ⊕ Fin k → Prop)
-    [DecidablePred inside] (cap : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (i : Fin k ⊕ Fin k) :
-    Bool × Bool × Bool × Bool :=
-  (decide (inside i),if h : inside i then decide (⟨i,h⟩ ∈ slot.val) else false,
-    lowWindowMixedGroupAnchor inside group i)
-
-def selectorLowCoordinateFlagsFromAnchor (inside rare a b : Bool) : Bool × Bool × Bool × Bool :=
-  (inside,inside && rare,
-    if inside then !rare && (a || b) else a,
-    if inside then !rare && (a || b) else b)
-
-theorem selectorLowCoordinateFlagsFromAnchor_exact {k : ℕ} (inside : Fin k ⊕ Fin k → Prop)
-    [DecidablePred inside] (cap : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap) (i : Fin k ⊕ Fin k) :
-    let f := selectorLowCoordinateWindowSource inside cap group slot i
-    selectorLowCoordinateFlagsFromAnchor f.1 f.2.1 f.2.2.1 f.2.2.2 =
-      selectorLowCoordinateWindowFlags inside cap group slot i := by
-  by_cases h : inside i
-  · by_cases hr : (⟨i,h⟩ : {i // inside i}) ∈ slot.val <;>
-      cases i <;> simp [selectorLowCoordinateWindowSource,selectorLowCoordinateFlagsFromAnchor,
-        selectorLowCoordinateWindowFlags,lowWindowMixedGroupAnchor,lowWindowSplit,lowWindowWord,h,hr]
-  · simp [selectorLowCoordinateWindowSource,selectorLowCoordinateFlagsFromAnchor,
-      selectorLowCoordinateWindowFlags,h]
-
-def selectorLowCoordinateFourBits (f : Bool × Bool × Bool × Bool) : List ℤ :=
-  [selectorLowCoordinateBit f.1,selectorLowCoordinateBit f.2.1,
-   selectorLowCoordinateBit f.2.2.1,selectorLowCoordinateBit f.2.2.2]
-
-private def selectorLowCoordinateFlagsLocalExprs : List Expr :=
-  [v 1,v 1 *' v 2,
-    v 1 *' (k 1 -' v 2) *' (v 3 +' v 4 -' v 3 *' v 4) +' (k 1 -' v 1) *' v 3,
-    v 1 *' (k 1 -' v 2) *' (v 3 +' v 4 -' v 3 *' v 4) +' (k 1 -' v 1) *' v 4]
-
-/-- ABI `[dst,inside,slot,anchorA,anchorB]`. -/
-def selectorLowCoordinateFlagsLocalBody : Stmt :=
-  selectorArenaEmit (v 0) 0 selectorLowCoordinateFlagsLocalExprs
+/-- Find the first nonzero entry in a strided binary column, returning the
+number of rows when no pivot exists. -/
+def selectorGoodBinaryPivotBody : Stmt :=
+  .set 4 (v 2) ;;
+  .for 5 (v 2)
+    (.ite (v 4 =' v 2)
+      (.ite (M (v 0 +' v 5 *' v 1) =' k 1) (.set 4 (v 5)) .skip)
+      .skip) ;;
+  .set 0 (v 4)
+
+def selectorGoodBinaryPivotTime (rows : ℕ) : ℕ := 45*rows+25
+
+def SelectorGoodBinaryFirst (bit : ℕ → Bool) (rows seen pivot : ℕ) : Prop :=
+  (pivot = rows ∧ ∀ i < seen, bit i = false) ∨
+    (pivot < seen ∧ bit pivot = true ∧ ∀ i < pivot, bit i = false)
 
 set_option maxHeartbeats 1400000 in
-theorem selectorLowCoordinateFlagsLocal_meets {lim : Limits} {P : Program}
-    {d entry dst : ℕ} {μ : ℕ → ℤ}
-    (inside rare a b : Bool)
-    (he : P[entry]? = some selectorLowCoordinateFlagsLocalBody)
-    (hDst : dst+4 ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (_hTwo : (2 : ℤ) ≤ lim.word) :
-    Meets lim P entry d (dst::selectorLowCoordinateFourBits (inside,rare,a,b)) μ 100
-      (fun _ out => Seg out dst (selectorLowCoordinateFourBits
-        (selectorLowCoordinateFlagsFromAnchor inside rare a b)) ∧ SameOutside μ out dst 4) := by
-  let loc : List ℤ := dst::selectorLowCoordinateFourBits (inside,rare,a,b)
-  let words := selectorLowCoordinateFourBits (selectorLowCoordinateFlagsFromAnchor inside rare a b)
+theorem selectorGoodBinaryPivot_meets
+    {lim : Limits} {P : Program} {d entry base stride rows : ℕ} {μ : ℕ → ℤ}
+    (bit : ℕ → Bool)
+    (he : P[entry]? = some selectorGoodBinaryPivotBody)
+    (hRoom : base+rows*stride ≤ lim.space) (hStride : 0 < stride)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (_hStrideWord : (stride : ℤ) ≤ lim.word)
+    (hRead : ∀ i < rows, μ (base+i*stride) = selectorGoodBinaryWord (bit i)) :
+    Meets lim P entry d [base,stride,rows] μ (selectorGoodBinaryPivotTime rows)
+      (fun ret out => ∃ pivot : ℕ, ret = (pivot : ℤ) ∧ out = μ ∧
+        SelectorGoodBinaryFirst bit rows rows pivot) := by
+  have hRowsSp : rows ≤ lim.space :=
+    (Nat.le_mul_of_pos_right rows hStride).trans (by omega)
+  have hRows : (rows : ℤ) ≤ lim.word := by omega
+  let state (j pivot : ℕ) := State.mk (frame [base,stride,rows,0,pivot,j]) μ
+  let inv (j : ℕ) (σ : State) := ∃ pivot, σ = state j pivot ∧ SelectorGoodBinaryFirst bit rows j pivot
   apply Meets.of_body he
-  unfold selectorLowCoordinateFlagsLocalBody
-  refine (selectorArenaEmit_ends loc (v 0) dst 0 selectorLowCoordinateFlagsLocalExprs words μ
-    (by simp [selectorLowCoordinateFlagsLocalExprs,words,selectorLowCoordinateFourBits])
-    (by simpa [selectorLowCoordinateFlagsLocalExprs] using hDst) hSpace
-    (by intro; light_side [loc]) ?_).mono (by decide) ?_
-  · intro i hi mem
-    have hi' : i < 4 := by simpa [selectorLowCoordinateFlagsLocalExprs] using hi
-    cases inside <;> cases rare <;> cases a <;> cases b <;> interval_cases i
-    all_goals norm_num [selectorLowCoordinateFlagsLocalExprs,words,loc,selectorLowCoordinateFourBits,
-      selectorLowCoordinateFlagsFromAnchor,selectorLowCoordinateBit,Expr.Gives,abs_le,List.get_eq_getElem]
-    all_goals repeat' apply And.intro
-    all_goals omega
-  · intro out h
-    exact h
-
-/-- Read canonical anchor records and emit canonical flags. The two spans
-have four words per coordinate and are disjoint. -/
-def selectorLowCoordinateFlagsBody (pLocal : ℕ) : Stmt :=
-  .for 3 (v 2) (.set 4 (v 0 +' k 4 *' v 3) ;;
-    .call pLocal [v 1 +' k 4 *' v 3,M (v 4),M (v 4 +' k 1),M (v 4 +' k 2),M (v 4 +' k 3)] 5) ;;
-  .set 0 (k 0)
-
-def selectorLowCoordinateFlagsTime (dim : ℕ) : ℕ := 165*dim+20
-
-theorem selectorLowCoordinateFlags_meets {lim : Limits} {P : Program}
-    {d entry pLocal src dst dim : ℕ} {μ : ℕ → ℤ}
-    (anchor : ℕ → Bool × Bool × Bool × Bool)
-    (he : P[entry]? = some (selectorLowCoordinateFlagsBody pLocal))
-    (hLocal : P[pLocal]? = some selectorLowCoordinateFlagsLocalBody)
-    (hDepth : d < lim.depth) (hSrc : src+4*dim ≤ lim.space) (hDst : dst+4*dim ≤ lim.space)
-    (hSep : Apart src (4*dim) dst (4*dim))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (4 : ℤ) ≤ lim.word)
-    (hData : ∀ i < dim, Seg μ (src+4*i) (selectorLowCoordinateFourBits (anchor i))) :
-    Meets lim P entry d [src,dst,dim] μ (selectorLowCoordinateFlagsTime dim)
-      (fun _ out => (∀ i < dim,
-        let f := anchor i
-        Seg out (dst+4*i) (selectorLowCoordinateFourBits
-          (selectorLowCoordinateFlagsFromAnchor f.1 f.2.1 f.2.2.1 f.2.2.2))) ∧
-        SameOutside μ out dst (4*dim)) := by
-  let expected (i : ℕ) := let f := anchor i
-    selectorLowCoordinateFourBits (selectorLowCoordinateFlagsFromAnchor f.1 f.2.1 f.2.2.1 f.2.2.2)
-  let Inv (j : ℕ) (mem : ℕ → ℤ) :=
-    (∀ i < j, Seg mem (dst+4*i) (expected i)) ∧ SameOutside μ mem dst (4*dim)
-  have hDim : (dim : ℤ) ≤ lim.word := by omega
-  apply Meets.of_body he
-  unfold selectorLowCoordinateFlagsBody selectorLowCoordinateFlagsTime
-  refine Ends.next (165*dim+10) (Ends.forScratch [4,5] Inv dim 155
-    ⟨fun _ h => (Nat.not_lt_zero _ h).elim,SameOutside.refl⟩ ?_ ?_ (by intros; light_side)
-    (by simp) (by simp) hDim ?_) ?_
-  · intro i loc mem hi hInv
-    let f := anchor i
-    have hRead (j : ℕ) (hj : j<4) :
-        mem (src+4*i+j) = (selectorLowCoordinateFourBits f)[j] := by
-      rw [hInv.2 _ (by unfold Outside Apart at *; omega)]
-      exact hData i hi j hj
-    have hRead0 : mem (src+4*i) = selectorLowCoordinateBit f.1 := by
-      simpa [selectorLowCoordinateFourBits] using hRead 0 (by decide)
-    have hRead1 : mem (src+4*i+1) = selectorLowCoordinateBit f.2.1 := hRead 1 (by decide)
-    have hRead2 : mem (src+4*i+2) = selectorLowCoordinateBit f.2.2.1 := hRead 2 (by decide)
-    have hRead3 : mem (src+4*i+3) = selectorLowCoordinateBit f.2.2.2 := hRead 3 (by decide)
-    have hAddr (j : ℤ) (hj : 0 ≤ j) : ((src : ℤ)+4*(i : ℤ)+j).toNat = src+4*i+j.toNat := by omega
-    have hAddr0 : ((src : ℤ)+4*(i : ℤ)).toNat = src+4*i := by omega
-    have hb (b : Bool) : 0 ≤ selectorLowCoordinateBit b ∧ selectorLowCoordinateBit b ≤ 1 := by
-      cases b <;> decide
-    have h0 := hb f.1
-    have h1 := hb f.2.1
-    have h2 := hb f.2.2.1
-    have h3 := hb f.2.2.2
-    have hCall := selectorLowCoordinateFlagsLocal_meets (d := d+1) (μ := mem) f.1 f.2.1 f.2.2.1 f.2.2.2
-      hLocal (by omega : dst+4*i+4 ≤ lim.space) hSpace (by omega)
-    light_set ((src : ℤ)+4*(i : ℤ))
-    light_call hCall using selectorLowCoordinateFourBits,hAddr0,
-      hAddr _ (by decide : (0 : ℤ) ≤ 1),hAddr _ (by decide : (0 : ℤ) ≤ 2),
-      hAddr _ (by decide : (0 : ℤ) ≤ 3),hRead0,hRead1,hRead2,hRead3,Nat.cast_add,Nat.cast_mul with ret out hOut
-    refine ⟨?_,?_⟩
-    · intro q hq
-      by_cases hqi : q=i
-      · subst q
-        exact hOut.1
-      · intro j hj
-        have hj' : j<4 := by simpa [expected,selectorLowCoordinateFourBits] using hj
-        dsimp only
-        rw [hOut.2 _ (by unfold Outside; omega)]
-        exact hInv.1 q (by omega) j hj
-    · intro z hz
-      exact (hOut.2 z (by unfold Outside at *; omega)).trans (hInv.2 z hz)
-  · intro loc mem h
-    exact Ends.setTo 0 h (by light_side) (by light_time)
-  · simp only [Expr.cost]
-    omega
+  unfold selectorGoodBinaryPivotBody selectorGoodBinaryPivotTime
+  light_set (rows : ℤ)
+  refine Ends.next (45*rows+10)
+    (Ends.for inv rows 35 ?_ ?_ ?_ ?_ hRows ?_) ?_
+  · refine ⟨rows,?_,Or.inl ⟨rfl,by simp⟩⟩
+    congr 1
+    funext i
+    by_cases h4 : i = 4 <;> by_cases h5 : i = 5 <;>
+      simp_all [frame,Function.update_of_ne]
+    exact congrFun (frame_append_zeros [↑base,↑stride,↑rows,0,↑rows] 1).symm i
+  · rintro j _ hj _ ⟨pivot,rfl,hInv⟩
+    have hPivotFit : (pivot : ℤ) ≤ lim.word :=
+      (Nat.cast_le.mpr (hInv.elim (fun h => h.1.le) (fun h => h.1.le.trans hj.le))).trans hRows
+    have hProd : j*stride+stride ≤ rows*stride := by
+      rw [← Nat.succ_mul]
+      exact Nat.mul_le_mul_right _ hj
+    have hAddr : ((base : ℤ)+(j : ℤ)*stride).toNat = base+j*stride := by omega
+    have hRead' : μ ((base : ℤ)+(j : ℤ)*stride).toNat = selectorGoodBinaryWord (bit j) := by
+      rw [hAddr]
+      exact hRead j hj
+    have hRead0 := hRead j hj
+    have hw : |selectorGoodBinaryWord (bit j)| ≤ lim.word := by
+      cases bit j <;> simp [selectorGoodBinaryWord] <;> omega
+    have hw' := abs_le.mp hw
+    refine Ends.iteLast ?_ ?_ (by light_side [state]) (by light_time)
+    · intro hEq
+      have hEq' : pivot = rows := by simpa [Cond.Holds,Expr.val,frame,state] using hEq
+      subst pivot
+      have hNo : ∀ i < j, bit i = false := by
+        rcases hInv with h | h
+        · exact h.2
+        · omega
+      refine Ends.iteLast ?_ ?_ (by light_side [state,hRead',hAddr]) (by light_time)
+      · intro hBit
+        have hBit' : bit j = true := by
+          cases he : bit j <;> simp [Cond.Holds,Expr.val,Op.eval,frame,state,hRead0,hAddr,selectorGoodBinaryWord,he] at hBit ⊢
+        refine Ends.setTo (j : ℤ) ?_ (by light_side [state]) (by light_time)
+        exact ⟨by rfl,j,by simp [state,setLocal,update_frame_setLocal,Nat.cast_succ],Or.inr ⟨by omega,hBit',hNo⟩⟩
+      · intro hBit
+        have hBit' : bit j = false := by
+          cases he : bit j <;> simp [Cond.Holds,Expr.val,Op.eval,frame,state,hRead0,hAddr,selectorGoodBinaryWord,he] at hBit ⊢
+        refine Ends.skip ⟨by rfl,rows,by simp [state,setLocal,update_frame_setLocal,Nat.cast_succ],Or.inl ⟨rfl,?_⟩⟩
+        intro i hi
+        by_cases hij : i = j
+        · exact hij.symm ▸ hBit'
+        · exact hNo i (by omega)
+    · intro hNe
+      have hNe' : pivot ≠ rows := by simpa [Cond.Holds,Expr.val,frame,state] using hNe
+      rcases hInv with h | h
+      · exact (hNe' h.1).elim
+      · exact Ends.skip ⟨by rfl,pivot,by simp [state,setLocal,update_frame_setLocal,Nat.cast_succ],
+          Or.inr ⟨by omega,h.2⟩⟩
+  · rintro _ _ ⟨pivot,rfl,h⟩
+    have hp : (pivot : ℤ) ≤ lim.word :=
+      (Nat.cast_le.mpr (h.elim (fun h => h.1.le) (fun h => h.1.le))).trans hRows
+    exact Ends.setTo (pivot : ℤ) ⟨pivot,rfl,rfl,h⟩ (by light_side [state]) (by light_time)
+  · rintro _ _ _ _ ⟨pivot,rfl,_⟩
+    light_side [state]
+  · light_time
   · light_time
 
-/-- Run directly on serialized group and slot data and expose the precise
-canonical flag records needed by the mixed-radix coordinate builder. -/
-theorem selectorLowCoordinateWindowFlags_meets {lim : Limits} {P : Program}
-    {d entry pLocal src dst k : ℕ} {μ : ℕ → ℤ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (he : P[entry]? = some (selectorLowCoordinateFlagsBody pLocal))
-    (hLocal : P[pLocal]? = some selectorLowCoordinateFlagsLocalBody)
-    (hDepth : d < lim.depth) (hSrc : src+4*(k+k) ≤ lim.space) (hDst : dst+4*(k+k) ≤ lim.space)
-    (hSep : Apart src (4*(k+k)) dst (4*(k+k)))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (4 : ℤ) ≤ lim.word)
-    (hData : ∀ i : Fin (k+k), Seg μ (src+4*i.val)
-      (selectorLowCoordinateFourBits (selectorLowCoordinateWindowSource inside cap group slot
-        (finSumFinEquiv.symm i)))) :
-    Meets lim P entry d [src,dst,((k+k : ℕ) : ℤ)] μ (selectorLowCoordinateFlagsTime (k+k))
-      (fun _ out => (∀ i : Fin (k+k),
-        let f := selectorLowCoordinateWindowFlags inside cap group slot (finSumFinEquiv.symm i)
-        Seg out (dst+4*i.val) [selectorLowCoordinateBit f.1,selectorLowCoordinateBit f.2.1,
-          selectorLowCoordinateBit f.2.2.1,selectorLowCoordinateBit f.2.2.2]) ∧
-        SameOutside μ out dst (4*(k+k))) := by
-  let f (i : ℕ) := if h : i<k+k then
-    selectorLowCoordinateWindowSource inside cap group slot (finSumFinEquiv.symm ⟨i,h⟩)
-    else (false,false,false,false)
-  have hRead (i : ℕ) (hi : i<k+k) :
-      Seg μ (src+4*i) (selectorLowCoordinateFourBits (f i)) := by
-    simpa [f,hi] using hData ⟨i,hi⟩
-  refine (selectorLowCoordinateFlags_meets f he hLocal hDepth hSrc hDst hSep hSpace hSmall
-    hRead).mono le_rfl ?_
-  intro _ out h
-  refine ⟨?_,h.2⟩
-  intro i
-  have hh := h.1 i.val i.isLt
-  have heq := selectorLowCoordinateFlagsFromAnchor_exact inside cap group slot (finSumFinEquiv.symm i)
-  simpa [f,i.isLt,heq,selectorLowCoordinateFourBits] using hh
+
+/-- Exact row-major representation of a square binary restriction. -/
+def SelectorGoodBinaryMatrixLoaded {n : ℕ} (μ : ℕ → ℤ) (base : ℕ)
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) : Prop :=
+  ∀ i j : Fin n, μ (base+i.val*n+j.val) = ((A i j).val : ℤ)
+
+private theorem selectorGoodBinaryWord_zmod (x : ZMod 2) :
+    selectorGoodBinaryWord (decide (x ≠ 0)) = (x.val : ℤ) := by decide +revert
+
+private theorem selectorGoodBinaryWord_add (x y : ZMod 2) :
+    selectorGoodBinaryWord (xor (decide (x ≠ 0)) (decide (y ≠ 0))) =
+      ((x+y).val : ℤ) := by decide +revert
+
+set_option maxHeartbeats 1000000 in
+/-- The native XOR implements the elementary row update and retains
+the determinant of the loaded restriction. -/
+theorem selectorGoodBinaryMatrixRowAdd_meets
+    {lim : Limits} {P : Program} {d entry base n : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (row pivot : Fin n) (hne : row ≠ pivot)
+    (he : P[entry]? = some selectorGoodBinaryRowAddBody)
+    (hRoom : base+n*n ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ base A) :
+    Meets lim P entry d [((base+row.val*n : ℕ) : ℤ),((base+pivot.val*n : ℕ) : ℤ),n] μ
+      (selectorGoodBinaryRowAddTime n) (fun ret out =>
+        ret = 0 ∧ SelectorGoodBinaryMatrixLoaded out base (A.updateRow row (A row+A pivot)) ∧
+        (A.updateRow row (A row+A pivot)).det = A.det ∧
+        SameOutside μ out (base+row.val*n) n) := by
+  let a (j : ℕ) : Bool := if hj : j < n then decide (A row ⟨j,hj⟩ ≠ 0) else false
+  let b (j : ℕ) : Bool := if hj : j < n then decide (A pivot ⟨j,hj⟩ ≠ 0) else false
+  have hEnd (r : Fin n) : base+r.val*n+n ≤ lim.space := by
+    have hr := Nat.mul_le_mul_right n r.isLt
+    rw [Nat.succ_mul] at hr
+    omega
+  have hApart (r s : Fin n) (h : r ≠ s) : Apart (base+r.val*n) n (base+s.val*n) n := by
+    unfold Apart
+    rcases lt_or_gt_of_ne (show r.val ≠ s.val from fun he => h (Fin.ext he)) with hlt | hgt
+    · left
+      have hp := Nat.mul_le_mul_right n hlt
+      rw [Nat.succ_mul] at hp
+      omega
+    · right
+      have hp := Nat.mul_le_mul_right n hgt
+      rw [Nat.succ_mul] at hp
+      omega
+  have hA (j : ℕ) (hj : j < n) :
+      μ (base+row.val*n+j) = selectorGoodBinaryWord (a j) := by
+    rw [show a j = decide (A row ⟨j,hj⟩ ≠ 0) by simp [a,hj],selectorGoodBinaryWord_zmod]
+    exact hLoad row ⟨j,hj⟩
+  have hB (j : ℕ) (hj : j < n) :
+      μ (base+pivot.val*n+j) = selectorGoodBinaryWord (b j) := by
+    rw [show b j = decide (A pivot ⟨j,hj⟩ ≠ 0) by simp [b,hj],selectorGoodBinaryWord_zmod]
+    exact hLoad pivot ⟨j,hj⟩
+  refine (selectorGoodBinaryRowAdd_meets a b he (hEnd row) (hEnd pivot) (hApart row pivot hne)
+    hSpace hOne hA hB).mono le_rfl ?_
+  rintro ret out ⟨hRet,hRow,hFrame⟩
+  refine ⟨hRet,?_,Matrix.det_updateRow_add_self A hne,hFrame⟩
+  intro i j
+  by_cases hi : i = row
+  · subst i
+    rw [Matrix.updateRow_self]
+    have hValue := hRow j.val j.isLt
+    change out (base+row.val*n+j.val) = selectorGoodBinaryWord (xor (a j.val) (b j.val)) at hValue
+    unfold a b at hValue
+    rw [dif_pos j.isLt,dif_pos j.isLt] at hValue
+    exact hValue.trans (selectorGoodBinaryWord_add (A row j) (A pivot j))
+  · have hout := hFrame (base+i.val*n+j.val) (by
+      have h := hApart row i (fun h => hi h.symm)
+      unfold Apart at h
+      unfold Outside
+      have hj := j.isLt
+      omega)
+    simpa [Matrix.updateRow_ne hi] using hout.trans (hLoad i j)
 
 end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCoordinateFlagsGather` -/
+/-! ### merged from `SelectorGoodBinarySwapRAM` -/
 
 section
 
@@ -6738,715 +282,166 @@ set_option lincert true
 set_option cse true
 
 namespace APSPResearch
-
 open Light
 
-/-- Generate the canonical flags and execute the checked coordinate gather.
-The extra first argument is the serialized group-and-slot source. -/
-def selectorLowCoordinateFlagsGatherBody (pFlags pGather : ℕ) : Stmt :=
-  .call pFlags [v 0,v 1,k 2 *' v 3] 19 ;;
-  .call pGather [v 1,v 2,v 3,v 4,v 5,v 6,v 7,v 8,v 9,v 10,v 11,v 12,v 13,v 14,v 15,
-    v 16,v 17,v 18] 0
-
-def selectorLowCoordinateFlagsGatherTime (k gatherTime : ℕ) : ℕ :=
-  selectorLowCoordinateFlagsTime (k+k)+selectorLowCoordinateScheduleTime k k+gatherTime+110
-
-theorem selectorLowCoordinateFlagsGather_meets {lim : Limits} {P : Program}
-    {d entry pFlags pLocal pGather pFields pSupportGather pOpposite pNormal pRow src flags fields k
-      scratch ranks weights descriptors rankA weightA rankB weightB seed terms liveWeight base
-      scale gatherTime : ℕ} {μ : ℕ → ℤ} {weightScale : ℤ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (keep : ℕ → Prop) (value : ℤ)
-    (he : P[entry]? = some (selectorLowCoordinateFlagsGatherBody pFlags pGather))
-    (hFlags : P[pFlags]? = some (selectorLowCoordinateFlagsBody pLocal))
-    (hLocal : P[pLocal]? = some selectorLowCoordinateFlagsLocalBody)
-    (hGatherCode : P[pGather]? = some (selectorLowCoordinateGatherBody pFields pSupportGather))
-    (hFields : P[pFields]? = some (selectorLowCoordinateScaledScheduleBody pOpposite pNormal))
-    (hOpposite : P[pOpposite]? = some (selectorLowCoordinateAxisBody pRow true))
-    (hNormal : P[pNormal]? = some (selectorLowCoordinateAxisBody pRow false))
-    (hRow : P[pRow]? = some selectorLowCoordinateFieldsBody)
-    (hDepth : d+3 < lim.depth)
-    (hSrc : src+4*(k+k) ≤ lim.space) (hFlagsSpace : flags+4*(k+k) ≤ lim.space)
-    (hFieldsSpace : fields+5*(k+k) ≤ lim.space)
-    (hSepSrc : Apart src (4*(k+k)) flags (4*(k+k)))
-    (hSepFields : Apart flags (4*(k+k)) fields (5*(k+k)))
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hBound : ((4^k*3^k*scale : ℕ) : ℤ) ≤ lim.word)
-    (hData : ∀ i : Fin (k+k), Seg μ (src+4*i.val)
-      (selectorLowCoordinateFourBits (selectorLowCoordinateWindowSource inside cap group slot
-        (finSumFinEquiv.symm i))))
-    (hKeepFlags : ∀ z, keep z → Outside flags (4*(k+k)) z)
-    (hKeepFields : ∀ z, keep z → Outside fields (5*(k+k)) z)
-    (hGather : ∀ mid, (∀ i : Fin (k+k), ∀ j < 5,
-      let coord := (finSumFinEquiv.symm i : Fin k ⊕ Fin k)
-      let row := selectorLowOuterRow inside cap group slot coord
-      mid (fields+5*i.val+j) = selectorLowSupportRowField row.1 row.2.1 row.2.2
-        (selectorLowOuterWordPlace coord*scale) j) →
-      (∀ z, keep z → mid z = μ z) →
-      Meets lim P pSupportGather (d+2)
-        [((k+k : ℕ) : ℤ),fields,scratch,ranks,weights,descriptors,
-          rankA,weightA,rankB,weightB,seed,terms,liveWeight,base,weightScale]
-        mid gatherTime (fun ret out => ret = value ∧ ∀ z, keep z → out z = mid z)) :
-    Meets lim P entry d
-      [src,flags,fields,k,k,scratch,ranks,weights,descriptors,rankA,weightA,rankB,weightB,
-        seed,terms,liveWeight,base,scale,weightScale] μ (selectorLowCoordinateFlagsGatherTime k gatherTime)
-      (fun ret out => ret = value ∧ ∀ z, keep z → out z = μ z) := by
-  let f (i : ℕ) := if hi : i < k+k then
-    selectorLowCoordinateWindowFlags inside cap group slot (finSumFinEquiv.symm ⟨i,hi⟩)
-    else (false,false,false,false)
-  have hDim : (2 : ℤ)*(k : ℤ) ≤ lim.word := by omega
-  have hEq : (2 : ℤ)*(k : ℤ) = ((k+k : ℕ) : ℤ) := by omega
-  apply Meets.of_body he
-  unfold selectorLowCoordinateFlagsGatherBody selectorLowCoordinateFlagsGatherTime
-  refine Ends.callToThen (selectorLowCoordinateWindowFlags_meets (d := d+1) inside cap group slot
-    hFlags hLocal (by omega) hSrc hFlagsSpace hSepSrc hSpace (by omega) hData) ?_
-    (by light_side [hEq]) (by omega) (by light_time)
-  intro _ mid hMid
-  have hRows (i : ℕ) (hi : i < k+k) : Seg mid (flags+4*i)
-      [selectorLowCoordinateBit (f i).1,selectorLowCoordinateBit (f i).2.1,
-        selectorLowCoordinateBit (f i).2.2.1,selectorLowCoordinateBit (f i).2.2.2] := by
-    simpa [f,hi] using hMid.1 ⟨i,hi⟩
-  have hCall := selectorLowCoordinateGather_meets (d := d+1) (gatherTime := gatherTime)
-    (fun i => (f i).1) (fun i => (f i).2.1) (fun i => (f i).2.2.1) (fun i => (f i).2.2.2)
-    keep value hGatherCode hFields hOpposite hNormal hRow hDepth hFlagsSpace hFieldsSpace
-    hSepFields hSpace hSmall hBound hRows hKeepFields (by
-      intro fieldsMem hAuth hFrame
-      apply hGather fieldsMem ?_ (fun z hz => (hFrame z hz).trans (hMid.2 z (hKeepFlags z hz)))
-      intro i j hj coord row
-      have hh := hAuth i.val i.isLt j hj
-      dsimp only at hh
-      have heq : (selectorLowCoordinateKind (decide (k ≤ i.val)) (f i.val).1,
-          selectorLowCoordinateFlagA (f i.val).1 (f i.val).2.1 (f i.val).2.2.1,
-          selectorLowCoordinateFlagB (decide (k ≤ i.val)) (f i.val).1
-            (f i.val).2.2.1 (f i.val).2.2.2) = row := by
-        simpa [coord,row,f,i.isLt] using selectorLowCoordinateWindowFlags_exact inside cap group slot coord
-      rw [hh,selectorLowCoordinateScheduleStride_flat_eq i scale,← heq])
-  refine Ends.callTo hCall ?_ (by light_side) (by omega) (by light_time)
-  intro ret out hOut
-  exact ⟨hOut.1,fun z hz => (hOut.2 z hz).trans (hMid.2 z (hKeepFlags z hz))⟩
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowSerializedGather` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light Polynomial
-
-/-- Evaluate one outer-window coefficient from the serialized group and slot
-records and the already materialized private channel roots. -/
-theorem selectorLowCanonicalFlagsPipeline_meets {lim : Limits} {P : Program}
-    {d entry pSchedule pGather rankA weightA rankB weightB descriptors
-      base stride pLayer pExtend pMain pRecords pSeed pDispatch pIN pIO pON pOO pCompact
-      input scratch ranks localWeights src flags pTop pFlags pLocal pCoordinate pFields
-      pOpposite pNormal pCoordinateRow : ℕ} {μ : ℕ → ℤ}
-    (keep : ℕ → Prop)
-    {M k : ℕ} (right : Bool) (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (channel : Finset (LowRunSite M)) (raw : AlignedRawHalf M k → ℤ)
-    (pBuild pRow : SelectorLowLocalRow → ℕ)
-    (hTop : P[pTop]? = some (selectorLowCoordinateFlagsGatherBody pFlags pCoordinate))
-    (hFlags : P[pFlags]? = some (selectorLowCoordinateFlagsBody pLocal))
-    (hFlagLocal : P[pLocal]? = some selectorLowCoordinateFlagsLocalBody)
-    (hCoordinate : P[pCoordinate]? = some (selectorLowCoordinateGatherBody pFields pMain))
-    (hCoordinateFields : P[pFields]? = some (selectorLowCoordinateScaledScheduleBody pOpposite pNormal))
-    (hOpposite : P[pOpposite]? = some (selectorLowCoordinateAxisBody pCoordinateRow true))
-    (hNormal : P[pNormal]? = some (selectorLowCoordinateAxisBody pCoordinateRow false))
-    (hCoordinateRow : P[pCoordinateRow]? = some selectorLowCoordinateFieldsBody)
-    (hSrc : src+4*(k+k) ≤ lim.space) (hFlagsSpace : flags+4*(k+k) ≤ lim.space)
-    (hSepSrc : Apart src (4*(k+k)) flags (4*(k+k)))
-    (hSepFields : Apart flags (4*(k+k)) input (5*(k+k)))
-    (hData : ∀ i : Fin (k+k), Seg μ (src+4*i.val)
-      (selectorLowCoordinateFourBits (selectorLowCoordinateWindowSource inside cap group slot
-        (finSumFinEquiv.symm i))))
-    (hKeepFlags : ∀ z, keep z → Outside flags (4*(k+k)) z)
-    (hKeepFields : ∀ z, keep z → Outside input (5*(k+k)) z)
-    (hMain : P[pMain]? = some (selectorLowSupportGatherBody pRecords pSeed entry))
-    (hSeedBody : P[pSeed]? = some selectorLowScheduleSeedBody)
-    (hRecordsBody : P[pRecords]? = some (selectorLowSupportWindowBody pDispatch))
-    (hDispatch : P[pDispatch]? = some (selectorLowSupportDispatchBody pIN pIO pON pOO))
-    (hRecord : ∀ t, P[(match t with
-      | .insideNormal => pIN | .insideOpposite => pIO
-      | .outsideNormal => pON | .outsideOpposite => pOO)]? =
-        some (selectorLowLocalSupportRecordBody (pBuild t)))
-    (hBuild : ∀ t, P[pBuild t]? = some (selectorLowLocalSupportBuildBody (pRow t) pCompact))
-    (hRow : ∀ t, P[pRow t]? = some (selectorLowLocalRowBody t))
-    (hCompact : P[pCompact]? = some selectorLowLocalSupportBody)
-    (he : P[entry]? = some (selectorLowSparseGatherBody pSchedule pGather))
-    (hGather : P[pGather]? = some selectorLowWeightedGatherBody)
-    (hSchedule : P[pSchedule]? = some (selectorLowSparseScheduleBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowSparseLayerBody pExtend))
-    (hExtend : P[pExtend]? = some selectorLowSparseExtendBody)
-    (hDepth : d+6 < lim.depth) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hDim : ((k+k : ℕ) : ℤ) ≤ lim.word) (hDescriptors : descriptors+3*(k+k) ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hBase : base+(4^k*3^k)*(2^M*stride) ≤ lim.space) (hDegree : degree < stride) :
-    let order : Fin (k+k) ≃ Fin k ⊕ Fin k := finSumFinEquiv.symm
-    let dim := k+k
-    let supportKeep := fun z => keep z ∨ ¬ Outside input (5*dim) z
-    let row := fun i => if hi : i < dim then selectorLowOuterRow inside cap group slot
-      (order ⟨i,hi⟩) else (.insideNormal,false,false)
-    let kind := fun i => (row i).1
-    let a := fun i => (row i).2.1
-    let b := fun i => (row i).2.2
-    let protect := fun z => supportKeep z ∨ ¬ Outside ranks (4*dim) z ∨
-      ¬ Outside localWeights (4*dim) z ∨ ¬ Outside descriptors (3*dim) z
-    let deltaPtr := fun i => ranks+4*i
-    let factorPtr := fun i => localWeights+4*i
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    let w := fun i j => (words i)[j]?.getD 0
-    let choices := fun i => selectorLowLocalSupportCount (w i) (words i).length
-    let count := selectorLowProductCount choices
-    let digit := fun i q => if h : q < choices i then
-      ((selectorLowLocalSupportEquiv (w i) (words i).length).symm ⟨q,h⟩).val.val else 0
-    let place := fun i => if hi : i < dim then selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride) else 0
-    let delta := fun i q => if hi : i < dim then digit i q *
-      (selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride)) else 0
-    let localFactor := fun i q => w i (digit i q)
-    let seed := (selectorLowPrivateChannelRank rare).val*stride+degree
-    let scale := (∏ i ∈ slot.val, if group.1 i then -1 else 1)*factor
-    let indices := selectorLowProductIndices choices delta seed
-    let weights := selectorLowProductWeights choices localFactor scale
-    let terms := selectorLowProductCount choices dim
-    let job := selectorLowOuterScheduleJob order inside cap group slot
-    let offset := fun outer => selectorLowRootWindowOffset stride (selectorLowOuterWordRank outer).val rare degree
-    let rank := fun j => if h : j < terms then offset ((lowWindowSplit inside).symm (job ⟨j,h⟩)) else 0
-    let weight := fun j => if h : j < terms then
-      selectorLowRootWindowWeight inside cap group slot (job ⟨j,h⟩)*factor else 0
-    ((selectorLowPrivateBuffers rankA rankB dim).1+terms ≤ lim.space) →
-    ((selectorLowPrivateBuffers weightA weightB dim).1+terms ≤ lim.space) →
-    (∀ outer, (lowRunChannelRoot right raw channel outer).coeff degree = factor * μ (base+offset outer)) →
-    (∀ outer, keep (base+offset outer)) →
-    (∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word) →
-    ((∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word) →
-    (∀ i ≤ dim, (count i : ℤ) ≤ lim.word) →
-    (∀ i < dim, (choices i : ℤ) ≤ lim.word) →
-    input+5*dim ≤ lim.space → scratch+4 ≤ lim.space →
-    ranks+4*dim ≤ lim.space → localWeights+4*dim ≤ lim.space →
-    Apart ranks (4*dim) localWeights (4*dim) →
-    Apart scratch 4 ranks (4*dim) → Apart scratch 4 localWeights (4*dim) →
-    Apart scratch 4 descriptors (3*dim) →
-    Apart descriptors (3*dim) ranks (4*dim) →
-    Apart descriptors (3*dim) localWeights (4*dim) →
-    (∀ z, supportKeep z → Outside ranks (4*dim) z ∧ Outside localWeights (4*dim) z ∧
-      Outside descriptors (3*dim) z) →
-    (∀ z, supportKeep z → Outside scratch 4 z) →
-    (∀ i < dim, (((selectorLowLocalRowWords (kind i) (a i) (b i)).length*place i : ℕ) : ℤ)
-      ≤ lim.word) →
-    rankA < lim.space → weightA < lim.space → rankA ≠ weightA →
-    (seed : ℤ) ≤ lim.word → |scale| ≤ lim.word →
-    (∀ z, protect z → z ≠ rankA ∧ z ≠ weightA) →
-    (∀ i ≤ dim,
-      (selectorLowPrivateBuffers rankA rankB i).1+count i ≤ lim.space ∧
-      (selectorLowPrivateBuffers weightA weightB i).1+count i ≤ lim.space) →
-    (∀ i ≤ dim, Apart (selectorLowPrivateBuffers rankA rankB i).1 (count i)
-        (selectorLowPrivateBuffers weightA weightB i).1 (count i)) →
-    (∀ i < dim, ∀ j < count i,
-      let r := selectorLowPrivateBuffers rankA rankB i
-      let w := selectorLowPrivateBuffers weightA weightB i
-      (Outside r.2 (count (i+1)) (r.1+j) ∧ Outside w.2 (count (i+1)) (r.1+j)) ∧
-      (Outside r.2 (count (i+1)) (w.1+j) ∧ Outside w.2 (count (i+1)) (w.1+j))) →
-    (∀ i < dim, ∀ z, protect z →
-      Outside (selectorLowPrivateBuffers rankA rankB i).2 (count (i+1)) z ∧
-        Outside (selectorLowPrivateBuffers weightA weightB i).2 (count (i+1)) z) →
-    (∀ i < dim, deltaPtr i+choices i ≤ lim.space ∧ factorPtr i+choices i ≤ lim.space) →
-    (∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      (indices i j : ℤ)+delta i a ≤ lim.word ∧ |weights i j*localFactor i a| ≤ lim.word) →
-    let scheduleTime := (∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10
-    Meets lim P pTop d
-      [src,flags,input,k,k,scratch,ranks,localWeights,descriptors,rankA,weightA,rankB,weightB,
-        seed,terms,(selectorLowPrivateBuffers weightA weightB dim).1,base,((2^M*stride : ℕ) : ℤ),scale]
-      μ (selectorLowCoordinateFlagsGatherTime k
-        ((640*dim+20)+(scheduleTime+selectorLowWeightedGatherTime terms+35)+75))
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree ∧
-        ∀ z, keep z → out z = μ z) := by
-  intro order dim supportKeep row kind a b protect deltaPtr factorPtr words rare factor w choices count digit place
-    delta localFactor seed scale indices weights terms job offset rank weight
-    hRank hWeight hPacked hRootKeep hWord hSum hCount hChoices
-    hInput hScratch hR hW hSep hSR hSW hSD hDR hDW
-    hProtected hKeepScratch hStride
-    hSeedRank hSeedWeight hSeedSep hSeedWord hScale hSeedProtect
-    hBuffers hOutSep hInSep hKeepSep hLocal hValues scheduleTime
-  refine selectorLowCoordinateFlagsGather_meets inside cap group slot keep _ hTop hFlags hFlagLocal hCoordinate
-    hCoordinateFields hOpposite hNormal hCoordinateRow (by omega)
-    hSrc hFlagsSpace hInput hSepSrc hSepFields hSpace hSmall (by omega)
-    hData hKeepFlags hKeepFields ?_
-  intro mid hAuth hFrame
-  have hFields' (i : ℕ) (hi : i < dim) (j : ℕ) (hj : j < 5) :
-      mid (input+5*i+j) = selectorLowSupportRowField (kind i) (a i) (b i) (place i) j := by
-    simpa only [order,kind,a,b,row,place,dif_pos hi] using hAuth ⟨i,hi⟩ j hj
-  have hLive (j : ℕ) (hj : j < terms) : keep (base+rank j) := by
-    simpa only [rank,dif_pos hj] using
-      hRootKeep ((lowWindowSplit inside).symm (job ⟨j,hj⟩))
-  have hPacked' (outer : LowRunOuterLetters k) :
-      (lowRunChannelRoot right raw channel outer).coeff degree = factor * mid (base+offset outer) := by
-    rw [hFrame _ (hRootKeep outer)]
-    exact hPacked outer
-  have hWord' (j : ℕ) (hj : j < terms) :
-      |weight j| ≤ lim.word ∧ |mid (base+rank j)| ≤ lim.word := by
-    rw [hFrame _ (hLive j hj)]
-    exact hWord j hj
-  have hSum' : (∑ j ∈ Finset.range terms, |weight j*mid (base+rank j)|) ≤ lim.word := by
-    convert hSum using 1
-    exact Finset.sum_congr rfl (fun j hj => by rw [hFrame _ (hLive j (Finset.mem_range.mp hj))])
-  have hFieldKeep (i : ℕ) (hi : i < dim) (j : ℕ) (hj : j < 5) :
-      supportKeep (input+5*i+j) := Or.inr (by unfold Outside; omega)
-  have hRun := selectorLowCanonicalSupportGather_meets (d := d+2) (μ := mid) supportKeep
-    right inside cap degree group slot order channel raw pBuild pRow hMain hSeedBody hRecordsBody
-    hDispatch hRecord hBuild hRow hCompact he hGather hSchedule hLayer hExtend (by omega)
-    hSmall hDim hDescriptors hSpace hBase hDegree hRank hWeight hPacked'
-    (fun outer => Or.inl (hRootKeep outer)) hWord' hSum' hCount hChoices
-    hInput hScratch hR hW hSep hSR hSW hSD hDR hDW hFields' hFieldKeep hProtected hKeepScratch
-    hStride hSeedRank hSeedWeight hSeedSep hSeedWord hScale hSeedProtect hBuffers hOutSep
-    hInSep hKeepSep hLocal hValues
-  exact hRun.mono le_rfl (fun _ _ h => ⟨h.1,fun z hz => h.2 z (Or.inl hz)⟩)
-
-/-- Charge the serialized gather by the actual number of nonzero outer
-terms. Flag emission, support compaction, and seed stores are included. -/
-theorem selectorLowCanonicalFlagsPipelineTime_le {k : ℕ}
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap) :
-    let dim := k+k
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let choices := fun i => selectorLowLocalSupportCount (fun j => (words i)[j]?.getD 0) (words i).length
-    let count := selectorLowProductCount choices
-    let scheduleTime := (∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10
-    let support := Fintype.card {idx : SelectorLowRootWindowIndex inside //
-      selectorLowRootWindowWeight inside cap group slot idx ≠ 0}
-    selectorLowCoordinateFlagsGatherTime k
-      ((640*dim+20)+(scheduleTime+selectorLowWeightedGatherTime (count dim)+35)+75) ≤
-      dim*(155*support+1105)+55*support+405 := by
-  intro dim words choices count scheduleTime support
-  have hCount : count dim = support :=
-    selectorLowCanonicalCount_eq_support order inside cap group slot
-  have hSchedule : scheduleTime+selectorLowWeightedGatherTime (count dim)+35 ≤
-      dim*(155*count dim+110)+55*count dim+70 :=
-    selectorLowCanonicalGatherTime_le order inside cap group slot
-  rw [hCount] at hSchedule ⊢
-  unfold selectorLowCoordinateFlagsGatherTime selectorLowCoordinateFlagsTime
-    selectorLowCoordinateScheduleTime selectorLowCoordinateAxisTime
-  have hDim : k+k = dim := rfl
-  rw [← hDim] at hSchedule ⊢
-  calc
-    _ ≤ 165*(k+k)+20+(190*k+20+(190*k+20)+70)+
-        (640*(k+k)+20+((k+k)*(155*support+110)+55*support+70)+75)+110 := by omega
-    _ = _ := by ring
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorLowSharedRootsBatch` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-
-open Light Polynomial
-
-private def selectorLowSharedRootJobExpr (i : ℕ) : Expr := M (v 3 +' k i)
-
-/-- Store one group/slot coefficient. Its 19 input fields are the
-serialized gather's existing argument order. -/
-def selectorLowSharedRootJobBody (pGather : ℕ) : Stmt :=
-  .set 3 (v 0 +' k 19 *' v 1) ;;
-  .call pGather ((List.range 19).map selectorLowSharedRootJobExpr) 4 ;;
-  .store (v 2) (v 4) ;;
+/-- Exchange two rows through a temporary row. All three transfers use
+the existing disjoint native copy. -/
+def selectorGoodBinarySwapBody (pCopy : ℕ) : Stmt :=
+  .call pCopy [v 0,v 2,v 3] 4 ;;
+  .call pCopy [v 1,v 0,v 3] 4 ;;
+  .call pCopy [v 2,v 1,v 3] 4 ;;
   .set 0 (k 0)
 
-def selectorLowSharedRootJobArgs (mem : ℕ → ℤ) (context row : ℕ) : List ℤ :=
-  (List.range 19).map fun i => mem (context+19*row+i)
+def selectorGoodBinarySwapTime (width : ℕ) : ℕ := 3*copyTime width+70
 
-def selectorLowSharedRootJobTime (fuel : ℕ) : ℕ := fuel+180
-
-theorem selectorLowSharedRootJob_meets {lim : Limits} {P : Program}
-    {d entry pGather context row dst fuel : ℕ} {μ : ℕ → ℤ} {value : ℤ}
-    (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSharedRootJobBody pGather))
-    (hDepth : d < lim.depth)
-    (hRow : context+19*row+19 ≤ lim.space) (hDst : dst < lim.space)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (19 : ℤ) ≤ lim.word)
-    (hValue : |value| ≤ lim.word) (hKeep : ¬ keep dst)
-    (hGather : Meets lim P pGather (d+1) (selectorLowSharedRootJobArgs μ context row) μ fuel
-      (fun r out => r = value ∧ ∀ z, keep z → out z = μ z)) :
-    Meets lim P entry d [context,row,dst] μ (selectorLowSharedRootJobTime fuel)
-      (fun _ out => out dst = value ∧ ∀ z, keep z → out z = μ z) := by
-  let addr := context+19*row
-  have hAddr : (addr : ℤ) = (context : ℤ)+19*row := by simp [addr,Nat.cast_add,Nat.cast_mul]
-  have hSafe (i : ℕ) (hi : i < 19) :
-      (selectorLowSharedRootJobExpr i).Safe lim ⟨frame [context,row,dst,addr],μ⟩ := by
-    simp [selectorLowSharedRootJobExpr,Limits.Addr,abs_le]
-    dsimp [addr]
-    omega
-  have hRead (i : ℕ) :
-      (selectorLowSharedRootJobExpr i).val ⟨frame [context,row,dst,addr],μ⟩ =
-        μ (context+19*row+i) := by
-    simp only [selectorLowSharedRootJobExpr,Expr.val]
-    change μ ((addr : ℤ)+(i : ℤ)).toNat = _
-    rw [← Nat.cast_add,Int.toNat_natCast]
-  have hBound := abs_le.mp hValue
-  have hCost : (List.map (Expr.cost ∘ selectorLowSharedRootJobExpr) (List.range 19)).sum ≤ 150 := by decide +kernel
+theorem selectorGoodBinarySwap_meets
+    {lim : Limits} {P : Program} {d entry pCopy left right scratch width : ℕ} {μ : ℕ → ℤ}
+    (he : P[entry]? = some (selectorGoodBinarySwapBody pCopy))
+    (hc : P[pCopy]? = some copyBody)
+    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hL : left+width ≤ lim.space) (hR : right+width ≤ lim.space) (hS : scratch+width ≤ lim.space)
+    (hLR : Apart left width right width) (hLS : Apart left width scratch width)
+    (hRS : Apart right width scratch width) :
+    Meets lim P entry d [left,right,scratch,width] μ (selectorGoodBinarySwapTime width)
+      (fun ret out => ret = 0 ∧
+        (∀ i < width, out (left+i) = μ (right+i)) ∧
+        (∀ i < width, out (right+i) = μ (left+i)) ∧
+        ∀ z, Outside left width z → Outside right width z → Outside scratch width z → out z = μ z) := by
   apply Meets.of_body he
-  unfold selectorLowSharedRootJobBody selectorLowSharedRootJobTime
-  light_set (addr : ℤ) using hAddr
-  refine Ends.callToThen hGather ?_ ?_ hDepth ?_
-  · intro ret mid hPost
-    obtain ⟨hr,hFrame⟩ := hPost
-    subst ret
-    light_store dst value
-    refine Ends.setTo 0 ⟨Function.update_self ..,?_⟩ (by light_side) (by light_time)
-    intro z hz
-    change Function.update mid dst value z = μ z
-    rw [Function.update_of_ne (show z ≠ dst by rintro rfl; exact hKeep hz)]
-    exact hFrame z hz
-  · constructor
-    · intro e he
-      obtain ⟨i,hi,rfl⟩ := List.mem_map.mp he
-      exact hSafe i (List.mem_range.mp hi)
-    · unfold selectorLowSharedRootJobArgs
-      rw [List.map_map]
-      exact List.map_congr_left (fun i _ => hRead i)
-  · simp only [List.map_map,Expr.cost]
+  unfold selectorGoodBinarySwapBody selectorGoodBinarySwapTime
+  have hLW : (left : ℤ) ≤ lim.word := by omega
+  have hRW : (right : ℤ) ≤ lim.word := by omega
+  have hSW : (scratch : ℤ) ≤ lim.word := by omega
+  have hWW : (width : ℤ) ≤ lim.word := by omega
+  refine Ends.callToThen (copy_meets (d := d+1) hc hSpace hL hS hLS) ?_
+    (by light_side) hDepth (by light_time)
+  intro _ mid hFirst
+  refine Ends.callToThen (copy_meets (d := d+1) hc hSpace hR hL hLR.symm) ?_
+    (by light_side) hDepth (by light_time)
+  intro _ mid' hSecond
+  refine Ends.callToThen (copy_meets (d := d+1) hc hSpace hS hR hRS.symm) ?_
+    (by light_side) hDepth (by light_time)
+  intro _ out hThird
+  refine Ends.setTo 0 ⟨rfl,?_,?_,?_⟩ (by light_side) (by light_time)
+  · intro i hi
+    exact (hThird.2 _ (by unfold Apart Outside at *; omega)).trans
+      ((hSecond.1 i hi).trans (hFirst.2 _ (by unfold Apart Outside at *; omega)))
+  · intro i hi
+    exact (hThird.1 i hi).trans ((hSecond.2 _ (by unfold Apart Outside at *; omega)).trans (hFirst.1 i hi))
+  · intro z h1 h2 h3
+    exact (hThird.2 z h2).trans ((hSecond.2 z h1).trans (hFirst.2 z h3))
+
+/-- A row transposition leaves a binary determinant invariant because
+the transposition sign is one in GF(2). -/
+theorem selectorGoodBinarySwap_det {n : ℕ} (A : Matrix (Fin n) (Fin n) (ZMod 2)) (i j : Fin n) :
+    (A.submatrix (Equiv.swap i j) id).det = A.det := by
+  by_cases h : i = j
+  · subst j
+    simp
+  · rw [Matrix.det_permute,Equiv.Perm.sign_swap h]
+    have hNeg : (-1 : ZMod 2) = 1 := by decide
+    simpa only [Int.cast_neg, Int.cast_one, Units.val_neg, Units.val_one, one_mul] using congrArg (· * A.det) hNeg
+
+/-- A failed pivot implies singularity when every earlier pivot column
+has been reduced to its standard basis vector. -/
+theorem selectorGoodBinaryPivot_missing_det_zero {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p : Fin n)
+    (hEarlier : ∀ c : Fin n, c < p → ∀ i : Fin n, A i c = if i = c then 1 else 0)
+    (hMissing : ∀ i : Fin n, p ≤ i → A i p = 0) : A.det = 0 := by
+  let w (c : Fin n) : ZMod 2 := if c = p then 1 else if c < p then -A c p else 0
+  have hNonzero : w ≠ 0 := by
+    intro h
+    have he := congrFun h p
+    simp [w] at he
+  apply Matrix.exists_mulVec_eq_zero_iff.mp
+  refine ⟨w,hNonzero,?_⟩
+  ext i
+  have hTerm (c : Fin n) : A i c*w c =
+      (if c = p then A i p else 0) - (if c = i ∧ i < p then A i p else 0) := by
+    by_cases hcp : c = p
+    · subst c
+      by_cases hip : p = i
+      · subst i
+        simp [w]
+      · simp [w,hip]
+    · by_cases hc : c < p
+      · rw [hEarlier c hc i]
+        by_cases hci : c = i
+        · subst c
+          simp [w,hcp,hc]
+        · simp [w,hcp,hc,hci,Ne.symm hci]
+      · have hNot : ¬ (c = i ∧ i < p) := fun ⟨hci,hi⟩ => hc (hci.symm ▸ hi)
+        simp [w,hcp,hc,hNot]
+  change (∑ c, A i c*w c) = 0
+  simp only [hTerm,Finset.sum_sub_distrib]
+  by_cases hi : i < p
+  · simp [hi]
+  · simp [hi,hMissing i (le_of_not_gt hi)]
+
+
+/-- Link the native swap to an exact row permutation of a loaded binary
+restriction and expose the determinant invariant. -/
+theorem selectorGoodBinaryMatrixSwap_meets
+    {lim : Limits} {P : Program} {d entry pCopy base scratch n : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (i j : Fin n) (hne : i ≠ j)
+    (he : P[entry]? = some (selectorGoodBinarySwapBody pCopy))
+    (hc : P[pCopy]? = some copyBody) (hDepth : d < lim.depth)
+    (hRoom : base+n*n ≤ lim.space) (hScratch : scratch+n ≤ lim.space)
+    (hApart : Apart base (n*n) scratch n)
+    (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ base A) :
+    Meets lim P entry d [((base+i.val*n : ℕ) : ℤ),((base+j.val*n : ℕ) : ℤ),scratch,n] μ
+      (selectorGoodBinarySwapTime n) (fun ret out =>
+        ret = 0 ∧ SelectorGoodBinaryMatrixLoaded out base (A.submatrix (Equiv.swap i j) id) ∧
+        (A.submatrix (Equiv.swap i j) id).det = A.det ∧
+        ∀ z, Outside base (n*n) z → Outside scratch n z → out z = μ z) := by
+  have hRowEnd (r : Fin n) : r.val*n+n ≤ n*n := by
+    rw [← Nat.succ_mul]
+    exact Nat.mul_le_mul_right _ r.isLt
+  have hDisj (r s : Fin n) (h : r ≠ s) : Apart (base+r.val*n) n (base+s.val*n) n := by
+    unfold Apart
+    rcases lt_or_gt_of_ne (show r.val ≠ s.val from fun he => h (Fin.ext he)) with hlt | hgt
+    · left
+      have hp := Nat.mul_le_mul_right n hlt
+      rw [Nat.succ_mul] at hp
+      omega
+    · right
+      have hp := Nat.mul_le_mul_right n hgt
+      rw [Nat.succ_mul] at hp
+      omega
+  have hRowScratch (r : Fin n) : Apart (base+r.val*n) n scratch n := by
+    have hEnd := hRowEnd r
+    unfold Apart at hApart ⊢
     omega
-
-/-- Sweep the prepared coefficient jobs while retaining the root table
-and every previous output cell. -/
-theorem selectorLowSharedRootJobs_meets {lim : Limits} {P : Program}
-    {d entry pJob pGather context dst count : ℕ} {μ : ℕ → ℤ}
-    (value : ℕ → ℤ) (fuel : ℕ → ℕ) (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowOuterBlocksBody pJob))
-    (hJob : P[pJob]? = some (selectorLowSharedRootJobBody pGather))
-    (hDepth : d+1 < lim.depth)
-    (hContext : context+19*count ≤ lim.space) (hDst : dst+count ≤ lim.space)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (19 : ℤ) ≤ lim.word)
-    (hKeepDst : ∀ j < count, ¬ keep (dst+j))
-    (hValue : ∀ j < count, |value j| ≤ lim.word)
-    (hGather : ∀ j < count, ∀ mid,
-      (∀ z, keep z → mid z = μ z) →
-      Meets lim P pGather (d+2) (selectorLowSharedRootJobArgs mid context j) mid (fuel j)
-        (fun r out => r = value j ∧
-          ∀ z, (keep z ∨ dst ≤ z ∧ z < dst+j) → out z = mid z)) :
-    Meets lim P entry d [context,dst,count,1,0] μ
-      ((∑ j ∈ Finset.range count, (selectorLowSharedRootJobTime (fuel j)+55))+5)
-      (fun _ out => (∀ j < count, out (dst+j) = value j) ∧ ∀ z, keep z → out z = μ z) := by
-  refine (selectorLowOuterBlocks_meets (width := 1) (fun j _ => value j) keep
-    (fun j => selectorLowSharedRootJobTime (fuel j)) he (by omega) (by omega) (by omega)
-    (by simpa using (Int.ofNat_le.mpr hDst).trans hSpace) (by omega) ?_).mono le_rfl ?_
-  · intro j hj mid hFrame
-    have hRun := selectorLowSharedRootJob_meets (dst := dst+j)
-      (fun z => keep z ∨ dst ≤ z ∧ z < dst+j) hJob (by omega) (by omega)
-      (by omega) hSpace hSmall (hValue j hj) (by simpa using hKeepDst j hj)
-      (hGather j hj mid hFrame)
-    simp only [Nat.mul_one]
-    refine hRun.mono le_rfl ?_
-    intro _ out h
-    refine ⟨?_,?_⟩
-    · intro i hi
-      have h0 : i = 0 := by omega
-      simpa [h0] using h.1
-    · simpa using h.2
-  · intro ret out h
-    exact ⟨fun j hj => by simpa using h.1 j hj 0 (by decide),h.2⟩
-
-/-- One packed sweep serves every degree and every channel with the chosen
-opposite private word. -/
-def SelectorLowSharedRootsLoaded {M k : ℕ} (right : Bool) (raw : AlignedRawHalf M k → ℤ)
-    (opposite : Fin M → Fin 3) (base stride : ℕ) (mem : ℕ → ℤ) : Prop :=
-  ∀ (outer : LowRunOuterLetters k) (channel : Finset (LowRunSite M)),
-    lowRunPrivateOpposite right channel = opposite → ∀ degree < stride,
-    let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    (lowRunChannelRoot right raw channel outer).coeff degree =
-      factor * mem (base+selectorLowRootWindowOffset stride (selectorLowOuterWordRank outer).val rare degree)
-
-theorem SelectorLowSharedRootsLoaded.frame {M k base stride : ℕ} {right : Bool}
-    {raw : AlignedRawHalf M k → ℤ} {opposite : Fin M → Fin 3} {μ out : ℕ → ℤ}
-    (hReady : SelectorLowSharedRootsLoaded right raw opposite base stride μ)
-    (hKeep : ∀ z, base ≤ z → z < base+(4^k*3^k)*(2^M*stride) → out z = μ z) :
-    SelectorLowSharedRootsLoaded right raw opposite base stride out := by
-  intro outer channel hOpp degree hd rare factor
-  have hr := selectorLowRootWindowOffset_lt rare hd (selectorLowOuterWordRank outer).isLt
-  rw [hKeep _ (by omega) (by omega)]
-  exact hReady outer channel hOpp degree hd
-
-/-- The fixed top-level code calls the channel-root producer once, before
-the coefficient sweep over its already materialized table. -/
-def selectorLowSharedRootsBatchBody (pBins pJobs : ℕ) : Stmt :=
-  .call pBins [v 0,v 1,v 2,v 3,k 0] 7 ;;
-  .call pJobs [v 4,v 5,v 6,k 1,k 0] 0
-
-def selectorLowSharedRootJobsTime (count : ℕ) (fuel : ℕ → ℕ) : ℕ :=
-  (∑ j ∈ Finset.range count, (selectorLowSharedRootJobTime (fuel j)+55))+5
-
-/-- Sum a per-coefficient affine support bound, charging dispatch once
-per coefficient. The root producer is charged separately. -/
-theorem selectorLowSharedRootJobsTime_le_of_affine {count rate overhead : ℕ}
-    (fuel support : ℕ → ℕ) (hFuel : ∀ j < count, fuel j ≤ rate*support j+overhead) :
-    selectorLowSharedRootJobsTime count fuel ≤
-      rate*(∑ j ∈ Finset.range count, support j)+count*(overhead+235)+5 := by
-  unfold selectorLowSharedRootJobsTime
-  apply Nat.add_le_add_right
-  calc
-    _ ≤ ∑ j ∈ Finset.range count, (rate*support j+(overhead+235)) := by
-      apply Finset.sum_le_sum
-      intro j hj
-      have h := hFuel j (Finset.mem_range.mp hj)
-      unfold selectorLowSharedRootJobTime
-      omega
-    _ = _ := by
-      rw [Finset.sum_add_distrib, Finset.mul_sum]
-      simp
-
-theorem selectorLowSharedRootJobsTime_le {dim count : ℕ} (fuel support : ℕ → ℕ)
-    (hFuel : ∀ j < count, fuel j ≤ dim*(155*support j+1105)+55*support j+405) :
-    selectorLowSharedRootJobsTime count fuel ≤
-      (155*dim+55)*(∑ j ∈ Finset.range count, support j)+count*(1105*dim+640)+5 := by
-  refine (selectorLowSharedRootJobsTime_le_of_affine (rate := 155*dim+55)
-    (overhead := 1105*dim+405) fuel support ?_).trans_eq (by ring)
-  intro j hj
-  exact (hFuel j hj).trans_eq (by ring)
-
-theorem selectorLowSharedRootsBatch_meets
-    {lim : Limits} {P : Program}
-    {d entry pBins pJobs pJob pGather context base stride jobs dst count binTime M k : ℕ}
-    {μ : ℕ → ℤ}
-    (right : Bool) (raw : AlignedRawHalf M k → ℤ) (opposite : Fin M → Fin 3)
-    (value : ℕ → ℤ) (fuel : ℕ → ℕ) (keep : ℕ → Prop)
-    (he : P[entry]? = some (selectorLowSharedRootsBatchBody pBins pJobs))
-    (hJobs : P[pJobs]? = some (selectorLowOuterBlocksBody pJob))
-    (hJob : P[pJob]? = some (selectorLowSharedRootJobBody pGather))
-    (hDepth : d+2 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (19 : ℤ) ≤ lim.word)
-    (hJobsFit : jobs+19*count ≤ lim.space) (hDst : dst+count ≤ lim.space)
-    (_hRoot : base+(4^k*3^k)*(2^M*stride) ≤ lim.space)
-    (hRootDst : Apart base ((4^k*3^k)*(2^M*stride)) dst count)
-    (hKeepDst : ∀ j < count, ¬ keep (dst+j))
-    (hValue : ∀ j < count, |value j| ≤ lim.word)
-    (hBins : Meets lim P pBins (d+1)
-      [context,base,((4^k*3^k : ℕ) : ℤ),((2^M*stride : ℕ) : ℤ),0] μ binTime
-      (fun _ out => SelectorLowSharedRootsLoaded right raw opposite base stride out ∧
-        ∀ z, keep z → out z = μ z))
-    (hGather : ∀ j < count, ∀ mid,
-      SelectorLowSharedRootsLoaded right raw opposite base stride mid →
-      (∀ z, keep z → mid z = μ z) →
-      Meets lim P pGather (d+3) (selectorLowSharedRootJobArgs mid jobs j) mid (fuel j)
-        (fun r out => r = value j ∧
-          ∀ z, (keep z ∨ base ≤ z ∧ z < base+(4^k*3^k)*(2^M*stride) ∨
-            dst ≤ z ∧ z < dst+j) → out z = mid z)) :
-    Meets lim P entry d
-      [context,base,((4^k*3^k : ℕ) : ℤ),((2^M*stride : ℕ) : ℤ),jobs,dst,count] μ
-      (binTime+selectorLowSharedRootJobsTime count fuel+40)
-      (fun _ out => (∀ j < count, out (dst+j) = value j) ∧
-        SelectorLowSharedRootsLoaded right raw opposite base stride out ∧
-        ∀ z, keep z → out z = μ z) := by
-  let rootKeep := fun z => keep z ∨ base ≤ z ∧ z < base+(4^k*3^k)*(2^M*stride)
-  have hNewDst (j : ℕ) (hj : j < count) : ¬ rootKeep (dst+j) := by
-    intro hz
-    rcases hz with hk | hh
-    · exact hKeepDst j hj hk
-    · unfold Apart at hRootDst
-      omega
-  apply Meets.of_body he
-  unfold selectorLowSharedRootsBatchBody selectorLowSharedRootJobsTime
-  refine Ends.callToThen hBins ?_ (by light_side) (by omega) (by light_time)
-  intro _ loaded hLoaded
-  have hRun := selectorLowSharedRootJobs_meets (d := d+1) (μ := loaded)
-    value fuel rootKeep hJobs hJob (by omega) hJobsFit hDst hSpace hSmall hNewDst hValue (by
-      intro j hj mid hFrame
-      have hMem := hLoaded.1.frame (fun z hz hEnd => hFrame z (Or.inr ⟨hz,hEnd⟩))
-      refine (hGather j hj mid hMem (fun z hz => (hFrame z (Or.inl hz)).trans
-        (hLoaded.2 z hz))).mono le_rfl ?_
-      intro r out h
-      refine ⟨h.1,fun z hz => h.2 z ?_⟩
-      rcases hz with (h | h) | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr h))
-  refine Ends.callTo hRun ?_ (by light_side) (by omega) (by light_time)
-  intro _ out h
-  exact ⟨h.1,hLoaded.1.frame (fun z hz hEnd => h.2 z (Or.inr ⟨hz,hEnd⟩)),
-    fun z hz => (h.2 z (Or.inl hz)).trans (hLoaded.2 z hz)⟩
-
-/-- The order used by the channel sweep is the same dense rank order used
-by every consumer. Out-of-range indices do not occur in the loop. -/
-def selectorLowSharedOuterWordAt (k i : ℕ) : LowRunOuterLetters k :=
-  if hi : i < 4^k*3^k then selectorLowOuterWordRank.symm ⟨i,hi⟩
-  else fun a => ⟨0,by cases a <;> simp⟩
-
-@[simp] theorem selectorLowSharedOuterWordAt_rank {k : ℕ} (word : LowRunOuterLetters k) :
-    selectorLowSharedOuterWordAt k (selectorLowOuterWordRank word).val = word := by
-  rw [selectorLowSharedOuterWordAt,dif_pos (selectorLowOuterWordRank word).isLt]
-  exact selectorLowOuterWordRank.symm_apply_apply word
-
-/-- Authenticate all shared roots in the packed bin sweep without
-running any coefficient-specific preparation. -/
-theorem selectorLowSharedRootsLoaded_ofBins_meets
-    {lim : Limits} {P : Program} {d entry time base M k stride : ℕ}
-    {args : List ℤ} {μ : ℕ → ℤ} {keep : (ℕ → ℤ) → Prop}
-    (right : Bool) (raw : AlignedRawHalf M k → ℤ) (opposite : Fin M → Fin 3)
-    (z : ℕ → ℕ → ℤ) (hm : M < stride)
-    (hz : ∀ a < 4^k*3^k, ∀ j : Fin (3^M), z a j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun normal => raw (lowRunJoinOuter (normal,opposite) (selectorLowSharedOuterWordAt k a)))
-        (selectorLowPrivateLabelsAt M j))
-    (hRun : Meets lim P entry d args μ time (fun _ out =>
-      (∀ a < 4^k*3^k, ∀ i < 2^M*stride, out (base+a*(2^M*stride)+i) =
-        ∑ q ∈ Finset.range (3^M), if (if h : q < 3^M then
-          selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩)
-          else 0) = i then z a q else 0) ∧ keep out)) :
-    Meets lim P entry d args μ time (fun _ out =>
-      SelectorLowSharedRootsLoaded right raw opposite base stride out ∧ keep out) := by
-  refine (selectorLowOuterBlocks_roots_meets right raw (selectorLowSharedOuterWordAt k)
-    opposite hm z hz hRun).mono le_rfl ?_
-  intro ret out h
-  refine ⟨?_,h.2⟩
-  intro word channel hOpp degree hd rare factor
-  have hw := h.1 (selectorLowOuterWordRank word).val (selectorLowOuterWordRank word).isLt
-    channel hOpp degree hd
-  simpa only [selectorLowSharedOuterWordAt_rank,selectorLowRootWindowOffset,Nat.add_assoc]
-    using hw
-
-/-- The actual routed-bin sweep initializes the common root table once.
-Subsequent jobs reuse it with the already verified serialized gather ABI. -/
-theorem selectorLowSharedRootsBinsBatch_meets {lim : Limits} {P : Program}
-    {entry pBins pBlock pRouted pRoute pLayer pChannel pInput pFill pScatter d
-      pJobs pJob pGather context base jobs output jobCount rsrc rdst M k stride src dst powers fr : ℕ}
-    {μ : ℕ → ℤ} (descriptors fuel : ℕ → ℕ) (z : ℕ → ℕ → ℤ) (keep : ℕ → Prop)
-    (right : Bool) (raw : AlignedRawHalf M k → ℤ) (opposite : Fin M → Fin 3)
-    (value : ℕ → ℤ) (gatherFuel : ℕ → ℕ)
-    (he : P[entry]? = some (selectorLowSharedRootsBatchBody pBins pJobs))
-    (hJobs : P[pJobs]? = some (selectorLowOuterBlocksBody pJob))
-    (hJob : P[pJob]? = some (selectorLowSharedRootJobBody pGather))
-    (hJobsFit : jobs+19*jobCount ≤ lim.space) (hOutput : output+jobCount ≤ lim.space)
-    (hRootDst : Apart base ((4^k*3^k)*(2^M*stride)) output jobCount)
-    (hKeepDst : ∀ j < jobCount, ¬ keep (output+j))
-    (hValue : ∀ j < jobCount, |value j| ≤ lim.word)
-    (hGather : ∀ j < jobCount, ∀ mid,
-      SelectorLowSharedRootsLoaded right raw opposite base stride mid →
-      (∀ z, keep z → mid z = μ z) →
-      Meets lim P pGather (d+3) (selectorLowSharedRootJobArgs mid jobs j) mid (gatherFuel j)
-        (fun r out => r = value j ∧
-          ∀ z, (keep z ∨ base ≤ z ∧ z < base+(4^k*3^k)*(2^M*stride) ∨
-            output ≤ z ∧ z < output+j) → out z = mid z))
-    (hBins : P[pBins]? = some (selectorLowOuterBlocksBody pBlock))
-    (hBlock : P[pBlock]? = some (selectorLowOuterBlockBody pRouted))
-    (hRouted : P[pRouted]? = some (selectorLowPrivateRoutedChannelBody pRoute pChannel))
-    (hRoute : P[pRoute]? = some (selectorLowPrivateRouteDriverBody pLayer))
-    (hLayer : P[pLayer]? = some selectorLowPrivateRouteLayerBody)
-    (hChannel : P[pChannel]? = some (selectorLowPrivateChannelBody pInput pFill pScatter))
-    (hFill : P[pFill]? = some oracleOneFillBody)
-    (hScatter : P[pScatter]? = some selectorLowPrivateScatterBody)
-    (hDepth : d+4 < lim.depth)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (19 : ℤ) ≤ lim.word)
-    (hEnd : base+(4^k*3^k)*(2^M*stride) ≤ lim.space)
-    (hRows : context+11*(4^k*3^k) ≤ lim.space)
-    (hStride : M < stride)
-    (hRSrc : rsrc+3^M ≤ lim.space) (hRDst : rdst+3^M ≤ lim.space)
-    (hRSep : Apart rsrc (3^M) rdst (3^M))
-    (hSrc : src+4^M ≤ lim.space) (hDst : dst+4^M ≤ lim.space)
-    (hPow : powers+M ≤ lim.space) (hDesc : ∀ a < (4^k*3^k), descriptors a ≤ lim.space)
-    (hST : Apart src (4^M) base ((4^k*3^k)*(2^M*stride)))
-    (hDT : Apart dst (4^M) base ((4^k*3^k)*(2^M*stride)))
-    (hRT : Apart (selectorLowPrivateBuffers rsrc rdst M).1 (3^M)
-      base ((4^k*3^k)*(2^M*stride)))
-    (hKeepRows : ∀ a < (4^k*3^k), ∀ i < 11, keep (context+11*a+i))
-    (hFrame : ∀ i, (keep i ∨ base ≤ i ∧ i < base+(4^k*3^k)*(2^M*stride)) →
-      i < fr ∧ Outside src (4^M) i ∧ Outside dst (4^M) i ∧ Outside powers M i ∧
-        Outside rsrc (3^M) i ∧ Outside rdst (3^M) i)
-    (hKeepOutput : ∀ i, keep i → Outside base ((4^k*3^k)*(2^M*stride)) i)
-    (hArgs : ∀ a < (4^k*3^k),
-      selectorLowOuterBlockArgs μ context a (base+a*(2^M*stride)) =
-        ([rsrc,rdst,M,stride,descriptors a,src,dst,powers,((4^M : ℕ) : ℤ),
-          ((base+a*(2^M*stride) : ℕ) : ℤ),((2^M*stride : ℕ) : ℤ),((3^M : ℕ) : ℤ)] : List ℤ))
-    (hz : ∀ a < 4^k*3^k, ∀ j : Fin (3^M), z a j.val =
-      lowWindowForward (fun _ => selectorLowPrivateBasis)
-        (fun normal => raw (lowRunJoinOuter (normal,opposite) (selectorLowSharedOuterWordAt k a)))
-        (selectorLowPrivateLabelsAt M j))
-    (hWord : ∀ a < (4^k*3^k), ∀ j < 3^M, Int.natAbs (z a j) ≤ lim.word)
-    (hAcc : ∀ a < (4^k*3^k), ∀ j ≤ 3^M, ∀ i < 2^M*stride,
-      Int.natAbs (∑ q ∈ Finset.range j, if (if h : q < 3^M then
-        selectorLowPrivateRouteOffset stride M (selectorLowPrivateLabelsAt M ⟨q,h⟩)
-        else 0) = i then z a q else 0) ≤ lim.word)
-    (hInput : ∀ a < (4^k*3^k), ∀ mid,
-      (∀ i, keep i → mid i = μ i) →
-      Meets lim P pInput (d+5) [descriptors a,src,dst,powers,M,((4^M : ℕ) : ℤ)] mid
-        (selectorLowPrivateInputTime M (fuel a))
-        (fun ret out => ret = ((selectorLowPrivateBuffers src dst M).1 : ℤ) ∧
-          (∀ j < 3^M, out ((selectorLowPrivateBuffers src dst M).1+j) = z a j) ∧
-          (∀ j < 3^M, out ((selectorLowPrivateBuffers rsrc rdst M).1+j) =
-            mid ((selectorLowPrivateBuffers rsrc rdst M).1+j)) ∧
-          ∀ i < fr, Outside src (4^M) i → Outside dst (4^M) i →
-            Outside powers M i → out i = mid i)) :
-    Meets lim P entry d
-      [context,base,((4^k*3^k : ℕ) : ℤ),((2^M*stride : ℕ) : ℤ),jobs,output,jobCount] μ
-      (((∑ a ∈ Finset.range (4^k*3^k), (selectorLowPrivateRouteDriverTime M+
-        selectorLowPrivateChannelTime M (fuel a) (2^M*stride)+55+155))+5)+
-        selectorLowSharedRootJobsTime jobCount gatherFuel+40)
-      (fun _ out => (∀ j < jobCount, out (output+j) = value j) ∧
-        SelectorLowSharedRootsLoaded right raw opposite base stride out ∧
-        ∀ z, keep z → out z = μ z) := by
-  have hCountPos : 0 < 4^k*3^k := by positivity
-  have hWidthPos : 0 < 2^M*stride := Nat.mul_pos (by positivity) (by omega)
-  have hCountNat : 4^k*3^k ≤ (4^k*3^k)*(2^M*stride) := Nat.le_mul_of_pos_right _ hWidthPos
-  have hWidthNat : 2^M*stride ≤ (4^k*3^k)*(2^M*stride) := Nat.le_mul_of_pos_left _ hCountPos
-  have hCount : ((4^k*3^k : ℕ) : ℤ) ≤ lim.word := by omega
-  have hWidth : ((2^M*stride : ℕ) : ℤ) ≤ lim.word := by omega
-  have hRun := selectorLowOuterBlocksBins_meets (d := d+1) (μ := μ) descriptors fuel z keep
-    hBins hBlock hRouted hRoute hLayer hChannel hFill hScatter (by omega) hSpace (by omega)
-    hCount hWidth hEnd hRows hStride hRSrc hRDst hRSep hSrc hDst hPow hDesc hST hDT hRT
-    hKeepRows hFrame hKeepOutput hArgs hWord hAcc hInput
-  have hReady := selectorLowSharedRootsLoaded_ofBins_meets right raw opposite z hStride hz hRun
-  exact selectorLowSharedRootsBatch_meets right raw opposite value gatherFuel keep he hJobs hJob
-    (by omega) hSpace hSmall hJobsFit hOutput hEnd hRootDst hKeepDst hValue hReady hGather
-
-/-- The fixed loader reads exactly the authenticated serialized job row. -/
-theorem selectorLowSharedRootJobArgs_of_seg {mem : ℕ → ℤ}
-    {context row : ℕ} {args : List ℤ}
-    (hLen : args.length = 19) (h : Seg mem (context+19*row) args) :
-    selectorLowSharedRootJobArgs mem context row = args := by
-  apply List.ext_getElem
-  · simp [selectorLowSharedRootJobArgs,hLen]
-  · intro i hi hj
-    simp only [selectorLowSharedRootJobArgs,List.getElem_map,List.getElem_range]
-    exact h i hj
-
-/-- Transport the already verified serialized-gather contract to its
-packed batch call arguments. -/
-theorem selectorLowSharedRootPackedGather_meets {lim : Limits} {P : Program}
-    {d entry context row fuel : ℕ} {mem : ℕ → ℤ} {args : List ℤ}
-    {post : ℤ → (ℕ → ℤ) → Prop}
-    (hLen : args.length = 19) (hRow : Seg mem (context+19*row) args)
-    (hGather : Meets lim P entry d args mem fuel post) :
-    Meets lim P entry d (selectorLowSharedRootJobArgs mem context row) mem fuel post := by
-  rwa [selectorLowSharedRootJobArgs_of_seg hLen hRow]
+  have hLE := hRowEnd i
+  have hRE := hRowEnd j
+  refine (selectorGoodBinarySwap_meets he hc hDepth hSpace (by omega) (by omega) hScratch
+    (hDisj i j hne) (hRowScratch i) (hRowScratch j)).mono le_rfl ?_
+  rintro _ out ⟨hRet,hL,hR,hFrame⟩
+  refine ⟨hRet,?_,selectorGoodBinarySwap_det A i j,?_⟩
+  · intro r c
+    by_cases hri : r = i
+    · subst r
+      simpa [Matrix.submatrix_apply] using (hL c.val c.isLt).trans (hLoad j c)
+    · by_cases hrj : r = j
+      · subst r
+        simpa [Matrix.submatrix_apply] using (hR c.val c.isLt).trans (hLoad i c)
+      · have hLeft := hDisj r i hri
+        have hRight := hDisj r j hrj
+        have hEnd := hRowEnd r
+        have hc' := c.isLt
+        have hKeep := hFrame (base+r.val*n+c.val) (by unfold Apart Outside at *; omega)
+          (by unfold Apart Outside at *; omega) (by unfold Apart Outside at *; omega)
+        simpa [Matrix.submatrix_apply, Equiv.swap_apply_of_ne_of_ne hri hrj] using
+          hKeep.trans (hLoad r c)
+  · intro z hz hs
+    exact hFrame z (by unfold Outside at *; omega) (by unfold Outside at *; omega) hs
 
 end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowSeedArithmetic` -/
+/-! ### merged from `SelectorGoodBinaryEliminateRAM` -/
 
 section
 
@@ -7455,254 +450,773 @@ set_option lincert true
 set_option cse true
 
 namespace APSPResearch
-
 open Light
 
-private def seedRow : Expr := v 0 +' k 4 *' v 4
-private def seedAnchorA : Expr := M (seedRow +' k 2)
-private def seedAnchorB : Expr := M (seedRow +' k 3)
+/-- Clear the pivot column in every other row, using its current bit
+to decide whether to apply the verified native row addition. -/
+def selectorGoodBinaryEliminateBody (pAdd : ℕ) : Stmt :=
+  .for 3 (v 1)
+    (.ite (v 3 =' v 2) .skip
+      (.ite (M (v 0 +' v 3 *' v 1 +' v 2) =' k 1)
+        (.call pAdd [v 0 +' v 3 *' v 1,v 0 +' v 2 *' v 1,v 1] 4) .skip)) ;;
+  .set 0 (k 0)
 
-/-- ABI `[src,dim,channelFactor]`. Accumulate the sign of the selected
-slot bits directly from the serialized group anchors. -/
-def selectorLowWeightSeedBody : Stmt :=
-  .set 3 (v 2) ;;
+def selectorGoodBinaryEliminateTime (n : ℕ) : ℕ :=
+  n*(selectorGoodBinaryRowAddTime n+65)+25
+
+def selectorGoodBinaryEliminatePrefix {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p : Fin n) (seen : ℕ) :
+    Matrix (Fin n) (Fin n) (ZMod 2) :=
+  Matrix.of fun i j => if i.val < seen ∧ i ≠ p ∧ A i p = 1 then A i j+A p j else A i j
+
+private theorem eliminatePrefix_step {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p i : Fin n) :
+    selectorGoodBinaryEliminatePrefix A p (i.val+1) =
+      if i ≠ p ∧ A i p = 1 then
+        (selectorGoodBinaryEliminatePrefix A p i.val).updateRow i (A i+A p)
+      else selectorGoodBinaryEliminatePrefix A p i.val := by
+  ext r c
+  by_cases hr : r = i
+  · subst r
+    by_cases hi : i ≠ p ∧ A i p = 1 <;>
+      simp [selectorGoodBinaryEliminatePrefix,hi]
+  · have hLt : r ≤ i ↔ r < i := ⟨fun h => lt_of_le_of_ne h hr,le_of_lt⟩
+    by_cases hi : i ≠ p ∧ A i p = 1 <;>
+      simp [selectorGoodBinaryEliminatePrefix,hi,hLt,Matrix.updateRow_ne hr]
+
+private theorem eliminatePrefix_pivot {n : ℕ} (A : Matrix (Fin n) (Fin n) (ZMod 2))
+    (p : Fin n) (seen : ℕ) : selectorGoodBinaryEliminatePrefix A p seen p = A p := by
+  funext j
+  simp [selectorGoodBinaryEliminatePrefix]
+
+private theorem eliminatePrefix_nextRow {n : ℕ} (A : Matrix (Fin n) (Fin n) (ZMod 2))
+    (p i : Fin n) : selectorGoodBinaryEliminatePrefix A p i.val i = A i := by
+  funext j
+  simp [selectorGoodBinaryEliminatePrefix]
+
+set_option maxHeartbeats 1700000 in
+theorem selectorGoodBinaryEliminate_meets
+    {lim : Limits} {P : Program} {d entry pAdd base n : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p : Fin n)
+    (he : P[entry]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (ha : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d < lim.depth) (hRoom : base+n*n ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ base A) :
+    Meets lim P entry d [base,n,p.val] μ (selectorGoodBinaryEliminateTime n)
+      (fun ret out => ret = 0 ∧ SelectorGoodBinaryMatrixLoaded out base (selectorGoodBinaryEliminatePrefix A p n) ∧
+        (selectorGoodBinaryEliminatePrefix A p n).det = A.det ∧ SameOutside μ out base (n*n)) := by
+  let B := selectorGoodBinaryEliminatePrefix A p
+  let inv (seen : ℕ) (mem : ℕ → ℤ) :=
+    SelectorGoodBinaryMatrixLoaded mem base (B seen) ∧ (B seen).det = A.det ∧ SameOutside μ mem base (n*n)
+  have hBase : (base : ℤ) ≤ lim.word := by omega
+  have hNsp : n ≤ lim.space := (Nat.le_mul_of_pos_right n p.isLt.pos).trans (by omega)
+  have hN : (n : ℤ) ≤ lim.word := by omega
+  have hP : (p.val : ℤ) ≤ lim.word := by have := p.isLt; omega
+  apply Meets.of_body he
+  unfold selectorGoodBinaryEliminateBody selectorGoodBinaryEliminateTime
+  refine Ends.next (n*(selectorGoodBinaryRowAddTime n+65)+15)
+    (Ends.forScratch [4] inv n (selectorGoodBinaryRowAddTime n+55)
+      ?_ ?_ ?_ ?_ (by simp) (by simp) hN ?_) ?_
+  · have hZero : B 0 = A := by ext i j; simp [B,selectorGoodBinaryEliminatePrefix]
+    exact ⟨hZero.symm ▸ hLoad,by rw [hZero],fun _ _ => rfl⟩
+  · intro j loc mem hj hInv
+    let i : Fin n := ⟨j,hj⟩
+    have hI : i.val = j := rfl
+    have hRowEnd : j*n+n ≤ n*n := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hj
+    have hPivEnd : p.val*n+n ≤ n*n := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ p.isLt
+    have hAddr : ((base : ℤ)+(j : ℤ)*n+p.val).toNat = base+j*n+p.val := by omega
+    have hRead : mem (base+j*n+p.val) = ((A i p).val : ℤ) := by
+      have h := hInv.1 i p
+      change mem (base+j*n+p.val) = _ at h
+      have hRow : (B j) i = A i := eliminatePrefix_nextRow A p i
+      rwa [hRow] at h
+    have hBit (x : ZMod 2) : (x.val : ℤ) = 1 ↔ x = 1 := by decide +revert
+    have hWord (x : ZMod 2) : (x.val : ℤ) ≤ lim.word := by have h := x.val_lt; omega
+    have hSkip (hNo : ¬ (i ≠ p ∧ A i p = 1)) : inv (j+1) mem := by
+      have hEq := eliminatePrefix_step A p i
+      rw [if_neg hNo] at hEq
+      change B (j+1) = B j at hEq
+      unfold inv at hInv ⊢
+      rwa [hEq]
+    refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
+    · intro hSame
+      have hEq : i = p := by
+        apply Fin.ext
+        have hZ : (j : ℤ) = p.val := by
+          simpa [Cond.Holds,Expr.val,frame,frame_setLocal,frame_refreshLocals,Function.update_of_ne] using hSame
+        exact_mod_cast hZ
+      exact Ends.skip (hSkip (fun h => h.1 hEq))
+    · intro hNotSame
+      have hNe : i ≠ p := by
+        intro hEq
+        have hEq' : j = p.val := congrArg Fin.val hEq
+        apply hNotSame
+        simp [Cond.Holds,Expr.val,frame,hEq']
+      have hWord' := hWord (A i p)
+      refine Ends.iteLast ?_ ?_ (by light_side [hAddr,hRead]) (by light_time)
+      · intro hVal
+        have hZ : ((A i p).val : ℤ) = 1 := by
+          simpa [Cond.Holds,Expr.val,Op.eval,frame,frame_setLocal,frame_refreshLocals,Function.update_of_ne,hAddr,hRead]
+            using hVal
+        have hStep := eliminatePrefix_step A p i
+        rw [if_pos ⟨hNe,(hBit _).mp hZ⟩] at hStep
+        change B (j+1) = (B j).updateRow i (A i+A p) at hStep
+        have hAdd := selectorGoodBinaryMatrixRowAdd_meets (d := d+1) (B j) i p hNe ha hRoom hSpace hOne hInv.1
+        refine Ends.callTo hAdd ?_ (by light_side [hI,Nat.cast_add,Nat.cast_mul]) hDepth (by light_time)
+        intro _ out hp
+        have hRow : (B j) i = A i := eliminatePrefix_nextRow A p i
+        have hPivot : (B j) p = A p := eliminatePrefix_pivot A p j
+        rw [← hRow,← hPivot] at hStep
+        unfold inv
+        rw [hStep]
+        refine ⟨hp.2.1,hp.2.2.1.trans hInv.2.1,fun z hz => ?_⟩
+        have hOut : Outside (base+j*n) n z := by unfold Outside at *; omega
+        exact (hp.2.2.2 z hOut).trans (hInv.2.2 z hz)
+      · intro hVal
+        have hZ : ((A i p).val : ℤ) ≠ 1 := by
+          simpa [Cond.Holds,Expr.val,Op.eval,frame,frame_setLocal,frame_refreshLocals,Function.update_of_ne,hAddr,hRead]
+            using hVal
+        exact Ends.skip (hSkip (fun h => hZ ((hBit _).mpr h.2)))
+  · intro loc mem h
+    exact Ends.setTo 0 ⟨rfl,h.1,h.2⟩ (by light_side) (by light_time)
+  · intros
+    light_side
+  · light_time
+  · light_time
+
+
+/-- With a selected unit pivot, the completed forward scan makes the
+pivot column the corresponding standard basis vector. -/
+theorem selectorGoodBinaryEliminate_column {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p : Fin n) (hp : A p p = 1) :
+    ∀ i : Fin n, selectorGoodBinaryEliminatePrefix A p n i p = if i = p then 1 else 0 := by
+  intro i
+  by_cases hEq : i = p
+  · subst i
+    simp [selectorGoodBinaryEliminatePrefix,hp]
+  · have hZero (x : ZMod 2) : x ≠ 1 → x = 0 := by decide +revert
+    by_cases hOne : A i p = 1
+    · simp [selectorGoodBinaryEliminatePrefix,i.isLt,hEq,hOne,hp,show (1+1 : ZMod 2) = 0 by decide]
+    · simp [selectorGoodBinaryEliminatePrefix,i.isLt,hEq,hOne,hZero _ hOne]
+
+/-- Clearing the current pivot column preserves previously reduced
+columns, since the pivot row is zero in all of them. -/
+theorem selectorGoodBinaryEliminate_earlier {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p c : Fin n) (hc : c ≠ p)
+    (hBasis : ∀ i, A i c = if i = c then 1 else 0) :
+    ∀ i, selectorGoodBinaryEliminatePrefix A p n i c = if i = c then 1 else 0 := by
+  intro i
+  have h0 : A p c = 0 := by simp [hBasis,Ne.symm hc]
+  simp [selectorGoodBinaryEliminatePrefix,h0,hBasis]
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodBinaryStageRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- An equal pair of row addresses requires no exchange. -/
+def selectorGoodBinaryMaybeSwapBody (pSwap : ℕ) : Stmt :=
+  .ite (v 0 =' v 1) (.set 0 (k 0)) (.call pSwap [v 0,v 1,v 2,v 3] 0)
+
+private theorem maybeSwap_meets
+    {lim : Limits} {P : Program} {d entry pSwap pCopy base scratch n : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (i j : Fin n)
+    (he : P[entry]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hc : P[pCopy]? = some copyBody) (hDepth : d+1 < lim.depth)
+    (hRoom : base+n*n ≤ lim.space) (hScratch : scratch+n ≤ lim.space)
+    (hApart : Apart base (n*n) scratch n)
+    (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ base A) :
+    Meets lim P entry d [((base+i.val*n : ℕ) : ℤ),((base+j.val*n : ℕ) : ℤ),scratch,n] μ
+      (selectorGoodBinarySwapTime n+30) (fun ret out =>
+        ret = 0 ∧ SelectorGoodBinaryMatrixLoaded out base (A.submatrix (Equiv.swap i j) id) ∧
+        (A.submatrix (Equiv.swap i j) id).det = A.det ∧
+        ∀ z, Outside base (n*n) z → Outside scratch n z → out z = μ z) := by
+  have hN : 0 < n := i.isLt.pos
+  have hEnd (r : Fin n) : r.val*n+n ≤ n*n := by
+    rw [← Nat.succ_mul]
+    exact Nat.mul_le_mul_right _ r.isLt
+  have hi := hEnd i
+  have hj := hEnd j
+  have hWords : (base+i.val*n : ℕ) ≤ lim.space ∧
+      (base+j.val*n : ℕ) ≤ lim.space ∧ scratch ≤ lim.space ∧ n ≤ lim.space := by
+    have hNN := Nat.le_mul_of_pos_right n hN
+    omega
+  have hiW : ((base+i.val*n : ℕ) : ℤ) ≤ lim.word := by omega
+  have hjW : ((base+j.val*n : ℕ) : ℤ) ≤ lim.word := by omega
+  have hsW : (scratch : ℤ) ≤ lim.word := by omega
+  have hnW : (n : ℤ) ≤ lim.word := by omega
+  apply Meets.of_body he
+  unfold selectorGoodBinaryMaybeSwapBody
+  have hDistinct : (base+i.val*n : ℤ) = (base+j.val*n : ℤ) ↔ i = j := by
+    constructor
+    · intro h
+      apply Fin.ext
+      have hNat : base+i.val*n = base+j.val*n := by exact_mod_cast h
+      exact (Nat.mul_right_cancel_iff hN).mp (Nat.add_left_cancel hNat)
+    · rintro rfl
+      rfl
+  refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
+  · intro hEq
+    have h := hDistinct.mp (by simpa [Cond.Holds,Expr.val,frame,Nat.cast_add,Nat.cast_mul] using hEq)
+    subst j
+    exact Ends.setTo 0 ⟨rfl,by simpa using hLoad,selectorGoodBinarySwap_det A i i,fun _ _ _ => rfl⟩
+      (by light_side) (by light_time)
+  · intro hNe
+    have h : i ≠ j := fun hEq => hNe (by
+      simpa [Cond.Holds,Expr.val,frame,Nat.cast_add,Nat.cast_mul] using hDistinct.mpr hEq)
+    refine Ends.callTo (selectorGoodBinaryMatrixSwap_meets (d := d+1) A i j h hSwap hc
+      (by omega) hRoom hScratch hApart hSpace hLoad) (fun _ _ h => h)
+      (by light_side) (by omega) (by light_time)
+
+/-- Try one Gauss–Jordan pivot. The pivot scan reads only the tail rows.
+On a hit the selected row is swapped into place, then the column is
+cleared in all other rows. -/
+def selectorGoodBinaryStageBody (pFind pSwap pEliminate : ℕ) : Stmt :=
+  .call pFind [v 0 +' v 3 *' v 1 +' v 3,v 1,v 1 -' v 3] 4 ;;
+  .ite (v 4 =' (v 1 -' v 3)) (.set 0 (k 0))
+    (.call pSwap [v 0 +' v 3 *' v 1,v 0 +' (v 3 +' v 4) *' v 1,v 2,v 1] 5 ;;
+      .call pEliminate [v 0,v 1,v 3] 5 ;;
+      .set 0 (k 1))
+
+def selectorGoodBinaryStageTime (n : ℕ) : ℕ :=
+  selectorGoodBinaryPivotTime n+selectorGoodBinarySwapTime n+selectorGoodBinaryEliminateTime n+200
+
+def SelectorGoodBinaryReduced {n : ℕ} (A : Matrix (Fin n) (Fin n) (ZMod 2)) (first : ℕ) : Prop :=
+  ∀ c : Fin n, c.val < first → ∀ i : Fin n, A i c = if i = c then 1 else 0
+
+private theorem swap_reduced {n : ℕ} {A : Matrix (Fin n) (Fin n) (ZMod 2)} {p q : Fin n}
+    (h : SelectorGoodBinaryReduced A p.val) (hpq : p ≤ q) :
+    SelectorGoodBinaryReduced (A.submatrix (Equiv.swap p q) id) p.val := by
+  intro c hc r
+  have hcp : c ≠ p := fun he => by subst c; omega
+  have hcq : c ≠ q := fun he => by
+    subst c
+    exact (not_lt_of_ge hpq) hc
+  change A (Equiv.swap p q r) c = _
+  rw [h c hc]
+  have hFix : Equiv.swap p q c = c := Equiv.swap_apply_of_ne_of_ne hcp hcq
+  have hCond : Equiv.swap p q r = c ↔ r = c := by
+    exact ⟨fun h => (Equiv.swap p q).injective (h.trans hFix.symm),fun h => h ▸ hFix⟩
+  simp [hCond]
+
+set_option maxHeartbeats 1800000 in
+theorem selectorGoodBinaryStage_structural_meets
+    {lim : Limits} {P : Program} {d entry pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      base scratch n : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p : Fin n)
+    (he : P[entry]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+2 < lim.depth) (hRoom : base+n*n+n ≤ lim.space)
+    (hScratch : scratch+n ≤ lim.space) (hApart : Apart base (n*n) scratch n)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ base A) (hReduced : SelectorGoodBinaryReduced A p.val) :
+    Meets lim P entry d [base,n,scratch,p.val] μ (selectorGoodBinaryStageTime n) (fun ret out =>
+      (ret = 0 ∧ A.det = 0 ∧ out = μ ∧ ∀ i : Fin n, p.val ≤ i.val → A i p = 0) ∨
+      (ret = 1 ∧ ∃ B : Matrix (Fin n) (Fin n) (ZMod 2), SelectorGoodBinaryMatrixLoaded out base B ∧ B.det = A.det ∧
+        SelectorGoodBinaryReduced B (p.val+1) ∧
+        (∀ z, Outside base (n*n) z → Outside scratch n z → out z = μ z) ∧
+        ∃ q : Fin n, B = selectorGoodBinaryEliminatePrefix (A.submatrix (Equiv.swap p q) id) p n)) := by
+  let bit (i : ℕ) : Bool := if hi : p.val+i < n then decide (A ⟨p.val+i,hi⟩ p = 1) else false
+  have hBin (x : ZMod 2) : selectorGoodBinaryWord (decide (x = 1)) = (x.val : ℤ) := by decide +revert
+  have hZero (x : ZMod 2) : x ≠ 1 → x = 0 := by decide +revert
+  have hN : 0 < n := p.isLt.pos
+  have hLow : p.val < n := p.isLt
+  have hSub : (n : ℤ)-p.val = ((n-p.val : ℕ) : ℤ) := by omega
+  have hStart : p.val*n + (n-p.val)*n = n*n := by rw [← Nat.add_mul,Nat.add_sub_of_le hLow.le]
+  have hSize : ∀ r < n, r*n+n ≤ n*n := by
+    intro r hr
+    rw [← Nat.succ_mul]
+    exact Nat.mul_le_mul_right _ hr
+  have hw (v : ℕ) (hv : v ≤ lim.space) : (v : ℤ) ≤ lim.word := by omega
+  have hb := hw base (by omega)
+  have hn := hw n (by omega)
+  have hs := hw scratch (by omega)
+  have hp := hw p.val (by omega)
+  have hRow := hSize p.val p.isLt
+  have hProd := hw (p.val*n) (by omega)
+  have hRead : ∀ j < n-p.val, μ (base+p.val*n+p.val+j*n) = selectorGoodBinaryWord (bit j) := by
+    intro j hj
+    have hValid : p.val+j < n := by omega
+    rw [show base+p.val*n+p.val+j*n = base+(p.val+j)*n+p.val by ring]
+    simpa only [bit,dif_pos hValid,hBin] using hLoad ⟨p.val+j,hValid⟩ p
+  have hFindRun := selectorGoodBinaryPivot_meets (d := d+1) bit hFind
+    (base := base+p.val*n+p.val) (stride := n) (rows := n-p.val)
+    (by omega) hN hSpace hOne hn hRead
+  have hTime : selectorGoodBinaryPivotTime (n-p.val) ≤ selectorGoodBinaryPivotTime n := by
+    unfold selectorGoodBinaryPivotTime
+    omega
+  rw [← hSub] at hFindRun
+  apply Meets.of_body he
+  unfold selectorGoodBinaryStageBody selectorGoodBinaryStageTime
+  refine Ends.callToThen hFindRun ?_ (by light_side [Nat.cast_add,Nat.cast_mul]) (by omega) ?_
+  · intro _ mid hPost
+    obtain ⟨offset,rfl,rfl,hPivot⟩ := hPost
+    have ho : offset ≤ n-p.val := hPivot.elim (fun h => h.1.le) (fun h => h.1.le)
+    have hoW := hw offset (by omega)
+    refine Ends.iteLast ?_ ?_ (by light_side) ?_
+    · intro hNo
+      have hNone : offset = n-p.val := by
+        change (offset : ℤ) = (n : ℤ)-p.val at hNo
+        rw [hSub] at hNo
+        exact_mod_cast hNo
+      have hBits : ∀ j < n-p.val, bit j = false := by
+        rcases hPivot with h | h
+        · exact h.2
+        · omega
+      have hColumn : ∀ r : Fin n, p.val ≤ r.val → A r p = 0 := by
+        intro r hr
+        have hRank : p.val+(r.val-p.val) = r.val := Nat.add_sub_of_le hr
+        have hGood := hBits (r.val-p.val) (by omega)
+        have hValid : p.val+(r.val-p.val) < n := by omega
+        have hFin : (⟨p.val+(r.val-p.val),hValid⟩ : Fin n) = r := Fin.ext hRank
+        apply hZero
+        simpa [bit,hValid,hFin] using hGood
+      have hDet := selectorGoodBinaryPivot_missing_det_zero A p hReduced hColumn
+      exact Ends.setTo 0 (Or.inl ⟨rfl,hDet,rfl,hColumn⟩) (by light_side) (by light_time)
+    · intro hYes
+      have hSome : offset ≠ n-p.val := by
+        change (offset : ℤ) ≠ (n : ℤ)-p.val at hYes
+        rw [hSub] at hYes
+        exact_mod_cast hYes
+      obtain ⟨hOff,hGood,_⟩ : offset < n-p.val ∧ bit offset = true ∧ (∀ j < offset, bit j = false) :=
+        hPivot.elim (fun h => (hSome h.1).elim) id
+      have hValid : p.val+offset < n := by omega
+      let q : Fin n := ⟨p.val+offset,hValid⟩
+      let B := A.submatrix (Equiv.swap p q) id
+      have hQ : A q p = 1 := by simpa [bit,hValid,q] using hGood
+      have hBP : B p p = 1 := by simp [B,hQ]
+      have hKeep := swap_reduced (q := q) hReduced (by show p.val ≤ p.val+offset; omega)
+      have hRowQ := hSize (p.val+offset) hValid
+      have hIndexWord := hw (p.val+offset) (by omega)
+      have hMulWord := hw ((p.val+offset)*n) (by omega)
+      have hMulWordZ : ((p.val : ℤ)+offset)*n ≤ lim.word := by exact_mod_cast hMulWord
+      have hMulNonneg : 0 ≤ ((p.val : ℤ)+offset)*n := by positivity
+      have hAddressWord : (base : ℤ)+((p.val : ℤ)+offset)*n ≤ lim.word := by
+        exact_mod_cast hw (base+(p.val+offset)*n) (by omega)
+      have hSwapRun := maybeSwap_meets (d := d+1) A p q hChooseSwap hSwap hCopy (by omega)
+        (hRoom := by omega) hScratch hApart hSpace hLoad
+      refine Ends.callToThen hSwapRun ?_ (by light_side [q,Nat.cast_add,Nat.cast_mul]) (by omega) ?_
+      · rintro _ mid ⟨_,hBLoad,hBDet,hBFrame⟩
+        have hElim := selectorGoodBinaryEliminate_meets (d := d+1) B p hEliminate hAdd
+          (by omega) (by omega) hSpace hOne hBLoad
+        refine Ends.callToThen hElim ?_ (by light_side) (by omega) ?_
+        · rintro _ out ⟨_,hCLoad,hCDet,hCFrame⟩
+          refine Ends.setTo 1 (Or.inr ⟨rfl,_,hCLoad,hCDet.trans hBDet,?_,?_,⟨q,rfl⟩⟩)
+            (by light_side) (by light_time)
+          · intro c hc
+            by_cases hEq : c = p
+            · subst c
+              exact selectorGoodBinaryEliminate_column B p hBP
+            · exact selectorGoodBinaryEliminate_earlier B p c hEq (hKeep c (by
+                have hNe : c.val ≠ p.val := fun h => hEq (Fin.ext h)
+                omega))
+          · intro z hM hS
+            exact (hCFrame z hM).trans (hBFrame z hM hS)
+        · light_time
+      · light_time
+    · light_time
+  · light_time
+
+theorem selectorGoodBinaryStage_meets
+    {lim : Limits} {P : Program} {d entry pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      base scratch n : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p : Fin n)
+    (he : P[entry]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+2 < lim.depth) (hRoom : base+n*n+n ≤ lim.space)
+    (hScratch : scratch+n ≤ lim.space) (hApart : Apart base (n*n) scratch n)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ base A) (hReduced : SelectorGoodBinaryReduced A p.val) :
+    Meets lim P entry d [base,n,scratch,p.val] μ (selectorGoodBinaryStageTime n) (fun ret out =>
+      (ret = 0 ∧ A.det = 0 ∧ out = μ) ∨
+      (ret = 1 ∧ ∃ B : Matrix (Fin n) (Fin n) (ZMod 2), SelectorGoodBinaryMatrixLoaded out base B ∧ B.det = A.det ∧
+        SelectorGoodBinaryReduced B (p.val+1) ∧
+        ∀ z, Outside base (n*n) z → Outside scratch n z → out z = μ z)) := by
+  refine (selectorGoodBinaryStage_structural_meets A p he hFind hChooseSwap hSwap hCopy
+    hEliminate hAdd hDepth hRoom hScratch hApart hSpace hOne hLoad hReduced).mono le_rfl ?_
+  intro ret out h
+  rcases h with ⟨hRet,hDet,hOut,_⟩ | ⟨hRet,B,hLoadB,hDet,hRed,hFrame,_⟩
+  · exact Or.inl ⟨hRet,hDet,hOut⟩
+  · exact Or.inr ⟨hRet,B,hLoadB,hDet,hRed,hFrame⟩
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodBinaryDeterminantRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Test a loaded binary restriction for invertibility with a single
+deterministic Gauss–Jordan sweep. After a failed pivot later rounds
+are skipped. -/
+def selectorGoodBinaryDeterminantBody (pStage : ℕ) : Stmt :=
+  .set 3 (k 1) ;;
   .for 4 (v 1)
-    (.set 3 (v 3 *' (k 1 -' k 2 *' M (seedRow +' k 1) *'
-      (seedAnchorA +' seedAnchorB -' seedAnchorA *' seedAnchorB)))) ;;
+    (.ite (v 3 =' k 1) (.call pStage [v 0,v 1,v 2,v 4] 3) .skip) ;;
   .set 0 (v 3)
 
-def selectorLowWeightSeedSign (f : Bool × Bool × Bool × Bool) : ℤ :=
-  if f.2.1 && (f.2.2.1 || f.2.2.2) then -1 else 1
+def selectorGoodBinaryDeterminantTime (n : ℕ) : ℕ :=
+  n*(selectorGoodBinaryStageTime n+50)+35
 
-theorem selectorLowWeightSeedSign_abs (f : Bool × Bool × Bool × Bool) :
-    |selectorLowWeightSeedSign f| = 1 := by
-  unfold selectorLowWeightSeedSign
-  split <;> decide
+private theorem reduced_eq_one {n : ℕ} {A : Matrix (Fin n) (Fin n) (ZMod 2)}
+    (h : SelectorGoodBinaryReduced A n) : A = 1 := by
+  ext i j
+  rw [Matrix.one_apply]
+  exact h j j.isLt i
 
-theorem selectorLowWeightSeed_meets {lim : Limits} {P : Program}
-    {d entry src dim : ℕ} {channelFactor : ℤ} {μ : ℕ → ℤ}
-    (anchor : ℕ → Bool × Bool × Bool × Bool)
-    (he : P[entry]? = some selectorLowWeightSeedBody)
-    (hSrc : src+4*dim ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSmall : (4 : ℤ) ≤ lim.word) (hFactor : |channelFactor| ≤ lim.word)
-    (hData : ∀ i < dim, Seg μ (src+4*i) (selectorLowCoordinateFourBits (anchor i))) :
-    Meets lim P entry d [src,dim,channelFactor] μ (90*dim+25)
-      (fun ret out =>
-        ret = channelFactor * ∏ i ∈ Finset.range dim, selectorLowWeightSeedSign (anchor i) ∧
-        out = μ) := by
-  let acc (i : ℕ) := channelFactor * ∏ j ∈ Finset.range i, selectorLowWeightSeedSign (anchor j)
-  have hAcc (i : ℕ) : |acc i| ≤ lim.word := by
-    have h : |∏ j ∈ Finset.range i, selectorLowWeightSeedSign (anchor j)| = 1 := by
-      rw [Finset.abs_prod]
-      simp [selectorLowWeightSeedSign_abs]
-    simpa [acc,abs_mul,h] using hFactor
-  have hDim : (dim : ℤ) ≤ lim.word := by omega
-  let args (j : ℕ) : List ℤ := [src,dim,channelFactor,acc j,j]
-  let Inv (j : ℕ) (σ : State) := σ = ⟨frame (args j),μ⟩
+set_option maxHeartbeats 1700000 in
+theorem selectorGoodBinaryDeterminant_meets
+    {lim : Limits} {P : Program} {d entry pStage pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      base scratch n : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2))
+    (he : P[entry]? = some (selectorGoodBinaryDeterminantBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+3 < lim.depth) (hRoom : base+n*n+n ≤ lim.space)
+    (hScratch : scratch+n ≤ lim.space) (hApart : Apart base (n*n) scratch n)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ base A) :
+    Meets lim P entry d [base,n,scratch] μ (selectorGoodBinaryDeterminantTime n) (fun ret out =>
+      ret = (if A.det = 0 then 0 else 1) ∧
+      ∀ z, Outside base (n*n) z → Outside scratch n z → out z = μ z) := by
+  let state (j : ℕ) (ok : ℤ) (mem : ℕ → ℤ) := State.mk (frame [base,n,scratch,ok,j]) mem
+  let survivor (j : ℕ) (mem : ℕ → ℤ) := ∃ B : Matrix (Fin n) (Fin n) (ZMod 2),
+    SelectorGoodBinaryMatrixLoaded mem base B ∧ B.det = A.det ∧ SelectorGoodBinaryReduced B j
+  let frameMem (mem : ℕ → ℤ) := ∀ z, Outside base (n*n) z → Outside scratch n z → mem z = μ z
+  let inv (j : ℕ) (σ : State) := ∃ ok mem, σ = state j ok mem ∧ frameMem mem ∧
+    ((ok = 0 ∧ A.det = 0) ∨ (ok = 1 ∧ survivor j mem))
+  have hb : (base : ℤ) ≤ lim.word := by omega
+  have hn : (n : ℤ) ≤ lim.word := by omega
+  have hs : (scratch : ℤ) ≤ lim.word := by omega
   apply Meets.of_body he
-  unfold selectorLowWeightSeedBody seedAnchorA seedAnchorB seedRow
-  light_set channelFactor using hFactor
-  refine Ends.pieceThen (T₁ := 90*dim+10)
-    (Ends.for (Q := Inv dim) Inv dim 80 ?_ ?_ ?_ ?_ hDim ?_) ?_ ?_
-  · change (⟨Function.update (frame (setLocal [↑src,↑dim,channelFactor] 3 channelFactor))
-      4 0,μ⟩ : State) = ⟨frame (args 0),μ⟩
+  unfold selectorGoodBinaryDeterminantBody selectorGoodBinaryDeterminantTime
+  light_set (1 : ℤ)
+  refine Ends.next (n*(selectorGoodBinaryStageTime n+50)+15)
+    (Ends.for inv n (selectorGoodBinaryStageTime n+40) ?_ ?_ ?_ ?_ hn ?_) ?_
+  · refine ⟨1,μ,?_,fun _ _ _ => rfl,Or.inr ⟨rfl,A,hLoad,rfl,by simp [SelectorGoodBinaryReduced]⟩⟩
     rw [update_frame_setLocal]
-    simp [args,acc,setLocal]
-  · intro i σ hi _ hInv
-    change σ = _ at hInv
-    subst σ
-    let f := anchor i
-    have hAddr (j : ℤ) (hj : 0 ≤ j) : ((src : ℤ)+4*(i : ℤ)+j).toNat = src+4*i+j.toNat := by omega
-    have hSlot : μ (src+4*i+1) = selectorLowCoordinateBit f.2.1 := hData i hi 1 (by change 1 < 4; decide)
-    have hA : μ (src+4*i+2) = selectorLowCoordinateBit f.2.2.1 := hData i hi 2 (by change 2 < 4; decide)
-    have hB : μ (src+4*i+3) = selectorLowCoordinateBit f.2.2.2 := hData i hi 3 (by change 3 < 4; decide)
-    have hStep : acc (i+1) = acc i * selectorLowWeightSeedSign f := by
-      simp only [acc,Finset.prod_range_succ,mul_assoc,f]
-    have ⟨hNowLo,hNowHi⟩ := abs_le.mp (hAcc i)
-    have ⟨hNextLo,hNextHi⟩ := abs_le.mp (hAcc (i+1))
-    have hIndex : (⟨frame (args i),μ⟩ : State).loc 4 = (i : ℤ) := by simp [args,frame]
-    refine Ends.setTo (acc (i+1)) ?_ ?_ (by light_time)
-    · refine ⟨rfl,?_⟩
-      simp [Inv,args,update_frame_setLocal,setLocal]
-    · generalize hf : f = bits at hSlot hA hB hStep
-      rcases bits with ⟨inside,slot,a,b⟩
-      cases slot <;> cases a <;> cases b <;>
-        light_side [args,hIndex,hStep,selectorLowWeightSeedSign,selectorLowCoordinateBit,
-          hAddr _ (by decide : (0 : ℤ) ≤ 1),hAddr _ (by decide : (0 : ℤ) ≤ 2),
-          hAddr _ (by decide : (0 : ℤ) ≤ 3),hSlot,hA,hB]
-  · intro σ _
-    simp [Inv]
-  · intro j σ _ _ h
-    change σ = _ at h
-    subst σ
-    light_side [args]
-  · simp only [Expr.cost]
-    omega
-  · intro σ h
-    change σ = _ at h
-    subst σ
-    have hFinal := hAcc dim
-    exact Ends.setTo (acc dim) ⟨rfl,rfl⟩ (by light_side [args]) (by light_time)
+    rfl
+  · rintro j σ hj _ ⟨ok,mem,rfl,hFrame,hState⟩
+    have hfit : |ok| ≤ lim.word := hState.elim (fun h => h.1.symm ▸ by simp; omega)
+      (fun h => h.1.symm ▸ by simp; omega)
+    have hLow := abs_le.mp hfit
+    refine Ends.iteLast ?_ ?_ (by light_side [state]) (by light_time)
+    · intro hOn
+      have hOk : ok = 1 := by simpa [state,Cond.Holds,Expr.val,frame] using hOn
+      subst ok
+      have hSurvive : survivor j mem := hState.elim (fun h => by omega) (·.2)
+      obtain ⟨B,hB,hDet,hRed⟩ := hSurvive
+      let p : Fin n := ⟨j,hj⟩
+      have hCall := selectorGoodBinaryStage_meets (d := d+1) B p hStage hFind hChooseSwap hSwap hCopy
+        hEliminate hAdd (by omega) hRoom hScratch hApart hSpace hOne hB hRed
+      refine Ends.callTo hCall ?_ (by light_side [state,p]) (by omega) (by light_time)
+      intro ret out hPost
+      rcases hPost with ⟨rfl,hZero,rfl⟩ | ⟨rfl,C,hC,hCDet,hCRed,hCFrame⟩
+      · refine ⟨by rfl,0,out,?_,hFrame,Or.inl ⟨rfl,hDet.symm.trans hZero⟩⟩
+        simp [state,setLocal,update_frame_setLocal,Nat.cast_succ]
+      · refine ⟨by rfl,1,out,?_,fun z h1 h2 => (hCFrame z h1 h2).trans (hFrame z h1 h2),
+          Or.inr ⟨rfl,C,hC,hCDet.trans hDet,hCRed⟩⟩
+        simp [state,setLocal,update_frame_setLocal,Nat.cast_succ]
+    · intro hOff
+      have hNot : ok ≠ 1 := by simpa [state,Cond.Holds,Expr.val,frame] using hOff
+      obtain ⟨rfl,hDet⟩ := hState.elim id (fun h => (hNot h.1).elim)
+      refine Ends.skip ⟨by rfl,0,mem,?_,hFrame,Or.inl ⟨rfl,hDet⟩⟩
+      simp [state,setLocal,update_frame_setLocal,Nat.cast_succ]
+  · rintro _ _ ⟨ok,mem,rfl,hFrame,hState⟩
+    have hVal : ok = if A.det = 0 then 0 else 1 := by
+      rcases hState with ⟨rfl,hZero⟩ | ⟨rfl,B,_,hDet,hRed⟩
+      · simp [hZero]
+      · rw [reduced_eq_one hRed,Matrix.det_one] at hDet
+        simp [← hDet]
+    have hfit : |ok| ≤ lim.word := by rw [hVal]; split <;> simp <;> omega
+    have hLow := abs_le.mp hfit
+    exact Ends.setTo ok ⟨hVal,hFrame⟩ (by light_side [state]) (by light_time)
+  · rintro _ _ _ _ ⟨ok,mem,rfl,_,_⟩
+    light_side [state]
+  · light_time
   · light_time
 
-/-- The packed-row sign is the sign in the stored-window expansion. -/
-theorem selectorLowWeightSeedSign_prod {k : ℕ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k) :
-    (∏ i : Fin (k+k), selectorLowWeightSeedSign
-      (selectorLowCoordinateWindowSource inside cap group slot (order i))) =
-      ∏ i ∈ slot.val, if group.1 i then (-1 : ℤ) else 1 := by
-  classical
-  let f := fun i => selectorLowWeightSeedSign
-    (selectorLowCoordinateWindowSource inside cap group slot i)
-  change ∏ i, f (order i) = _
-  rw [Equiv.prod_comp order, ← Equiv.prod_comp (Equiv.sumCompl inside) f, Fintype.prod_sum_type]
-  have hIn (i : {i // inside i}) :
-      f i.val = if i ∈ slot.val then (if group.1 i then -1 else 1) else 1 := by
-    rcases i with ⟨i,hi⟩
-    by_cases hs : (⟨i,hi⟩ : {i // inside i}) ∈ slot.val <;>
-      cases i <;> simp [f,selectorLowWeightSeedSign,selectorLowCoordinateWindowSource,
-        lowWindowMixedGroupAnchor,lowWindowSplit,hi,hs]
-  have hOut (i : {i // ¬inside i}) : f i.val = 1 := by
-    simp [f,selectorLowWeightSeedSign,selectorLowCoordinateWindowSource,i.property]
-  simp only [Equiv.sumCompl_apply_inl,Equiv.sumCompl_apply_inr,hIn,hOut,Finset.prod_const_one,mul_one]
-  rw [← Finset.prod_filter]
-  simp
 
-theorem selectorLowWindowWeightSeed_meets {lim : Limits} {P : Program}
-    {d entry src k : ℕ} {channelFactor : ℤ} {μ : ℕ → ℤ}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (he : P[entry]? = some selectorLowWeightSeedBody)
-    (hSrc : src+4*(k+k) ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSmall : (4 : ℤ) ≤ lim.word) (hFactor : |channelFactor| ≤ lim.word)
-    (hData : ∀ i : Fin (k+k), Seg μ (src+4*i.val)
-      (selectorLowCoordinateFourBits (selectorLowCoordinateWindowSource inside cap group slot
-        (finSumFinEquiv.symm i)))) :
-    Meets lim P entry d [src,((k+k : ℕ) : ℤ),channelFactor] μ (90*(k+k)+25)
-      (fun ret out => ret = (∏ i ∈ slot.val, if group.1 i then (-1 : ℤ) else 1)*channelFactor ∧
-        out = μ) := by
-  let f (i : ℕ) := if h : i < k+k then
-    selectorLowCoordinateWindowSource inside cap group slot (finSumFinEquiv.symm ⟨i,h⟩)
-    else (false,false,false,false)
-  have hRead (i : ℕ) (hi : i < k+k) :
-      Seg μ (src+4*i) (selectorLowCoordinateFourBits (f i)) := by
-    simpa only [f,dif_pos hi] using hData ⟨i,hi⟩
-  refine (selectorLowWeightSeed_meets f he hSrc hSpace hSmall hFactor hRead).mono le_rfl ?_
-  intro ret out ⟨hRet,hOut⟩
-  refine ⟨?_,hOut⟩
-  rw [hRet, ← Fin.prod_univ_eq_prod_range, mul_comm]
-  apply congrArg (· * channelFactor)
-  rw [← selectorLowWeightSeedSign_prod inside cap group slot finSumFinEquiv.symm]
-  apply Finset.prod_congr rfl
-  intro i _
-  simp only [f,dif_pos i.isLt]
-
-/-- ABI `[channelRank,stride,degree]`. Compute the offset shared by
-all terms of one coefficient request. -/
-def selectorLowRankSeedBody : Stmt :=
-  .set 0 (v 0 *' v 1 +' v 2)
-
-theorem selectorLowRankSeed_meets {lim : Limits} {P : Program}
-    {d entry channelRank stride degree : ℕ} {μ : ℕ → ℤ}
-    (he : P[entry]? = some selectorLowRankSeedBody)
-    (_hRank : (channelRank : ℤ) ≤ lim.word) (_hStride : (stride : ℤ) ≤ lim.word)
-    (hSeed : ((channelRank*stride+degree : ℕ) : ℤ) ≤ lim.word) :
-    Meets lim P entry d [channelRank,stride,degree] μ 10
-      (fun ret out => ret = ((channelRank*stride+degree : ℕ) : ℤ) ∧ out = μ) := by
-  have hDegree : (degree : ℤ) ≤ lim.word := by omega
-  have hMul : (channelRank : ℤ)*stride ≤ lim.word := by omega
-  apply Meets.of_body he
-  unfold selectorLowRankSeedBody
-  refine Ends.setTo ((channelRank*stride+degree : ℕ) : ℤ) ⟨rfl,rfl⟩
-    (by light_side [Nat.cast_add,Nat.cast_mul,hMul,hDegree]) (by light_time)
-
-/-- The physical channel block bounds the rank seed and its operands.
-The selected channel factor also fits in one block-width word. -/
-theorem selectorLowSharedDerivedSeeds_fit {M stride degree : ℕ} {lim : Limits}
-    (right : Bool) (channel : Finset (LowRunSite M))
-    (hDegree : degree < stride) (hWidth : ((2^M*stride : ℕ) : ℤ) ≤ lim.word) :
-    let normalRare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let channelRank := (selectorLowPrivateChannelRank normalRare).val
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    |factor| ≤ lim.word ∧ (channelRank : ℤ) ≤ lim.word ∧ (stride : ℤ) ≤ lim.word ∧
-      ((channelRank*stride+degree : ℕ) : ℤ) ≤ lim.word := by
-  intro normalRare channelRank factor
-  have hRank : channelRank < 2^M := (selectorLowPrivateChannelRank normalRare).isLt
-  have hSeed := Nat.mul_le_mul_right stride hRank
-  rw [Nat.succ_mul] at hSeed
-  have hRankFit : 2^M ≤ (2^M : ℕ)*stride := Nat.le_mul_of_pos_right _ (by omega)
-  have hStrideFit : stride ≤ (2^M : ℕ)*stride :=
-    Nat.le_mul_of_pos_left _ (by positivity)
-  let k := ((Finset.univ : Finset (Fin M)).filter
-    (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-  have hk : k ≤ M := by
-    simpa [k] using (Finset.card_filter_le (s := (Finset.univ : Finset (Fin M)))
-      (p := fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel))
-  have hFactorFit := Nat.pow_le_pow_right (by decide : 0 < (2 : ℕ)) hk
-  have hPositive : 0 ≤ factor := by dsimp [factor]; positivity
-  rw [abs_of_nonneg hPositive]
-  change (2 : ℤ)^k ≤ lim.word ∧ _
-  have hFactorBound : (2 : ℤ)^k ≤ ((2^M : ℕ) : ℤ) := by exact_mod_cast hFactorFit
-  exact ⟨by omega,by omega,by omega,by omega⟩
-
-/-- Compute both seed values from a serialized request before calling the
-window gather. The final four inputs describe the selected channel and degree. -/
-def selectorLowDerivedSeedGatherBody (pRank pWeight pGather : ℕ) : Stmt :=
-  .call pRank [v 15,v 16,v 17] 19 ;;
-  .call pWeight [v 0,k 2 *' v 3,v 18] 20 ;;
-  .call pGather [v 0,v 1,v 2,v 3,v 3,v 4,v 5,v 6,v 7,v 8,v 9,v 10,v 11,
-    v 19,v 12,v 13,v 14,v 20] 0
-
-theorem selectorLowDerivedSeedGather_meets {lim : Limits} {P : Program}
-    {d entry pRank pWeight pGather src flags fields k scratch ranks localWeights descriptors
-      rankA weightA rankB weightB liveWeight base volume channelRank stride degree
-      gatherTime : ℕ} {channelFactor : ℤ} {μ : ℕ → ℤ} {post : ℤ → (ℕ → ℤ) → Prop}
-    (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside] (cap : ℕ)
-    (group : LowWindowMixedGroup inside) (slot : LowWindowCoordinate {i // inside i} cap)
-    (he : P[entry]? = some (selectorLowDerivedSeedGatherBody pRank pWeight pGather))
-    (hRank : P[pRank]? = some selectorLowRankSeedBody)
-    (hWeight : P[pWeight]? = some selectorLowWeightSeedBody)
-    (hDepth : d < lim.depth)
-    (hSrc : src+4*(k+k) ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hSmall : (4 : ℤ) ≤ lim.word) (hFactor : |channelFactor| ≤ lim.word)
-    (hChannelRank : (channelRank : ℤ) ≤ lim.word) (hStride : (stride : ℤ) ≤ lim.word)
-    (hSeed : ((channelRank*stride+degree : ℕ) : ℤ) ≤ lim.word)
-    (hData : ∀ i : Fin (k+k), Seg μ (src+4*i.val)
-      (selectorLowCoordinateFourBits (selectorLowCoordinateWindowSource inside cap group slot
-        (finSumFinEquiv.symm i)))) :
-    let seed := channelRank*stride+degree
-    let scale := (∏ i ∈ slot.val, if group.1 i then (-1 : ℤ) else 1)*channelFactor
-    Meets lim P pGather (d+1)
-      [src,flags,fields,k,k,scratch,ranks,localWeights,descriptors,rankA,weightA,rankB,weightB,
-        seed,liveWeight,base,volume,scale] μ gatherTime post →
-    Meets lim P entry d
-      [src,flags,fields,k,scratch,ranks,localWeights,descriptors,rankA,weightA,rankB,weightB,
-        liveWeight,base,volume,channelRank,stride,degree,channelFactor]
-      μ (90*(k+k)+gatherTime+100) post := by
-  intro seed scale hGather
-  have hR := selectorLowRankSeed_meets (d := d+1) (μ := μ) hRank hChannelRank hStride hSeed
-  have hW := selectorLowWindowWeightSeed_meets (d := d+1) inside cap group slot
-    hWeight hSrc hSpace hSmall hFactor hData
-  have hDim : (2 : ℤ)*k ≤ lim.word := by omega
-  have hDimEq : ((k+k : ℕ) : ℤ) = 2*(k : ℤ) := by omega
-  apply Meets.of_body he
-  unfold selectorLowDerivedSeedGatherBody
-  refine Ends.callToThen hR ?_ (by light_side) hDepth (by light_time)
-  rintro ret mid ⟨hRet,rfl⟩
-  subst ret
-  refine Ends.callToThen hW ?_ (by light_side [hDimEq]) hDepth (by light_time)
-  rintro ret mid ⟨hRet,rfl⟩
-  subst ret
-  exact Ends.callTo hGather (fun _ _ h => h) (by light_side) hDepth (by light_time)
+theorem selectorGoodBinaryDeterminantTime_le (n : ℕ) :
+    selectorGoodBinaryDeterminantTime n ≤ 700*(n+1)^3 := by
+  unfold selectorGoodBinaryDeterminantTime selectorGoodBinaryStageTime selectorGoodBinaryPivotTime
+    selectorGoodBinarySwapTime selectorGoodBinaryEliminateTime selectorGoodBinaryRowAddTime copyTime
+  nlinarith [Nat.zero_le (n*n),Nat.zero_le (n*n*n)]
 
 end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowSupportCountRAM` -/
+/-! ### merged from `SelectorGoodRestrictionRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Gather one row of a binary restriction through the current list of
+selected column indices. ABI [source row, destination row, size, sites]. -/
+def selectorGoodRestrictionRowBody : Stmt :=
+  .for 4 (v 2)
+    (.store (v 1 +' v 4) (M (v 0 +' M (v 3 +' v 4)))) ;;
+  .set 0 (k 0)
+
+def selectorGoodRestrictionRowTime (size : ℕ) : ℕ := 38*size+20
+
+theorem selectorGoodRestrictionRow_meets
+    {lim : Limits} {P : Program} {d entry src dst size sites columns : ℕ}
+    {μ : ℕ → ℤ} (site : ℕ → ℕ) (value : ℕ → ℤ)
+    (he : P[entry]? = some selectorGoodRestrictionRowBody)
+    (hSource : src+columns ≤ lim.space) (hDest : dst+size ≤ lim.space)
+    (hSites : sites+size ≤ lim.space)
+    (hRowSep : Apart dst size src columns) (hSiteSep : Apart dst size sites size)
+    (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hSiteRead : ∀ i < size, μ (sites+i) = (site i : ℤ))
+    (hSiteFit : ∀ i < size, site i < columns)
+    (hValueRead : ∀ j < columns, μ (src+j) = value j)
+    (hValueFit : ∀ j < columns, |value j| ≤ lim.word) :
+    Meets lim P entry d [src,dst,size,sites] μ (selectorGoodRestrictionRowTime size)
+      (fun ret out => ret = 0 ∧
+        (∀ i < size, out (dst+i) = value (site i)) ∧ SameOutside μ out dst size) := by
+  let f (i : ℕ) := value (site i)
+  have hSize : (size : ℤ) ≤ lim.word := by omega
+  have hSrc : (src : ℤ) ≤ lim.word := by omega
+  have hDst : (dst : ℤ) ≤ lim.word := by omega
+  have hSite : (sites : ℤ) ≤ lim.word := by omega
+  apply Meets.of_body he
+  unfold selectorGoodRestrictionRowBody selectorGoodRestrictionRowTime
+  refine Ends.next (38*size+10)
+    (Ends.forScratch [] (fun i mem => mem = wrote μ dst f i) size 28 wrote_zero.symm
+      ?_ ?_ ?_ (by simp) (by simp) hSize ?_) ?_
+  · intro i loc mem hi h
+    subst mem
+    have hJ := hSiteFit i hi
+    have hRead : wrote μ dst f i (sites+i) = (site i : ℤ) :=
+      (wrote_rest (by unfold Apart Outside at *; omega)).trans (hSiteRead i hi)
+    have hRead' : wrote μ dst f i (src+site i) = value (site i) :=
+      (wrote_rest (by unfold Apart Outside at *; omega)).trans (hValueRead _ hJ)
+    have hAddr (base j : ℕ) : ((base : ℤ)+(j : ℤ)).toNat = base+j := by omega
+    have hSiteWord : (site i : ℤ) ≤ lim.word := by omega
+    have hVal := abs_le.mp (hValueFit _ hJ)
+    exact Ends.storeTo (dst+i) (f i) (wrote_succ (μ := μ) (dst := dst) (f := f) (j := i))
+      (by light_side [f,hAddr,hRead,hRead']) (by light_time)
+  · intro loc mem h
+    subst mem
+    refine Ends.setTo 0 ⟨rfl,fun _ hi => wrote_done (μ := μ) (dst := dst) (f := f) hi,
+      sameOutside_wrote (μ := μ) (dst := dst) (f := f) le_rfl⟩ (by light_side) (by light_time)
+  · intros
+    light_side
+  · light_time
+  · light_time
+
+/-- Materialize a square restriction from a row-major binary matrix
+and an ordered list of selected columns. The visiter's selected sites
+are read in place. -/
+def selectorGoodRestrictionBody (pRow : ℕ) : Stmt :=
+  .for 5 (v 2)
+    (.call pRow [v 0 +' v 5 *' v 1,v 4 +' v 5 *' v 2,v 2,v 3] 6) ;;
+  .set 0 (k 0)
+
+def selectorGoodRestrictionTime (size : ℕ) := size*(selectorGoodRestrictionRowTime size+45)+25
+
+set_option maxHeartbeats 1300000 in
+theorem selectorGoodRestriction_meets
+    {lim : Limits} {P : Program} {d entry pRow source columns size sites dst : ℕ}
+    {μ : ℕ → ℤ} (A : Matrix (Fin size) (Fin columns) (ZMod 2)) (select : Fin size → Fin columns)
+    (he : P[entry]? = some (selectorGoodRestrictionBody pRow))
+    (hRow : P[pRow]? = some selectorGoodRestrictionRowBody)
+    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (_hColumns : (columns : ℤ) ≤ lim.word)
+    (hSource : source+size*columns ≤ lim.space) (hDest : dst+size*size ≤ lim.space)
+    (hSites : sites+size ≤ lim.space)
+    (hSourceSep : Apart dst (size*size) source (size*columns))
+    (hSiteSep : Apart dst (size*size) sites size)
+    (hA : ∀ i j, μ (source+i.val*columns+j.val) = ((A i j).val : ℤ))
+    (hSiteRead : ∀ i : Fin size, μ (sites+i.val) = ((select i).val : ℤ)) :
+    Meets lim P entry d [source,columns,size,sites,dst] μ (selectorGoodRestrictionTime size)
+      (fun ret out => ret = 0 ∧ SelectorGoodBinaryMatrixLoaded out dst (A.submatrix id select) ∧
+        SameOutside μ out dst (size*size)) := by
+  let inv (seen : ℕ) (mem : ℕ → ℤ) :=
+    (∀ i j : Fin size, i.val < seen →
+      mem (dst+i.val*size+j.val) = ((A i (select j)).val : ℤ)) ∧
+    SameOutside μ mem dst (size*size)
+  have hSize : (size : ℤ) ≤ lim.word := by omega
+  have hSrc : (source : ℤ) ≤ lim.word := by omega
+  have hDst : (dst : ℤ) ≤ lim.word := by omega
+  have hSite : (sites : ℤ) ≤ lim.word := by omega
+  apply Meets.of_body he
+  unfold selectorGoodRestrictionBody selectorGoodRestrictionTime
+  refine Ends.next (size*(selectorGoodRestrictionRowTime size+45)+12)
+    (Ends.forScratch [6] inv size (selectorGoodRestrictionRowTime size+35)
+      ⟨by simp,fun _ _ => rfl⟩ ?_ ?_ ?_ (by simp) (by simp) hSize ?_) ?_
+  · intro i loc mem hi hInv
+    let row : Fin size := ⟨i,hi⟩
+    let pick (j : ℕ) := if hj : j < size then (select ⟨j,hj⟩).val else 0
+    let val (j : ℕ) : ℤ := if hj : j < columns then (A row ⟨j,hj⟩).val else 0
+    have hSrcEnd : i*columns+columns ≤ size*columns := by
+      rw [← Nat.succ_mul]
+      exact Nat.mul_le_mul_right _ hi
+    have hDstEnd : i*size+size ≤ size*size := by
+      rw [← Nat.succ_mul]
+      exact Nat.mul_le_mul_right _ hi
+    have hSrcProd : ((i*columns : ℕ) : ℤ) ≤ lim.word := by omega
+    have hDstProd : ((i*size : ℕ) : ℤ) ≤ lim.word := by omega
+    have hSiteData (j : ℕ) (hj : j < size) : mem (sites+j) = (pick j : ℤ) := by
+      rw [hInv.2 _ (by unfold Apart Outside at *; omega)]
+      simpa [pick,hj] using hSiteRead ⟨j,hj⟩
+    have hSrcData (j : ℕ) (hj : j < columns) : mem (source+i*columns+j) = val j := by
+      rw [hInv.2 _ (by unfold Apart Outside at *; omega)]
+      simpa [val,hj,row] using hA row ⟨j,hj⟩
+    have hPick (j : ℕ) (hj : j < size) : pick j < columns := by
+      simp [pick,hj]
+    have hVal (j : ℕ) (hj : j < columns) : |val j| ≤ lim.word := by
+      have hh := (A row ⟨j,hj⟩).val_lt
+      simp only [val,dif_pos hj,abs_of_nonneg (Int.natCast_nonneg _)]
+      omega
+    have hRun := selectorGoodRestrictionRow_meets (d := d+1) (μ := mem) pick val hRow
+      (src := source+i*columns) (dst := dst+i*size) (by omega) (by omega) hSites
+      (by unfold Apart at *; omega) (by unfold Apart at *; omega) hSpace hSiteData hPick hSrcData hVal
+    refine Ends.callTo hRun ?_ (by light_side [Nat.cast_add,Nat.cast_mul]) hDepth (by light_time)
+    rintro _ out ⟨_,hRow,hFrame⟩
+    refine ⟨?_,fun z hz => (hFrame z (by unfold Outside at *; omega)).trans (hInv.2 z hz)⟩
+    intro r j hr
+    by_cases hEq : r = row
+    · subst r
+      have hp := (select j).isLt
+      simpa [pick,val,row,j.isLt,hp] using hRow j.val j.isLt
+    · have hR : r.val < i := by
+        have hNe : r.val ≠ i := fun he => hEq (Fin.ext he)
+        omega
+      have hPrev : r.val*size+size ≤ i*size := by
+        rw [← Nat.succ_mul]
+        exact Nat.mul_le_mul_right _ hR
+      have hj := j.isLt
+      exact (hFrame _ (by unfold Outside; omega)).trans (hInv.1 r j hR)
+  · intro _ _ h
+    exact Ends.setTo 0 ⟨rfl,fun i j => h.1 i j i.isLt,h.2⟩ (by light_side) (by light_time)
+  · intros
+    light_side
+  · light_time
+  · light_time
+
+
+/-- Materialize and test a single restriction in the same linked call.
+ABI [source,columns,size,sites,destination,scratch]. -/
+def selectorGoodRestrictionTestBody (pRestrict pDet : ℕ) : Stmt :=
+  .call pRestrict [v 0,v 1,v 2,v 3,v 4] 6 ;;
+  .call pDet [v 4,v 2,v 5] 0
+
+def selectorGoodRestrictionTestTime (size : ℕ) :=
+  selectorGoodRestrictionTime size+selectorGoodBinaryDeterminantTime size+60
+
+set_option maxHeartbeats 1300000 in
+theorem selectorGoodRestrictionTest_meets
+    {lim : Limits} {P : Program} {d entry pRestrict pRow pDet pStage pFind pChooseSwap pSwap pCopy
+      pEliminate pAdd source columns size sites dst scratch : ℕ}
+    {μ : ℕ → ℤ} (A : Matrix (Fin size) (Fin columns) (ZMod 2)) (select : Fin size → Fin columns)
+    (he : P[entry]? = some (selectorGoodRestrictionTestBody pRestrict pDet))
+    (hRestrict : P[pRestrict]? = some (selectorGoodRestrictionBody pRow))
+    (hRow : P[pRow]? = some selectorGoodRestrictionRowBody)
+    (hDet : P[pDet]? = some (selectorGoodBinaryDeterminantBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+4 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hColumns : (columns : ℤ) ≤ lim.word)
+    (hSource : source+size*columns ≤ lim.space) (hDest : dst+size*size+size ≤ lim.space)
+    (hSites : sites+size ≤ lim.space) (hScratch : scratch+size ≤ lim.space)
+    (hSourceSep : Apart dst (size*size) source (size*columns))
+    (hSiteSep : Apart dst (size*size) sites size)
+    (hScratchSep : Apart dst (size*size) scratch size)
+    (hA : ∀ i j, μ (source+i.val*columns+j.val) = ((A i j).val : ℤ))
+    (hSiteRead : ∀ i : Fin size, μ (sites+i.val) = ((select i).val : ℤ)) :
+    Meets lim P entry d [source,columns,size,sites,dst,scratch] μ
+      (selectorGoodRestrictionTestTime size)
+      (fun ret out => ret = (if (A.submatrix id select).det = 0 then 0 else 1) ∧
+        SameOutside2 μ out dst (size*size) scratch size) := by
+  have hSrcW : (source : ℤ) ≤ lim.word := by omega
+  have hSiteW : (sites : ℤ) ≤ lim.word := by omega
+  have hDstW : (dst : ℤ) ≤ lim.word := by omega
+  have hScratchW : (scratch : ℤ) ≤ lim.word := by omega
+  have hSizeW : (size : ℤ) ≤ lim.word := by omega
+  apply Meets.of_body he
+  unfold selectorGoodRestrictionTestBody selectorGoodRestrictionTestTime
+  refine Ends.callToThen
+    (selectorGoodRestriction_meets (d := d+1) A select hRestrict hRow (by omega)
+      hSpace hOne hColumns hSource (by omega) hSites hSourceSep hSiteSep hA hSiteRead)
+    ?_ (by light_side) (by omega) (by light_time)
+  rintro _ mid ⟨_,hLoaded,hFrame⟩
+  refine Ends.callTo
+    (selectorGoodBinaryDeterminant_meets (d := d+1) (A.submatrix id select) hDet hStage hFind
+      hChooseSwap hSwap hCopy hEliminate hAdd (by omega) hDest hScratch hScratchSep hSpace hOne hLoaded)
+    ?_ (by light_side) (by omega) (by light_time)
+  intro ret out hPost
+  exact ⟨hPost.1,fun z h => (hPost.2 z h.1 h.2).trans (hFrame z h.1)⟩
+
+open APSP.PriceCertificate in
+/-- The two determinant predicates used by the native tester are
+exactly the mathematical good-locator predicate. The common ordering
+is determined by any enumeration of the selected and omitted sites. -/
+theorem selectorGoodLocator_determinants_iff {m k : ℕ} (M : APSP.PriceCertificate.BinaryLocatorMatrixPair m k)
+    (s : WalshBandBlock m k) (e : Fin m ⊕ Fin k ≃ Fin (m+k))
+    (hl : ∀ j, e (.inl j) ∈ s.val) (hr : ∀ j, e (.inr j) ∉ s.val) :
+    APSP.PriceCertificate.binaryLocatorGood M s = true ↔
+      (M.1.submatrix id (fun j => e (.inl j))).det ≠ 0 ∧
+      (M.2.submatrix id (fun j => e (.inr j))).det ≠ 0 := by
+  rw [binaryLocatorGood_iff_index M s e hl hr, Bool.and_eq_true]
+  classical
+  simp only [goodRestriction,decide_eq_true_eq,Matrix.isUnit_iff_isUnit_det,isUnit_iff_ne_zero]
+  rfl
+
+end APSPResearch
+
+end
+
+/-! ### merged from `OracleLightPhysicalRegionalCoverBudget` -/
 
 section
 
@@ -7712,129 +1226,3744 @@ set_option cse true
 
 namespace APSPResearch
 
-open Light
+open APSP.PriceCertificate
+open scoped Matrix
 
-/-- Multiply the first word of each compact support record. The empty
-schedule has one term. ABI `[descriptors,dim]`. -/
-def selectorLowSupportCountBody : Stmt :=
-  .set 2 (k 1) ;;
-  .for 3 (v 1) (.set 2 (v 2 *' M (v 0 +' k 3 *' v 3))) ;;
+
+
+open Light in
+/-- Once compiled per catalog block, an acceptance table lets the
+planner test all requested shifts using the verifier's packed XOR loop. -/
+def oracleLightPhysicalRegionalTableTestBody (pXor : ℕ) : Stmt :=
+  .call pXor [v 0,v 1,M (v 2 +' k 1),M (v 2)] 3 ;;
+  .set 0 (M (M (v 2 +' k 2) +' v 3))
+
+open Light in
+theorem oracleLightPhysicalRegionalTableTest_meets
+    {lim : Limits} {P : Program} {d entry pXor M k powers table ctx : ℕ} {μ : ℕ → ℤ}
+    {Region : Type*} (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : WalshBandBlock M k)
+    (regions : Finset Region) (sites : Region → Finset (Fin (M+k))) (cap : Region → ℕ)
+    (word : Fin M → Bool) (shift : Fin M → ZMod 2)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalTableTestBody pXor))
+    (hx : P[pXor]? = some walshMiddleXorBody) (hDepth : d < lim.depth)
+    (hPowers : ∀ i < M, μ (powers+i) = ((2^i : ℕ) : ℤ))
+    (hPowersRegion : powers+M ≤ lim.space) (hTableRegion : table+2^M ≤ lim.space)
+    (hCtx : ctx+3 ≤ lim.space) (hM : μ ctx = (M : ℤ)) (hP : μ (ctx+1) = (powers : ℤ))
+    (hT : μ (ctx+2) = (table : ℤ))
+    (hTable : ∀ w : Fin M → Bool, μ (table+(walshWordIndex M w).val) =
+      walshLocatorBitWord (walshRegionalTranslationGood Γ Q regions sites cap (walshVectorEquiv M w) 0))
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hThree : 3 ≤ lim.word)
+    (hPow : ((2^M : ℕ) : ℤ) ≤ lim.word) :
+    Meets lim P entry d [(walshWordIndex M word).val,
+      (walshWordIndex M (fun i => walshBitEquiv.symm (shift i))).val,ctx] μ
+      (80*M+75) (fun ret out => ret = walshLocatorBitWord
+        (walshRegionalTranslationGood Γ Q regions sites cap (walshVectorEquiv M word) shift) ∧
+        out = μ) := by
+  apply Meets.of_body he
+  let w := (walshMiddleShift shift).symm word
+  let r := (walshWordIndex M w).val
+  let hit := walshLocatorBitWord
+    (walshRegionalTranslationGood Γ Q regions sites cap (walshVectorEquiv M word) shift)
+  have hPz : μ ((ctx : ℤ)+1).toNat = (powers : ℤ) := by
+    rw [show ((ctx : ℤ)+1).toNat = ctx+1 by omega,hP]
+  have hTz : μ ((ctx : ℤ)+2).toNat = (table : ℤ) := by
+    rw [show ((ctx : ℤ)+2).toNat = ctx+2 by omega,hT]
+  have hShift : walshVectorEquiv M w = walshVectorEquiv M word+shift := by
+    have hh := walshMiddleShift_address shift w
+    change walshVectorEquiv M w + shift = walshVectorEquiv M ((walshMiddleShift shift) w) at hh
+    dsimp only [w] at hh
+    rw [Equiv.apply_symm_apply] at hh
+    have hss : shift+shift = 0 := by
+      funext i
+      change shift i + shift i = 0
+      generalize shift i = a
+      fin_cases a <;> decide
+    rw [← hh, add_assoc,hss,add_zero]
+  have hCell : μ (table+r) = hit := by
+    dsimp only [r,hit]
+    rw [hTable]
+    simp only [walshRegionalTranslationGood,hShift,add_zero]
+  have hCellZ : μ ((table : ℤ)+(r : ℤ)).toNat = hit := by
+    rw [show ((table : ℤ)+(r : ℤ)).toNat = table+r by omega,hCell]
+  have hRank : r < 2^M := (walshWordIndex M w).isLt
+  have hMz : (M : ℤ) ≤ lim.word := by omega
+  have hHit : 0 ≤ hit ∧ hit ≤ lim.word := by
+    unfold hit walshLocatorBitWord
+    split <;> omega
+  have hX := walshMiddleInverseShift_meets (d := d+1) word shift hx hPowers hPowersRegion
+    hSpace (by omega) hPow
+  change Meets lim P pXor (d+1) _ μ _ (fun ret out => ret = (r : ℤ) ∧ out = μ) at hX
+  unfold oracleLightPhysicalRegionalTableTestBody
+  light_call hX using hM,hP,hPz with ret mem hPost
+  obtain ⟨hr,hmem⟩ := hPost
+  subst mem ret
+  exact Ends.setTo hit ⟨by simp [setLocal,hit],rfl⟩
+    (by light_side [hT,hTz,hCell,hCellZ]) (by light_time)
+
+
+open Light in
+/-- Use the native rank-ordered table writer to materialize regional
+acceptance bits. The evaluator receives the unshifted rank in register 2
+and its context in register 3. -/
+theorem oracleLightPhysicalRegionalAcceptTable_meets
+    {lim : Limits} {P : Program} {d entry pEval M k dst ctx fuel scratch : ℕ} {μ : ℕ → ℤ}
+    {Region : Type*} (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : WalshBandBlock M k)
+    (regions : Finset Region) (sites : Region → Finset (Fin (M+k))) (cap : Region → ℕ)
+    (he : P[entry]? = some (walshTranslationTableBody pEval))
+    (hDepth : d < lim.depth) (hRoom : dst+2^M ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hCtx : (ctx : ℤ) ≤ lim.word)
+    (hOne : 1 ≤ lim.word) (hApart : Apart dst (2^M) scratch M)
+    (hEval : ∀ w : Fin M → Bool, ∀ mem, (∀ j, Outside dst (2^M) j → Outside scratch M j → mem j = μ j) →
+      Meets lim P pEval (d+1) [1,0,(walshWordIndex M w).val,ctx] mem fuel
+        (fun ret out => ret = walshLocatorBitWord
+          (walshRegionalTranslationGood Γ Q regions sites cap (walshVectorEquiv M w) 0) ∧
+          SameOutside mem out scratch M)) :
+    Meets lim P entry d [dst,((2^M : ℕ) : ℤ),1,0,ctx] μ ((2^M)*(fuel+35)+25)
+      (fun _ out =>
+        (∀ w : Fin M → Bool, out (dst+(walshWordIndex M w).val) = walshLocatorBitWord
+          (walshRegionalTranslationGood Γ Q regions sites cap (walshVectorEquiv M w) 0)) ∧
+        ∀ j, Outside dst (2^M) j → Outside scratch M j → out j = μ j) := by
+  let accept (w : Fin M → Bool) :=
+    walshRegionalTranslationGood Γ Q regions sites cap (walshVectorEquiv M w) 0
+  let wAt (i : ℕ) : Fin M → Bool :=
+    if h : i < 2^M then (walshWordIndex M).symm ⟨i,h⟩ else fun _ => false
+  let ordinal (i : ℕ) : ℕ := if accept (wAt i) then 1 else 0
+  have hOrd (i : ℕ) : ordinal i ≤ 1 := by
+    unfold ordinal
+    split <;> omega
+  have hWord (i : ℕ) : (ordinal i : ℤ) = walshLocatorBitWord (accept (wAt i)) := by
+    unfold ordinal walshLocatorBitWord
+    split <;> rfl
+  have hRank (i : ℕ) (hi : i < 2^M) : (walshWordIndex M (wAt i)).val = i := by
+    simp [wAt,hi]
+  have hUnrank (w : Fin M → Bool) : wAt (walshWordIndex M w).val = w := by
+    simp [wAt,(walshWordIndex M w).isLt]
+  apply Meets.of_body he
+  unfold walshTranslationTableBody
+  let v' : ℕ → ℤ := fun j => ordinal j
+  let inv (i : ℕ) (mem : ℕ → ℤ) :=
+    (∀ j < i, mem (dst+j) = v' j) ∧
+    ∀ j, Outside dst (2^M) j → Outside scratch M j → mem j = μ j
+  have hCount : (((2^M : ℕ) : ℤ)) ≤ lim.word := by omega
+  refine Ends.next ((2^M)*(fuel+35)+15) (Ends.forScratch [6] inv (2^M) (fuel+25)
+    ⟨by omega,fun _ _ _ => rfl⟩ ?_ ?_ (by intros; light_side)
+    (by simp) (by simp) hCount ?_) ?_
+  · intro i loc mem hi hm
+    have hCall := hEval (wAt i) mem hm.2
+    rw [hRank i hi] at hCall
+    have hFit : (ordinal i : ℤ) ≤ lim.word :=
+      (Int.ofNat_le.mpr (hOrd i)).trans hOne
+    have hCall' := hCall.mono le_rfl fun ret out h =>
+      show ret = v' i ∧ SameOutside mem out scratch M from ⟨h.1.trans (hWord i).symm,h.2⟩
+    light_call hCall' using v' with ret out hPost
+    obtain ⟨hRet,hKeep⟩ := hPost
+    subst ret
+    light_store (dst+i) (v' i) using v'
+    refine ⟨?_,?_⟩
+    · intro j hj
+      change Function.update out (dst+i) (v' i) (dst+j) = v' j
+      obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.mp hj
+      · rw [Function.update_of_ne (by omega),hKeep _ ?_,hm.1 _ hlt]
+        unfold Apart at hApart
+        unfold Outside
+        omega
+      · exact Function.update_self ..
+    · intro j hj hs
+      change Function.update out (dst+i) (v' i) j = μ j
+      rw [Function.update_of_ne (by unfold Outside at hj; omega),hKeep _ hs,hm.2 _ hj hs]
+  · intro loc mem hm
+    exact Ends.setTo 0 ⟨fun w => by
+      change mem (dst+(walshWordIndex M w).val) = _
+      rw [hm.1 _ (walshWordIndex M w).isLt]
+      dsimp only [v']
+      rw [hWord,hUnrank],hm.2⟩ (by light_side) (by light_time)
+  · light_time
+  · light_time
+
+/-- It suffices to pull each mask back to the decoder's retained
+coordinates. This avoids scattering the decoded bits into physical order. -/
+theorem oracleLightPhysicalRegionalAccept_retained {M k : ℕ} {Region : Type*}
+    (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : WalshBandBlock M k)
+    (B : Matrix (Fin M) (Fin M) (ZMod 2))
+    (regions : Finset Region) (sites : Region → Finset (Fin (M+k))) (cap : Region → ℕ)
+    (hGood : goodRestriction (binaryLocatorIndex M k Q) Γ = true)
+    (hInverse : ∀ z, (walshInnerRestriction Γ Q) *ᵥ (B *ᵥ z) = z)
+    (address shift : Fin M → ZMod 2) :
+    let decoded := B *ᵥ (address+shift)
+    let e := binaryLocatorIndex M k Q
+    walshRegionalTranslationGood Γ Q regions sites cap address shift = true ↔
+      ∀ r ∈ regions, (Finset.univ.filter fun j : Fin M =>
+        e (.inl j) ∈ sites r ∧ decoded j ≠ 0).card ≤ cap r := by
+  intro decoded e
+  have hd := decodeBinaryAddress_correct e Γ hGood 0 decoded
+  rw [binaryColumnSplit_mulVec, Matrix.mulVec_zero, add_zero] at hd
+  change decodeBinaryAddress e Γ 0 ((walshInnerRestriction Γ Q) *ᵥ decoded) = some decoded at hd
+  have hD : decodeBinaryAddress e Γ 0 (address+shift) = some decoded := hInverse (address+shift) ▸ hd
+  unfold walshRegionalTranslationGood
+  dsimp only
+  rw [hD]
+  simp only [Option.map_some, Option.getD_some, decide_eq_true_eq]
+  have hCard (r : Region) :
+      ((sites r).filter (fun i => Sum.elim decoded (0 : Fin k → ZMod 2) (e.symm i) ≠ 0)).card =
+      (Finset.univ.filter fun j : Fin M => e (.inl j) ∈ sites r ∧ decoded j ≠ 0).card := by
+    let f : Fin M ↪ Fin (M+k) :=
+      ⟨fun j => e (.inl j), fun _ _ h => Sum.inl.inj (e.injective h)⟩
+    have hSet : (sites r).filter
+        (fun i => Sum.elim decoded (0 : Fin k → ZMod 2) (e.symm i) ≠ 0) =
+        (Finset.univ.filter fun j : Fin M => e (.inl j) ∈ sites r ∧ decoded j ≠ 0).map f := by
+      ext i
+      obtain ⟨j,rfl⟩ := e.surjective i
+      cases j with
+      | inl j =>
+        simp only [Finset.mem_filter, Finset.mem_map, Finset.mem_univ, true_and,
+          Equiv.symm_apply_apply, Sum.elim_inl]
+        constructor
+        · intro h
+          exact ⟨j,h,rfl⟩
+        · rintro ⟨l,hl,he⟩
+          have hlj : l = j := f.injective he
+          simpa [hlj] using hl
+      | inr j =>
+        simp only [Finset.mem_filter, Finset.mem_map, Finset.mem_univ, true_and,
+          Equiv.symm_apply_apply, Sum.elim_inr, Pi.zero_apply, ne_eq, not_true_eq_false, and_false]
+        refine ⟨False.elim,?_⟩
+        rintro ⟨l,_,hl⟩
+        change e (.inl l) = e (.inr j) at hl
+        have hBad : (Sum.inl l : Fin M ⊕ Fin k) = Sum.inr j := e.injective hl
+        cases hBad
+    rw [hSet,Finset.card_map]
+  change (∀ r ∈ regions, ((sites r).filter (fun i =>
+    Sum.elim decoded (0 : Fin k → ZMod 2) (e.symm i) ≠ 0)).card ≤ cap r) ↔ _
+  simp only [hCard]
+
+
+open Light in
+/-- Count the decoded support using the gathered mask and the existing
+single-symbol native counter. Both inputs are packed as ordinary bits. -/
+theorem oracleLightPhysicalRegionalRetainedCount_meets
+    {M k d entry ptr mask : ℕ} {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (Q : WalshBandBlock M k) (sites : Finset (Fin (M+k))) (decoded : Fin M → ZMod 2)
+    (he : P[entry]? = some walshRegionalCountBody)
+    (hDecoded : ∀ j : Fin M, μ (ptr+j.val) = walshLocatorBitWord (decide (decoded j ≠ 0)))
+    (hMask : ∀ j : Fin M, μ (mask+j.val) =
+      walshLocatorBitWord (decide ((binaryLocatorIndex M k Q) (.inl j) ∈ sites)))
+    (hPtrRoom : ptr+M ≤ lim.space) (hMaskRoom : mask+M ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word) :
+    Meets lim P entry d [ptr,mask,M,1] μ (walshRegionalCountTime M) (fun ret out =>
+      ret = ((Finset.univ.filter fun j : Fin M =>
+        (binaryLocatorIndex M k Q) (.inl j) ∈ sites ∧ decoded j ≠ 0).card : ℤ) ∧ out = μ) := by
+  let region : Finset (Fin M) :=
+    Finset.univ.filter fun j => (binaryLocatorIndex M k Q) (.inl j) ∈ sites
+  let word (j : Fin M) : Fin 2 := if decoded j ≠ 0 then 1 else 0
+  let raw (j : ℕ) := if hj : j < M then (word ⟨j,hj⟩).val else 0
+  let bitmap (j : ℕ) := if hj : j < M then decide (⟨j,hj⟩ ∈ region) else false
+  have hRaw (j : ℕ) (hj : j < M) : μ (ptr+j) = (raw j : ℤ) := by
+    rw [hDecoded ⟨j,hj⟩]
+    simp only [raw,dif_pos hj,word]
+    by_cases h : decoded ⟨j,hj⟩ ≠ 0 <;> simp [h,walshLocatorBitWord]
+  have hBitmap (j : ℕ) (hj : j < M) : μ (mask+j) = walshLocatorBitWord (bitmap j) := by
+    simpa [bitmap,region,hj] using hMask ⟨j,hj⟩
+  have hFit (j : ℕ) (hj : j < M) : (raw j : ℤ) ≤ lim.word := by
+    simp only [raw,dif_pos hj,word]
+    split <;> simp <;> omega
+  have hc := walshRegionalCount_eq_card word (1 : Fin 2) region
+  change walshRegionalCount raw bitmap 1 M = _ at hc
+  have hSet : (Finset.univ.filter (fun j => word j = 1)) ∩ region =
+      Finset.univ.filter (fun j : Fin M =>
+        (binaryLocatorIndex M k Q) (.inl j) ∈ sites ∧ decoded j ≠ 0) := by
+    ext j
+    by_cases h : decoded j ≠ 0 <;> simp [word,region,h]
+  rw [hSet] at hc
+  exact (walshRegionalCount_meets raw bitmap he hRaw hFit hBitmap hPtrRoom hMaskRoom
+    hSpace hOne hOne).mono le_rfl fun _ _ h => ⟨by simpa only [hc] using h.1,h.2⟩
+
+open Light in
+/-- Scan (mask pointer, cap) records against one dense decoded bit
+column. The accumulator is cleared on the first failing count. -/
+def oracleLightPhysicalRegionalRetainedCapsBody (pCount : ℕ) : Stmt :=
+  .set 4 (k 1) ;;
+  .for 6 (v 1)
+    (.call pCount [v 0,M (v 3 +' k 2 *' v 6),v 2,k 1] 5 ;;
+      .ite (M (v 3 +' k 2 *' v 6 +' k 1) <' v 5) (.set 4 (k 0)) .skip ;;
+      .set 5 (k 0)) ;;
+  .set 0 (v 4)
+
+open Light in
+theorem oracleLightPhysicalRegionalRetainedCaps_meets
+    {M k d entry pCount ptr rows count : ℕ} {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (Q : WalshBandBlock M k) (sites : ℕ → Finset (Fin (M+k))) (mask cap : ℕ → ℕ)
+    (decoded : Fin M → ZMod 2)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalRetainedCapsBody pCount))
+    (hCount : P[pCount]? = some walshRegionalCountBody) (hDepth : d < lim.depth)
+    (hDecoded : ∀ j : Fin M, μ (ptr+j.val) = walshLocatorBitWord (decide (decoded j ≠ 0)))
+    (hMask : ∀ r < count, ∀ j : Fin M, μ (mask r+j.val) =
+      walshLocatorBitWord (decide ((binaryLocatorIndex M k Q) (.inl j) ∈ sites r)))
+    (hRecords : ∀ r < count, Seg μ (rows+2*r) [mask r,cap r])
+    (hCaps : ∀ r < count, (cap r : ℤ) ≤ lim.word)
+    (hPtrRoom : ptr+M ≤ lim.space) (hRows : rows+2*count ≤ lim.space)
+    (hMaskRoom : ∀ r < count, mask r+M ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hTwo : 2 ≤ lim.word) :
+    Meets lim P entry d [ptr,count,M,rows] μ (count*(walshRegionalCountTime M+110)+30)
+      (fun ret out => ret = (if ∀ r < count, (Finset.univ.filter fun j : Fin M =>
+        (binaryLocatorIndex M k Q) (.inl j) ∈ sites r ∧ decoded j ≠ 0).card ≤ cap r then 1 else 0) ∧
+        out = μ) := by
+  let n (r : ℕ) := (Finset.univ.filter fun j : Fin M =>
+    (binaryLocatorIndex M k Q) (.inl j) ∈ sites r ∧ decoded j ≠ 0).card
+  let bit (j : ℕ) : ℤ := if ∀ r < j, n r ≤ cap r then 1 else 0
+  let state (j : ℕ) := State.mk (frame [ptr,count,M,rows,bit j,0,j]) μ
+  have hb (j : ℕ) : 0 ≤ bit j ∧ bit j ≤ 1 := by unfold bit; split <;> omega
+  have hs (j : ℕ) : bit (j+1) = if cap j < n j then 0 else bit j := by
+    have h : (∀ r < j+1, n r ≤ cap r) ↔ (∀ r < j, n r ≤ cap r) ∧ n j ≤ cap j := by
+      constructor
+      · exact fun hp => ⟨fun r hr => hp r (by omega),hp j (by omega)⟩
+      · rintro ⟨hl,hj⟩ r hr
+        obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.mp hr
+        · exact hl r hlt
+        · exact hj
+    unfold bit
+    by_cases hlt : cap j < n j
+    · rw [if_pos hlt, if_neg (fun hp => (Nat.not_le_of_lt hlt) (h.mp hp).2)]
+    · rw [if_neg hlt]
+      by_cases hp : ∀ r < j, n r ≤ cap r
+      · rw [if_pos hp, if_pos (h.mpr ⟨hp,Nat.le_of_not_gt hlt⟩)]
+      · rw [if_neg hp, if_neg (fun hh => hp (h.mp hh).1)]
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalRetainedCapsBody
+  refine Ends.next 4 (Ends.setVal 1 ?_ (by light_side) (by light_time)) (by light_time)
+  refine Ends.next (count*(walshRegionalCountTime M+110)+15)
+    (Ends.for (fun j σ => σ = state j) count (walshRegionalCountTime M+100)
+      ?_ ?_ ?_ ?_ (by omega) ?_) ?_
+  · congr 1
+    funext i
+    change Function.update (Function.update (frame [↑ptr,↑count,↑M,↑rows]) 4 1) 6 0 i =
+      frame [↑ptr,↑count,↑M,↑rows,bit 0,0,↑(0 : ℕ)] i
+    have hz : bit 0 = 1 := by simp [bit]
+    by_cases h6 : i = 6
+    · subst i; rfl
+    by_cases h4 : i = 4
+    · subst i; simp [hz,frame]
+    rw [Function.update_of_ne h6, Function.update_of_ne h4]
+    by_cases hi : i < 7
+    · interval_cases i <;> simp_all [frame]
+    · simp [frame,show 4 ≤ i by omega,show 7 ≤ i by omega]
+  · rintro j σ hj _ rfl
+    have hRun := oracleLightPhysicalRegionalRetainedCount_meets (d := d+1) Q (sites j)
+      decoded hCount hDecoded (hMask j hj) hPtrRoom (hMaskRoom j hj) hSpace (by omega)
+    have hR0 : μ (rows+2*j) = (mask j : ℤ) := by simpa using hRecords j hj 0 (by simp)
+    have hR1 : μ (rows+2*j+1) = (cap j : ℤ) := hRecords j hj 1 (by simp)
+    have hC0 : ((rows : ℤ)+2*j).toNat = rows+2*j := by omega
+    have hC1 : ((rows : ℤ)+2*j+1).toNat = rows+2*j+1 := by omega
+    have hCap := hCaps j hj
+    have hRoom := hMaskRoom j hj
+    have hJ := hb j
+    have hNext := hb (j+1)
+    have hn : n j ≤ M := (Finset.card_filter_le _ _).trans_eq (by simp)
+    refine Ends.callToThen hRun ?_ (by light_side [state,hR0,hC0]) (by omega) (by light_time)
+    intro ret out ⟨hr,hout⟩
+    subst out
+    change ret = (n j : ℤ) at hr
+    subst ret
+    refine Ends.next 20 (Ends.iteLast ?_ ?_ (by light_side [state,hR1,hC1])
+      (by light_time)) (by light_time)
+    · intro hc
+      have hlt : cap j < n j := by
+        exact_mod_cast (show (cap j : ℤ) < n j by
+          simpa [Cond.Holds,Expr.val,Op.eval,state,frame,setLocal,hR1,hC1] using hc)
+      refine Ends.setTo 0 ?_ (by light_side) (by light_time)
+      exact Ends.setTo 0 (by simp [state,setLocal,update_frame_setLocal,hs,hlt])
+        (by light_side) (by light_time)
+    · intro hc
+      have hlt : ¬ cap j < n j := by
+        exact_mod_cast (show ¬ (cap j : ℤ) < n j by
+          simpa [Cond.Holds,Expr.val,Op.eval,state,frame,setLocal,hR1,hC1] using hc)
+      apply Ends.skip
+      exact Ends.setTo 0 (by simp [state,setLocal,update_frame_setLocal,hs,hlt])
+        (by light_side) (by light_time)
+  · rintro _ _ rfl
+    have h := hb count
+    exact Ends.setTo (bit count) ⟨rfl,rfl⟩ (by light_side [state]) (by light_time)
+  · rintro _ _ _ _ rfl
+    light_side [state]
+  · light_time
+  · omega
+
+open Light in
+/-- Evaluate an unshifted packed address using the inverse decoder and
+the retained-coordinate cap loop. Context words are scratch, powers,
+middle width, inverse matrix, region count and cap record base. -/
+def oracleLightPhysicalRegionalAddressBody (pDecode pCaps : ℕ) : Stmt :=
+  .call pDecode [v 2,M (v 3),M (v 3 +' k 1),M (v 3 +' k 2),M (v 3 +' k 3)] 4 ;;
+  .call pCaps [M (v 3),M (v 3 +' k 4),M (v 3 +' k 2),M (v 3 +' k 5)] 0
+
+open Light in
+theorem oracleLightPhysicalRegionalAddress_meets
+    {M k d entry pDecode pCaps pCount pFactors pFactor pConvert pRank pRow
+      scratch powers matrix count rows ctx : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : WalshBandBlock M k)
+    (B : Matrix (Fin M) (Fin M) (ZMod 2)) (word : Fin M → Bool)
+    (sites : ℕ → Finset (Fin (M+k))) (mask cap : ℕ → ℕ)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalAddressBody pDecode pCaps))
+    (hCaps : P[pCaps]? = some (oracleLightPhysicalRegionalRetainedCapsBody pCount))
+    (hCount : P[pCount]? = some walshRegionalCountBody) (hDepth : d+2 < lim.depth)
+    (hDecoder : P[pDecode]? = some (walshInverseDecodeBody pFactors pConvert pRank))
+    (hFactors : P[pFactors]? = some (walshFrequencyFactorsBody pFactor))
+    (hFactor : P[pFactor]? = some walshFrequencyFactorBody)
+    (hConvert : P[pConvert]? = some walshSignsToBitsBody)
+    (hRankCode : P[pRank]? = some (walshLocatorRankBody pRow))
+    (hRow : P[pRow]? = some walshLocatorParityRowBody)
+    (hGood : goodRestriction (binaryLocatorIndex M k Q) Γ = true)
+    (hInverse : ∀ z, (walshInnerRestriction Γ Q) *ᵥ (B *ᵥ z) = z)
+    (hPowersRoom : powers+M ≤ lim.space) (hMatrixRoom : matrix+M*M ≤ lim.space)
+    (hApartPowers : Apart scratch M powers M) (hApartMatrix : Apart scratch M matrix (M*M))
+    (hPowData : ∀ j < M, μ (powers+j) = ((2^j : ℕ) : ℤ))
+    (hMatrixData : ∀ i j : Fin M, μ (matrix+i.val*M+j.val) = ((B i j).val : ℤ))
+    (hContext : Seg μ ctx [scratch,powers,M,matrix,count,rows])
+    (hMask : ∀ r < count, ∀ j : Fin M, μ (mask r+j.val) =
+      walshLocatorBitWord (decide ((binaryLocatorIndex M k Q) (.inl j) ∈ sites r)))
+    (hRecords : ∀ r < count, Seg μ (rows+2*r) [mask r,cap r])
+    (hCapWords : ∀ r < count, (cap r : ℤ) ≤ lim.word)
+    (hScratch : scratch+M ≤ lim.space) (hRows : rows+2*count ≤ lim.space)
+    (hCtx : ctx+6 ≤ lim.space)
+    (hApartRows : Apart scratch M rows (2*count)) (hApartCtx : Apart scratch M ctx 6)
+    (hMaskRoom : ∀ r < count, mask r+M ≤ lim.space)
+    (hApartMask : ∀ r < count, Apart scratch M (mask r) M)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSix : 6 ≤ lim.word)
+    (hPow : ((2^M : ℕ) : ℤ) ≤ lim.word)
+    (hPowers : (powers : ℤ) ≤ lim.word) (hMatrix : (matrix : ℤ) ≤ lim.word) :
+    Meets lim P entry d [1,0,(walshWordIndex M word).val,ctx] μ
+      (walshInverseDecodeTime M+count*(walshRegionalCountTime M+110)+150)
+      (fun ret out => ret = walshLocatorBitWord
+        (walshRegionalTranslationGood Γ Q (Finset.range count) sites cap (walshVectorEquiv M word) 0) ∧
+        SameOutside μ out scratch M) := by
+  apply Meets.of_body he
+  let addr := (walshWordIndex M word).val
+  have hRank : addr < 2^M := (walshWordIndex M word).isLt
+  have h0 : μ ctx = (scratch : ℤ) := by simpa using hContext 0 (by simp)
+  have h1 : μ (ctx+1) = (powers : ℤ) := hContext 1 (by simp)
+  have h2 : μ (ctx+2) = (M : ℤ) := hContext 2 (by simp)
+  have h3 : μ (ctx+3) = (matrix : ℤ) := hContext 3 (by simp)
+  have h4 : μ (ctx+4) = (count : ℤ) := hContext 4 (by simp)
+  have h5 : μ (ctx+5) = (rows : ℤ) := hContext 5 (by simp)
+  have hz1 : μ ((ctx : ℤ)+1).toNat = (powers : ℤ) := by convert h1 using 2 <;> omega
+  have hz2 : μ ((ctx : ℤ)+2).toNat = (M : ℤ) := by convert h2 using 2 <;> omega
+  have hz3 : μ ((ctx : ℤ)+3).toNat = (matrix : ℤ) := by convert h3 using 2 <;> omega
+  have hOutside (i : ℕ) (hi : i < 6) : Outside scratch M (ctx+i) := by
+    unfold Apart at hApartCtx
+    unfold Outside
+    omega
+  have hDecode := walshInverseDecode_meets (d := d+1) B word hDecoder hFactors hFactor
+    hConvert hRankCode hRow (by omega) hScratch hPowersRoom hMatrixRoom hApartPowers
+    hApartMatrix hSpace (by omega) hPow hPowData hMatrixData
+  unfold oracleLightPhysicalRegionalAddressBody
+  light_call hDecode using h0,h1,h2,h3,hz1,hz2,hz3 with ret out hd
+  obtain ⟨hr,hw,hf⟩ := hd
+  subst ret
+  have h0' : out ctx = (scratch : ℤ) := by rw [hf _ (by simpa using hOutside 0 (by decide)),h0]
+  have h2' : out (ctx+2) = (M : ℤ) := (hf _ (hOutside 2 (by decide))).trans h2
+  have h4' : out (ctx+4) = (count : ℤ) := (hf _ (hOutside 4 (by decide))).trans h4
+  have h5' : out (ctx+5) = (rows : ℤ) := (hf _ (hOutside 5 (by decide))).trans h5
+  have hm (r : ℕ) (hr : r < count) (j : Fin M) : out (mask r+j.val) =
+      walshLocatorBitWord (decide ((binaryLocatorIndex M k Q) (.inl j) ∈ sites r)) := by
+    have ha := hApartMask r hr
+    rw [hf _ (by unfold Apart at ha; unfold Outside; have := j.isLt; omega)]
+    exact hMask r hr j
+  have hre (r : ℕ) (hr : r < count) : Seg out (rows+2*r) [mask r,cap r] := by
+    intro i hi
+    have hd : i < 2 := by simpa using hi
+    have hi' := Nat.mul_le_mul_left 2 (Nat.succ_le_of_lt hr)
+    rw [Nat.mul_succ] at hi'
+    rw [hf _ (by unfold Apart at hApartRows; unfold Outside; omega)]
+    exact hRecords r hr i hi
+  have hRun := oracleLightPhysicalRegionalRetainedCaps_meets (d := d+1) Q sites mask cap
+    (B *ᵥ walshVectorEquiv M word) hCaps hCount (by omega) hw hm hre hCapWords
+    hScratch hRows hMaskRoom hSpace (by omega)
+  have hSpec := oracleLightPhysicalRegionalAccept_retained Γ Q B (Finset.range count)
+    sites cap hGood hInverse (walshVectorEquiv M word) 0
+  simp only [add_zero,Finset.mem_range] at hSpec
+  have hz2' : out ((ctx : ℤ)+2).toNat = (M : ℤ) := by convert h2' using 2 <;> omega
+  have hz4' : out ((ctx : ℤ)+4).toNat = (count : ℤ) := by convert h4' using 2 <;> omega
+  have hz5' : out ((ctx : ℤ)+5).toNat = (rows : ℤ) := by convert h5' using 2 <;> omega
+  refine Ends.callTo hRun ?_ (by light_side [h0',h2',h4',h5',hz2',hz4',hz5']) (by omega) (by light_time)
+  intro res mem ⟨hres,hm⟩
+  subst mem
+  refine ⟨?_,hf⟩
+  change res = _
+  by_cases h : walshRegionalTranslationGood Γ Q (Finset.range count) sites cap
+      (walshVectorEquiv M word) 0 = true
+  · rw [hres, if_pos (hSpec.mp h),h]
+    rfl
+  · have hFalse := Bool.eq_false_iff.mpr h
+    rw [hres, if_neg (fun hc => h (hSpec.mpr hc)),hFalse]
+    rfl
+
+open Light in
+/-- Build the full acceptance table using the concrete decoder and cap loop. -/
+theorem oracleLightPhysicalRegionalBuildTable_meets
+    {M k d entry pEval dst pDecode pCaps pCount pFactors pFactor pConvert pRank pRow
+      scratch powers matrix count rows ctx : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : WalshBandBlock M k)
+    (B : Matrix (Fin M) (Fin M) (ZMod 2))
+    (sites : ℕ → Finset (Fin (M+k))) (mask cap : ℕ → ℕ)
+    (he : P[entry]? = some (walshTranslationTableBody pEval))
+    (hEval : P[pEval]? = some (oracleLightPhysicalRegionalAddressBody pDecode pCaps))
+    (hCaps : P[pCaps]? = some (oracleLightPhysicalRegionalRetainedCapsBody pCount))
+    (hCount : P[pCount]? = some walshRegionalCountBody) (hDepth : d+3 < lim.depth)
+    (hDecoder : P[pDecode]? = some (walshInverseDecodeBody pFactors pConvert pRank))
+    (hFactors : P[pFactors]? = some (walshFrequencyFactorsBody pFactor))
+    (hFactor : P[pFactor]? = some walshFrequencyFactorBody)
+    (hConvert : P[pConvert]? = some walshSignsToBitsBody)
+    (hRankCode : P[pRank]? = some (walshLocatorRankBody pRow))
+    (hRow : P[pRow]? = some walshLocatorParityRowBody)
+    (hGood : goodRestriction (binaryLocatorIndex M k Q) Γ = true)
+    (hInverse : ∀ z, (walshInnerRestriction Γ Q) *ᵥ (B *ᵥ z) = z)
+    (hPowersRoom : powers+M ≤ lim.space) (hMatrixRoom : matrix+M*M ≤ lim.space)
+    (hApartPowers : Apart scratch M powers M) (hApartMatrix : Apart scratch M matrix (M*M))
+    (hPowData : ∀ j < M, μ (powers+j) = ((2^j : ℕ) : ℤ))
+    (hMatrixData : ∀ i j : Fin M, μ (matrix+i.val*M+j.val) = ((B i j).val : ℤ))
+    (hContext : Seg μ ctx [scratch,powers,M,matrix,count,rows])
+    (hMask : ∀ r < count, ∀ j : Fin M, μ (mask r+j.val) =
+      walshLocatorBitWord (decide ((binaryLocatorIndex M k Q) (.inl j) ∈ sites r)))
+    (hRecords : ∀ r < count, Seg μ (rows+2*r) [mask r,cap r])
+    (hCapWords : ∀ r < count, (cap r : ℤ) ≤ lim.word)
+    (hScratch : scratch+M ≤ lim.space) (hRows : rows+2*count ≤ lim.space)
+    (hCtx : ctx+6 ≤ lim.space)
+    (hApartRows : Apart scratch M rows (2*count)) (hApartCtx : Apart scratch M ctx 6)
+    (hMaskRoom : ∀ r < count, mask r+M ≤ lim.space)
+    (hApartMask : ∀ r < count, Apart scratch M (mask r) M)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSix : 6 ≤ lim.word)
+    (hPow : ((2^M : ℕ) : ℤ) ≤ lim.word)
+    (hPowers : (powers : ℤ) ≤ lim.word) (hMatrix : (matrix : ℤ) ≤ lim.word)
+    (hDst : dst+2^M ≤ lim.space)
+    (hDstScratch : Apart dst (2^M) scratch M) (hDstCtx : Apart dst (2^M) ctx 6)
+    (hDstRows : Apart dst (2^M) rows (2*count))
+    (hDstPowers : Apart dst (2^M) powers M) (hDstMatrix : Apart dst (2^M) matrix (M*M))
+    (hDstMasks : ∀ r < count, Apart dst (2^M) (mask r) M) :
+    Meets lim P entry d [dst,((2^M : ℕ) : ℤ),1,0,ctx] μ
+      (2^M*(walshInverseDecodeTime M+count*(walshRegionalCountTime M+110)+185)+25)
+      (fun _ out =>
+        (∀ w : Fin M → Bool, out (dst+(walshWordIndex M w).val) = walshLocatorBitWord
+          (walshRegionalTranslationGood Γ Q (Finset.range count) sites cap (walshVectorEquiv M w) 0)) ∧
+        ∀ j, Outside dst (2^M) j → Outside scratch M j → out j = μ j) := by
+  have hCall := oracleLightPhysicalRegionalAcceptTable_meets (d := d) (ctx := ctx) (scratch := scratch) Γ Q (Finset.range count) sites cap he
+    (by omega) hDst hSpace (by omega) (by omega) hDstScratch
+    (fuel := walshInverseDecodeTime M+count*(walshRegionalCountTime M+110)+150)
+    (fun w mem frame => by
+      have keep {base len : ℕ} (hD : Apart dst (2^M) base len) (hS : Apart scratch M base len)
+          (i : ℕ) (hi : i < len) : mem (base+i) = μ (base+i) := by
+        unfold Apart at hD hS
+        apply frame <;> unfold Outside <;> omega
+      have hp (j : ℕ) (hj : j < M) : mem (powers+j) = ((2^j : ℕ) : ℤ) :=
+        (keep hDstPowers hApartPowers j hj).trans (hPowData j hj)
+      have hm (i j : Fin M) : mem (matrix+i.val*M+j.val) = ((B i j).val : ℤ) := by
+        have hBound : M*(i.val+1) ≤ M*M := Nat.mul_le_mul_left M (Nat.succ_le_of_lt i.isLt)
+        rw [Nat.mul_succ,Nat.mul_comm M i.val] at hBound
+        have hj := j.isLt
+        rw [Nat.add_assoc,keep hDstMatrix hApartMatrix _ (by omega),← Nat.add_assoc]
+        exact hMatrixData i j
+      have hCtx' : Seg mem ctx [scratch,powers,M,matrix,count,rows] := by
+        intro i hi
+        exact (keep hDstCtx hApartCtx i (by simpa using hi)).trans (hContext i hi)
+      have hMasks' (r : ℕ) (hr : r < count) (j : Fin M) :
+          mem (mask r+j.val) =
+            walshLocatorBitWord (decide ((binaryLocatorIndex M k Q) (.inl j) ∈ sites r)) :=
+        (keep (hDstMasks r hr) (hApartMask r hr) j.val j.isLt).trans (hMask r hr j)
+      have hRows' (r : ℕ) (hr : r < count) : Seg mem (rows+2*r) [mask r,cap r] := by
+        intro i hi
+        have hBound := Nat.mul_le_mul_left 2 (Nat.succ_le_of_lt hr)
+        rw [Nat.mul_succ] at hBound
+        have hi' : i < 2 := by simpa using hi
+        rw [Nat.add_assoc,keep hDstRows hApartRows _ (by omega),← Nat.add_assoc]
+        exact hRecords r hr i hi
+      exact oracleLightPhysicalRegionalAddress_meets (d := d+1) (ctx := ctx) (rows := rows) Γ Q B w sites mask cap hEval hCaps hCount
+        (by omega) hDecoder hFactors hFactor hConvert hRankCode hRow hGood hInverse hPowersRoom
+        hMatrixRoom hApartPowers hApartMatrix hp hm hCtx' hMasks' hRows' hCapWords hScratch
+        hRows hCtx hApartRows hApartCtx hMaskRoom hApartMask hSpace hSix hPow hPowers hMatrix)
+  exact hCall.mono (by rw [show
+    walshInverseDecodeTime M+count*(walshRegionalCountTime M+110)+150+35 =
+    walshInverseDecodeTime M+count*(walshRegionalCountTime M+110)+185 by omega])
+    (fun _ _ h => h)
+
+open Light in
+/-- Select a highest-scoring candidate from a nonempty dense score array. -/
+def oracleLightPhysicalRegionalBestBody : Stmt :=
+  .for 3 (v 1)
+    (.ite (M (v 0 +' v 2) <' M (v 0 +' v 3)) (.set 2 (v 3)) .skip) ;;
   .set 0 (v 2)
 
-def selectorLowSupportCountTime (dim : ℕ) : ℕ := 25*dim+25
-
-theorem selectorLowSupportCount_meets {lim : Limits} {P : Program}
-    {d entry descriptors dim : ℕ} {μ : ℕ → ℤ} (count : ℕ → ℕ)
-    (he : P[entry]? = some selectorLowSupportCountBody)
-    (hAddr : descriptors+3*dim ≤ lim.space)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (3 : ℤ) ≤ lim.word)
-    (hRead : ∀ i < dim, μ (descriptors+3*i) = (count i : ℤ))
-    (hCount : ∀ i < dim, (count i : ℤ) ≤ lim.word)
-    (hProd : ∀ j ≤ dim, ((∏ i ∈ Finset.range j, count i : ℕ) : ℤ) ≤ lim.word) :
-    Meets lim P entry d [descriptors,dim] μ (selectorLowSupportCountTime dim)
-      (fun ret out => ret = ((∏ i ∈ Finset.range dim, count i : ℕ) : ℤ) ∧ out = μ) := by
-  let prod (j : ℕ) := ∏ i ∈ Finset.range j, count i
-  let args (j : ℕ) : List ℤ := [descriptors,dim,prod j,j]
-  let Inv (j : ℕ) (σ : State) := σ = ⟨frame (args j),μ⟩
-  have hDim : (dim : ℤ) ≤ lim.word := by omega
+open Light in
+theorem oracleLightPhysicalRegionalBest_meets
+    {d entry ptr count : ℕ} {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (score : ℕ → ℕ) (he : P[entry]? = some oracleLightPhysicalRegionalBestBody)
+    (hCount : 0 < count) (hRoom : ptr+count ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hScore : ∀ i < count, μ (ptr+i) = (score i : ℤ) ∧ (score i : ℤ) ≤ lim.word) :
+    Meets lim P entry d [ptr,count] μ (50*count+20) (fun ret out =>
+      ∃ best < count, ret = (best : ℤ) ∧ (∀ i < count, score i ≤ score best) ∧ out = μ) := by
+  let state (j best : ℕ) := State.mk (frame [ptr,count,best,j]) μ
+  let inv (j : ℕ) (σ : State) :=
+    ∃ best : ℕ, best < count ∧ σ = state j best ∧ ∀ i < j, score i ≤ score best
   apply Meets.of_body he
-  unfold selectorLowSupportCountBody selectorLowSupportCountTime
-  light_set (1 : ℤ)
-  refine Ends.pieceThen (T₁ := 25*dim+10)
-    (Ends.for (Q := Inv dim) Inv dim 15 ?_ ?_ ?_ ?_ hDim ?_) ?_ ?_
-  · change (⟨Function.update (frame [↑descriptors,↑dim,1]) 3 0,μ⟩ : State) =
-      ⟨frame (args 0),μ⟩
-    rw [update_frame_setLocal]
-    simp [args,prod,setLocal]
+  unfold oracleLightPhysicalRegionalBestBody
+  refine Ends.next (50*count+10) (Ends.for inv count 40 ?_ ?_ ?_ ?_ (by omega) ?_) ?_
+  · refine ⟨0,hCount,?_,by omega⟩
+    congr 1
+    funext i
+    have hframe := frame_append_zeros [↑ptr,↑count] 2
+    rw [Function.update_apply]
+    by_cases hi : i = 3
+    · subst i; rfl
+    · simpa [state,hi] using congrFun hframe.symm i
   · intro j σ hj _ hInv
-    change σ = _ at hInv
-    subst σ
-    have hLoad := hRead j hj
-    have hBound := hCount j hj
-    have hAddress : ((descriptors : ℤ)+3*(j : ℤ)).toNat = descriptors+3*j := by omega
-    have hCurrent := hProd j hj.le
-    have hNext := hProd (j+1) (by omega)
-    have hStep : prod (j+1) = prod j*count j := Finset.prod_range_succ count j
-    have hCastStep : (prod (j+1) : ℤ) = (prod j : ℤ)*(count j : ℤ) := by exact_mod_cast hStep
-    have hFit : (prod j : ℤ)*(count j : ℤ) ≤ lim.word := by
-      rw [← hCastStep]
-      exact hNext
-    have hPos : 0 ≤ (prod j : ℤ)*(count j : ℤ) := by positivity
-    refine Ends.setTo (prod (j+1) : ℤ) ?_ (by light_side [args,hAddress,hLoad,hCastStep]) (by light_time)
-    refine ⟨rfl,?_⟩
-    simp [Inv,args,update_frame_setLocal,setLocal]
-  · intro σ _
-    simp [Inv]
+    obtain ⟨best,hBest,hState,hMax⟩ := hInv
+    rw [hState]
+    have hBestWord := hScore best hBest
+    have hNewWord := hScore j hj
+    have hAddr (i : ℕ) : ((ptr : ℤ)+(i : ℤ)).toNat = ptr+i := by omega
+    have hKeep {winner : ℕ} (hw : winner < count) (hle : score j ≤ score winner)
+        (hOld : score best ≤ score winner) :
+        ∀ i < j+1, score i ≤ score winner := by
+      intro i hi
+      obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.mp hi
+      · exact (hMax i hlt).trans hOld
+      · exact hle
+    refine Ends.iteLast ?_ ?_ (by light_side [state,hAddr,hBestWord.1,hNewWord.1])
+      (by light_time)
+    · intro h
+      have hlt : score best < score j := by
+        exact_mod_cast (show (score best : ℤ) < score j by
+          simpa [Cond.Holds,Expr.val,Op.eval,state,frame,hAddr,hBestWord.1,hNewWord.1] using h)
+      refine Ends.setTo (j : ℤ) ?_ (by light_side [state]) (by light_time)
+      refine ⟨?_,j,hj,?_,hKeep hj le_rfl hlt.le⟩
+      · simp [frame,setLocal]
+      · simp [state,setLocal,update_frame_setLocal]
+    · intro h
+      have hle : score j ≤ score best := by
+        exact_mod_cast (show (score j : ℤ) ≤ score best by
+          simpa [Cond.Holds,Expr.val,Op.eval,state,frame,hAddr,hBestWord.1,hNewWord.1,not_lt] using h)
+      exact Ends.skip ⟨by simp [state,frame],best,hBest,
+        by simp [state,update_frame_setLocal],hKeep hBest hle le_rfl⟩
+  · intro σ _ hInv
+    obtain ⟨best,hBest,hState,hMax⟩ := hInv
+    rw [hState]
+    exact Ends.setTo (best : ℤ) ⟨best,hBest,rfl,hMax,rfl⟩ (by light_side [state]) (by light_time)
   · intro j σ hj _ hInv
-    change σ = _ at hInv
-    subst σ
-    light_side [args]
-  · simp only [Expr.cost]
-    omega
-  · intro σ h
-    change σ = _ at h
-    subst σ
-    have hFinal := hProd dim le_rfl
-    exact Ends.setTo (prod dim : ℤ) ⟨rfl,rfl⟩ (by light_side [args]) (by light_time)
+    obtain ⟨best,hBest,hState,_⟩ := hInv
+    rw [hState]
+    light_side [state]
+  · light_time
   · light_time
 
-theorem selectorLowSupportCount_nonzero_prefix_le (count : ℕ → ℕ) {dim j : ℕ}
-    (hj : j ≤ dim) (hPositive : ∀ i < dim, 0 < count i) :
-    (∏ i ∈ Finset.range j, count i) ≤ ∏ i ∈ Finset.range dim, count i := by
-  induction dim with
-  | zero =>
-    have : j=0 := by omega
-    subst j
-    exact le_rfl
-  | succ dim ih =>
-    by_cases h : j ≤ dim
-    · refine (ih h (fun i hi => hPositive i (by omega))).trans ?_
-      rw [Finset.prod_range_succ]
-      have hp := hPositive dim (Nat.lt_succ_self _)
-      simpa using Nat.mul_le_mul_left (∏ i ∈ Finset.range dim, count i) hp
-    · have : j=dim+1 := by omega
-      subst j
-      exact le_rfl
+/-- A scan may return any maximizing rank. Its residual has the same
+contraction guarantee as the mathematical greedy selection. -/
+theorem oracleLightPhysicalRegionalBest_contracts {Query : Type*} (alphabet : ℕ)
+    (hAlphabet : 0 < alphabet) (requests : Finset Query)
+    (accept : Query → Fin alphabet → Bool) (volume : ℕ)
+    (hVolume : ∀ q ∈ requests, volume ≤ (Finset.univ.filter fun t => accept q t = true).card)
+    (best : Fin alphabet)
+    (hMax : ∀ t, (requests.filter fun q => accept q t = true).card ≤
+      (requests.filter fun q => accept q best = true).card) :
+    alphabet*(requests.filter fun q => !(accept q best)).card ≤
+      (alphabet-volume)*requests.card := by
+  let candidates := List.ofFn (fun t : Fin alphabet => t)
+  let fallback : Fin alphabet := ⟨0,hAlphabet⟩
+  have hAll (t : Fin alphabet) : t ∈ candidates := List.mem_ofFn.mpr ⟨t,rfl⟩
+  have hGreedy := bestTranslation_covers_fraction candidates fallback hAll accept requests volume hVolume
+  dsimp only at hGreedy
+  rw [Fintype.card_fin] at hGreedy
+  have hScore := hGreedy.trans (Nat.mul_le_mul_left alphabet
+    (hMax (bestTranslation candidates fallback accept requests)))
+  have hPart := Finset.card_filter_add_card_filter_not (s := requests) (p := fun q => accept q best = true)
+  have hEq : (requests.filter fun q => ¬accept q best = true) =
+      (requests.filter fun q => !(accept q best)) := by
+    ext q
+    cases hq : accept q best <;> simp [hq]
+  rw [hEq] at hPart
+  have hTotal := congrArg (alphabet * ·) hPart
+  rw [Nat.mul_add] at hTotal
+  rw [Nat.sub_mul]
+  omega
 
-/-- The compact rows built by the scheduler expose the needed first words. -/
-theorem selectorLowSupportCount_records_meets {lim : Limits} {P : Program}
-    {d entry descriptors dim : ℕ} {μ : ℕ → ℤ}
-    (kind : ℕ → SelectorLowLocalRow) (a b : ℕ → Bool)
-    (stride rankPtr weightPtr : ℕ → ℕ)
-    (he : P[entry]? = some selectorLowSupportCountBody)
-    (hAddr : descriptors+3*dim ≤ lim.space)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : (4 : ℤ) ≤ lim.word)
-    (hRows : ∀ i < dim, selectorLowSupportRecordLoaded (kind i) (a i) (b i) (stride i)
-      (rankPtr i) (weightPtr i) (descriptors+3*i) μ) :
-    let count := fun i =>
-      let words := selectorLowLocalRowWords (kind i) (a i) (b i)
-      selectorLowLocalSupportCount (fun j => words[j]?.getD 0) words.length
-    ((∏ i ∈ Finset.range dim, count i : ℕ) : ℤ) ≤ lim.word →
-    Meets lim P entry d [descriptors,dim] μ (selectorLowSupportCountTime dim)
-      (fun ret out => ret = ((∏ i ∈ Finset.range dim, count i : ℕ) : ℤ) ∧ out = μ) := by
-  intro count hWord
-  have hPositive (i : ℕ) : 0 < count i := by
-    dsimp only [count]
-    cases kind i <;> cases a i <;> cases b i <;> decide
-  refine selectorLowSupportCount_meets count he hAddr hSpace (by omega) ?_ ?_ ?_
-  · intro i hi
-    exact (selectorLowSupportRecordLoaded_read (hRows i hi)).1
-  · intro i hi
-    have hle := selectorLowLocalSupportCount_le
-      (fun j => (selectorLowLocalRowWords (kind i) (a i) (b i))[j]?.getD 0)
-      (selectorLowLocalRowWords (kind i) (a i) (b i)).length
-    have h4 := selectorLowLocalRowWords_length_le (kind i) (a i) (b i)
-    change count i ≤ _ at hle
+open Light in
+/-- Score a candidate by testing only uncovered requests. The caller
+provides the request-indexed acceptance lookup and a live bitmap. -/
+def oracleLightPhysicalRegionalScoreBody (pTest : ℕ) : Stmt :=
+  .for 6 (v 1)
+    (.ite (M (v 0 +' v 6) =' k 1)
+      (.call pTest [v 6,v 2,v 3] 5 ;;
+        .set 4 (v 4 +' v 5) ;;
+        .set 5 (k 0)) .skip) ;;
+  .set 0 (v 4)
+
+open Light in
+theorem oracleLightPhysicalRegionalScore_meets
+    {d entry pTest active count shift ctx fuel : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (live accept : ℕ → Bool)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalScoreBody pTest))
+    (hDepth : d < lim.depth)
+    (hRoom : active+count ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hOne : 1 ≤ lim.word) (hShift : (shift : ℤ) ≤ lim.word) (hCtx : (ctx : ℤ) ≤ lim.word)
+    (hLive : ∀ i < count, μ (active+i) = walshLocatorBitWord (live i))
+    (hTest : ∀ i < count, live i = true →
+      Meets lim P pTest (d+1) [i,shift,ctx] μ fuel
+        (fun ret out => ret = walshLocatorBitWord (accept i) ∧ out = μ)) :
+    Meets lim P entry d [active,count,shift,ctx] μ (count*(fuel+85)+20)
+      (fun ret out => ret = (((Finset.range count).filter fun i => live i && accept i).card : ℤ) ∧
+        out = μ) := by
+  let score (j : ℕ) := ((Finset.range j).filter fun i => live i && accept i).card
+  let state (j : ℕ) := State.mk (frame [active,count,shift,ctx,score j,0,j]) μ
+  have hSmall (j : ℕ) : score j ≤ j := (Finset.card_filter_le _ _).trans_eq (Finset.card_range _)
+  have hStep (j : ℕ) :
+      score (j+1) = score j + if live j && accept j then 1 else 0 := by
+    simp only [score, Finset.card_filter, Finset.sum_range_succ]
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalScoreBody
+  refine Ends.next (count*(fuel+85)+10)
+    (Ends.for (fun j σ => σ = state j) count (fuel+75) ?_ ?_ ?_ ?_ (by omega) ?_) ?_
+  · change (⟨Function.update (frame [↑active,↑count,↑shift,↑ctx]) 6 0, μ⟩ : State) = state 0
+    congr 1
+    funext i
+    have hFrame := frame_append_zeros [↑active,↑count,↑shift,↑ctx] 3
+    rw [Function.update_apply]
+    by_cases hi : i = 6
+    · subst i; rfl
+    · simpa [state,score,hi] using congrFun hFrame.symm i
+  · rintro j σ hj _ rfl
+    have hCell := hLive j hj
+    have hAddress : ((active : ℤ)+(j : ℤ)).toNat = active+j := by omega
+    have hBit : 0 ≤ walshLocatorBitWord (live j) ∧ walshLocatorBitWord (live j) ≤ 1 := by
+      cases live j <;> decide
+    refine Ends.iteLast ?_ ?_ (by light_side [state,hCell,hAddress]) (by light_time)
+    · intro hc
+      have hL : live j = true := by
+        cases hh : live j <;>
+          simp [state,Cond.Holds,Expr.val,Op.eval,frame,hCell,hAddress,walshLocatorBitWord,hh] at hc ⊢
+      refine Ends.callToThen (hTest j hj hL) ?_ (by light_side [state]) (by omega) (by light_time)
+      intro ret out ⟨hret,hmem⟩
+      subst out ret
+      have hB : 0 ≤ walshLocatorBitWord (accept j) ∧ walshLocatorBitWord (accept j) ≤ 1 := by
+        cases accept j <;> decide
+      have hNext : (score (j+1) : ℤ) = (score j : ℤ)+walshLocatorBitWord (accept j) := by
+        rw [hStep]
+        cases accept j <;> simp [hL,walshLocatorBitWord]
+      have hBound := hSmall (j+1)
+      refine Ends.next 12 (Ends.setTo (score (j+1) : ℤ) ?_
+        (by light_side [state,← hNext]) (by light_time)) (by light_time)
+      exact Ends.setTo 0 (by simp [state,setLocal,update_frame_setLocal])
+        (by light_side) (by light_time)
+    · intro hc
+      have hL : live j = false := by
+        cases hh : live j <;>
+          simp [state,Cond.Holds,Expr.val,Op.eval,frame,hCell,hAddress,walshLocatorBitWord,hh] at hc ⊢
+      have hNext : score (j+1) = score j := by simp [hStep,hL]
+      exact Ends.skip (by simp [state,update_frame_setLocal,hNext])
+  · rintro _ _ rfl
+    have hb := hSmall count
+    exact Ends.setTo (score count : ℤ) ⟨rfl,rfl⟩ (by light_side [state]) (by light_time)
+  · rintro _ _ _ _ rfl
+    light_side [state]
+  · light_time
+  · light_time
+
+open Light in
+/-- Dispatch request-indexed lookups through records holding the packed
+address and the corresponding acceptance-table context. -/
+def oracleLightPhysicalRegionalRequestTestBody (pTable : ℕ) : Stmt :=
+  .call pTable [M (v 2 +' k 2 *' v 0),v 1,M (v 2 +' k 2 *' v 0 +' k 1)] 0
+
+open Light in
+theorem oracleLightPhysicalRegionalRequestTest_meets
+    {d entry pTable req shift records addr ctx fuel : ℕ} {lim : Limits} {P : Program}
+    {μ : ℕ → ℤ} (accept : Bool)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalRequestTestBody pTable))
+    (hDepth : d < lim.depth)
+    (hRecords : records+2*req+2 ≤ lim.space)
+    (hData : Seg μ (records+2*req) [addr,ctx])
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hTwo : 2 ≤ lim.word)
+    (hAddr : (addr : ℤ) ≤ lim.word) (hCtx : (ctx : ℤ) ≤ lim.word)
+    (hShift : (shift : ℤ) ≤ lim.word)
+    (hRead : Meets lim P pTable (d+1) [addr,shift,ctx] μ fuel
+      (fun ret out => ret = walshLocatorBitWord accept ∧ out = μ)) :
+    Meets lim P entry d [req,shift,records] μ (fuel+40)
+      (fun ret out => ret = walshLocatorBitWord accept ∧ out = μ) := by
+  have h0 : μ (records+2*req) = (addr : ℤ) := by simpa using hData 0 (by simp)
+  have h1 : μ (records+2*req+1) = (ctx : ℤ) := hData 1 (by simp)
+  have hZ0 : ((records : ℤ)+2*req).toNat = records+2*req := by omega
+  have hZ1 : ((records : ℤ)+2*req+1).toNat = records+2*req+1 := by omega
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalRequestTestBody
+  exact Ends.callTo hRead (fun _ _ h => h)
+    (by light_side [h0,h1,hZ0,hZ1]) (by omega) (by light_time)
+
+open Light in
+/-- Build the full candidate score array for one greedy round. The
+rank-ordered writer calls the score scan with one shift at a time. -/
+theorem oracleLightPhysicalRegionalScoreTable_meets
+    {d entry pScore pTest dst alphabet active count ctx fuel : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (live : ℕ → Bool) (accept : ℕ → ℕ → Bool)
+    (he : P[entry]? = some (walshTranslationTableBody pScore))
+    (hScore : P[pScore]? = some (oracleLightPhysicalRegionalScoreBody pTest))
+    (hDepth : d+1 < lim.depth) (hDst : dst+alphabet ≤ lim.space)
+    (hRoom : active+count ≤ lim.space) (hApart : Apart dst alphabet active count)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hCtx : (ctx : ℤ) ≤ lim.word) (hActiveWord : (active : ℤ) ≤ lim.word)
+    (hLive : ∀ i < count, μ (active+i) = walshLocatorBitWord (live i))
+    (hTest : ∀ shift < alphabet, ∀ i < count, live i = true →
+      ∀ mem, SameOutside μ mem dst alphabet →
+        Meets lim P pTest (d+2) [i,shift,ctx] mem fuel
+          (fun ret out => ret = walshLocatorBitWord (accept shift i) ∧ out = mem)) :
+    Meets lim P entry d [dst,alphabet,active,count,ctx] μ
+      (alphabet*(count*(fuel+85)+55)+25)
+      (fun _ out =>
+        (∀ shift < alphabet, out (dst+shift) =
+          (((Finset.range count).filter fun i => live i && accept shift i).card : ℤ)) ∧
+        SameOutside μ out dst alphabet) := by
+  let score (shift : ℕ) := ((Finset.range count).filter fun i => live i && accept shift i).card
+  have hc (shift : ℕ) : score shift ≤ count := (Finset.card_filter_le _ _).trans_eq (Finset.card_range _)
+  apply Meets.of_body he
+  unfold walshTranslationTableBody
+  let value (j : ℕ) : ℤ := score j
+  let inv (j : ℕ) (mem : ℕ → ℤ) := mem = wrote μ dst value j
+  refine Ends.next (alphabet*(count*(fuel+85)+55)+15)
+    (Ends.forScratch [6] inv alphabet (count*(fuel+85)+45)
+      (by simp [inv,wrote_zero]) ?_ ?_ (by intros; light_side) (by simp) (by simp)
+      (by omega) ?_) ?_
+  · intro shift loc mem hi hInv
+    have hFrame : SameOutside μ mem dst alphabet := hInv.symm ▸ sameOutside_wrote (j := shift) hi.le
+    have hShiftWord : (shift : ℤ) ≤ lim.word := by omega
+    have hLive' (i : ℕ) (hi : i < count) : mem (active+i) = walshLocatorBitWord (live i) := by
+      rw [hFrame _ (by unfold Apart at hApart; unfold Outside; omega)]
+      exact hLive i hi
+    have hCall := oracleLightPhysicalRegionalScore_meets (d := d+1) (ctx := ctx) live (accept shift)
+      hScore hDepth hRoom hSpace hOne hShiftWord hCtx hLive'
+      (fun i hi' h => hTest shift hi i hi' h mem hFrame)
+    have hFit : (score shift : ℤ) ≤ lim.word := by have := hc shift; omega
+    light_call hCall using value with ret out hpost
+    obtain ⟨hrt,hMem⟩ := hpost
+    change ret = value shift at hrt
+    subst out ret
+    light_store (dst+shift) (value shift) using value
+    change Function.update mem (dst+shift) (value shift) = wrote μ dst value (shift+1)
+    rw [hInv,wrote_succ]
+  · intro loc mem hInv
+    change mem = _ at hInv
+    subst mem
+    exact Ends.setTo 0 ⟨fun i hi => wrote_done (μ := μ) (dst := dst) (f := value) hi,
+      sameOutside_wrote (μ := μ) (dst := dst) (f := value) (j := alphabet) le_rfl⟩
+      (by light_side) (by light_time)
+  · light_time
+  · light_time
+
+open Light in
+/-- Produce scores and immediately select a maximizing candidate. -/
+def oracleLightPhysicalRegionalSelectBody (pScores pBest : ℕ) : Stmt :=
+  .call pScores [v 0,v 1,v 2,v 3,v 4] 5 ;;
+  .call pBest [v 0,v 1] 0
+
+open Light in
+theorem oracleLightPhysicalRegionalSelect_meets
+    {d entry pScores pScore pTest pBest dst alphabet active count ctx fuel : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (live : ℕ → Bool) (accept : ℕ → ℕ → Bool)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalSelectBody pScores pBest))
+    (hScores : P[pScores]? = some (walshTranslationTableBody pScore))
+    (hScore : P[pScore]? = some (oracleLightPhysicalRegionalScoreBody pTest))
+    (hBest : P[pBest]? = some oracleLightPhysicalRegionalBestBody)
+    (hDepth : d+2 < lim.depth) (hAlphabet : 0 < alphabet)
+    (hDst : dst+alphabet ≤ lim.space)
+    (hRoom : active+count ≤ lim.space) (hApart : Apart dst alphabet active count)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hCtx : (ctx : ℤ) ≤ lim.word) (hActiveWord : (active : ℤ) ≤ lim.word)
+    (hLive : ∀ i < count, μ (active+i) = walshLocatorBitWord (live i))
+    (hTest : ∀ shift < alphabet, ∀ i < count, live i = true →
+      ∀ mem, SameOutside μ mem dst alphabet →
+        Meets lim P pTest (d+3) [i,shift,ctx] mem fuel
+          (fun ret out => ret = walshLocatorBitWord (accept shift i) ∧ out = mem)) :
+    let score (shift : ℕ) := ((Finset.range count).filter fun i => live i && accept shift i).card
+    Meets lim P entry d [dst,alphabet,active,count,ctx] μ
+      (alphabet*(count*(fuel+85)+105)+100)
+      (fun ret out => ∃ best < alphabet, ret = (best : ℤ) ∧
+        (∀ shift < alphabet, score shift ≤ score best) ∧ SameOutside μ out dst alphabet) := by
+  intro score
+  have hRun := oracleLightPhysicalRegionalScoreTable_meets (d := d+1) live accept
+    hScores hScore (by omega) hDst hRoom hApart hSpace hOne hCtx hActiveWord hLive hTest
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalSelectBody
+  light_call hRun with ret out hPost
+  obtain ⟨hLoaded,hFrame⟩ := hPost
+  have hFit (i : ℕ) (hi : i < alphabet) : out (dst+i) = (score i : ℤ) ∧
+      (score i : ℤ) ≤ lim.word := by
+    have hBound : score i ≤ count := (Finset.card_filter_le _ _).trans_eq (Finset.card_range _)
+    exact ⟨hLoaded i hi,by omega⟩
+  have hFind := oracleLightPhysicalRegionalBest_meets (d := d+1) score hBest hAlphabet
+    hDst hSpace hOne hFit
+  refine Ends.callTo hFind ?_ (by light_side) (by omega) (by light_time)
+  rintro _ _ ⟨best,hbest,hr,hm,rfl⟩
+  exact ⟨best,hbest,hr,hm,hFrame⟩
+
+open Light in
+/-- Mark each request accepted by this shift as covered in place. -/
+def oracleLightPhysicalRegionalResidualBody (pTest : ℕ) : Stmt :=
+  .for 4 (v 1)
+    (.ite (M (v 0 +' v 4) =' k 1)
+      (.call pTest [v 4,v 2,v 3] 5 ;;
+        .store (v 0 +' v 4) (k 1 -' v 5)) .skip) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalResidual_meets
+    {d entry pTest active count shift ctx fuel : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (live accept : ℕ → Bool)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalResidualBody pTest))
+    (hDepth : d < lim.depth)
+    (hRoom : active+count ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hOne : 1 ≤ lim.word) (hShift : (shift : ℤ) ≤ lim.word) (hCtx : (ctx : ℤ) ≤ lim.word)
+    (hLive : ∀ i < count, μ (active+i) = walshLocatorBitWord (live i))
+    (hTest : ∀ i < count, live i = true → ∀ mem, SameOutside μ mem active count →
+      Meets lim P pTest (d+1) [i,shift,ctx] mem fuel
+        (fun ret out => ret = walshLocatorBitWord (accept i) ∧ out = mem)) :
+    Meets lim P entry d [active,count,shift,ctx] μ (count*(fuel+90)+25)
+      (fun ret out => ret = 0 ∧
+        (∀ i < count, out (active+i) = walshLocatorBitWord (live i && !(accept i))) ∧
+        SameOutside μ out active count) := by
+  let value (i : ℕ) := walshLocatorBitWord (live i && !(accept i))
+  let inv (j : ℕ) (mem : ℕ → ℤ) := mem = wrote μ active value j
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalResidualBody
+  refine Ends.next (count*(fuel+90)+15)
+    (Ends.forScratch [5] inv count (fuel+80) (by simp [inv,wrote_zero]) ?_ ?_
+      (by intros; light_side) (by simp) (by simp) (by omega) ?_) ?_
+  · intro i loc mem hi hInv
+    have hFrame : SameOutside μ mem active count := hInv.symm ▸ sameOutside_wrote (j := i) hi.le
+    have hCell : mem (active+i) = walshLocatorBitWord (live i) := by
+      rw [hInv,wrote_rest (by unfold Outside; omega)]
+      exact hLive i hi
+    have hAddress : ((active : ℤ)+(i : ℤ)).toNat = active+i := by omega
+    have hBit : 0 ≤ walshLocatorBitWord (live i) ∧ walshLocatorBitWord (live i) ≤ 1 := by
+      cases live i <;> decide
+    refine Ends.iteLast ?_ ?_ (by light_side [hCell,hAddress]) (by light_time)
+    · intro hc
+      have hL : live i = true := by
+        cases hh : live i <;>
+          simp [Cond.Holds,Expr.val,Op.eval,frame,hCell,hAddress,walshLocatorBitWord,hh] at hc ⊢
+      light_call (hTest i hi hL mem hFrame) with ret out hPost
+      obtain ⟨hr,hm⟩ := hPost
+      subst out ret
+      have hVal : 1 - walshLocatorBitWord (accept i) = value i := by
+        cases ha : accept i <;> simp [value,hL,ha,walshLocatorBitWord]
+      have hFit : 0 ≤ value i ∧ value i ≤ 1 := by
+        unfold value walshLocatorBitWord
+        split <;> omega
+      light_store (active+i) (value i) using hVal
+      change Function.update mem (active+i) (value i) = wrote μ active value (i+1)
+      rw [hInv,wrote_succ]
+    · intro hc
+      have hL : live i = false := by
+        cases hh : live i <;>
+          simp [Cond.Holds,Expr.val,Op.eval,frame,hCell,hAddress,walshLocatorBitWord,hh] at hc ⊢
+      have hV : mem (active+i) = value i := by simp [hCell,value,hL]
+      exact Ends.skip (by
+        change mem = wrote μ active value (i+1)
+        rw [← wrote_succ,← hInv,← hV]
+        exact (Function.update_eq_self _ _).symm)
+  · intro _ mem hInv
+    change mem = _ at hInv
+    subst mem
+    exact Ends.setTo 0 ⟨rfl,fun _ hi => wrote_done (μ := μ) (dst := active) (f := value) hi,
+      sameOutside_wrote (μ := μ) (dst := active) (f := value) (j := count) le_rfl⟩
+      (by light_side) (by light_time)
+  · light_time
+  · light_time
+
+open Light in
+/-- Select a shift, update the live bitmap, and return the selected rank. -/
+def oracleLightPhysicalRegionalRoundBody (pSelect pResidual : ℕ) : Stmt :=
+  .call pSelect [v 0,v 1,v 2,v 3,v 4] 5 ;;
+  .call pResidual [v 2,v 3,v 5,v 4] 6 ;;
+  .set 0 (v 5)
+
+open Light in
+theorem oracleLightPhysicalRegionalRound_meets
+    {d entry pSelect pResidual dst alphabet active count ctx selectTime residualTime : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (live : ℕ → Bool) (accept : ℕ → ℕ → Bool)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalRoundBody pSelect pResidual))
+    (hDepth : d < lim.depth) (hDst : dst+alphabet ≤ lim.space)
+    (hRoom : active+count ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hCtx : (ctx : ℤ) ≤ lim.word)
+    (hSelect : Meets lim P pSelect (d+1) [dst,alphabet,active,count,ctx] μ selectTime
+      (fun ret out => ∃ best < alphabet, ret = (best : ℤ) ∧
+        (∀ shift < alphabet, ((Finset.range count).filter fun i => live i && accept shift i).card ≤
+          ((Finset.range count).filter fun i => live i && accept best i).card) ∧
+        SameOutside μ out dst alphabet))
+    (hResidual : ∀ best < alphabet, ∀ mem, SameOutside μ mem dst alphabet →
+      Meets lim P pResidual (d+1) [active,count,best,ctx] mem residualTime
+        (fun ret out => ret = 0 ∧
+          (∀ i < count, out (active+i) = walshLocatorBitWord (live i && !(accept best i))) ∧
+          SameOutside mem out active count)) :
+    Meets lim P entry d [dst,alphabet,active,count,ctx] μ (selectTime+residualTime+40)
+      (fun ret out => ∃ best < alphabet, ret = (best : ℤ) ∧
+        (∀ shift < alphabet, ((Finset.range count).filter fun i => live i && accept shift i).card ≤
+          ((Finset.range count).filter fun i => live i && accept best i).card) ∧
+        (∀ i < count, out (active+i) = walshLocatorBitWord (live i && !(accept best i))) ∧
+        ∀ j, Outside dst alphabet j → Outside active count j → out j = μ j) := by
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalRoundBody
+  light_call hSelect with ret mem hPost
+  obtain ⟨best,hBest,hr,hMax,hFrame⟩ := hPost
+  subst ret
+  have hFit : (best : ℤ) ≤ lim.word := by omega
+  light_call (hResidual best hBest mem hFrame) with res out hPost
+  obtain ⟨_,hLive,hKeep⟩ := hPost
+  exact Ends.setTo (best : ℤ) ⟨best,hBest,rfl,hMax,hLive,
+    fun j hd ha => (hKeep j ha).trans (hFrame j hd)⟩ (by light_side) (by light_time)
+
+open Light in
+/-- Record the selected rank from each scheduled greedy round. -/
+def oracleLightPhysicalRegionalCoverBody (pRound : ℕ) : Stmt :=
+  .for 7 (v 6)
+    (.call pRound [v 0,v 1,v 2,v 3,v 4] 8 ;;
+      .store (v 5 +' v 7) (v 8)) ;;
+  .set 0 (v 6)
+
+/-- A request survives precisely when no shift in the recorded prefix
+accepts it. -/
+def oracleLightPhysicalRegionalLive
+    (initial : ℕ → Bool) (accept : ℕ → ℕ → Bool) (shifts : List ℕ) (i : ℕ) : Bool :=
+  initial i && shifts.all (fun shift => !(accept shift i))
+
+open Light in
+theorem oracleLightPhysicalRegionalCover_meets
+    {d entry pRound dst alphabet active count ctx output rounds fuel : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (initial : ℕ → Bool) (accept : ℕ → ℕ → Bool)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalCoverBody pRound))
+    (hDepth : d < lim.depth)
+    (hDst : dst+alphabet ≤ lim.space) (hActive : active+count ≤ lim.space)
+    (hOutput : output+rounds ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hCtx : (ctx : ℤ) ≤ lim.word)
+    (hOutputDst : Apart output rounds dst alphabet) (hOutputActive : Apart output rounds active count)
+    (hInit : ∀ i < count, μ (active+i) = walshLocatorBitWord (initial i))
+    (hRound : ∀ shifts : List ℕ, ∀ mem,
+      (∀ i < count, mem (active+i) =
+        walshLocatorBitWord (oracleLightPhysicalRegionalLive initial accept shifts i)) →
+      (∀ j, Outside dst alphabet j → Outside active count j → Outside output rounds j → mem j = μ j) →
+      Meets lim P pRound (d+1) [dst,alphabet,active,count,ctx] mem fuel
+        (fun ret out => ∃ best < alphabet, ret = (best : ℤ) ∧
+          (∀ shift < alphabet, ((Finset.range count).filter fun i =>
+            oracleLightPhysicalRegionalLive initial accept shifts i && accept shift i).card ≤
+            ((Finset.range count).filter fun i =>
+            oracleLightPhysicalRegionalLive initial accept shifts i && accept best i).card) ∧
+          (∀ i < count, out (active+i) = walshLocatorBitWord
+            (oracleLightPhysicalRegionalLive initial accept shifts i && !(accept best i))) ∧
+          ∀ j, Outside dst alphabet j → Outside active count j → out j = mem j)) :
+    Meets lim P entry d [dst,alphabet,active,count,ctx,output,rounds] μ (rounds*(fuel+40)+25)
+      (fun ret out => ret = (rounds : ℤ) ∧ ∃ shifts : List ℕ, shifts.length = rounds ∧
+        (∀ i : Fin shifts.length, out (output+i.val) = (shifts.get i : ℤ) ∧ shifts.get i < alphabet) ∧
+        (∀ i : Fin shifts.length, ∀ candidate < alphabet,
+          ((Finset.range count).filter fun q =>
+            oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q && accept candidate q).card ≤
+          ((Finset.range count).filter fun q =>
+            oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q && accept (shifts.get i) q).card) ∧
+        (∀ i < count, out (active+i) =
+          walshLocatorBitWord (oracleLightPhysicalRegionalLive initial accept shifts i)) ∧
+        ∀ j, Outside dst alphabet j → Outside active count j → Outside output rounds j → out j = μ j) := by
+  let live := oracleLightPhysicalRegionalLive initial accept
+  let good (shifts : List ℕ) :=
+    ∀ i : Fin shifts.length, ∀ candidate < alphabet,
+      ((Finset.range count).filter fun q => live (shifts.take i.val) q && accept candidate q).card ≤
+      ((Finset.range count).filter fun q => live (shifts.take i.val) q && accept (shifts.get i) q).card
+  let inv (j : ℕ) (mem : ℕ → ℤ) := ∃ shifts : List ℕ, shifts.length = j ∧
+    (∀ i : Fin shifts.length, mem (output+i.val) = (shifts.get i : ℤ) ∧ shifts.get i < alphabet) ∧
+    good shifts ∧ (∀ i < count, mem (active+i) = walshLocatorBitWord (live shifts i)) ∧
+    ∀ j, Outside dst alphabet j → Outside active count j → Outside output rounds j → mem j = μ j
+  have hInv : inv 0 μ := by
+    refine ⟨[],rfl,fun i => Fin.elim0 i,fun i => Fin.elim0 i,?_,fun _ _ _ _ => rfl⟩
+    simpa [live,oracleLightPhysicalRegionalLive] using hInit
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalCoverBody
+  refine Ends.next (rounds*(fuel+40)+15)
+    (Ends.forScratch [8] inv rounds (fuel+30) hInv ?_ ?_ (by intros; light_side)
+      (by simp) (by simp) (by omega) ?_) ?_
+  · intro j loc mem hj hPrev
+    obtain ⟨shifts,hLen,hWrites,hGood,hLive,hFrame⟩ := hPrev
+    light_call (hRound shifts mem hLive hFrame) with ret out hPost
+    obtain ⟨best,hBest,hr,hMax,hBitmap,hKeep⟩ := hPost
+    subst ret
+    have hFit : (best : ℤ) ≤ lim.word := by omega
+    light_store (output+j) (best : ℤ)
+    change inv (j+1) (Function.update out (output+j) (best : ℤ))
+    have hLen' : (shifts ++ [best]).length = j+1 := by simp [hLen]
+    refine ⟨shifts ++ [best],hLen',?_,?_,?_,?_⟩
+    · intro i
+      by_cases hi : i.val < shifts.length
+      · have hOld := hWrites ⟨i.val,hi⟩
+        have hD : Outside dst alphabet (output+i.val) := by
+          unfold Apart at hOutputDst; unfold Outside
+          omega
+        have hA : Outside active count (output+i.val) := by
+          unfold Apart at hOutputActive; unfold Outside
+          omega
+        rw [Function.update_of_ne (by omega),hKeep _ hD hA]
+        simpa only [List.get_eq_getElem,List.getElem_append_left hi] using hOld
+      · have hIj : i.val = j := by have := i.isLt; omega
+        have hGet : (shifts ++ [best]).get i = best := by simp [List.get_eq_getElem,List.getElem_append_right,hi,hIj,hLen]
+        rw [hIj,Function.update_self,hGet]
+        exact ⟨rfl,hBest⟩
+    · intro i candidate hc
+      by_cases hi : i.val < shifts.length
+      · have hOld := hGood ⟨i.val,hi⟩ candidate hc
+        simpa only [List.take_append_of_le_length hi.le,List.get_eq_getElem,List.getElem_append_left hi] using hOld
+      · have hIj : i.val = shifts.length := by have := i.isLt; omega
+        have hGet : (shifts ++ [best]).get i = best := by simp [List.get_eq_getElem,List.getElem_append_right,hi,hIj]
+        have hTake : (shifts ++ [best]).take i.val = shifts := by simp [hIj]
+        simpa only [hGet,hTake] using hMax candidate hc
+    · intro i hi
+      rw [Function.update_of_ne (by unfold Apart at hOutputActive; omega),hBitmap i hi]
+      simp [live,oracleLightPhysicalRegionalLive,Bool.and_assoc]
+    · intro i hd ha ho
+      rw [Function.update_of_ne (by unfold Outside at ho; omega),hKeep _ hd ha,hFrame _ hd ha ho]
+  · intro loc mem h
+    exact Ends.setTo (rounds : ℤ) ⟨rfl,h⟩ (by light_side) (by light_time)
+  · light_time
+  · light_time
+
+open Light in
+/-- Run the greedy cover using the native scoring, selection and bitmap
+update procedures. Request testing sees only the immutable request data. -/
+theorem oracleLightPhysicalRegionalCoverConcrete_meets
+    {d entry pRound pSelect pResidual pScores pScore pBest pTest
+      dst alphabet active count ctx output rounds testTime : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (initial : ℕ → Bool) (accept : ℕ → ℕ → Bool)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalCoverBody pRound))
+    (hRoundCode : P[pRound]? = some (oracleLightPhysicalRegionalRoundBody pSelect pResidual))
+    (hSelectCode : P[pSelect]? = some (oracleLightPhysicalRegionalSelectBody pScores pBest))
+    (hResidualCode : P[pResidual]? = some (oracleLightPhysicalRegionalResidualBody pTest))
+    (hScoresCode : P[pScores]? = some (walshTranslationTableBody pScore))
+    (hScoreCode : P[pScore]? = some (oracleLightPhysicalRegionalScoreBody pTest))
+    (hBestCode : P[pBest]? = some oracleLightPhysicalRegionalBestBody)
+    (hDepth : d+4 < lim.depth) (hAlphabet : 0 < alphabet)
+    (hDst : dst+alphabet ≤ lim.space) (hActive : active+count ≤ lim.space)
+    (hOutput : output+rounds ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hOne : 1 ≤ lim.word) (hCtx : (ctx : ℤ) ≤ lim.word)
+    (hOutputDst : Apart output rounds dst alphabet) (hOutputActive : Apart output rounds active count)
+    (hDstActive : Apart dst alphabet active count)
+    (hInit : ∀ i < count, μ (active+i) = walshLocatorBitWord (initial i))
+    (hTest : ∀ depth ≤ d+5, ∀ i < count, ∀ shift < alphabet, ∀ mem,
+      (∀ j, Outside dst alphabet j → Outside active count j → Outside output rounds j → mem j = μ j) →
+      Meets lim P pTest depth [i,shift,ctx] mem testTime
+        (fun ret out => ret = walshLocatorBitWord (accept shift i) ∧ out = mem)) :
+    let roundTime := alphabet*(count*(testTime+85)+105)+100+(count*(testTime+90)+25)+40
+    Meets lim P entry d [dst,alphabet,active,count,ctx,output,rounds] μ
+      (rounds*(roundTime+40)+25)
+      (fun ret out => ret = (rounds : ℤ) ∧ ∃ shifts : List ℕ, shifts.length = rounds ∧
+        (∀ i : Fin shifts.length, out (output+i.val) = (shifts.get i : ℤ) ∧ shifts.get i < alphabet) ∧
+        (∀ i : Fin shifts.length, ∀ candidate < alphabet,
+          ((Finset.range count).filter fun q =>
+            oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q && accept candidate q).card ≤
+          ((Finset.range count).filter fun q =>
+            oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q && accept (shifts.get i) q).card) ∧
+        (∀ i < count, out (active+i) =
+          walshLocatorBitWord (oracleLightPhysicalRegionalLive initial accept shifts i)) ∧
+        ∀ j, Outside dst alphabet j → Outside active count j → Outside output rounds j → out j = μ j) := by
+  intro roundTime
+  refine oracleLightPhysicalRegionalCover_meets (d := d) (ctx := ctx) initial accept he (by omega)
+    hDst hActive hOutput hSpace hCtx hOutputDst hOutputActive hInit ?_
+  intro shifts mem hLive hFrame
+  let live := oracleLightPhysicalRegionalLive initial accept shifts
+  have hSel := oracleLightPhysicalRegionalSelect_meets (d := d+2) (ctx := ctx) live accept
+    hSelectCode hScoresCode hScoreCode hBestCode (by omega) hAlphabet hDst hActive hDstActive
+    hSpace hOne hCtx (by omega) hLive (fun shift hs i hi _ mem' hm =>
+      hTest (d+5) le_rfl i hi shift hs mem'
+        (fun j hd ha ho => (hm j hd).trans (hFrame j hd ha ho)))
+  refine oracleLightPhysicalRegionalRound_meets (d := d+1) (ctx := ctx) live accept hRoundCode
+    (by omega) hDst hActive hSpace hCtx hSel ?_
+  intro best hBest mid hMid
+  have hLive' (i : ℕ) (hi : i < count) :
+      mid (active+i) = walshLocatorBitWord (live i) := by
+    rw [hMid _ (by unfold Apart at hDstActive; unfold Outside; omega)]
+    exact hLive i hi
+  exact oracleLightPhysicalRegionalResidual_meets (d := d+2) (ctx := ctx) live (accept best)
+    hResidualCode (by omega) hActive hSpace hOne (by omega) hCtx hLive'
+    (fun i hi _ mem' hm => hTest (d+3) (by omega) i hi best hBest mem'
+      (fun j hd ha ho => (hm j ha).trans ((hMid j hd).trans (hFrame j hd ha ho))))
+
+/-- The recorded maximizing trace covers every initially live request
+after the same number of rounds as the abstract greedy construction. -/
+theorem oracleLightPhysicalRegionalTrace_covers
+    {alphabet count volume bits : ℕ} (initial : ℕ → Bool) (accept : ℕ → ℕ → Bool)
+    (shifts : List ℕ) (hVol : 0 < volume) (hAV : volume ≤ alphabet)
+    (hCount : count < 2^bits)
+    (hLen : shifts.length = translationCoverRounds alphabet volume bits)
+    (hShift : ∀ i : Fin shifts.length, shifts.get i < alphabet)
+    (hVolReq : ∀ i < count, initial i = true →
+      volume ≤ (Finset.univ.filter fun t : Fin alphabet => accept t.val i = true).card)
+    (hMax : ∀ i : Fin shifts.length, ∀ t < alphabet,
+      ((Finset.range count).filter fun q =>
+        oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q && accept t q).card ≤
+      ((Finset.range count).filter fun q =>
+        oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q && accept (shifts.get i) q).card) :
+    ∀ i < count, initial i = true → ∃ shift ∈ shifts, accept shift i = true := by
+  let live (j : ℕ) := (Finset.range count).filter
+    (fun q => oracleLightPhysicalRegionalLive initial accept (shifts.take j) q = true)
+  let ratio : ℚ := ((alphabet-volume : ℕ) : ℚ)/alphabet
+  have hAlpha : 0 < alphabet := hVol.trans_le hAV
+  have hAlphaQ : (0 : ℚ) < alphabet := by exact_mod_cast hAlpha
+  have hRatio : 0 ≤ ratio := by unfold ratio; positivity
+  have hStep (j : ℕ) (hj : j < shifts.length) : ((live (j+1)).card : ℚ) ≤ ratio*(live j).card := by
+    let ix : Fin shifts.length := ⟨j,hj⟩
+    let best : Fin alphabet := ⟨shifts.get ix,hShift ix⟩
+    have hlive : live (j+1) = (live j).filter (fun q => !accept best.val q) := by
+      ext q
+      simp only [live,Finset.mem_filter,oracleLightPhysicalRegionalLive,
+        List.take_succ_eq_append_getElem hj,List.all_append,List.all_cons,List.all_nil,
+        Bool.and_true,Bool.and_eq_true_iff,List.get_eq_getElem,best,ix,and_assoc]
+
+    have hVolume (q : ℕ) (hq : q ∈ live j) :
+        volume ≤ (Finset.univ.filter fun t : Fin alphabet => accept t.val q = true).card := by
+      have hh := Finset.mem_filter.mp hq
+      have hi : initial q = true := (Bool.and_eq_true_iff.mp hh.2).1
+      exact hVolReq q (Finset.mem_range.mp hh.1) hi
+    have hScore (t : Fin alphabet) :
+        ((live j).filter fun q => accept t.val q = true).card =
+        ((Finset.range count).filter fun q =>
+          oracleLightPhysicalRegionalLive initial accept (shifts.take j) q && accept t.val q).card := by
+      congr 1
+      ext q
+      simp [live,and_assoc]
+    have hc := oracleLightPhysicalRegionalBest_contracts alphabet hAlpha (live j)
+      (fun q t => accept t.val q) volume hVolume best (fun t => by
+        rw [hScore t,hScore best]
+        exact hMax ix t.val t.isLt)
+    rw [hlive]
+    unfold ratio
+    rw [div_mul_eq_mul_div]
+    apply (le_div_iff₀ hAlphaQ).mpr
+    rw [mul_comm ((↑((live j).filter fun q => !accept best.val q).card : ℚ))]
+    exact_mod_cast hc
+  have hIter (j : ℕ) (hj : j ≤ shifts.length) : ((live j).card : ℚ) ≤ ratio^j*count := by
+    induction j with
+    | zero =>
+      simp only [pow_zero,one_mul]
+      exact_mod_cast (Finset.card_filter_le _ _).trans_eq (Finset.card_range _)
+    | succ j ih =>
+      calc
+        _ ≤ ratio*(live j).card := hStep j (by omega)
+        _ ≤ ratio*(ratio^j*count) := mul_le_mul_of_nonneg_left (ih (by omega)) hRatio
+        _ = _ := by rw [pow_succ]; ring
+  have hLast := (hIter shifts.length le_rfl).trans_lt
+    (by rw [hLen]; exact translationCoverRounds_suffice alphabet volume bits count hVol hAV hCount)
+  have hEmpty : (live shifts.length).card = 0 := by
+    have hNat : (live shifts.length).card < 1 := by exact_mod_cast hLast
     omega
-  · intro j hj
-    exact (Nat.cast_le.mpr (selectorLowSupportCount_nonzero_prefix_le count hj
-      (fun i _ => hPositive i))).trans hWord
+  intro i hi hInitial
+  by_contra h
+  have hAll : shifts.all (fun shift => !(accept shift i)) = true := by
+    rw [List.all_eq_true]
+    intro shift hs
+    cases ha : accept shift i
+    · rfl
+    · exact (h ⟨shift,hs,ha⟩).elim
+  have hMem : i ∈ live shifts.length := by
+    apply Finset.mem_filter.mpr
+    refine ⟨Finset.mem_range.mpr hi,?_⟩
+    simp only [oracleLightPhysicalRegionalLive,List.take_length,hInitial,hAll,Bool.and_true]
+  exact (Nat.ne_of_gt (Finset.card_pos.mpr ⟨i,hMem⟩)) hEmpty
+
+open Light in
+/-- The request dispatch and shifted acceptance lookup together provide
+the read-only test called by both phases of each greedy round. -/
+theorem oracleLightPhysicalRegionalRequestLookup_meets
+    {lim : Limits} {P : Program}
+    {d entry pTable pXor M k powers table ctx records req : ℕ} {μ : ℕ → ℤ}
+    {Region : Type*} (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : WalshBandBlock M k)
+    (regions : Finset Region) (sites : Region → Finset (Fin (M+k))) (cap : Region → ℕ)
+    (word : Fin M → Bool) (shift : Fin M → ZMod 2)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalRequestTestBody pTable))
+    (ht : P[pTable]? = some (oracleLightPhysicalRegionalTableTestBody pXor))
+    (hx : P[pXor]? = some walshMiddleXorBody) (hDepth : d+1 < lim.depth)
+    (hPowers : ∀ i < M, μ (powers+i) = ((2^i : ℕ) : ℤ))
+    (hPowersRegion : powers+M ≤ lim.space) (hTableRegion : table+2^M ≤ lim.space)
+    (hCtx : ctx+3 ≤ lim.space) (hM : μ ctx = (M : ℤ)) (hP : μ (ctx+1) = (powers : ℤ))
+    (hT : μ (ctx+2) = (table : ℤ))
+    (hRecords : records+2*req+2 ≤ lim.space)
+    (hRecord : Seg μ (records+2*req) [(walshWordIndex M word).val,ctx])
+    (hTable : ∀ w : Fin M → Bool, μ (table+(walshWordIndex M w).val) =
+      walshLocatorBitWord (walshRegionalTranslationGood Γ Q regions sites cap (walshVectorEquiv M w) 0))
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hThree : 3 ≤ lim.word)
+    (hPow : ((2^M : ℕ) : ℤ) ≤ lim.word) :
+    Meets lim P entry d [req,(walshWordIndex M (fun i => walshBitEquiv.symm (shift i))).val,records] μ
+      (80*M+115) (fun ret out => ret = walshLocatorBitWord
+        (walshRegionalTranslationGood Γ Q regions sites cap (walshVectorEquiv M word) shift) ∧ out = μ) := by
+  have hAddr := (walshWordIndex M word).isLt
+  have hShift := (walshWordIndex M (fun i => walshBitEquiv.symm (shift i))).isLt
+  have hLookup := oracleLightPhysicalRegionalTableTest_meets (d := d+1)
+    Γ Q regions sites cap word shift ht hx hDepth hPowers hPowersRegion hTableRegion hCtx hM hP hT
+    hTable hSpace hThree hPow
+  have hRun := oracleLightPhysicalRegionalRequestTest_meets (ctx := ctx)
+    _ he (by omega) hRecords hRecord hSpace (by omega) (by omega) (by omega) (by omega) hLookup
+  exact hRun.mono (by omega) fun _ _ h => h
+
+/-- The loaded driver may execute extra rounds after all requests are
+covered. Its first alphabet-many ranks already cover every request:
+while a request survives, a previously selected rank has zero score. -/
+theorem oracleLightPhysicalRegionalTrace_prefix_covers
+    {alphabet count : ℕ} (initial : ℕ → Bool) (accept : ℕ → ℕ → Bool)
+    (shifts : List ℕ)
+    (hShift : ∀ i : Fin shifts.length, shifts.get i < alphabet)
+    (hMax : ∀ i : Fin shifts.length, ∀ t < alphabet,
+      ((Finset.range count).filter fun q =>
+        oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q && accept t q).card ≤
+      ((Finset.range count).filter fun q =>
+        oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q && accept (shifts.get i) q).card)
+    (hCover : ∀ i < count, initial i = true → ∃ s ∈ shifts, accept s i = true) :
+    ∀ i < count, initial i = true → ∃ s ∈ shifts.take alphabet, accept s i = true := by
+  intro q hq hInit
+  by_cases hLen : shifts.length ≤ alphabet
+  · rw [List.take_of_length_le hLen]
+    exact hCover q hq hInit
+  · have hLong : alphabet ≤ shifts.length := by omega
+    by_contra hMiss
+    have hPrefix (s : ℕ) (hs : s ∈ shifts.take alphabet) : accept s q = false :=
+      Bool.eq_false_iff.mpr (fun ha => hMiss ⟨s,hs,ha⟩)
+    let ix (i : Fin alphabet) : Fin shifts.length := ⟨i.val,i.isLt.trans_le hLong⟩
+    let rank (i : Fin alphabet) : Fin alphabet := ⟨shifts.get (ix i),hShift (ix i)⟩
+    have hPrefixGet (i : Fin alphabet) : shifts.get (ix i) ∈ shifts.take alphabet := by
+      have hi : i.val < (shifts.take alphabet).length := by
+        rw [List.length_take,min_eq_left hLong]; exact i.isLt
+      simpa only [List.get_eq_getElem,List.getElem_take] using
+        List.getElem_mem (l := shifts.take alphabet) hi
+    obtain ⟨target,hTarget,hAccept⟩ := hCover q hq hInit
+    obtain ⟨t,ht⟩ := List.mem_iff_get.mp hTarget
+    have hTargetBound : target < alphabet := ht ▸ hShift t
+    have hLivePrefix (i : Fin alphabet) :
+        oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q = true := by
+      unfold oracleLightPhysicalRegionalLive
+      rw [hInit,Bool.true_and,List.all_eq_true]
+      intro s hs
+      have hs' : s ∈ (shifts.take alphabet).take i.val := by
+        rw [List.take_take,min_eq_left i.isLt.le]
+        exact hs
+      rw [hPrefix s (List.mem_of_mem_take hs')]
+      rfl
+    have hPositive (i : Fin alphabet) :
+        0 < ((Finset.range count).filter fun r =>
+          oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) r &&
+            accept (rank i).val r).card := by
+      apply lt_of_lt_of_le _ (hMax (ix i) target hTargetBound)
+      apply Finset.card_pos.mpr
+      refine ⟨q,Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hq,?_⟩⟩
+      change (oracleLightPhysicalRegionalLive initial accept (shifts.take i.val) q && accept target q) = true
+      simp only [hLivePrefix i,hAccept,Bool.and_true]
+    have hDistinct {i j : Fin alphabet} (hij : i < j) : rank i ≠ rank j := by
+      intro he
+      obtain ⟨r,hr⟩ := Finset.card_pos.mp (hPositive j)
+      have hBoth := Bool.and_eq_true_iff.mp (Finset.mem_filter.mp hr).2
+      have hi : i.val < (shifts.take j.val).length := by
+        rw [List.length_take,min_eq_left (j.isLt.le.trans hLong)]
+        exact hij
+      have hMember : (rank i).val ∈ shifts.take j.val := by
+        simpa only [rank,List.get_eq_getElem,List.getElem_take] using
+          List.getElem_mem (l := shifts.take j.val) hi
+      have hAll := (Bool.and_eq_true_iff.mp hBoth.1).2
+      have hOff := List.all_eq_true.mp hAll _ hMember
+      rw [he,hBoth.2] at hOff
+      contradiction
+    have hInjective : Function.Injective rank := by
+      intro i j he
+      rcases lt_trichotomy i j with hh | rfl | hh
+      · exact (hDistinct hh he).elim
+      · rfl
+      · exact (hDistinct hh he.symm).elim
+    have hSurjective := (Finite.injective_iff_surjective (f := rank)).mp hInjective
+    obtain ⟨i,hi⟩ := hSurjective ⟨target,hTargetBound⟩
+    have heq : shifts.get (ix i) = target := congrArg Fin.val hi
+    exact hMiss ⟨target,heq ▸ hPrefixGet i,hAccept⟩
+
+open Light in
+/-- The concrete cover driver with its request test discharged by loaded catalog records. -/
+theorem oracleLightPhysicalRegionalCoverLoaded_meets
+    {d entry pRound pSelect pResidual pScores pScore pBest pTest pTable pXor M k
+      dst active count records output rounds powers volume bits : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    {Region : Type*} (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2))
+    (block : ℕ → WalshBandBlock M k) (word : ℕ → Fin M → Bool)
+    (regions : Finset Region) (sites : Region → Finset (Fin (M+k))) (cap : Region → ℕ)
+    (initial : ℕ → Bool) (ctx table : ℕ → ℕ)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalCoverBody pRound))
+    (hRoundCode : P[pRound]? = some (oracleLightPhysicalRegionalRoundBody pSelect pResidual))
+    (hSelectCode : P[pSelect]? = some (oracleLightPhysicalRegionalSelectBody pScores pBest))
+    (hResidualCode : P[pResidual]? = some (oracleLightPhysicalRegionalResidualBody pTest))
+    (hScoresCode : P[pScores]? = some (walshTranslationTableBody pScore))
+    (hScoreCode : P[pScore]? = some (oracleLightPhysicalRegionalScoreBody pTest))
+    (hBestCode : P[pBest]? = some oracleLightPhysicalRegionalBestBody)
+    (hTestCode : P[pTest]? = some (oracleLightPhysicalRegionalRequestTestBody pTable))
+    (hTableCode : P[pTable]? = some (oracleLightPhysicalRegionalTableTestBody pXor))
+    (hXor : P[pXor]? = some walshMiddleXorBody)
+    (hDepth : d+6 < lim.depth)
+    (hDst : dst+2^M ≤ lim.space) (hActive : active+count ≤ lim.space)
+    (hOutput : output+rounds ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hThree : 3 ≤ lim.word) (hRecords : records+2*count ≤ lim.space)
+    (hOutputDst : Apart output rounds dst (2^M)) (hOutputActive : Apart output rounds active count)
+    (hDstActive : Apart dst (2^M) active count)
+    (hInit : ∀ i < count, μ (active+i) = walshLocatorBitWord (initial i))
+    (hPowersRegion : powers+M ≤ lim.space)
+    (hCtxRegion : ∀ i < count, ctx i+3 ≤ lim.space)
+    (hTableRegion : ∀ i < count, table i+2^M ≤ lim.space)
+    (hReadOnly : ∀ j ∈ (Finset.range (2*count)).image (records+·) ∪
+      (Finset.range M).image (powers+·) ∪
+      (Finset.range count).biUnion (fun i => (Finset.range 3).image (ctx i+·) ∪
+        (Finset.range (2^M)).image (table i+·)),
+      Outside dst (2^M) j ∧ Outside active count j ∧ Outside output rounds j)
+    (hPowerData : ∀ j < M, μ (powers+j) = ((2^j : ℕ) : ℤ))
+    (hCtxData : ∀ i < count, Seg μ (ctx i) [M,powers,table i])
+    (hReqData : ∀ i < count, Seg μ (records+2*i) [(walshWordIndex M (word i)).val,ctx i])
+    (hTableData : ∀ i < count, ∀ w : Fin M → Bool, μ (table i+(walshWordIndex M w).val) =
+      walshLocatorBitWord (walshRegionalTranslationGood Γ (block i) regions sites cap (walshVectorEquiv M w) 0)) :
+    let decodeShift := fun rank : ℕ =>
+      if h : rank < 2^M then walshVectorEquiv M ((walshWordIndex M).symm ⟨rank,h⟩) else 0
+    let accept := fun rank i =>
+      walshRegionalTranslationGood Γ (block i) regions sites cap (walshVectorEquiv M (word i)) (decodeShift rank)
+    0 < volume → volume ≤ 2^M → count < 2^bits →
+    rounds = translationCoverRounds (2^M) volume bits →
+    (∀ i < count, initial i = true →
+      volume ≤ (Finset.univ.filter (fun rank : Fin (2^M) => accept rank.val i = true)).card) →
+    let testTime := 80*M+115
+    let roundTime := 2^M*(count*(testTime+85)+105)+100+(count*(testTime+90)+25)+40
+    Meets lim P entry d [dst,((2^M : ℕ) : ℤ),active,count,records,output,rounds] μ
+      (rounds*(roundTime+40)+25)
+      (fun ret out => ret = (rounds : ℤ) ∧ ∃ shifts : List ℕ, shifts.length = min (2^M) rounds ∧
+        (∀ i : Fin shifts.length, out (output+i.val) = (shifts.get i : ℤ) ∧ shifts.get i < 2^M) ∧
+        (∀ i < count, initial i = true → ∃ rank ∈ shifts,
+          walshRegionalTranslationGood Γ (block i) regions sites cap
+            (walshVectorEquiv M (word i)) (decodeShift rank) = true) ∧
+        (∀ i < count, out (active+i) = 0) ∧
+        ∀ j, Outside dst (2^M) j → Outside active count j → Outside output rounds j → out j = μ j) := by
+  intro decodeShift accept hVol hAV hCount hRounds hVolReq testTime roundTime
+  refine (oracleLightPhysicalRegionalCoverConcrete_meets (d := d) (ctx := records) initial accept
+    he hRoundCode hSelectCode hResidualCode hScoresCode hScoreCode hBestCode (by omega)
+    (by positivity) hDst hActive hOutput hSpace (by omega) (by omega) hOutputDst hOutputActive
+    hDstActive hInit ?_).mono le_rfl ?_
+  · intro depth hd i hi rank hr mem hFrame
+    let addr := (walshWordIndex M).symm ⟨rank,hr⟩
+    have hShift : decodeShift rank = walshVectorEquiv M addr := by simp [decodeShift,hr,addr]
+    have hRank : (walshWordIndex M (fun j => walshBitEquiv.symm (decodeShift rank j))).val = rank := by
+      rw [hShift]
+      have heq : (fun j => walshBitEquiv.symm (walshVectorEquiv M addr j)) = addr := by
+        funext j
+        exact walshBitEquiv.symm_apply_apply (addr j)
+      rw [heq]
+      simp [addr]
+    have hKeep (j : ℕ) (hj : j ∈ (Finset.range (2*count)).image (records+·) ∪
+        (Finset.range M).image (powers+·) ∪
+        (Finset.range count).biUnion (fun s => (Finset.range 3).image (ctx s+·) ∪
+          (Finset.range (2^M)).image (table s+·))) : mem j = μ j := by
+      obtain ⟨ha,hb,hc⟩ := hReadOnly j hj
+      exact hFrame j ha hb hc
+    have hp (j : ℕ) (hj : j < M) : mem (powers+j) = ((2^j : ℕ) : ℤ) := by
+      rw [hKeep _ (Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_image_of_mem _ (Finset.mem_range.mpr hj))))]
+      exact hPowerData j hj
+    have hCtxKeep (j : ℕ) (hj : j < 3) : mem (ctx i+j) = μ (ctx i+j) :=
+      hKeep _ (Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨i,Finset.mem_range.mpr hi,
+        Finset.mem_union_left _ (Finset.mem_image_of_mem _ (Finset.mem_range.mpr hj))⟩))
+    have hReqRoom : records+2*i+2 ≤ lim.space := by omega
+    have hRec : Seg mem (records+2*i) [(walshWordIndex M (word i)).val,ctx i] := by
+      intro j hj
+      have hj' : 2*i+j < 2*count := by simp at hj; omega
+      rw [Nat.add_assoc,hKeep _ (Finset.mem_union_left _ (Finset.mem_union_left _
+        (Finset.mem_image_of_mem _ (Finset.mem_range.mpr hj')))),← Nat.add_assoc]
+      exact hReqData i hi j hj
+    have hTab (w : Fin M → Bool) : mem (table i+(walshWordIndex M w).val) =
+        walshLocatorBitWord (walshRegionalTranslationGood Γ (block i) regions sites cap (walshVectorEquiv M w) 0) := by
+      rw [hKeep _ (Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨i,Finset.mem_range.mpr hi,
+        Finset.mem_union_right _ (Finset.mem_image_of_mem _ (Finset.mem_range.mpr (walshWordIndex M w).isLt))⟩))]
+      exact hTableData i hi w
+    have hC0 : mem (ctx i) = (M : ℤ) := by
+      simpa using (hCtxKeep 0 (by decide)).trans (hCtxData i hi 0 (by simp))
+    have hC1 : mem (ctx i+1) = (powers : ℤ) := (hCtxKeep 1 (by decide)).trans (hCtxData i hi 1 (by simp))
+    have hC2 : mem (ctx i+2) = (table i : ℤ) := (hCtxKeep 2 (by decide)).trans (hCtxData i hi 2 (by simp))
+    have hRun := oracleLightPhysicalRegionalRequestLookup_meets (d := depth)
+      Γ (block i) regions sites cap (word i) (decodeShift rank) hTestCode hTableCode hXor (by omega)
+      hp hPowersRegion (hTableRegion i hi) (hCtxRegion i hi) hC0 hC1 hC2 hReqRoom hRec
+      hTab hSpace hThree (by omega)
+    rw [hRank] at hRun
+    exact hRun
+
+  · intro ret out h
+    obtain ⟨hRet,shifts,hLen,hStored,hMax,hLive,hFrame⟩ := h
+    have hCover := oracleLightPhysicalRegionalTrace_covers initial accept shifts hVol hAV hCount
+      (hLen.trans hRounds) (fun i => (hStored i).2) hVolReq hMax
+    have hPrefix := oracleLightPhysicalRegionalTrace_prefix_covers initial accept shifts
+      (fun i => (hStored i).2) hMax hCover
+    refine ⟨hRet,shifts.take (2^M),by rw [List.length_take,hLen],?_,hPrefix,?_,hFrame⟩
+    · intro i
+      have ht : (shifts.take (2^M)).length ≤ shifts.length := by
+        rw [List.length_take]
+        exact min_le_right _ _
+      have hi : i.val < shifts.length := i.isLt.trans_le ht
+      simpa only [List.get_eq_getElem,List.getElem_take] using hStored ⟨i.val,hi⟩
+    intro i hi
+    rw [hLive i hi]
+    have hOff : oracleLightPhysicalRegionalLive initial accept shifts i = false := by
+      cases he : initial i
+      · simp [oracleLightPhysicalRegionalLive,he]
+      · obtain ⟨rank,hMem,hYes⟩ := hCover i hi he
+        have hAll : shifts.all (fun r => !(accept r i)) = false := by
+          apply Bool.eq_false_iff.mpr
+          intro ht
+          have hh := List.all_eq_true.mp ht rank hMem
+          simp [hYes] at hh
+        simp [oracleLightPhysicalRegionalLive,hAll]
+    rw [hOff]
+    rfl
+
+
+open Light in
+/-- Enumerate all packed addresses of one catalog block. Every request
+record points to the same context of that block. -/
+def oracleLightPhysicalRegionalRequestRecordsBody : Stmt :=
+  .for 3 (v 1)
+    (.store (v 0 +' k 2 *' v 3) (v 3) ;;
+      .store (v 0 +' k 2 *' v 3 +' k 1) (v 2)) ;;
+  .set 0 (v 1)
+
+open Light in
+theorem oracleLightPhysicalRegionalRequestRecords_meets
+    {d entry dst alphabet ctx : ℕ} {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (he : P[entry]? = some oracleLightPhysicalRegionalRequestRecordsBody)
+    (hDst : dst+2*alphabet ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hCtx : (ctx : ℤ) ≤ lim.word) (hTwo : 2 ≤ lim.word) :
+    Meets lim P entry d [dst,alphabet,ctx] μ (65*alphabet+20)
+      (fun ret out => ret = (alphabet : ℤ) ∧
+        (∀ i < alphabet, Seg out (dst+2*i) [i,ctx]) ∧ SameOutside μ out dst (2*alphabet)) := by
+  let inv (j : ℕ) (mem : ℕ → ℤ) :=
+    (∀ i < j, Seg mem (dst+2*i) [i,ctx]) ∧ SameOutside μ mem dst (2*alphabet)
+  have hCount : (alphabet : ℤ) ≤ lim.word := by omega
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalRequestRecordsBody
+  refine Ends.next (65*alphabet+10) (Ends.forScratch [] inv alphabet 55
+    ⟨by omega,SameOn.refl⟩ ?_ ?_ (by intros; light_side) (by simp) (by simp) hCount ?_) ?_
+  · intro j loc mem hj hInv
+    have hRange := Nat.mul_le_mul_left 2 (Nat.succ_le_of_lt hj)
+    rw [Nat.mul_succ] at hRange
+    light_store (dst+2*j) (j : ℤ)
+    light_store (dst+2*j+1) (ctx : ℤ)
+    let next := Function.update (Function.update mem (dst+2*j) (j : ℤ)) (dst+2*j+1) (ctx : ℤ)
+    change inv (j+1) next
+    refine ⟨?_,(hInv.2.write (by unfold Outside; omega) _).write (by unfold Outside; omega) _⟩
+    intro i hi offset hOffset
+    have hO : offset < 2 := by simpa using hOffset
+    obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.mp hi
+    · change next (dst+2*i+offset) = _
+      unfold next
+      rw [Function.update_of_ne (by omega),Function.update_of_ne (by omega)]
+      exact hInv.1 i hlt offset hOffset
+    · interval_cases offset
+      · change next (dst+2*i) = (i : ℤ)
+        unfold next
+        rw [Function.update_of_ne (by omega),Function.update_self]
+      · change next (dst+2*i+1) = (ctx : ℤ)
+        exact Function.update_self ..
+  · intro _ _ h
+    exact Ends.setTo (alphabet : ℤ) ⟨rfl,h⟩ (by light_side) (by light_time)
+  · light_time
+  · light_time
+
+open Light in
+/-- Write the rectangular catalog-by-address request inventory in block
+order. The block contexts occupy equally spaced records. -/
+def oracleLightPhysicalRegionalCatalogRequestsBody (pRecords : ℕ) : Stmt :=
+  .for 5 (v 2)
+    (.call pRecords [v 0 +' (k 2 *' v 1) *' v 5,v 1,v 3 +' v 4 *' v 5] 6) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalCatalogRequests_meets
+    {d entry pRecords dst blocks M contexts stride : ℕ} {lim : Limits}
+    {P : Program} {μ : ℕ → ℤ}
+    (he : P[entry]? = some (oracleLightPhysicalRegionalCatalogRequestsBody pRecords))
+    (hRecords : P[pRecords]? = some oracleLightPhysicalRegionalRequestRecordsBody)
+    (hDepth : d < lim.depth)
+    (hRoom : dst+2*2^M*blocks ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hContext : contexts+stride*blocks ≤ lim.space)
+    (hTwo : 2 ≤ lim.word) (hStep : ((2*2^M : ℕ) : ℤ) ≤ lim.word)
+    (hBlocks : (blocks : ℤ) ≤ lim.word) (hStride : (stride : ℤ) ≤ lim.word) :
+    Meets lim P entry d [dst,((2^M : ℕ) : ℤ),blocks,contexts,stride] μ
+      (blocks*(65*2^M+90)+25)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, ∀ w : Fin M → Bool,
+          Seg out (dst+2*(2^M*b+(walshWordIndex M w).val)) [(walshWordIndex M w).val,contexts+stride*b]) ∧
+        SameOutside μ out dst (2*2^M*blocks)) := by
+  let width : ℕ := 2*2^M
+  let base (b : ℕ) := dst+width*b
+  let inv (j : ℕ) (mem : ℕ → ℤ) :=
+    (∀ b < j, ∀ i < 2^M, Seg mem (base b+2*i) [i,contexts+stride*b]) ∧
+    SameOutside μ mem dst (width*blocks)
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalCatalogRequestsBody
+  refine Ends.next (blocks*(65*2^M+90)+15)
+    (Ends.forScratch [6] inv blocks (65*2^M+80)
+      ⟨by omega,SameOn.refl⟩ ?_ ?_ (by intros; light_side)
+      (by simp) (by simp) hBlocks ?_) ?_
+  · intro b loc mem hb hInv
+    have hW := Nat.mul_le_mul_left width (Nat.succ_le_of_lt hb)
+    have hS := Nat.mul_le_mul_left stride hb.le
+    rw [Nat.mul_succ] at hW
+    have hBase : base b+width ≤ lim.space := by
+      change dst+width*b+width ≤ lim.space
+      change dst+width*blocks ≤ lim.space at hRoom
+      omega
+    have hCtx : ((contexts+stride*b : ℕ) : ℤ) ≤ lim.word := by omega
+    have hAddr : ((base b : ℕ) : ℤ) = (dst : ℤ)+(2*(2 : ℤ)^M)*b := by
+      simp [base,width]
+    have hCall := oracleLightPhysicalRegionalRequestRecords_meets (d := d+1)
+      (μ := mem) (alphabet := 2^M) (dst := base b) (ctx := contexts+stride*b)
+      hRecords hBase hSpace hCtx hTwo
+    have hWidthWord : (2 * (2 : ℤ)^M) ≤ lim.word := by exact_mod_cast hStep
+    have hPowNonneg : 0 ≤ (2 : ℤ)^M := by positivity
+    have hOffsetNonneg : 0 ≤ 2*(2 : ℤ)^M*(b : ℤ) := by positivity
+    have hOffsetWord : 2*(2 : ℤ)^M*(b : ℤ) ≤ lim.word := by omega
+    have hPowWord : ((2^M : ℕ) : ℤ) ≤ lim.word := by omega
+    light_call hCall using hAddr,base,width,hWidthWord,hPowWord with ret out hPost
+    obtain ⟨_,hNew,hFrame⟩ := hPost
+    refine ⟨?_,?_⟩
+    · intro j hj i hi
+      obtain hj' | rfl := Nat.lt_succ_iff_lt_or_eq.mp hj
+      · intro offset ho
+        have hoff : offset < 2 := by simpa using ho
+        have hBefore := Nat.mul_le_mul_left width (Nat.succ_le_of_lt hj')
+        rw [Nat.mul_succ] at hBefore
+        change out (base j+2*i+offset) = _
+        have hOut : Outside (base b) width (base j+2*i+offset) := by
+          dsimp [base]
+          unfold Outside
+          have hInner : 2*i+offset < width := by dsimp [width]; omega
+          omega
+        rw [hFrame _ hOut]
+        exact hInv.1 j hj' i hi offset ho
+      · exact hNew i hi
+    · intro x hx
+      have hOutside : Outside (base b) width x := by
+        dsimp [base]
+        unfold Outside at hx ⊢
+        omega
+      exact (hFrame _ hOutside).trans (hInv.2 x hx)
+  · intro loc mem hInv
+    refine Ends.setTo 0 ⟨rfl,?_,hInv.2⟩ (by light_side) (by light_time)
+    intro b hb w
+    have hr := hInv.1 b hb (walshWordIndex M w).val (walshWordIndex M w).isLt
+    have hEq : base b+2*(walshWordIndex M w).val =
+        dst+2*(2^M*b+(walshWordIndex M w).val) := by
+      simp [base,width,Nat.mul_assoc,Nat.mul_add,Nat.add_assoc]
+    rw [hEq] at hr
+    exact hr
+  · light_time
+  · light_time
+
+open Light in
+/-- Publish one three-word lookup context per catalog block. The table
+entries occupy consecutive equal-width slabs. -/
+def oracleLightPhysicalRegionalLookupContextsBody : Stmt :=
+  .for 6 (v 1)
+    (.store (v 0 +' k 3 *' v 6) (v 2) ;;
+      .store (v 0 +' k 3 *' v 6 +' k 1) (v 3) ;;
+      .store (v 0 +' k 3 *' v 6 +' k 2) (v 4 +' v 5 *' v 6)) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalLookupContexts_meets
+    {d entry dst count M powers tables : ℕ} {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (he : P[entry]? = some oracleLightPhysicalRegionalLookupContextsBody)
+    (hDst : dst+3*count ≤ lim.space)
+    (hTable : tables+2^M*count ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hM : (M : ℤ) ≤ lim.word) (hP : (powers : ℤ) ≤ lim.word)
+    (hWidth : ((2^M : ℕ) : ℤ) ≤ lim.word) (hThree : 3 ≤ lim.word) :
+    Meets lim P entry d [dst,count,M,powers,tables,((2^M : ℕ) : ℤ)] μ (95*count+20)
+      (fun ret out => ret = 0 ∧
+        (∀ b < count, Seg out (dst+3*b) [M,powers,tables+2^M*b]) ∧
+        SameOutside μ out dst (3*count)) := by
+  let inv (j : ℕ) (mem : ℕ → ℤ) :=
+    (∀ b < j, Seg mem (dst+3*b) [M,powers,tables+2^M*b]) ∧ SameOutside μ mem dst (3*count)
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalLookupContextsBody
+  refine Ends.next (95*count+10) (Ends.forScratch [] inv count 85
+    ⟨by omega,SameOn.refl⟩ ?_ ?_ (by intros; light_side)
+    (by simp) (by simp) (by omega) ?_) ?_
+  · intro j loc mem hj hInv
+    have hR := Nat.mul_le_mul_left 3 (Nat.succ_le_of_lt hj)
+    rw [Nat.mul_succ] at hR
+    have hTableIndex := Nat.mul_le_mul_left (2^M) hj.le
+    have hz : ((tables+2^M*j : ℕ) : ℤ) = (tables : ℤ)+(2 : ℤ)^M*j := by simp
+    have hOffset : 0 ≤ (2 : ℤ)^M*(j : ℤ) := by positivity
+    have hOffsetWord : (2 : ℤ)^M*(j : ℤ) ≤ lim.word := by
+      have hh : ((2^M*j : ℕ) : ℤ) ≤ lim.word := by omega
+      exact_mod_cast hh
+    light_store (dst+3*j) (M : ℤ)
+    light_store (dst+3*j+1) (powers : ℤ)
+    light_store (dst+3*j+2) ((tables+2^M*j : ℕ) : ℤ) using hz
+    let next := Function.update (Function.update (Function.update mem (dst+3*j) (M : ℤ))
+      (dst+3*j+1) (powers : ℤ)) (dst+3*j+2) ((tables+2^M*j : ℕ) : ℤ)
+    change inv (j+1) next
+    refine ⟨?_,((hInv.2.write (by unfold Outside; omega) _).write
+      (by unfold Outside; omega) _).write (by unfold Outside; omega) _⟩
+    intro b hb offset ho
+    have hoff : offset < 3 := by simpa using ho
+    obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.mp hb
+    · change next (dst+3*b+offset) = _
+      unfold next
+      rw [Function.update_of_ne (by omega),Function.update_of_ne (by omega),
+        Function.update_of_ne (by omega)]
+      exact hInv.1 b hlt offset ho
+    · interval_cases offset
+      · change next (dst+3*b) = (M : ℤ)
+        unfold next
+        rw [Function.update_of_ne (by omega),Function.update_of_ne (by omega),Function.update_self]
+      · change next (dst+3*b+1) = (powers : ℤ)
+        unfold next
+        rw [Function.update_of_ne (by omega),Function.update_self]
+      · change next (dst+3*b+2) = ((tables+2^M*b : ℕ) : ℤ)
+        exact Function.update_self ..
+  · intro _ _ h
+    exact Ends.setTo 0 ⟨rfl,h⟩ (by light_side) (by light_time)
+  · light_time
+  · light_time
+
+open Light in
+/-- Build every block's acceptance table. All calls share decoder scratch
+and receive their own six-word evaluator context. -/
+def oracleLightPhysicalRegionalCatalogTablesBody (pBuild : ℕ) : Stmt :=
+  .for 4 (v 2)
+    (.call pBuild [v 0 +' v 1 *' v 4,v 1,k 1,k 0,v 3 +' k 6 *' v 4] 5) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalCatalogTables_meets
+    {d entry pBuild tables blocks M contexts scratch fuel : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (accept : ℕ → (Fin M → Bool) → Bool)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalCatalogTablesBody pBuild))
+    (hDepth : d < lim.depth)
+    (hTables : tables+2^M*blocks ≤ lim.space)
+    (hContexts : contexts+6*blocks ≤ lim.space)
+    (hApart : Apart tables (2^M*blocks) scratch M)
+    (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hWidth : ((2^M : ℕ) : ℤ) ≤ lim.word) (hBlocks : (blocks : ℤ) ≤ lim.word)
+    (hSix : 6 ≤ lim.word)
+    (hBuild : ∀ b < blocks, ∀ mem,
+      (∀ x, Outside tables (2^M*blocks) x → Outside scratch M x → mem x = μ x) →
+      Meets lim P pBuild (d+1) [((tables+2^M*b : ℕ) : ℤ),((2^M : ℕ) : ℤ),1,0,
+        ((contexts+6*b : ℕ) : ℤ)] mem fuel
+        (fun _ out =>
+          (∀ w : Fin M → Bool, out (tables+2^M*b+(walshWordIndex M w).val) =
+            walshLocatorBitWord (accept b w)) ∧
+          ∀ x, Outside (tables+2^M*b) (2^M) x → Outside scratch M x → out x = mem x)) :
+    Meets lim P entry d [tables,((2^M : ℕ) : ℤ),blocks,contexts] μ (blocks*(fuel+60)+25)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, ∀ w : Fin M → Bool, out (tables+2^M*b+(walshWordIndex M w).val) =
+          walshLocatorBitWord (accept b w)) ∧
+        ∀ x, Outside tables (2^M*blocks) x → Outside scratch M x → out x = μ x) := by
+  let inv (j : ℕ) (mem : ℕ → ℤ) :=
+    (∀ b < j, ∀ w : Fin M → Bool, mem (tables+2^M*b+(walshWordIndex M w).val) =
+      walshLocatorBitWord (accept b w)) ∧
+    ∀ x, Outside tables (2^M*blocks) x → Outside scratch M x → mem x = μ x
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalCatalogTablesBody
+  refine Ends.next (blocks*(fuel+60)+15)
+    (Ends.forScratch [5] inv blocks (fuel+50)
+      ⟨by omega,fun _ _ _ => rfl⟩ ?_ ?_ (by intros; light_side)
+      (by simp) (by simp) hBlocks ?_) ?_
+  · intro b loc mem hb hInv
+    have hW := Nat.mul_le_mul_left (2^M) (Nat.succ_le_of_lt hb)
+    rw [Nat.mul_succ] at hW
+    have hLe : (2^M : ℕ)*b ≤ 2^M*blocks := Nat.mul_le_mul_left _ hb.le
+    have hTableOffset : ((2^M*b : ℕ) : ℤ) ≤ lim.word := by omega
+    have hPowZ : (0 : ℤ) ≤ (2 : ℤ)^M := by positivity
+    have hOffsetZ : 0 ≤ (2 : ℤ)^M*(b : ℤ) := by positivity
+    have hOffsetWord : (2 : ℤ)^M*(b : ℤ) ≤ lim.word := by exact_mod_cast hTableOffset
+    have hTableAddr : ((tables+2^M*b : ℕ) : ℤ) = (tables : ℤ)+(2 : ℤ)^M*b := by simp
+    light_call (hBuild b hb mem hInv.2) using hTableAddr with ret out hPost
+    obtain ⟨hNew,hKeep⟩ := hPost
+    refine ⟨?_,?_⟩
+    · intro j hj w
+      obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.mp hj
+      · let i := (walshWordIndex M w).val
+        have hi : i < 2^M := (walshWordIndex M w).isLt
+        have hBefore := Nat.mul_le_mul_left (2^M) (Nat.succ_le_of_lt hlt)
+        rw [Nat.mul_succ] at hBefore
+        have hTableOut : Outside (tables+2^M*b) (2^M) (tables+2^M*j+i) := by
+          unfold Outside
+          omega
+        have hScratchOut : Outside scratch M (tables+2^M*j+i) := by
+          unfold Apart at hApart
+          unfold Outside
+          omega
+        change out (tables+2^M*j+i) = _
+        rw [hKeep _ hTableOut hScratchOut]
+        exact hInv.1 j hlt w
+      · exact hNew w
+    · intro x ht hs
+      have hout : Outside (tables+2^M*b) (2^M) x := by
+        unfold Outside at ht ⊢
+        omega
+      exact (hKeep x hout hs).trans (hInv.2 x ht hs)
+  · intro _ _ hInv
+    exact Ends.setTo 0 ⟨rfl,hInv⟩ (by light_side) (by light_time)
+  · light_time
+  · light_time
+
+open Light in
+/-- Build the catalog of acceptance tables with the concrete per-block
+builder. The inverse matrices, retained masks and cap records are input
+segments furnished by catalog preparation. -/
+theorem oracleLightPhysicalRegionalCatalogTablesConcrete_meets
+    {d entry pBuild pEval pDecode pCaps pCount pFactors pFactor pConvert pRank pRow
+      M k tables blocks contexts scratch powers count : ℕ}
+    {lim : Limits} {P : Program} {μ : ℕ → ℤ}
+    (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : ℕ → WalshBandBlock M k)
+    (B : ℕ → Matrix (Fin M) (Fin M) (ZMod 2))
+    (sites : ℕ → Finset (Fin (M+k))) (cap : ℕ → ℕ)
+    (matrix rows : ℕ → ℕ) (mask : ℕ → ℕ → ℕ)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalCatalogTablesBody pBuild))
+    (hBuild : P[pBuild]? = some (walshTranslationTableBody pEval))
+    (hEval : P[pEval]? = some (oracleLightPhysicalRegionalAddressBody pDecode pCaps))
+    (hCaps : P[pCaps]? = some (oracleLightPhysicalRegionalRetainedCapsBody pCount))
+    (hCount : P[pCount]? = some walshRegionalCountBody)
+    (hDecoder : P[pDecode]? = some (walshInverseDecodeBody pFactors pConvert pRank))
+    (hFactors : P[pFactors]? = some (walshFrequencyFactorsBody pFactor))
+    (hFactor : P[pFactor]? = some walshFrequencyFactorBody)
+    (hConvert : P[pConvert]? = some walshSignsToBitsBody)
+    (hRank : P[pRank]? = some (walshLocatorRankBody pRow))
+    (hRow : P[pRow]? = some walshLocatorParityRowBody)
+    (hDepth : d+4 < lim.depth)
+    (hGood : ∀ b < blocks, goodRestriction (binaryLocatorIndex M k (Q b)) Γ = true)
+    (hInverse : ∀ b < blocks, ∀ z, (walshInnerRestriction Γ (Q b)) *ᵥ (B b *ᵥ z) = z)
+    (hTables : tables+2^M*blocks ≤ lim.space) (hContexts : contexts+6*blocks ≤ lim.space)
+    (hApart : Apart tables (2^M*blocks) scratch M)
+    (hScratch : scratch+M ≤ lim.space) (hPowers : powers+M ≤ lim.space)
+    (hMatrix : ∀ b < blocks, matrix b+M*M ≤ lim.space)
+    (hRows : ∀ b < blocks, rows b+2*count ≤ lim.space)
+    (hMask : ∀ b < blocks, ∀ r < count, mask b r+M ≤ lim.space)
+    (hKeep : ∀ base len, (base = powers ∧ len = M) ∨ (base = contexts ∧ len = 6*blocks) ∨
+      (∃ b < blocks, (base = matrix b ∧ len = M*M) ∨ (base = rows b ∧ len = 2*count) ∨
+        ∃ r < count, base = mask b r ∧ len = M) →
+      Apart tables (2^M*blocks) base len ∧ Apart scratch M base len)
+    (hPowData : ∀ j < M, μ (powers+j) = ((2^j : ℕ) : ℤ))
+    (hMatrixData : ∀ b < blocks, ∀ i j : Fin M, μ (matrix b+i.val*M+j.val) = ((B b i j).val : ℤ))
+    (hCtxData : ∀ b < blocks, Seg μ (contexts+6*b) [scratch,powers,M,matrix b,count,rows b])
+    (hMaskData : ∀ b < blocks, ∀ r < count, ∀ j : Fin M, μ (mask b r+j.val) =
+      walshLocatorBitWord (decide ((binaryLocatorIndex M k (Q b)) (.inl j) ∈ sites r)))
+    (hRecords : ∀ b < blocks, ∀ r < count, Seg μ (rows b+2*r) [mask b r,cap r])
+    (hCap : ∀ r < count, (cap r : ℤ) ≤ lim.word)
+    (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hWidth : ((2^M : ℕ) : ℤ) ≤ lim.word) (hBlocks : (blocks : ℤ) ≤ lim.word)
+    (hSix : 6 ≤ lim.word) :
+    let fuel := 2^M*(walshInverseDecodeTime M+count*(walshRegionalCountTime M+110)+185)+25
+    Meets lim P entry d [tables,((2^M : ℕ) : ℤ),blocks,contexts] μ (blocks*(fuel+60)+25)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, ∀ w : Fin M → Bool, out (tables+2^M*b+(walshWordIndex M w).val) =
+          walshLocatorBitWord (walshRegionalTranslationGood Γ (Q b) (Finset.range count) sites cap
+            (walshVectorEquiv M w) 0)) ∧
+        ∀ x, Outside tables (2^M*blocks) x → Outside scratch M x → out x = μ x) := by
+  intro fuel
+  refine oracleLightPhysicalRegionalCatalogTables_meets (scratch := scratch) _ he (by omega)
+    hTables hContexts hApart hSpace hWidth hBlocks hSix ?_
+  intro b hb mem hFrame
+  let dst := tables+2^M*b
+  let ctx := contexts+6*b
+  have hTbl := Nat.mul_le_mul_left (2^M) (Nat.succ_le_of_lt hb)
+  have hCtx := Nat.mul_le_mul_left 6 (Nat.succ_le_of_lt hb)
+  rw [Nat.mul_succ] at hTbl hCtx
+  have hTbl' : dst+2^M ≤ tables+2^M*blocks := by dsimp [dst]; omega
+  have hCtx' : ctx+6 ≤ contexts+6*blocks := by dsimp [ctx]; omega
+  have hShrink {a n c m : ℕ} (h : Apart a n c m) {a' n' : ℕ}
+      (hL : a ≤ a') (hR : a'+n' ≤ a+n) : Apart a' n' c m := by
+    unfold Apart at h ⊢
+    omega
+  have hSym {a n c m : ℕ} (h : Apart a n c m) : Apart c m a n := by
+    unfold Apart at *
+    omega
+  have hDstKeep {base len : ℕ} (h : Apart tables (2^M*blocks) base len) :
+      Apart dst (2^M) base len := hShrink h (by dsimp [dst]; omega) hTbl'
+  have hRead {base len : ℕ} (h : Apart tables (2^M*blocks) base len ∧ Apart scratch M base len)
+      (j : ℕ) (hj : j < len) : mem (base+j) = μ (base+j) := by
+    obtain ⟨hd,hs⟩ := h
+    unfold Apart at hd hs
+    exact hFrame _ (by unfold Outside; omega) (by unfold Outside; omega)
+  have hp := hKeep powers M (Or.inl ⟨rfl,rfl⟩)
+  have hc := hKeep contexts (6*blocks) (Or.inr (Or.inl ⟨rfl,rfl⟩))
+  have hm := hKeep (matrix b) (M*M) (Or.inr (Or.inr ⟨b,hb,Or.inl ⟨rfl,rfl⟩⟩))
+  have hr := hKeep (rows b) (2*count) (Or.inr (Or.inr ⟨b,hb,Or.inr (Or.inl ⟨rfl,rfl⟩)⟩))
+  have hMaskKeep (r : ℕ) (hr' : r < count) := hKeep (mask b r) M
+    (Or.inr (Or.inr ⟨b,hb,Or.inr (Or.inr ⟨r,hr',rfl,rfl⟩)⟩))
+  have hPow (i : ℕ) (hi : i < M) := (hRead hp i hi).trans (hPowData i hi)
+  have hMat (i j : Fin M) : mem (matrix b+i.val*M+j.val) = ((B b i j).val : ℤ) := by
+    have hBound : M*(i.val+1) ≤ M*M := Nat.mul_le_mul_left M (Nat.succ_le_of_lt i.isLt)
+    rw [Nat.mul_succ,Nat.mul_comm M i.val] at hBound
+    have hj := j.isLt
+    rw [Nat.add_assoc,hRead hm _ (by omega),← Nat.add_assoc]
+    exact hMatrixData b hb i j
+  have hCtxData' : Seg mem ctx [scratch,powers,M,matrix b,count,rows b] := by
+    intro j hj
+    have hj' : j < 6 := by simpa using hj
+    change mem (contexts+6*b+j) = _
+    rw [Nat.add_assoc,hRead hc _ (by omega),← Nat.add_assoc]
+    exact hCtxData b hb j hj
+  have hMaskData' (r : ℕ) (hr' : r < count) (j : Fin M) :=
+    (hRead (hMaskKeep r hr') j.val j.isLt).trans (hMaskData b hb r hr' j)
+  have hRecords' (r : ℕ) (hr' : r < count) : Seg mem (rows b+2*r) [mask b r,cap r] := by
+    intro j hj
+    have hj' : j < 2 := by simpa using hj
+    rw [Nat.add_assoc,hRead hr _ (by omega),← Nat.add_assoc]
+    exact hRecords b hb r hr' j hj
+  exact oracleLightPhysicalRegionalBuildTable_meets (d := d+1) (ctx := ctx) Γ (Q b) (B b)
+    sites (mask b) cap hBuild hEval hCaps hCount (by omega) hDecoder hFactors hFactor hConvert hRank hRow
+    (hGood b hb) (hInverse b hb) hPowers (hMatrix b hb) hp.2 hm.2 hPow hMat hCtxData' hMaskData'
+    hRecords' hCap hScratch (hRows b hb) (hCtx'.trans hContexts) hr.2
+    (hSym (hShrink (hSym hc.2) (by dsimp [ctx]; omega) hCtx')) (hMask b hb)
+    (fun r hr' => (hMaskKeep r hr').2) hSpace hSix hWidth (by omega) (by have := hMatrix b hb; omega)
+    (hTbl'.trans hTables) (hDstKeep hApart) (hSym (hShrink (hSym (hDstKeep hc.1))
+      (by dsimp [ctx]; omega) hCtx')) (hDstKeep hr.1) (hDstKeep hp.1) (hDstKeep hm.1)
+    (fun r hr' => hDstKeep (hMaskKeep r hr').1)
+
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 1000000 in
+/-- Bound the actual loaded cover clock for the rectangular
+catalog-by-address inventory. The catalog can be bounded by all subsets
+of the rounded witness width, so no entropy estimate is needed here. -/
+theorem oracleLightPhysicalRegionalCoverClock_le
+    {M k blocks rounds K L : ℕ} (hL : 1 ≤ L) (hM : M ≤ L)
+    (hDim : M+k ≤ 11*M) (hBlocks : blocks ≤ 2^(M+k)) (hRounds : rounds ≤ K*L) :
+    let A : ℕ := 2^M
+    let count := blocks*A
+    let testTime := 80*M+115
+    let roundTime := A*(count*(testTime+85)+105)+100+(count*(testTime+90)+25)+40
+    rounds*(roundTime+40)+25 ≤ 1000*(K+1)*A^13*L^2 := by
+  intro A count testTime roundTime
+  have hA : 1 ≤ A := Nat.succ_le_of_lt (by dsimp [A]; positivity)
+  have hA12 : 1 ≤ A^12 := Nat.one_le_pow _ _ hA
+  have hA13 : 1 ≤ A^13 := Nat.one_le_pow _ _ hA
+  have hCount : count ≤ A^12 := by
+    calc
+      _ ≤ 2^(M+k)*A := Nat.mul_le_mul_right _ hBlocks
+      _ ≤ 2^(11*M)*A := Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) hDim)
+      _ = _ := by dsimp [A]; rw [← pow_add,← pow_mul]; congr 1; omega
+  have hTest1 : testTime+85 ≤ 285*L := by dsimp [testTime]; omega
+  have hTest2 : testTime+90 ≤ 285*L := by dsimp [testTime]; omega
+  have hTerm1 : count*(testTime+85)+105 ≤ 390*A^12*L := by
+    have h := Nat.mul_le_mul hCount hTest1
+    have hOne : 105 ≤ 105*A^12*L := by
+      simpa using Nat.mul_le_mul (Nat.mul_le_mul_left 105 hA12) hL
+    calc
+      _ ≤ A^12*(285*L)+105*A^12*L := Nat.add_le_add h hOne
+      _ = _ := by ring
+  have hTerm2 : count*(testTime+90)+25 ≤ 310*A^12*L := by
+    have h := Nat.mul_le_mul hCount hTest2
+    have hOne : 25 ≤ 25*A^12*L := by
+      simpa using Nat.mul_le_mul (Nat.mul_le_mul_left 25 hA12) hL
+    calc
+      _ ≤ A^12*(285*L)+25*A^12*L := Nat.add_le_add h hOne
+      _ = _ := by ring
+  have hLift : A^12 ≤ A^13 := by
+    rw [pow_succ A 12]
+    simpa using Nat.mul_le_mul_left (A^12) hA
+  have hRound : roundTime+40 ≤ 880*A^13*L := by
+    have hConst : 180 ≤ 180*A^13*L := by
+      simpa using Nat.mul_le_mul (Nat.mul_le_mul_left 180 hA13) hL
+    calc
+      _ ≤ A*(390*A^12*L)+310*A^13*L+180*A^13*L := by
+        dsimp only [roundTime]
+        have ht := Nat.mul_le_mul_left A hTerm1
+        have hs := hTerm2.trans (Nat.mul_le_mul_right L (Nat.mul_le_mul_left 310 hLift))
+        omega
+      _ = _ := by rw [pow_succ A 12]; ring
+  have hL2 : 1 ≤ L^2 := Nat.one_le_pow _ _ hL
+  have hConst : 25 ≤ 25*A^13*L^2 := by
+    simpa using Nat.mul_le_mul (Nat.mul_le_mul_left 25 hA13) hL2
+  calc
+    _ ≤ (K*L)*(880*A^13*L)+25*A^13*L^2 :=
+      Nat.add_le_add (Nat.mul_le_mul hRounds hRound) hConst
+    _ = (880*K+25)*(A^13*L^2) := by ring
+    _ ≤ (1000*(K+1))*(A^13*L^2) := Nat.mul_le_mul_right _ (by omega)
+    _ = _ := by ring
+
+/-- The native fast-branch guard supplies a polynomial bound on the
+packed alphabet even after rounding the base-four logarithm. -/
+theorem oracleLightPhysicalRegionalAlphabet_pow_le {n s p : ℕ}
+    (hPos : 0 < s*p) (hFast : (s*p)^4 ≤ n) :
+    (2^Nat.clog 4 (s*p))^13 ≤ 65536*n^2 := by
+  let M := Nat.clog 4 (s*p)
+  change ((2 : ℕ)^M)^13 ≤ _
+  have h4 : (4 : ℕ)^M ≤ 4*(s*p) := by
+    by_cases hM : M = 0
+    · rw [hM,pow_zero]
+      omega
+    · have hp := Nat.pow_pred_clog_lt_self (by decide : 1 < 4)
+        (show 1 < s*p by
+          by_contra h
+          exact hM (Nat.clog_of_right_le_one (by omega) 4))
+      change 4^(M-1) < s*p at hp
+      calc
+        _ = 4*4^(M-1) := by rw [← pow_succ']; congr 1; omega
+        _ ≤ _ := Nat.mul_le_mul_left _ hp.le
+  have h8 : ((2 : ℕ)^M)^8 ≤ 256*n := by
+    calc
+      _ = (4^M)^4 := by
+        rw [← pow_mul (2 : ℕ) M 8, ← pow_mul (4 : ℕ) M 4]
+        change 2^(M*8) = ((2 : ℕ)^2)^(M*4)
+        rw [← pow_mul]
+        congr 1
+        omega
+      _ ≤ (4*(s*p))^4 := Nat.pow_le_pow_left h4 _
+      _ = 256*(s*p)^4 := by rw [mul_pow]; norm_num
+      _ ≤ _ := Nat.mul_le_mul_left _ hFast
+  calc
+    _ ≤ ((2 : ℕ)^M)^16 := Nat.pow_le_pow_right (by positivity) (by decide)
+    _ = (((2 : ℕ)^M)^8)^2 := (pow_mul ((2 : ℕ)^M) 8 2)
+    _ ≤ (256*n)^2 := Nat.pow_le_pow_left h8 _
+    _ = _ := by rw [mul_pow]; norm_num
+
+/-- Charge acceptance-table construction, request materialization and
+lookup contexts with the same polynomial envelope as the cover loop. -/
+theorem oracleLightPhysicalRegionalSetupClock_le
+    {M k blocks regions R L : ℕ} (hL : 1 ≤ L) (hM : M ≤ L)
+    (hDim : M+k ≤ 11*M) (hBlocks : blocks ≤ 2^(M+k)) (hRegions : regions ≤ R) :
+    let A : ℕ := 2^M
+    let tableFuel := A*(walshInverseDecodeTime M+regions*(walshRegionalCountTime M+110)+185)+25
+    blocks*(tableFuel+60)+25 + (blocks*(65*A+90)+25) + (95*blocks+20) ≤
+      (1240+185*R)*A^12*L^2 := by
+  intro A tableFuel
+  have hA : 1 ≤ A := Nat.succ_le_of_lt (by dsimp [A]; positivity)
+  have hAL : 1 ≤ A^12 := Nat.one_le_pow _ _ hA
+  have hL2 : 1 ≤ L^2 := Nat.one_le_pow _ _ hL
+  have hLL : L ≤ L^2 := by
+    simpa only [pow_two,Nat.mul_one] using Nat.mul_le_mul_left L hL
+  have hb : blocks*A ≤ A^12 := by
+    calc
+      _ ≤ 2^(M+k)*A := Nat.mul_le_mul_right _ hBlocks
+      _ ≤ 2^(11*M)*A := Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) hDim)
+      _ = _ := by dsimp [A]; rw [← pow_add,← pow_mul]; congr 1; omega
+  have hDecode : walshInverseDecodeTime M ≤ 650*L^2 := by
+    have hSquare : M*M ≤ L^2 := by rw [pow_two]; exact Nat.mul_le_mul hM hM
+    unfold walshInverseDecodeTime walshLocatorRankTime walshLocatorParityRowTime
+    have hExpand : M*(60*M+20+55) = 60*(M*M)+75*M := by ring
+    rw [hExpand]
+    omega
+  have hRegion : regions*(walshRegionalCountTime M+110) ≤ (185*R)*L^2 := by
+    have hCount : walshRegionalCountTime M+110 ≤ 185*L := by
+      unfold walshRegionalCountTime
+      omega
+    calc
+      _ ≤ R*(185*L) := Nat.mul_le_mul hRegions hCount
+      _ = (185*R)*L := by ring
+      _ ≤ _ := Nat.mul_le_mul_left _ hLL
+  have hCharge : walshInverseDecodeTime M+regions*(walshRegionalCountTime M+110)+185 ≤
+      (835+185*R)*L^2 := by
+    have hc := Nat.mul_le_mul_left 185 hL2
+    calc
+      _ ≤ 650*L^2+(185*R)*L^2+185*L^2 := Nat.add_le_add (Nat.add_le_add hDecode hRegion) (by simpa using hc)
+      _ = _ := by ring
+  have hBlocks' : blocks ≤ A^12 := by
+    have hh : blocks ≤ blocks*A := by simpa using Nat.mul_le_mul_left blocks hA
+    exact hh.trans hb
+  have hMain : blocks*(A*(walshInverseDecodeTime M+regions*(walshRegionalCountTime M+110)+185)) ≤
+      (835+185*R)*A^12*L^2 := by
+    calc
+      _ = (blocks*A)*(walshInverseDecodeTime M+regions*(walshRegionalCountTime M+110)+185) := by ring
+      _ ≤ A^12*((835+185*R)*L^2) := Nat.mul_le_mul hb hCharge
+      _ = _ := by ring
+  have hExtra : 270*blocks+65*(blocks*A)+70 ≤ 405*A^12*L^2 := by
+    have hc := Nat.mul_le_mul_left 70 hAL
+    calc
+      _ ≤ 270*A^12+65*A^12+70*A^12 := by
+        exact Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left 270 hBlocks')
+          (Nat.mul_le_mul_left 65 hb)) (by simpa using hc)
+      _ = 405*A^12 := by ring
+      _ ≤ _ := by simpa using Nat.mul_le_mul_left (405*A^12) hL2
+  have hExpand :
+      blocks*(tableFuel+60)+25 + (blocks*(65*A+90)+25) + (95*blocks+20) =
+        blocks*(A*(walshInverseDecodeTime M+regions*(walshRegionalCountTime M+110)+185))+
+          (270*blocks+65*(blocks*A)+70) := by dsimp only [tableFuel]; ring
+  rw [hExpand]
+  calc
+    _ ≤ (835+185*R)*A^12*L^2+405*A^12*L^2 := Nat.add_le_add hMain hExtra
+    _ = (1240+185*R)*A^12*L^2 := by ring
+
+/-- The verified table, request, context and cover loops together fit
+a quadratic input-size bound times a squared logarithm. The parameters
+R and K bound the region count and the rounds per logarithmic unit. -/
+theorem oracleLightPhysicalRegionalPlannerClock_le
+    {n s p k blocks regions rounds R K : ℕ}
+    (hPos : 0 < s*p) (hFast : (s*p)^4 ≤ n)
+    (hDim : Nat.clog 4 (s*p)+k ≤ 11*Nat.clog 4 (s*p))
+    (hBlocks : blocks ≤ 2^(Nat.clog 4 (s*p)+k)) (hRegions : regions ≤ R)
+    (hRounds : rounds ≤ K*(Nat.log 2 n+1)) :
+    let M := Nat.clog 4 (s*p)
+    let A : ℕ := 2^M
+    let count := blocks*A
+    let tableFuel := A*(walshInverseDecodeTime M+regions*(walshRegionalCountTime M+110)+185)+25
+    let roundTime := A*(count*(80*M+200)+105)+100+(count*(80*M+205)+25)+40
+    blocks*(tableFuel+60)+25 + (blocks*(65*A+90)+25) + (95*blocks+20) +
+      (rounds*(roundTime+40)+25) ≤
+      65536*(1240+185*R+1000*(K+1))*n^2*(Nat.log 2 n+1)^2 := by
+  intro M A count tableFuel roundTime
+  let L := Nat.log 2 n+1
+  have hL : 1 ≤ L := by dsimp [L]; omega
+  have hn : 0 < n := lt_of_lt_of_le (Nat.pow_pos hPos) hFast
+  have hsp : s*p ≤ n := by
+    have hh : s*p ≤ (s*p)^4 := by
+      simpa only [pow_one] using (Nat.pow_le_pow_right hPos (by decide : 1 ≤ 4))
+    exact hh.trans hFast
+  have hM : M ≤ L := by
+    change Nat.clog 4 (s*p) ≤ L
+    apply (Nat.clog_le_iff_le_pow (by decide)).mpr
+    calc
+      s*p ≤ n := hsp
+      _ ≤ 2^L := by dsimp [L]; exact Nat.lt_pow_succ_log_self (by decide) n |>.le
+      _ ≤ 4^L := Nat.pow_le_pow_left (by decide) _
+  have hSetup := oracleLightPhysicalRegionalSetupClock_le hL hM hDim hBlocks hRegions
+  have hCover := oracleLightPhysicalRegionalCoverClock_le hL hM hDim hBlocks hRounds
+  have hA : 1 ≤ A := Nat.succ_le_of_lt (by dsimp [A]; positivity)
+  have hLift : A^12 ≤ A^13 := by
+    rw [pow_succ A 12]
+    simpa using Nat.mul_le_mul_left (A^12) hA
+  have hAlphabet : A^13 ≤ 65536*n^2 := oracleLightPhysicalRegionalAlphabet_pow_le hPos hFast
+  change blocks*(tableFuel+60)+25 + (blocks*(65*A+90)+25) + (95*blocks+20) ≤
+    (1240+185*R)*A^12*L^2 at hSetup
+  change rounds*(roundTime+40)+25 ≤ 1000*(K+1)*A^13*L^2 at hCover
+  calc
+    _ ≤ (1240+185*R)*A^12*L^2+1000*(K+1)*A^13*L^2 := Nat.add_le_add hSetup hCover
+    _ ≤ (1240+185*R)*A^13*L^2+1000*(K+1)*A^13*L^2 :=
+      Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hLift)) _
+    _ = (1240+185*R+1000*(K+1))*A^13*L^2 := by ring
+    _ ≤ (1240+185*R+1000*(K+1))*(65536*n^2)*L^2 :=
+      Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hAlphabet)
+    _ = _ := by change _ = 65536*(1240+185*R+1000*(K+1))*n^2*L^2; ring
+
+/-- Over the binary field, an inverse entry is one determinant of a
+column replacement. This lets catalog preparation reuse the verified
+determinant program for inverse construction. -/
+def oracleLightPhysicalRegionalInverse {M : ℕ} (A : Matrix (Fin M) (Fin M) (ZMod 2)) :
+    Matrix (Fin M) (Fin M) (ZMod 2) :=
+  Matrix.of fun i j => (A.updateCol i (Pi.single j 1)).det
+
+theorem oracleLightPhysicalRegionalInverse_right {M : ℕ}
+    (A : Matrix (Fin M) (Fin M) (ZMod 2)) (hA : IsUnit A) :
+    ∀ z, A *ᵥ (oracleLightPhysicalRegionalInverse A *ᵥ z) = z := by
+  have hDetUnit : IsUnit A.det := (Matrix.isUnit_iff_isUnit_det A).mp hA
+  have hDet : A.det = 1 := by
+    have hn := hDetUnit.ne_zero
+    generalize A.det = x at hn ⊢
+    fin_cases x
+    · change (0 : ZMod 2) ≠ 0 at hn
+      exact (hn rfl).elim
+    · rfl
+  have hProduct : A * oracleLightPhysicalRegionalInverse A = 1 := by
+    ext i j
+    have hCramer := congrFun (Matrix.mulVec_cramer A (Pi.single j 1)) i
+    rw [hDet,one_smul] at hCramer
+    simp only [Matrix.mulVec, dotProduct, Matrix.cramer_apply] at hCramer
+    rw [Matrix.mul_apply,Matrix.one_apply]
+    simpa [oracleLightPhysicalRegionalInverse,Pi.single_apply,eq_comm] using hCramer
+  intro z
+  rw [Matrix.mulVec_mulVec,hProduct,Matrix.one_mulVec]
+
+theorem oracleLightPhysicalRegionalInverse_entry {M : ℕ}
+    (A : Matrix (Fin M) (Fin M) (ZMod 2)) (i j : Fin M) :
+    (if (A.updateCol i (Pi.single j 1)).det = 0 then (0 : ℤ) else 1) =
+      ((oracleLightPhysicalRegionalInverse A i j).val : ℤ) := by
+  change _ = (((A.updateCol i (Pi.single j 1)).det).val : ℤ)
+  generalize (A.updateCol i (Pi.single j 1)).det = x
+  fin_cases x <;> decide
+
+open Light in
+/-- Once a replacement matrix is loaded into the determinant's work
+arena, its return value is exactly the requested inverse entry. -/
+theorem oracleLightPhysicalRegionalInverseEntry_meets
+    {lim : Limits} {P : Program} {d entry pStage pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      base scratch M : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin M) (Fin M) (ZMod 2)) (i j : Fin M)
+    (he : P[entry]? = some (selectorGoodBinaryDeterminantBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+3 < lim.depth) (hRoom : base+M*M+M ≤ lim.space)
+    (hScratch : scratch+M ≤ lim.space) (hApart : Apart base (M*M) scratch M)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ base (A.updateCol i (Pi.single j 1))) :
+    Meets lim P entry d [base,M,scratch] μ (selectorGoodBinaryDeterminantTime M) (fun ret out =>
+      ret = ((oracleLightPhysicalRegionalInverse A i j).val : ℤ) ∧
+      ∀ z, Outside base (M*M) z → Outside scratch M z → out z = μ z) := by
+  exact (selectorGoodBinaryDeterminant_meets _ he hStage hFind hChooseSwap hSwap hCopy
+    hEliminate hAdd hDepth hRoom hScratch hApart hSpace hOne hLoad).mono le_rfl
+      (fun _ _ h => ⟨h.1.trans (oracleLightPhysicalRegionalInverse_entry A i j),h.2⟩)
+
+open Light in
+/-- Replace one column of a copied matrix by a standard basis vector. -/
+def oracleLightPhysicalRegionalBasisColumnBody : Stmt :=
+  .for 4 (v 1)
+    (.ite (v 4 =' v 3)
+      (.store (v 0 +' v 4 *' v 1 +' v 2) (k 1))
+      (.store (v 0 +' v 4 *' v 1 +' v 2) (k 0))) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalBasisColumn_meets
+    {lim : Limits} {P : Program} {d entry base M : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin M) (Fin M) (ZMod 2)) (col basis : Fin M)
+    (he : P[entry]? = some oracleLightPhysicalRegionalBasisColumnBody)
+    (hRoom : base+M*M ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hOne : 1 ≤ lim.word) (hLoad : SelectorGoodBinaryMatrixLoaded μ base A) :
+    Meets lim P entry d [base,M,col.val,basis.val] μ (65*M+20)
+      (fun ret out => ret = 0 ∧
+        SelectorGoodBinaryMatrixLoaded out base (A.updateCol col (Pi.single basis 1)) ∧
+        SameOutside μ out base (M*M)) := by
+  let value (r : ℕ) : ℤ := if r = basis.val then 1 else 0
+  let inv (j : ℕ) (mem : ℕ → ℤ) :=
+    (∀ r c : Fin M, mem (base+r.val*M+c.val) =
+      if r.val < j ∧ c = col then value r.val else ((A r c).val : ℤ)) ∧
+    SameOutside μ mem base (M*M)
+  have hM : (M : ℤ) ≤ lim.word := by
+    have h := Nat.le_mul_of_pos_right M col.isLt.pos
+    omega
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalBasisColumnBody
+  refine Ends.next (65*M+10) (Ends.forScratch [] inv M 55 ?_ ?_ ?_
+    (by intros; light_side) (by simp) (by simp) hM ?_) ?_
+  · exact ⟨by simpa [SelectorGoodBinaryMatrixLoaded] using hLoad,SameOn.refl⟩
+  · intro j loc mem hj hInv
+    have hRowEnd (r : ℕ) (hr : r < M) : r*M+M ≤ M*M := by
+      rw [← Nat.succ_mul]
+      exact Nat.mul_le_mul_right _ hr
+    have hBound := hRowEnd j hj
+    have hCol := col.isLt
+    have hBasis := basis.isLt
+    have hc (r c : Fin M) :
+        base+r.val*M+c.val = base+j*M+col.val ↔ r.val = j ∧ c = col := by
+      constructor
+      · intro heq
+        have hr : r.val = j := by
+          by_contra hne
+          obtain hlt | hgt := lt_or_gt_of_ne hne
+          · have hh := Nat.mul_le_mul_right M (Nat.succ_le_of_lt hlt)
+            rw [Nat.succ_mul] at hh
+            have := c.isLt
+            omega
+          · have hh := Nat.mul_le_mul_right M (Nat.succ_le_of_lt hgt)
+            rw [Nat.succ_mul] at hh
+            omega
+        have hMul := congrArg (fun t : ℕ => t*M) hr
+        exact ⟨hr,Fin.ext (by change c.val = col.val; omega)⟩
+      · rintro ⟨hr,rfl⟩
+        rw [hr]
+    have hStep : inv (j+1) (Function.update mem (base+j*M+col.val) (value j)) := by
+      refine ⟨?_,hInv.2.write (by unfold Outside; omega) _⟩
+      intro r c
+      by_cases hNew : r.val = j ∧ c = col
+      · rw [(hc r c).mpr hNew,Function.update_self]
+        rw [if_pos ⟨by omega,hNew.2⟩,hNew.1]
+      · rw [Function.update_of_ne (fun h => hNew ((hc r c).mp h)),hInv.1]
+        have hSame : (r.val < j+1 ∧ c = col) ↔ (r.val < j ∧ c = col) := by
+          constructor
+          · rintro ⟨hr,hcol⟩
+            exact ⟨by have := fun h => hNew ⟨h,hcol⟩; omega,hcol⟩
+          · exact fun h => ⟨by omega,h.2⟩
+        simp only [hSame]
+    refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
+    · intro h
+      have hjb : j = basis.val := by simpa [Cond.Holds,Expr.val,frame] using h
+      exact Ends.storeTo (base+j*M+col.val) 1 (by simpa [value,hjb] using hStep)
+        (by light_side) (by light_time)
+    · intro h
+      have hjb : j ≠ basis.val := by simpa [Cond.Holds,Expr.val,frame] using h
+      exact Ends.storeTo (base+j*M+col.val) 0 (by simpa [value,hjb] using hStep)
+        (by light_side) (by light_time)
+  · intro _ mem hInv
+    refine Ends.setTo 0 ⟨rfl,?_,hInv.2⟩ (by light_side) (by light_time)
+    intro r c
+    change mem (base+r.val*M+c.val) = _
+    rw [hInv.1]
+    by_cases h : c = col
+    · subst c
+      simp [r.isLt,value,Matrix.updateCol_apply,Pi.single_apply,Fin.ext_iff,eq_comm]
+      split <;> rfl
+    · simp [h,Matrix.updateCol_apply]
+  · light_time
+  · light_time
+
+open Light in
+/-- Prepare a Cramer matrix without mutating the catalog restriction. -/
+def oracleLightPhysicalRegionalCramerPrepareBody (pCopy pBasis : ℕ) : Stmt :=
+  .call pCopy [v 0,v 1,v 2 *' v 2] 5 ;;
+  .call pBasis [v 1,v 2,v 3,v 4] 0
+
+open Light in
+theorem oracleLightPhysicalRegionalCramerPrepare_meets
+    {lim : Limits} {P : Program} {d entry pCopy pBasis src dst M : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin M) (Fin M) (ZMod 2)) (col basis : Fin M)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalCramerPrepareBody pCopy pBasis))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hBasis : P[pBasis]? = some oracleLightPhysicalRegionalBasisColumnBody)
+    (hDepth : d < lim.depth) (hSrc : src+M*M ≤ lim.space)
+    (hDst : dst+M*M ≤ lim.space) (hApart : Apart src (M*M) dst (M*M))
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ src A) :
+    Meets lim P entry d [src,dst,M,col.val,basis.val] μ (copyTime (M*M)+65*M+65)
+      (fun ret out => ret = 0 ∧
+        SelectorGoodBinaryMatrixLoaded out dst (A.updateCol col (Pi.single basis 1)) ∧
+        SameOutside μ out dst (M*M)) := by
+  have hWidth : (M : ℤ) ≤ lim.word := by
+    have h := Nat.le_mul_of_pos_right M col.isLt.pos
+    omega
+  have hi := col.isLt
+  have hj := basis.isLt
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalCramerPrepareBody
+  refine Ends.callToThen (copy_meets (d := d+1) hCopy hSpace hSrc hDst hApart) ?_
+    (by light_side) hDepth (by light_time)
+  intro ret mem ⟨hCopyData,hFrame⟩
+  have hLoaded : SelectorGoodBinaryMatrixLoaded mem dst A := by
+    intro i j
+    have hRow := Nat.mul_le_mul_right M (Nat.succ_le_of_lt i.isLt)
+    rw [Nat.succ_mul] at hRow
+    have hEnd : i.val*M+j.val < M*M := by have := j.isLt; omega
+    rw [Nat.add_assoc,hCopyData _ hEnd,← Nat.add_assoc]
+    exact hLoad i j
+  have hRewrite := oracleLightPhysicalRegionalBasisColumn_meets (d := d+1) A col basis hBasis
+    hDst hSpace hOne hLoaded
+  exact Ends.callTo hRewrite (fun _ _ h => ⟨h.1,h.2.1,
+    fun x hx => (h.2.2 x hx).trans (hFrame x hx)⟩) (by light_side) hDepth (by light_time)
+
+open Light in
+/-- Compute an inverse entry from the original loaded restriction. -/
+def oracleLightPhysicalRegionalComputeInverseEntryBody (pPrepare pDet : ℕ) : Stmt :=
+  .call pPrepare [v 0,v 1,v 2,v 3,v 4] 6 ;;
+  .call pDet [v 1,v 2,v 5] 0
+
+open Light in
+theorem oracleLightPhysicalRegionalComputeInverseEntry_meets
+    {lim : Limits} {P : Program} {d entry pPrepare pBasis pDet pStage pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      src base scratch M : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin M) (Fin M) (ZMod 2)) (i j : Fin M)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalComputeInverseEntryBody pPrepare pDet))
+    (hPrep : P[pPrepare]? = some (oracleLightPhysicalRegionalCramerPrepareBody pCopy pBasis))
+    (hBasis : P[pBasis]? = some oracleLightPhysicalRegionalBasisColumnBody)
+    (hDet : P[pDet]? = some (selectorGoodBinaryDeterminantBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+4 < lim.depth) (hRoom : base+M*M+M ≤ lim.space)
+    (hScratch : scratch+M ≤ lim.space) (hApart : Apart base (M*M) scratch M)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hSrc : src+M*M ≤ lim.space) (hSep : Apart src (M*M) base (M*M))
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ src A) :
+    Meets lim P entry d [src,base,M,i.val,j.val,scratch] μ
+      (copyTime (M*M)+65*M+selectorGoodBinaryDeterminantTime M+120) (fun ret out =>
+      ret = ((oracleLightPhysicalRegionalInverse A i j).val : ℤ) ∧
+      ∀ z, Outside base (M*M) z → Outside scratch M z → out z = μ z) := by
+  have hWidth : (M : ℤ) ≤ lim.word := by
+    have h := Nat.le_mul_of_pos_right M i.isLt.pos
+    omega
+  have hi := i.isLt
+  have hj := j.isLt
+  have hRun := oracleLightPhysicalRegionalCramerPrepare_meets (d := d+1) A i j
+    hPrep hCopy hBasis (by omega) hSrc (by omega) hSep hSpace hOne hLoad
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalComputeInverseEntryBody
+  light_call hRun with ret mem hPost
+  obtain ⟨_,hData,hFrame⟩ := hPost
+  have hEntry := oracleLightPhysicalRegionalInverseEntry_meets (d := d+1) A i j
+    hDet hStage hFind hChooseSwap hSwap hCopy hEliminate hAdd (by omega) hRoom hScratch
+    hApart hSpace hOne hData
+  exact Ends.callTo hEntry (fun _ _ h => ⟨h.1,
+    fun z hz hs => (h.2 z hz hs).trans (hFrame z hz)⟩)
+    (by light_side) (by omega) (by light_time)
+
+open Light in
+/-- Publish one row of inverse entries into a row-major output slab. -/
+def oracleLightPhysicalRegionalInverseRowBody (pEntry : ℕ) : Stmt :=
+  .for 6 (v 3)
+    (.call pEntry [v 1,v 2,v 3,v 4,v 6,v 5] 7 ;;
+      .store (v 0 +' v 6) (v 7)) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalInverseRow_meets
+    {lim : Limits} {P : Program} {d entry pEntry dst src work scratch M fuel : ℕ}
+    {μ : ℕ → ℤ} (A : Matrix (Fin M) (Fin M) (ZMod 2)) (row : Fin M)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalInverseRowBody pEntry))
+    (hDepth : d < lim.depth) (hDst : dst+M ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hSrc : (src : ℤ) ≤ lim.word) (hWork : (work : ℤ) ≤ lim.word)
+    (hScratch : (scratch : ℤ) ≤ lim.word)
+    (hApartWork : Apart dst M work (M*M)) (hApartScratch : Apart dst M scratch M)
+    (hEntry : ∀ j : Fin M, ∀ mem,
+      (∀ x, Outside dst M x → Outside work (M*M) x → Outside scratch M x → mem x = μ x) →
+      Meets lim P pEntry (d+1) [src,work,M,row.val,j.val,scratch] mem fuel
+        (fun ret out => ret = ((oracleLightPhysicalRegionalInverse A row j).val : ℤ) ∧
+          ∀ x, Outside work (M*M) x → Outside scratch M x → out x = mem x)) :
+    Meets lim P entry d [dst,src,work,M,row.val,scratch] μ (M*(fuel+60)+25)
+      (fun ret out => ret = 0 ∧
+        (∀ j : Fin M, out (dst+j.val) = ((oracleLightPhysicalRegionalInverse A row j).val : ℤ)) ∧
+        ∀ x, Outside dst M x → Outside work (M*M) x → Outside scratch M x → out x = μ x) := by
+  let inv (k : ℕ) (mem : ℕ → ℤ) :=
+    (∀ j : Fin M, j.val < k → mem (dst+j.val) = ((oracleLightPhysicalRegionalInverse A row j).val : ℤ)) ∧
+    ∀ x, Outside dst M x → Outside work (M*M) x → Outside scratch M x → mem x = μ x
+  have hRow : row.val < M := row.isLt
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalInverseRowBody
+  refine Ends.next (M*(fuel+60)+15) (Ends.forScratch [7] inv M (fuel+50)
+    ⟨by omega,fun _ _ _ _ => rfl⟩ ?_ ?_ (by intros; light_side)
+    (by simp) (by simp) (by omega) ?_) ?_
+  · intro j loc mem hj hm
+    let col : Fin M := ⟨j,hj⟩
+    let v : ℤ := ((oracleLightPhysicalRegionalInverse A row col).val : ℤ)
+    have hV : 0 ≤ v ∧ v ≤ lim.word := by
+      have h := (oracleLightPhysicalRegionalInverse A row col).val_lt
+      change (oracleLightPhysicalRegionalInverse A row col).val < 2 at h
+      dsimp only [v]
+      omega
+    have hRun := hEntry col mem hm.2
+    change Meets lim P pEntry (d+1) [src,work,M,row.val,j,scratch] mem fuel
+      (fun ret out => ret = v ∧ _) at hRun
+    light_call hRun with ret out hPost
+    obtain ⟨hr,hKeep⟩ := hPost
+    subst ret
+    light_store (dst+j) v
+    change inv (j+1) (Function.update out (dst+j) v)
+    refine ⟨?_,?_⟩
+    · intro c hc
+      obtain hlt | heq := Nat.lt_succ_iff_lt_or_eq.mp hc
+      · rw [Function.update_of_ne (by omega),hKeep _ ?_ ?_,hm.1 c hlt]
+        · unfold Apart at hApartWork; unfold Outside; have := c.isLt; omega
+        · unfold Apart at hApartScratch; unfold Outside; have := c.isLt; omega
+      · have he' : c = col := Fin.ext heq
+        subst c
+        exact Function.update_self ..
+    · intro x hd hw hs
+      rw [Function.update_of_ne (by unfold Outside at hd; omega),hKeep _ hw hs,hm.2 _ hd hw hs]
+  · intro _ _ h
+    exact Ends.setTo 0 ⟨rfl,fun j => h.1 j j.isLt,h.2⟩ (by light_side) (by light_time)
+  · light_time
+  · light_time
+
+open Light in
+/-- Assemble every row using a shared determinant work area. -/
+def oracleLightPhysicalRegionalInverseMatrixBody (pRow : ℕ) : Stmt :=
+  .for 5 (v 3)
+    (.call pRow [v 0 +' v 5 *' v 3,v 1,v 2,v 3,v 5,v 4] 6) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalInverseMatrix_meets
+    {lim : Limits} {P : Program} {d entry pRow pEntry dst src work scratch M fuel : ℕ}
+    {μ : ℕ → ℤ} (A : Matrix (Fin M) (Fin M) (ZMod 2))
+    (he : P[entry]? = some (oracleLightPhysicalRegionalInverseMatrixBody pRow))
+    (hRowCode : P[pRow]? = some (oracleLightPhysicalRegionalInverseRowBody pEntry))
+    (hDepth : d+1 < lim.depth) (hDst : dst+M*M ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hSrc : (src : ℤ) ≤ lim.word) (hWork : (work : ℤ) ≤ lim.word)
+    (hScratch : (scratch : ℤ) ≤ lim.word) (hWidth : (M : ℤ) ≤ lim.word)
+    (hApartWork : Apart dst (M*M) work (M*M)) (hApartScratch : Apart dst (M*M) scratch M)
+    (hEntry : ∀ i j : Fin M, ∀ mem,
+      (∀ x, Outside dst (M*M) x → Outside work (M*M) x → Outside scratch M x → mem x = μ x) →
+      Meets lim P pEntry (d+2) [src,work,M,i.val,j.val,scratch] mem fuel
+        (fun ret out => ret = ((oracleLightPhysicalRegionalInverse A i j).val : ℤ) ∧
+          ∀ x, Outside work (M*M) x → Outside scratch M x → out x = mem x)) :
+    Meets lim P entry d [dst,src,work,M,scratch] μ (M*(M*(fuel+60)+80)+25)
+      (fun ret out => ret = 0 ∧ SelectorGoodBinaryMatrixLoaded out dst (oracleLightPhysicalRegionalInverse A) ∧
+        ∀ x, Outside dst (M*M) x → Outside work (M*M) x → Outside scratch M x → out x = μ x) := by
+  let inv (k : ℕ) (mem : ℕ → ℤ) :=
+    (∀ i j : Fin M, i.val < k → mem (dst+i.val*M+j.val) =
+      ((oracleLightPhysicalRegionalInverse A i j).val : ℤ)) ∧
+    ∀ x, Outside dst (M*M) x → Outside work (M*M) x → Outside scratch M x → mem x = μ x
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalInverseMatrixBody
+  refine Ends.next (M*(M*(fuel+60)+80)+15)
+    (Ends.forScratch [6] inv M (M*(fuel+60)+70)
+      ⟨by omega,fun _ _ _ _ => rfl⟩ ?_ ?_ (by intros; light_side)
+      (by simp) (by simp) hWidth ?_) ?_
+  · intro i loc mem hi hm
+    let row : Fin M := ⟨i,hi⟩
+    have hEnd := Nat.mul_le_mul_right M (Nat.succ_le_of_lt hi)
+    rw [Nat.succ_mul] at hEnd
+    have hWork' : Apart (dst+i*M) M work (M*M) := by
+      unfold Apart at hApartWork ⊢; omega
+    have hScratch' : Apart (dst+i*M) M scratch M := by
+      unfold Apart at hApartScratch ⊢; omega
+    have hRun := oracleLightPhysicalRegionalInverseRow_meets (d := d+1)
+      (dst := dst+i*M) A row hRowCode (by omega) (by omega) hSpace hOne hSrc hWork hScratch
+      hWork' hScratch' (fun j m hm' =>
+        hEntry row j m fun x hd hw hs => (hm' x (by unfold Outside at hd ⊢; omega) hw hs).trans (hm.2 x hd hw hs))
+    light_call hRun using row with ret out hPost
+    obtain ⟨_,hValues,hFrame⟩ := hPost
+    refine ⟨?_,?_⟩
+    · intro r c hr
+      obtain hlt | heq := Nat.lt_succ_iff_lt_or_eq.mp hr
+      · have hBefore := Nat.mul_le_mul_right M (Nat.succ_le_of_lt hlt)
+        rw [Nat.succ_mul] at hBefore
+        have hc := c.isLt
+        change out (dst+r.val*M+c.val) = _
+        rw [hFrame _ (by unfold Outside; omega)
+          (by unfold Apart at hApartWork; unfold Outside; omega)
+          (by unfold Apart at hApartScratch; unfold Outside; omega)]
+        exact hm.1 r c hlt
+      · have he' : r = row := Fin.ext heq
+        subst r
+        exact hValues c
+    · intro x hd hw hs
+      exact (hFrame x (by unfold Outside at hd ⊢; omega) hw hs).trans (hm.2 x hd hw hs)
+  · intro _ _ h
+    exact Ends.setTo 0 ⟨rfl,fun i j => h.1 i j i.isLt,h.2⟩ (by light_side) (by light_time)
+  · light_time
+  · light_time
+
+open Light in
+/-- Build the binary inverse from its loaded restriction without assuming
+an entry evaluator. -/
+theorem oracleLightPhysicalRegionalInverseMatrixConcrete_meets
+    {lim : Limits} {P : Program}
+    {d entry pRow pEntry pPrepare pBasis pDet pStage pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      dst src work scratch M : ℕ}
+    {μ : ℕ → ℤ} (A : Matrix (Fin M) (Fin M) (ZMod 2))
+    (he : P[entry]? = some (oracleLightPhysicalRegionalInverseMatrixBody pRow))
+    (hRowCode : P[pRow]? = some (oracleLightPhysicalRegionalInverseRowBody pEntry))
+    (hEntry : P[pEntry]? = some (oracleLightPhysicalRegionalComputeInverseEntryBody pPrepare pDet))
+    (hPrep : P[pPrepare]? = some (oracleLightPhysicalRegionalCramerPrepareBody pCopy pBasis))
+    (hBasis : P[pBasis]? = some oracleLightPhysicalRegionalBasisColumnBody)
+    (hDet : P[pDet]? = some (selectorGoodBinaryDeterminantBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+6 < lim.depth) (hDst : dst+M*M ≤ lim.space) (hSrc : src+M*M ≤ lim.space)
+    (hWork : work+M*M+M ≤ lim.space) (hScratch : scratch+M ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word) (hWidth : (M : ℤ) ≤ lim.word)
+    (hDstWork : Apart dst (M*M) work (M*M)) (hDstScratch : Apart dst (M*M) scratch M)
+    (hSrcDst : Apart src (M*M) dst (M*M)) (hSrcWork : Apart src (M*M) work (M*M))
+    (hSrcScratch : Apart src (M*M) scratch M) (hWorkScratch : Apart work (M*M) scratch M)
+    (hA : SelectorGoodBinaryMatrixLoaded μ src A) :
+    let fuel := copyTime (M*M)+65*M+selectorGoodBinaryDeterminantTime M+120
+    Meets lim P entry d [dst,src,work,M,scratch] μ (M*(M*(fuel+60)+80)+25)
+      (fun ret out => ret = 0 ∧ SelectorGoodBinaryMatrixLoaded out dst (oracleLightPhysicalRegionalInverse A) ∧
+        ∀ x, Outside dst (M*M) x → Outside work (M*M) x → Outside scratch M x → out x = μ x) := by
+  intro fuel
+  refine oracleLightPhysicalRegionalInverseMatrix_meets (d := d) A he hRowCode (by omega)
+    hDst hSpace hOne (by omega) (by omega) (by omega) hWidth hDstWork hDstScratch ?_
+  intro i j mem hFrame
+  have hData : SelectorGoodBinaryMatrixLoaded mem src A := by
+    intro r c
+    have hBound := Nat.mul_le_mul_right M (Nat.succ_le_of_lt r.isLt)
+    rw [Nat.succ_mul] at hBound
+    have hc := c.isLt
+    rw [hFrame _ (by unfold Apart at hSrcDst; unfold Outside; omega)
+      (by unfold Apart at hSrcWork; unfold Outside; omega)
+      (by unfold Apart at hSrcScratch; unfold Outside; omega)]
+    exact hA r c
+  exact oracleLightPhysicalRegionalComputeInverseEntry_meets (d := d+2) A i j
+    hEntry hPrep hBasis hDet hStage hFind hChooseSwap hSwap hCopy hEliminate hAdd (by omega)
+    hWork hScratch hWorkScratch hSpace hOne hSrc hSrcWork hData
+
+open Light in
+/-- Invert a contiguous catalog of loaded binary restrictions into
+equally spaced output matrices. -/
+def oracleLightPhysicalRegionalCatalogInversesBody (pInverse : ℕ) : Stmt :=
+  .set 6 (v 3 *' v 3) ;;
+  .for 7 (v 5)
+    (.call pInverse [v 0 +' v 6 *' v 7,v 1 +' v 6 *' v 7,v 2,v 3,v 4] 8) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalCatalogInverses_meets
+    {lim : Limits} {P : Program} {d entry pInverse dst src work scratch M blocks fuel : ℕ}
+    {μ : ℕ → ℤ} (A : ℕ → Matrix (Fin M) (Fin M) (ZMod 2))
+    (he : P[entry]? = some (oracleLightPhysicalRegionalCatalogInversesBody pInverse))
+    (hDepth : d < lim.depth)
+    (hDst : dst+M*M*blocks ≤ lim.space) (hSrc : src+M*M*blocks ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hDstWork : Apart dst (M*M*blocks) work (M*M))
+    (hDstScratch : Apart dst (M*M*blocks) scratch M)
+    (hWork : work+M*M ≤ lim.space) (hScratch : scratch+M ≤ lim.space)
+    (hWidth : (M : ℤ) ≤ lim.word) (hBlocks : (blocks : ℤ) ≤ lim.word)
+    (hProduct : ((M*M : ℕ) : ℤ) ≤ lim.word)
+    (hInverse : ∀ b < blocks, ∀ mem,
+      (∀ x, Outside dst (M*M*blocks) x → Outside work (M*M) x → Outside scratch M x → mem x = μ x) →
+      Meets lim P pInverse (d+1) [((dst+M*M*b : ℕ) : ℤ),((src+M*M*b : ℕ) : ℤ),work,M,scratch]
+        mem fuel (fun ret out => ret = 0 ∧
+          SelectorGoodBinaryMatrixLoaded out (dst+M*M*b) (oracleLightPhysicalRegionalInverse (A b)) ∧
+          ∀ x, Outside (dst+M*M*b) (M*M) x → Outside work (M*M) x →
+            Outside scratch M x → out x = mem x)) :
+    Meets lim P entry d [dst,src,work,M,scratch,blocks] μ (blocks*(fuel+65)+40)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (dst+M*M*b)
+          (oracleLightPhysicalRegionalInverse (A b))) ∧
+        ∀ x, Outside dst (M*M*blocks) x → Outside work (M*M) x → Outside scratch M x → out x = μ x) := by
+  let state (j : ℕ) (mem : ℕ → ℤ) (res : ℤ) :=
+    State.mk (frame [dst,src,work,M,scratch,blocks,((M*M : ℕ) : ℤ),j,res]) mem
+  let inv (j : ℕ) (σ : State) := ∃ mem res, σ = state j mem res ∧
+    (∀ b < j, SelectorGoodBinaryMatrixLoaded mem (dst+M*M*b)
+      (oracleLightPhysicalRegionalInverse (A b))) ∧
+    ∀ x, Outside dst (M*M*blocks) x → Outside work (M*M) x → Outside scratch M x → mem x = μ x
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalCatalogInversesBody
+  refine Ends.next 8 (Ends.setVal (((M*M : ℕ) : ℤ)) ?_ (by light_side [Nat.cast_mul]) (by light_time))
+    (by light_time)
+  refine Ends.next (blocks*(fuel+65)+15)
+    (Ends.for inv blocks (fuel+55) ?_ ?_ ?_ ?_ hBlocks ?_) ?_
+  · refine ⟨μ,0,?_,by omega,fun _ _ _ _ => rfl⟩
+    congr 1
+    funext j
+    change Function.update (Function.update (frame [↑dst,↑src,↑work,↑M,↑scratch,↑blocks]) 6
+      ((M*M : ℕ) : ℤ)) 7 0 j =
+      frame [↑dst,↑src,↑work,↑M,↑scratch,↑blocks,↑(M*M),↑(0 : ℕ),0] j
+    by_cases h7 : j = 7
+    · subst j; rfl
+    by_cases h6 : j = 6
+    · subst j; simp [frame]
+    rw [Function.update_of_ne h7,Function.update_of_ne h6]
+    by_cases hj : j < 9
+    · interval_cases j <;> simp_all [frame]
+    · simp [frame,show 6 ≤ j by omega,show 9 ≤ j by omega]
+  · rintro b σ hb _ ⟨mem,res,rfl,hPrev,hFrame⟩
+    have hBlock := Nat.mul_le_mul_left (M*M) (Nat.succ_le_of_lt hb)
+    rw [Nat.mul_succ] at hBlock
+    have hOffset : ((M*M*b : ℕ) : ℤ) ≤ lim.word := by omega
+    have hOffsetExpanded : (M : ℤ)*M*b ≤ lim.word := by exact_mod_cast hOffset
+    have hOffsetNonneg : 0 ≤ (M : ℤ)*M*b := by positivity
+    have hLoc (x : ℕ) : ((x+M*M*b : ℕ) : ℤ) = (x : ℤ)+(M : ℤ)*M*b := by simp
+    have hDWord : (dst : ℤ)+(M : ℤ)*M*b ≤ lim.word := by
+      rw [← hLoc]; omega
+    have hSWord : (src : ℤ)+(M : ℤ)*M*b ≤ lim.word := by
+      rw [← hLoc]; omega
+    have hReg : (state b mem res).loc 7 = (b : ℤ) := rfl
+    refine Ends.callTo (hInverse b hb mem hFrame) ?_
+      (by light_side [state,hLoc,Nat.cast_mul,hReg]) (by omega) (by light_time)
+    intro ret out ⟨hRet,hData,hKeep⟩
+    subst ret
+    refine ⟨by simp [state,setLocal,frame],out,0,?_,?_,?_⟩
+    · simp [state,update_frame_setLocal,setLocal]
+    · intro a ha
+      obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.mp ha
+      · intro i j
+        have hij := Nat.mul_le_mul_right M (Nat.succ_le_of_lt i.isLt)
+        rw [Nat.succ_mul] at hij
+        have hj := j.isLt
+        have ha' := Nat.mul_le_mul_left (M*M) (Nat.succ_le_of_lt hlt)
+        rw [Nat.mul_succ] at ha'
+        change out (dst+M*M*a+i.val*M+j.val) = _
+        rw [hKeep _
+          (by unfold Outside; omega)
+          (by unfold Apart at hDstWork; unfold Outside; omega)
+          (by unfold Apart at hDstScratch; unfold Outside; omega)]
+        exact hPrev a hlt i j
+      · exact hData
+    · intro x hd hw hs
+      exact (hKeep x (by unfold Outside at hd ⊢; omega) hw hs).trans (hFrame x hd hw hs)
+  · rintro _ _ ⟨mem,res,rfl,hLoaded,hFrame⟩
+    exact Ends.setTo 0 ⟨rfl,hLoaded,hFrame⟩ (by light_side [state]) (by light_time)
+  · rintro _ _ _ _ ⟨mem,res,rfl,_,_⟩
+    light_side [state]
+  · light_time
+  · light_time
+
+open Light in
+/-- Build the catalog of inverses using the concrete matrix routine. -/
+theorem oracleLightPhysicalRegionalCatalogInversesConcrete_meets
+    {lim : Limits} {P : Program}
+    {d entry pInverse pRow pEntry pPrepare pBasis pDet pStage pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      dst src work scratch M blocks : ℕ}
+    {μ : ℕ → ℤ} (A : ℕ → Matrix (Fin M) (Fin M) (ZMod 2))
+    (he : P[entry]? = some (oracleLightPhysicalRegionalCatalogInversesBody pInverse))
+    (hInverse : P[pInverse]? = some (oracleLightPhysicalRegionalInverseMatrixBody pRow))
+    (hRowCode : P[pRow]? = some (oracleLightPhysicalRegionalInverseRowBody pEntry))
+    (hEntry : P[pEntry]? = some (oracleLightPhysicalRegionalComputeInverseEntryBody pPrepare pDet))
+    (hPrep : P[pPrepare]? = some (oracleLightPhysicalRegionalCramerPrepareBody pCopy pBasis))
+    (hBasis : P[pBasis]? = some oracleLightPhysicalRegionalBasisColumnBody)
+    (hDet : P[pDet]? = some (selectorGoodBinaryDeterminantBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+7 < lim.depth)
+    (hDst : dst+M*M*blocks ≤ lim.space) (hSrc : src+M*M*blocks ≤ lim.space)
+    (hBlocks : (blocks : ℤ) ≤ lim.word)
+    (hWork : work+M*M+M ≤ lim.space) (hScratch : scratch+M ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word) (hWidth : (M : ℤ) ≤ lim.word)
+    (hDstWork : Apart dst (M*M*blocks) work (M*M)) (hDstScratch : Apart dst (M*M*blocks) scratch M)
+    (hSrcDst : Apart src (M*M*blocks) dst (M*M*blocks)) (hSrcWork : Apart src (M*M*blocks) work (M*M))
+    (hSrcScratch : Apart src (M*M*blocks) scratch M) (hWorkScratch : Apart work (M*M) scratch M)
+    (hA : ∀ b < blocks, SelectorGoodBinaryMatrixLoaded μ (src+M*M*b) (A b)) :
+    let fuel := copyTime (M*M)+65*M+selectorGoodBinaryDeterminantTime M+120
+    Meets lim P entry d [dst,src,work,M,scratch,blocks] μ (blocks*(M*(M*(fuel+60)+80)+90)+40)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (dst+M*M*b)
+          (oracleLightPhysicalRegionalInverse (A b))) ∧
+        ∀ x, Outside dst (M*M*blocks) x → Outside work (M*M) x → Outside scratch M x → out x = μ x) := by
+  intro fuel
+  have hCall := oracleLightPhysicalRegionalCatalogInverses_meets (d := d) (work := work)
+    (scratch := scratch) A he (by omega) hDst hSrc hSpace hDstWork hDstScratch (by omega)
+    hScratch hWidth hBlocks (by omega) (fun b hb mem hFrame => by
+      have hBound := Nat.mul_le_mul_left (M*M) (Nat.succ_le_of_lt hb)
+      rw [Nat.mul_succ] at hBound
+      have hData : SelectorGoodBinaryMatrixLoaded mem (src+M*M*b) (A b) := by
+        intro r c
+        have hRowEnd := Nat.mul_le_mul_right M (Nat.succ_le_of_lt r.isLt)
+        rw [Nat.succ_mul] at hRowEnd
+        have hc := c.isLt
+        rw [hFrame _ (by unfold Apart at hSrcDst; unfold Outside; omega)
+          (by unfold Apart at hSrcWork; unfold Outside; omega)
+          (by unfold Apart at hSrcScratch; unfold Outside; omega)]
+        exact hA b hb r c
+      have hDst' : Apart (dst+M*M*b) (M*M) work (M*M) := by
+        unfold Apart at hDstWork ⊢; omega
+      have hDstS' : Apart (dst+M*M*b) (M*M) scratch M := by
+        unfold Apart at hDstScratch ⊢; omega
+      have hSrcD' : Apart (src+M*M*b) (M*M) (dst+M*M*b) (M*M) := by
+        unfold Apart at hSrcDst ⊢; omega
+      have hSrcW' : Apart (src+M*M*b) (M*M) work (M*M) := by
+        unfold Apart at hSrcWork ⊢; omega
+      have hSrcS' : Apart (src+M*M*b) (M*M) scratch M := by
+        unfold Apart at hSrcScratch ⊢; omega
+      exact oracleLightPhysicalRegionalInverseMatrixConcrete_meets (d := d+1) (A b)
+        hInverse hRowCode hEntry hPrep hBasis hDet hStage hFind hChooseSwap hSwap hCopy
+        hEliminate hAdd (by omega) (by omega) (by omega) hWork hScratch hSpace hOne hWidth
+        hDst' hDstS' hSrcD' hSrcW' hSrcS' hWorkScratch hData)
+  exact hCall.mono (by
+    change blocks*(M*(M*(fuel+60)+80)+25+65)+40 ≤ _
+    rw [show M*(M*(fuel+60)+80)+25+65 = M*(M*(fuel+60)+80)+90 by omega])
+    (fun _ _ h => h)
+
+open Light in
+/-- Invert the restrictions before building their acceptance tables. -/
+def oracleLightPhysicalRegionalInverseTablesBody (pInverses pTables : ℕ) : Stmt :=
+  .call pInverses [v 4,v 5,v 6,v 7,v 8,v 2] 9 ;;
+  .call pTables [v 0,v 1,v 2,v 3] 0
+
+
+open Light in
+/-- The additional inversion pass has polynomial work per catalog
+block, with degree five in the number of retained coordinates. -/
+theorem oracleLightPhysicalRegionalInverseClock_le {M blocks L : ℕ}
+    (hL : 1 ≤ L) (hM : M+1 ≤ L) :
+    let fuel := copyTime (M*M)+65*M+selectorGoodBinaryDeterminantTime M+120
+    blocks*(M*(M*(fuel+60)+80)+90)+40 ≤ 1200*(blocks+1)*L^5 := by
+  intro fuel
+  have hPow (e : ℕ) : 1 ≤ L^e := Nat.one_le_pow _ _ hL
+  have hMon (a b : ℕ) (h : a ≤ b) : L^a ≤ L^b := Nat.pow_le_pow_right hL h
+  have hD : selectorGoodBinaryDeterminantTime M ≤ 700*L^3 :=
+    (selectorGoodBinaryDeterminantTime_le M).trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hM _))
+  have hSquare : M*M ≤ L^3 := by
+    calc
+      _ ≤ L*L := Nat.mul_le_mul (by omega) (by omega)
+      _ = L^2 := (pow_two L).symm
+      _ ≤ _ := hMon 2 3 (by decide)
+  have hLinear : M ≤ L^3 := (show M ≤ L by omega).trans (by simpa only [pow_one] using hMon 1 3 (by decide))
+  have hFuel : fuel+60 ≤ 967*L^3 := by
+    dsimp only [fuel]
+    unfold copyTime
+    have h1 := Nat.mul_le_mul_left 16 hSquare
+    have h2 := Nat.mul_le_mul_left 65 hLinear
+    have h3 := Nat.mul_le_mul_left 186 (hPow 3)
+    omega
+  have hRow : M*(fuel+60)+80 ≤ 1047*L^4 := by
+    have h1 := Nat.mul_le_mul (show M ≤ L by omega) hFuel
+    have hc := Nat.mul_le_mul_left 80 (hPow 4)
+    calc
+      _ ≤ L*(967*L^3)+80*L^4 := Nat.add_le_add h1 (by simpa using hc)
+      _ = _ := by ring
+  have hBlock : M*(M*(fuel+60)+80)+90 ≤ 1137*L^5 := by
+    have h1 := Nat.mul_le_mul (show M ≤ L by omega) hRow
+    have hc := Nat.mul_le_mul_left 90 (hPow 5)
+    calc
+      _ ≤ L*(1047*L^4)+90*L^5 := Nat.add_le_add h1 (by simpa using hc)
+      _ = _ := by ring
+  calc
+    _ ≤ blocks*(1137*L^5)+40*L^5 :=
+      Nat.add_le_add (Nat.mul_le_mul_left blocks hBlock) (by simpa using Nat.mul_le_mul_left 40 (hPow 5))
+    _ = (1137*blocks+40)*L^5 := by ring
+    _ ≤ _ := Nat.mul_le_mul_right _ (by omega)
+
+open Light in
+/-- Materialize the retained restriction of every catalog block using
+the existing row-major selected-column reader. -/
+def oracleLightPhysicalRegionalRestrictionsBody (pRestrict : ℕ) : Stmt :=
+  .set 6 (v 2 *' v 2) ;;
+  .for 7 (v 5)
+    (.call pRestrict [v 0,v 1,v 2,v 3 +' v 1 *' v 7,v 4 +' v 6 *' v 7] 8) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalRestrictions_meets
+    {lim : Limits} {P : Program} {d entry pRestrict pRow source ordered dst M k blocks : ℕ}
+    {μ : ℕ → ℤ} (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : ℕ → WalshBandBlock M k)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalRestrictionsBody pRestrict))
+    (hRestrict : P[pRestrict]? = some (selectorGoodRestrictionBody pRow))
+    (hRow : P[pRow]? = some selectorGoodRestrictionRowBody)
+    (hDepth : d+1 < lim.depth)
+    (hSource : source+M*(M+k) ≤ lim.space) (hOrder : ordered+(M+k)*blocks ≤ lim.space)
+    (hDst : dst+M*M*blocks ≤ lim.space)
+    (hSourceSep : Apart dst (M*M*blocks) source (M*(M+k)))
+    (hOrderSep : Apart dst (M*M*blocks) ordered ((M+k)*blocks))
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hM : (M : ℤ) ≤ lim.word) (hCols : ((M+k : ℕ) : ℤ) ≤ lim.word)
+    (hProduct : ((M*M : ℕ) : ℤ) ≤ lim.word) (hBlocks : (blocks : ℤ) ≤ lim.word)
+    (hΓ : ∀ i j, μ (source+i.val*(M+k)+j.val) = ((Γ i j).val : ℤ))
+    (hSites : ∀ b < blocks, ∀ j : Fin M, μ (ordered+(M+k)*b+j.val) =
+      ((binaryLocatorIndex M k (Q b)) (.inl j)).val) :
+    Meets lim P entry d [source,((M+k : ℕ) : ℤ),M,ordered,dst,blocks] μ
+      (blocks*(selectorGoodRestrictionTime M+65)+40)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (dst+M*M*b) (walshInnerRestriction Γ (Q b))) ∧
+        SameOutside μ out dst (M*M*blocks)) := by
+  let state (j : ℕ) (mem : ℕ → ℤ) (res : ℤ) :=
+    State.mk (frame [source,((M+k : ℕ) : ℤ),M,ordered,dst,blocks,((M*M : ℕ) : ℤ),j,res]) mem
+  let inv (j : ℕ) (σ : State) := ∃ mem res, σ = state j mem res ∧
+    (∀ b < j, SelectorGoodBinaryMatrixLoaded mem (dst+M*M*b) (walshInnerRestriction Γ (Q b))) ∧
+    SameOutside μ mem dst (M*M*blocks)
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalRestrictionsBody
+  refine Ends.next 8 (Ends.setVal (((M*M : ℕ) : ℤ)) ?_ (by light_side [Nat.cast_mul]) (by light_time))
+    (by light_time)
+  refine Ends.next (blocks*(selectorGoodRestrictionTime M+65)+15)
+    (Ends.for inv blocks (selectorGoodRestrictionTime M+55)
+      ?_ ?_ ?_ ?_ hBlocks ?_) ?_
+  · refine ⟨μ,0,?_,by omega,SameOn.refl⟩
+    congr 1
+    funext j
+    change Function.update (Function.update (frame [↑source,↑(M+k),↑M,↑ordered,↑dst,↑blocks]) 6
+      ((M*M : ℕ) : ℤ)) 7 0 j =
+      frame [↑source,↑(M+k),↑M,↑ordered,↑dst,↑blocks,↑(M*M),↑(0 : ℕ),0] j
+    by_cases h7 : j = 7
+    · subst j; rfl
+    by_cases h6 : j = 6
+    · subst j; simp [frame]
+    rw [Function.update_of_ne h7,Function.update_of_ne h6]
+    by_cases hj : j < 9
+    · interval_cases j <;> simp_all [frame]
+    · simp [frame,show 6 ≤ j by omega,show 9 ≤ j by omega]
+  · rintro b σ hb _ ⟨mem,res,rfl,hPrev,hFrame⟩
+    have hBlock := Nat.mul_le_mul_left (M*M) (Nat.succ_le_of_lt hb)
+    rw [Nat.mul_succ] at hBlock
+    have hSiteBound := Nat.mul_le_mul_left (M+k) (Nat.succ_le_of_lt hb)
+    rw [Nat.mul_succ] at hSiteBound
+    have hDstRoom : dst+M*M*b+M*M ≤ lim.space := by omega
+    have hSiteRoom : ordered+(M+k)*b+M ≤ lim.space := by omega
+    have hSourceSep' : Apart (dst+M*M*b) (M*M) source (M*(M+k)) := by
+      unfold Apart at hSourceSep ⊢; omega
+    have hSiteSep : Apart (dst+M*M*b) (M*M) (ordered+(M+k)*b) M := by
+      unfold Apart at hOrderSep ⊢; omega
+    have hMatrix (i : Fin M) (j : Fin (M+k)) :
+        mem (source+i.val*(M+k)+j.val) = ((Γ i j).val : ℤ) := by
+      have hRowEnd := Nat.mul_le_mul_right (M+k) (Nat.succ_le_of_lt i.isLt)
+      rw [Nat.succ_mul] at hRowEnd
+      have hj := j.isLt
+      rw [hFrame _ (by unfold Apart at hSourceSep; unfold Outside; omega)]
+      exact hΓ i j
+    have hSiteData (j : Fin M) : mem (ordered+(M+k)*b+j.val) =
+        ((binaryLocatorIndex M k (Q b)) (.inl j)).val := by
+      have hj := j.isLt
+      rw [hFrame _ (by unfold Apart at hOrderSep; unfold Outside; omega)]
+      exact hSites b hb j
+    have hCall := selectorGoodRestriction_meets (d := d+1) Γ
+      (fun j => (binaryLocatorIndex M k (Q b)) (.inl j))
+      hRestrict hRow (by omega) hSpace hOne hCols hSource hDstRoom hSiteRoom
+      hSourceSep' hSiteSep hMatrix hSiteData
+    have hD : (dst : ℤ)+(M : ℤ)*M*b ≤ lim.word := by
+      have hh : ((dst+M*M*b : ℕ) : ℤ) ≤ lim.word := by omega
+      exact_mod_cast hh
+    have hS : (ordered : ℤ)+((M+k : ℕ) : ℤ)*b ≤ lim.word := by
+      have hh : ((ordered+(M+k)*b : ℕ) : ℤ) ≤ lim.word := by omega
+      exact_mod_cast hh
+    have hDO : (M : ℤ)*M*b ≤ lim.word := by
+      have hh : ((M*M*b : ℕ) : ℤ) ≤ lim.word := by omega
+      exact_mod_cast hh
+    have hSO : ((M+k : ℕ) : ℤ)*b ≤ lim.word := by
+      have hh : (((M+k)*b : ℕ) : ℤ) ≤ lim.word := by omega
+      exact_mod_cast hh
+    have hDON : 0 ≤ (M : ℤ)*M*b := by positivity
+    have hSON : 0 ≤ ((M+k : ℕ) : ℤ)*b := by positivity
+    have hS' : (ordered : ℤ)+(M+k : ℤ)*b ≤ lim.word := by exact_mod_cast hS
+    have hSO' : (M+k : ℤ)*b ≤ lim.word := by exact_mod_cast hSO
+    have hSON' : 0 ≤ (M+k : ℤ)*b := by positivity
+    have hReg : (state b mem res).loc 7 = (b : ℤ) := rfl
+    refine Ends.callTo hCall ?_ (by light_side [state,Nat.cast_mul,hReg]) (by omega) (by light_time)
+    intro ret out ⟨hRet,hData,hKeep⟩
+    subst ret
+    refine ⟨by simp [setLocal,frame],out,0,?_,?_,?_⟩
+    · simp [state,update_frame_setLocal,setLocal]
+    · intro a ha
+      obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.mp ha
+      · intro i j
+        have hij := Nat.mul_le_mul_right M (Nat.succ_le_of_lt i.isLt)
+        rw [Nat.succ_mul] at hij
+        have hj := j.isLt
+        have hBefore := Nat.mul_le_mul_left (M*M) (Nat.succ_le_of_lt hlt)
+        rw [Nat.mul_succ] at hBefore
+        change out (dst+M*M*a+i.val*M+j.val) = _
+        rw [hKeep _ (by unfold Outside; omega)]
+        exact hPrev a hlt i j
+      · exact hData
+    · intro x hx
+      exact (hKeep x (by unfold Outside at hx ⊢; omega)).trans (hFrame x hx)
+  · rintro _ _ ⟨mem,res,rfl,hLoaded,hFrame⟩
+    exact Ends.setTo 0 ⟨rfl,hLoaded,hFrame⟩ (by light_side [state]) (by light_time)
+  · rintro _ _ _ _ ⟨mem,res,rfl,_,_⟩
+    light_side [state]
+  · light_time
+  · light_time
+
+open Light in
+/-- Hand the freshly materialized catalog restrictions to the native
+inversion pass. -/
+def oracleLightPhysicalRegionalRestrictInvertBody (pRestrict pInvert : ℕ) : Stmt :=
+  .call pRestrict [v 0,v 1,v 2,v 3,v 4,v 5] 9 ;;
+  .call pInvert [v 6,v 4,v 7,v 2,v 8,v 5] 0
+
+open Light in
+theorem oracleLightPhysicalRegionalRestrictInvert_meets
+    {lim : Limits} {P : Program} {d entry pRestrict pInvert source ordered restricted M k blocks
+      inverses work scratch restrictTime invertTime : ℕ} {μ : ℕ → ℤ}
+    (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : ℕ → WalshBandBlock M k)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalRestrictInvertBody pRestrict pInvert))
+    (hDepth : d < lim.depth)
+    (hArgs : ∀ x ∈ [source,M+k,M,ordered,restricted,blocks,inverses,work,scratch], (x : ℤ) ≤ lim.word)
+    (hRestrict : Meets lim P pRestrict (d+1) [source,((M+k : ℕ) : ℤ),M,ordered,restricted,blocks]
+      μ restrictTime (fun ret out => ret = 0 ∧
+        (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (restricted+M*M*b) (walshInnerRestriction Γ (Q b))) ∧
+        SameOutside μ out restricted (M*M*blocks)))
+    (hInvert : ∀ mem,
+      (∀ b < blocks, SelectorGoodBinaryMatrixLoaded mem (restricted+M*M*b) (walshInnerRestriction Γ (Q b))) →
+      SameOutside μ mem restricted (M*M*blocks) →
+      Meets lim P pInvert (d+1) [inverses,restricted,work,M,scratch,blocks] mem invertTime
+        (fun ret out => ret = 0 ∧
+          (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (inverses+M*M*b)
+            (oracleLightPhysicalRegionalInverse (walshInnerRestriction Γ (Q b)))) ∧
+          ∀ x, Outside inverses (M*M*blocks) x → Outside work (M*M) x →
+            Outside scratch M x → out x = mem x)) :
+    Meets lim P entry d [source,((M+k : ℕ) : ℤ),M,ordered,restricted,blocks,inverses,work,scratch]
+      μ (restrictTime+invertTime+45)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (inverses+M*M*b)
+          (oracleLightPhysicalRegionalInverse (walshInnerRestriction Γ (Q b)))) ∧
+        ∀ x, Outside restricted (M*M*blocks) x → Outside inverses (M*M*blocks) x →
+          Outside work (M*M) x → Outside scratch M x → out x = μ x) := by
+  have hSource := hArgs source (by simp)
+  have hCols := hArgs (M+k) (by simp)
+  have hM := hArgs M (by simp)
+  have hOrder := hArgs ordered (by simp)
+  have hRestricted := hArgs restricted (by simp)
+  have hBlocks := hArgs blocks (by simp)
+  have hInverses := hArgs inverses (by simp)
+  have hWork := hArgs work (by simp)
+  have hScratch := hArgs scratch (by simp)
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalRestrictInvertBody
+  light_call hRestrict with ret mid hPost
+  obtain ⟨_,hData,hFrame⟩ := hPost
+  exact Ends.callTo (hInvert mid hData hFrame) (fun _ _ h => ⟨h.1,h.2.1,
+    fun x hr hi hw hs => (h.2.2 x hi hw hs).trans (hFrame x hr)⟩)
+    (by light_side) hDepth (by light_time)
+
+open Light in
+/-- Produce catalog inverses directly from the locator matrix and ordered sites. -/
+theorem oracleLightPhysicalRegionalRestrictInvertConcrete_meets
+    {lim : Limits} {P : Program}
+    {d entry pRestrictCatalog pRestrict pRestrictRow pInvertCatalog pInverse pRow pEntry pPrepare pBasis pDet pStage pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      dst src work scratch M k blocks source ordered : ℕ}
+    {μ : ℕ → ℤ} (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : ℕ → WalshBandBlock M k)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalRestrictInvertBody pRestrictCatalog pInvertCatalog))
+    (hRestrictCatalog : P[pRestrictCatalog]? = some (oracleLightPhysicalRegionalRestrictionsBody pRestrict))
+    (hRestrict : P[pRestrict]? = some (selectorGoodRestrictionBody pRestrictRow))
+    (hRestrictRow : P[pRestrictRow]? = some selectorGoodRestrictionRowBody)
+    (hInvertCatalog : P[pInvertCatalog]? = some (oracleLightPhysicalRegionalCatalogInversesBody pInverse))
+    (hInverse : P[pInverse]? = some (oracleLightPhysicalRegionalInverseMatrixBody pRow))
+    (hRowCode : P[pRow]? = some (oracleLightPhysicalRegionalInverseRowBody pEntry))
+    (hEntry : P[pEntry]? = some (oracleLightPhysicalRegionalComputeInverseEntryBody pPrepare pDet))
+    (hPrep : P[pPrepare]? = some (oracleLightPhysicalRegionalCramerPrepareBody pCopy pBasis))
+    (hBasis : P[pBasis]? = some oracleLightPhysicalRegionalBasisColumnBody)
+    (hDet : P[pDet]? = some (selectorGoodBinaryDeterminantBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+8 < lim.depth)
+    (hDst : dst+M*M*blocks ≤ lim.space) (hSrc : src+M*M*blocks ≤ lim.space)
+    (hBlocks : (blocks : ℤ) ≤ lim.word)
+    (hWork : work+M*M+M ≤ lim.space) (hScratch : scratch+M ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word) (hWidth : (M : ℤ) ≤ lim.word)
+    (hDstWork : Apart dst (M*M*blocks) work (M*M)) (hDstScratch : Apart dst (M*M*blocks) scratch M)
+    (hSrcDst : Apart src (M*M*blocks) dst (M*M*blocks)) (hSrcWork : Apart src (M*M*blocks) work (M*M))
+    (hSrcScratch : Apart src (M*M*blocks) scratch M) (hWorkScratch : Apart work (M*M) scratch M)
+    (hSource : source+M*(M+k) ≤ lim.space) (hOrder : ordered+(M+k)*blocks ≤ lim.space)
+    (hSourceSep : Apart src (M*M*blocks) source (M*(M+k)))
+    (hOrderSep : Apart src (M*M*blocks) ordered ((M+k)*blocks))
+    (hCols : ((M+k : ℕ) : ℤ) ≤ lim.word)
+    (hProduct : ((M*M : ℕ) : ℤ) ≤ lim.word)
+    (hΓ : ∀ i j, μ (source+i.val*(M+k)+j.val) = ((Γ i j).val : ℤ))
+    (hSites : ∀ b < blocks, ∀ j : Fin M, μ (ordered+(M+k)*b+j.val) =
+      ((binaryLocatorIndex M k (Q b)) (.inl j)).val) :
+    let fuel := copyTime (M*M)+65*M+selectorGoodBinaryDeterminantTime M+120
+    let restrictTime := blocks*(selectorGoodRestrictionTime M+65)+40
+    let invertTime := blocks*(M*(M*(fuel+60)+80)+90)+40
+    Meets lim P entry d [source,((M+k : ℕ) : ℤ),M,ordered,src,blocks,dst,work,scratch]
+      μ (restrictTime+invertTime+45)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (dst+M*M*b)
+          (oracleLightPhysicalRegionalInverse (walshInnerRestriction Γ (Q b)))) ∧
+        ∀ x, Outside src (M*M*blocks) x → Outside dst (M*M*blocks) x →
+          Outside work (M*M) x → Outside scratch M x → out x = μ x) := by
+  intro fuel restrictTime invertTime
+  have hRestrictRun := oracleLightPhysicalRegionalRestrictions_meets (d := d+1) Γ Q
+    hRestrictCatalog hRestrict hRestrictRow (by omega) hSource hOrder hSrc hSourceSep hOrderSep
+    hSpace hOne hWidth hCols hProduct hBlocks hΓ hSites
+  refine oracleLightPhysicalRegionalRestrictInvert_meets (d := d) Γ Q he (by omega) ?_
+    hRestrictRun ?_
+  · intro x hx
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> omega
+  · intro mem hA _
+    exact oracleLightPhysicalRegionalCatalogInversesConcrete_meets (d := d+1)
+      (fun b => walshInnerRestriction Γ (Q b)) hInvertCatalog hInverse hRowCode hEntry
+      hPrep hBasis hDet hStage hFind hChooseSwap hSwap hCopy hEliminate hAdd
+      (by omega) hDst hSrc hBlocks hWork hScratch hSpace hOne hWidth
+      hDstWork hDstScratch hSrcDst hSrcWork hSrcScratch hWorkScratch hA
+
+open Light in
+/-- Decode the catalog's packed masks into ordered locator arrays.
+The first M words of each array are the restriction's retained columns. -/
+def oracleLightPhysicalRegionalOrderedSitesBody (pLocator : ℕ) : Stmt :=
+  .for 7 (v 6)
+    (.call pLocator [M (v 0 +' v 7),v 1,v 2,v 3 +' (v 4 +' v 5) *' v 7,v 4,v 5] 8) ;;
+  .set 0 (k 0)
+
+open Light in
+theorem oracleLightPhysicalRegionalOrderedSites_meets
+    {lim : Limits} {P : Program}
+    {d entry pLocator pBits pLists packed powers scratch ordered M k blocks : ℕ}
+    {μ : ℕ → ℤ} (Q : ℕ → WalshBandBlock M k)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalOrderedSitesBody pLocator))
+    (hLocator : P[pLocator]? = some (walshPackedMaskLocatorBody pBits pLists))
+    (hBits : P[pBits]? = some walshPackedSelectorBitsBody)
+    (hLists : P[pLists]? = some walshMaskLocatorListsBody)
+    (hDepth : d+1 < lim.depth)
+    (hPacked : packed+blocks ≤ lim.space)
+    (hPow : powers+(M+k) ≤ lim.space) (hScratch : scratch+(M+k) ≤ lim.space)
+    (hOrder : ordered+(M+k)*blocks ≤ lim.space)
+    (hPackOrder : Apart ordered ((M+k)*blocks) packed blocks)
+    (hPackScratch : Apart scratch (M+k) packed blocks)
+    (hPowOrder : Apart ordered ((M+k)*blocks) powers (M+k))
+    (hPowScratch : Apart powers (M+k) scratch (M+k))
+    (hOrderScratch : Apart ordered ((M+k)*blocks) scratch (M+k))
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hCols : ((M+k : ℕ) : ℤ) ≤ lim.word)
+    (hBound : ((2^(M+k) : ℕ) : ℤ) ≤ lim.word)
+    (hPowers : ∀ i < M+k, μ (powers+i) = ((2^i : ℕ) : ℤ))
+    (hMask : ∀ b < blocks, μ (packed+b) =
+      ((walshWordIndex (M+k) (fun j => decide (j ∈ (Q b).val))).val : ℤ)) :
+    Meets lim P entry d [packed,powers,scratch,ordered,M,k,blocks] μ
+      (blocks*(walshPackedMaskLocatorTime M k+65)+25)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, ∀ j : Fin M, out (ordered+(M+k)*b+j.val) =
+          (((binaryLocatorIndex M k (Q b)) (.inl j)).val : ℤ)) ∧
+        ∀ x, Outside ordered ((M+k)*blocks) x → Outside scratch (M+k) x → out x = μ x) := by
+  let state (j : ℕ) (mem : ℕ → ℤ) (res : ℤ) :=
+    State.mk (frame [packed,powers,scratch,ordered,M,k,blocks,j,res]) mem
+  let inv (j : ℕ) (σ : State) := ∃ mem res, σ = state j mem res ∧
+    (∀ b < j, ∀ r : Fin M, mem (ordered+(M+k)*b+r.val) =
+      (((binaryLocatorIndex M k (Q b)) (.inl r)).val : ℤ)) ∧
+    ∀ x, Outside ordered ((M+k)*blocks) x → Outside scratch (M+k) x → mem x = μ x
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalOrderedSitesBody
+  refine Ends.next (blocks*(walshPackedMaskLocatorTime M k+65)+15)
+    (Ends.for inv blocks (walshPackedMaskLocatorTime M k+55)
+      ?_ ?_ ?_ ?_ (by omega) ?_) ?_
+  · refine ⟨μ,0,?_,by omega,fun _ _ _ => rfl⟩
+    congr 1
+    funext j
+    have h := frame_append_zeros [↑packed,↑powers,↑scratch,↑ordered,↑M,↑k,↑blocks] 2
+    rw [Function.update_apply]
+    by_cases hj : j = 7
+    · subst j; rfl
+    · simpa [state,hj] using congrFun h.symm j
+  · rintro b σ hb _ ⟨mem,res,rfl,hPrev,hFrame⟩
+    have hBlock := Nat.mul_le_mul_left (M+k) (Nat.succ_le_of_lt hb)
+    rw [Nat.mul_succ] at hBlock
+    have hSep : Apart scratch (M+k) (ordered+(M+k)*b) (M+k) := by
+      unfold Apart at hOrderScratch ⊢; omega
+    have hP (i : ℕ) (hi : i < M+k) : mem (powers+i) = ((2^i : ℕ) : ℤ) := by
+      rw [hFrame _ (by unfold Apart at hPowOrder; unfold Outside; omega)
+        (by unfold Apart at hPowScratch; unfold Outside; omega)]
+      exact hPowers i hi
+    have hRank := hMask b hb
+    have hr : mem (packed+b) = ((walshWordIndex (M+k) (fun j => decide (j ∈ (Q b).val))).val : ℤ) := by
+      rw [hFrame _ (by unfold Apart at hPackOrder; unfold Outside; omega)
+        (by unfold Apart at hPackScratch; unfold Outside; omega)]
+      exact hRank
+    have hRankFit : |mem (packed+b)| ≤ lim.word := by
+      rw [hr]
+      have h := (walshWordIndex (M+k) (fun j => decide (j ∈ (Q b).val))).isLt
+      rw [abs_of_nonneg (by positivity)]
+      omega
+    have hZ : ((packed : ℤ)+(b : ℤ)).toNat = packed+b := by omega
+    have hOff : ((M+k : ℕ) : ℤ)*b ≤ lim.word := by
+      have h : (((M+k)*b : ℕ) : ℤ) ≤ lim.word := by omega
+      exact_mod_cast h
+    have hOffN : 0 ≤ ((M+k : ℕ) : ℤ)*b := by positivity
+    have hAddr : (ordered : ℤ)+((M+k : ℕ) : ℤ)*b ≤ lim.word := by
+      have h : ((ordered+(M+k)*b : ℕ) : ℤ) ≤ lim.word := by omega
+      exact_mod_cast h
+    have hCall := walshPackedMaskLocator_meets (d := d+1) (dst := ordered+(M+k)*b)
+      (Q b) hLocator hBits hLists (by omega) hP hPow hScratch (by omega) hPowScratch hSep hSpace hOne hBound
+    have hOff' : (M+k : ℤ)*b ≤ lim.word := by exact_mod_cast hOff
+    have hOffN' : 0 ≤ (M+k : ℤ)*b := by positivity
+    have hAddr' : (ordered : ℤ)+(M+k : ℤ)*b ≤ lim.word := by exact_mod_cast hAddr
+    have hReg : (state b mem res).loc 7 = (b : ℤ) := rfl
+    have hRankNonneg : 0 ≤ mem (packed+b) := by rw [hr]; positivity
+    refine Ends.callTo hCall ?_ (by light_side [state,hZ,hr,Nat.cast_add,Nat.cast_mul,hReg]) (by omega) (by light_time)
+    intro ret out ⟨hRet,hData,hKeep⟩
+    subst ret
+    refine ⟨by simp [setLocal,frame],out,0,?_,?_,?_⟩
+    · simp [state,update_frame_setLocal,setLocal]
+    · intro a ha r
+      obtain hlt | rfl := Nat.lt_succ_iff_lt_or_eq.mp ha
+      · have hBefore := Nat.mul_le_mul_left (M+k) (Nat.succ_le_of_lt hlt)
+        rw [Nat.mul_succ] at hBefore
+        have hr' := r.isLt
+        change out (ordered+(M+k)*a+r.val) = _
+        rw [hKeep _ (by unfold Apart at hOrderScratch; unfold Outside; omega)
+          (by unfold Outside; omega)]
+        exact hPrev a hlt r
+      · simpa using hData (finSumFinEquiv (.inl r))
+    · intro x ho hs
+      exact (hKeep x hs (by unfold Outside at ho ⊢; omega)).trans (hFrame x ho hs)
+  · rintro _ _ ⟨mem,res,rfl,hLoaded,hFrame⟩
+    exact Ends.setTo 0 ⟨rfl,hLoaded,hFrame⟩ (by light_side [state]) (by light_time)
+  · rintro _ _ _ _ ⟨mem,res,rfl,_,_⟩
+    light_side [state]
+  · light_time
+  · light_time
+
+open Light in
+/-- Decode the packed masks and immediately use the retained arrays to
+construct the catalog inverses. -/
+def oracleLightPhysicalRegionalPackedInversesBody (pSites pInvert : ℕ) : Stmt :=
+  .call pSites [v 0,v 1,v 2,v 3,v 4,v 5,v 6] 12 ;;
+  .call pInvert [v 7,v 4 +' v 5,v 4,v 3,v 8,v 6,v 9,v 10,v 11] 0
+
+open Light in
+theorem oracleLightPhysicalRegionalPackedInverses_meets
+    {lim : Limits} {P : Program}
+    {d entry pSites pInvert packed powers siteScratch ordered M k blocks
+      source restricted inverses work scratch siteTime invertTime : ℕ} {μ : ℕ → ℤ}
+    (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : ℕ → WalshBandBlock M k)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalPackedInversesBody pSites pInvert))
+    (hDepth : d < lim.depth)
+    (hArgs : ∀ x ∈ [packed,powers,siteScratch,ordered,M,k,blocks,source,restricted,inverses,
+      work,scratch,M+k], (x : ℤ) ≤ lim.word)
+    (hSites : Meets lim P pSites (d+1) [packed,powers,siteScratch,ordered,M,k,blocks]
+      μ siteTime (fun ret out => ret = 0 ∧
+        (∀ b < blocks, ∀ j : Fin M, out (ordered+(M+k)*b+j.val) =
+          (((binaryLocatorIndex M k (Q b)) (.inl j)).val : ℤ)) ∧
+        ∀ x, Outside ordered ((M+k)*blocks) x → Outside siteScratch (M+k) x → out x = μ x))
+    (hInvert : ∀ mem,
+      (∀ b < blocks, ∀ j : Fin M, mem (ordered+(M+k)*b+j.val) =
+        (((binaryLocatorIndex M k (Q b)) (.inl j)).val : ℤ)) →
+      (∀ x, Outside ordered ((M+k)*blocks) x → Outside siteScratch (M+k) x → mem x = μ x) →
+      Meets lim P pInvert (d+1) [source,((M+k : ℕ) : ℤ),M,ordered,restricted,blocks,inverses,work,scratch]
+        mem invertTime (fun ret out => ret = 0 ∧
+          (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (inverses+M*M*b)
+            (oracleLightPhysicalRegionalInverse (walshInnerRestriction Γ (Q b)))) ∧
+          ∀ x, Outside restricted (M*M*blocks) x → Outside inverses (M*M*blocks) x →
+            Outside work (M*M) x → Outside scratch M x → out x = mem x)) :
+    Meets lim P entry d
+      [packed,powers,siteScratch,ordered,M,k,blocks,source,restricted,inverses,work,scratch] μ
+      (siteTime+invertTime+60)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (inverses+M*M*b)
+          (oracleLightPhysicalRegionalInverse (walshInnerRestriction Γ (Q b)))) ∧
+        ∀ x, Outside ordered ((M+k)*blocks) x → Outside siteScratch (M+k) x →
+          Outside restricted (M*M*blocks) x → Outside inverses (M*M*blocks) x →
+          Outside work (M*M) x → Outside scratch M x → out x = μ x) := by
+  have hPacked := hArgs packed (by simp)
+  have hPowers := hArgs powers (by simp)
+  have hSiteScratch := hArgs siteScratch (by simp)
+  have hOrdered := hArgs ordered (by simp)
+  have hM := hArgs M (by simp)
+  have hk := hArgs k (by simp)
+  have hBlocks := hArgs blocks (by simp)
+  have hSource := hArgs source (by simp)
+  have hRestricted := hArgs restricted (by simp)
+  have hInverses := hArgs inverses (by simp)
+  have hWork := hArgs work (by simp)
+  have hScratch := hArgs scratch (by simp)
+  have hCols := hArgs (M+k) (by simp)
+  apply Meets.of_body he
+  unfold oracleLightPhysicalRegionalPackedInversesBody
+  light_call hSites with ret mid hPost
+  obtain ⟨_,hData,hFrame⟩ := hPost
+  exact Ends.callTo (hInvert mid hData hFrame) (fun _ _ h => ⟨h.1,h.2.1,
+    fun x ho hss hr hi hw hs => (h.2.2 x hr hi hw hs).trans (hFrame x ho hss)⟩)
+    (by light_side [Nat.cast_add]) hDepth (by light_time)
+
+open Light in
+/-- Instantiate packed-mask decoding and inversion with all native procedures. -/
+theorem oracleLightPhysicalRegionalPackedInversesConcrete_meets
+    {lim : Limits} {P : Program}
+    {d entry pSites pLocator pBits pLists pRestrictInvert pRestrictCatalog pRestrict pRestrictRow pInvertCatalog pInverse pRow pEntry pPrepare pBasis pDet pStage pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      dst src work scratch M k blocks source ordered packed powers siteScratch : ℕ}
+    {μ : ℕ → ℤ} (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : ℕ → WalshBandBlock M k)
+    (he : P[entry]? = some (oracleLightPhysicalRegionalPackedInversesBody pSites pRestrictInvert))
+    (hSiteCode : P[pSites]? = some (oracleLightPhysicalRegionalOrderedSitesBody pLocator))
+    (hLocator : P[pLocator]? = some (walshPackedMaskLocatorBody pBits pLists))
+    (hBits : P[pBits]? = some walshPackedSelectorBitsBody)
+    (hLists : P[pLists]? = some walshMaskLocatorListsBody)
+    (hRestrictInvert : P[pRestrictInvert]? = some (oracleLightPhysicalRegionalRestrictInvertBody pRestrictCatalog pInvertCatalog))
+    (hRestrictCatalog : P[pRestrictCatalog]? = some (oracleLightPhysicalRegionalRestrictionsBody pRestrict))
+    (hRestrict : P[pRestrict]? = some (selectorGoodRestrictionBody pRestrictRow))
+    (hRestrictRow : P[pRestrictRow]? = some selectorGoodRestrictionRowBody)
+    (hInvertCatalog : P[pInvertCatalog]? = some (oracleLightPhysicalRegionalCatalogInversesBody pInverse))
+    (hInverse : P[pInverse]? = some (oracleLightPhysicalRegionalInverseMatrixBody pRow))
+    (hRowCode : P[pRow]? = some (oracleLightPhysicalRegionalInverseRowBody pEntry))
+    (hEntry : P[pEntry]? = some (oracleLightPhysicalRegionalComputeInverseEntryBody pPrepare pDet))
+    (hPrep : P[pPrepare]? = some (oracleLightPhysicalRegionalCramerPrepareBody pCopy pBasis))
+    (hBasis : P[pBasis]? = some oracleLightPhysicalRegionalBasisColumnBody)
+    (hDet : P[pDet]? = some (selectorGoodBinaryDeterminantBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+9 < lim.depth)
+    (hDst : dst+M*M*blocks ≤ lim.space) (hSrc : src+M*M*blocks ≤ lim.space)
+    (hBlocks : (blocks : ℤ) ≤ lim.word)
+    (hWork : work+M*M+M ≤ lim.space) (hScratch : scratch+M ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word) (hWidth : (M : ℤ) ≤ lim.word)
+    (hDstWork : Apart dst (M*M*blocks) work (M*M)) (hDstScratch : Apart dst (M*M*blocks) scratch M)
+    (hSrcDst : Apart src (M*M*blocks) dst (M*M*blocks)) (hSrcWork : Apart src (M*M*blocks) work (M*M))
+    (hSrcScratch : Apart src (M*M*blocks) scratch M) (hWorkScratch : Apart work (M*M) scratch M)
+    (hSource : source+M*(M+k) ≤ lim.space) (hOrder : ordered+(M+k)*blocks ≤ lim.space)
+    (hSourceSep : Apart src (M*M*blocks) source (M*(M+k)))
+    (hOrderSep : Apart src (M*M*blocks) ordered ((M+k)*blocks))
+    (hCols : ((M+k : ℕ) : ℤ) ≤ lim.word)
+    (hProduct : ((M*M : ℕ) : ℤ) ≤ lim.word)
+    (hΓ : ∀ i j, μ (source+i.val*(M+k)+j.val) = ((Γ i j).val : ℤ))
+    (hPacked : packed+blocks ≤ lim.space)
+    (hPowerRoom : powers+(M+k) ≤ lim.space) (hSiteScratch : siteScratch+(M+k) ≤ lim.space)
+    (hPackOrder : Apart ordered ((M+k)*blocks) packed blocks)
+    (hPackScratch : Apart siteScratch (M+k) packed blocks)
+    (hPowOrder : Apart ordered ((M+k)*blocks) powers (M+k))
+    (hPowScratch : Apart powers (M+k) siteScratch (M+k))
+    (hOrderScratch : Apart ordered ((M+k)*blocks) siteScratch (M+k))
+    (hΓOrder : Apart ordered ((M+k)*blocks) source (M*(M+k)))
+    (hΓScratch : Apart siteScratch (M+k) source (M*(M+k)))
+    (hBound : ((2^(M+k) : ℕ) : ℤ) ≤ lim.word)
+    (hPowers : ∀ i < M+k, μ (powers+i) = ((2^i : ℕ) : ℤ))
+    (hMask : ∀ b < blocks, μ (packed+b) =
+      ((walshWordIndex (M+k) (fun j => decide (j ∈ (Q b).val))).val : ℤ)) :
+    let fuel := copyTime (M*M)+65*M+selectorGoodBinaryDeterminantTime M+120
+    let restrictTime := blocks*(selectorGoodRestrictionTime M+65)+40
+    let invertTime := blocks*(M*(M*(fuel+60)+80)+90)+40
+    let siteTime := blocks*(walshPackedMaskLocatorTime M k+65)+25
+    Meets lim P entry d [packed,powers,siteScratch,ordered,M,k,blocks,source,src,dst,work,scratch] μ
+      (siteTime+(restrictTime+invertTime+45)+60)
+      (fun ret out => ret = 0 ∧
+        (∀ b < blocks, SelectorGoodBinaryMatrixLoaded out (dst+M*M*b)
+          (oracleLightPhysicalRegionalInverse (walshInnerRestriction Γ (Q b)))) ∧
+        ∀ x, Outside ordered ((M+k)*blocks) x → Outside siteScratch (M+k) x →
+          Outside src (M*M*blocks) x → Outside dst (M*M*blocks) x →
+          Outside work (M*M) x → Outside scratch M x → out x = μ x) := by
+  intro fuel restrictTime invertTime siteTime
+  have hSites := oracleLightPhysicalRegionalOrderedSites_meets (d := d+1) Q
+    hSiteCode hLocator hBits hLists (by omega) hPacked hPowerRoom hSiteScratch hOrder
+    hPackOrder hPackScratch hPowOrder hPowScratch hOrderScratch hSpace hOne hCols hBound hPowers hMask
+  refine oracleLightPhysicalRegionalPackedInverses_meets (d := d) Γ Q he (by omega) ?_ hSites ?_
+  · intro x hx
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> omega
+  · intro mem hSiteData hFrame
+    have hLoaded (i : Fin M) (j : Fin (M+k)) :
+        mem (source+i.val*(M+k)+j.val) = ((Γ i j).val : ℤ) := by
+      have hRowEnd := Nat.mul_le_mul_right (M+k) (Nat.succ_le_of_lt i.isLt)
+      rw [Nat.succ_mul] at hRowEnd
+      have hj := j.isLt
+      rw [hFrame _ (by unfold Apart at hΓOrder; unfold Outside; omega)
+        (by unfold Apart at hΓScratch; unfold Outside; omega)]
+      exact hΓ i j
+    exact oracleLightPhysicalRegionalRestrictInvertConcrete_meets (d := d+1) Γ Q
+      hRestrictInvert hRestrictCatalog hRestrict hRestrictRow hInvertCatalog hInverse
+      hRowCode hEntry hPrep hBasis hDet hStage hFind hChooseSwap hSwap hCopy hEliminate hAdd
+      (by omega) hDst hSrc hBlocks hWork hScratch hSpace hOne hWidth hDstWork hDstScratch
+      hSrcDst hSrcWork hSrcScratch hWorkScratch hSource hOrder hSourceSep hOrderSep
+      hCols hProduct hLoaded hSiteData
+
+open Light in
+/-- Prepare one retained region bitmap and publish its pointer and cap. -/
+def oracleLightPhysicalRegionalMaskRecordBody (pGather : ℕ) : Stmt :=
+  .call pGather [v 0,v 1,v 2,v 3] 6 ;;
+  .store (v 4) (v 3) ;;
+  .store (v 4 +' k 1) (v 5) ;;
+  .set 0 (k 0)
+
+
+open Light in
+/-- Build all gathered masks and cap records for one catalog block. -/
+def oracleLightPhysicalRegionalMaskBatchBody (pRecord : ℕ) : Stmt :=
+  .for 8 (v 7)
+    (.call pRecord [v 0,v 1,v 2 +' v 3 *' v 8,v 4 +' v 1 *' v 8,
+      v 5 +' k 2 *' v 8,M (v 6 +' v 8)] 9) ;;
+  .set 0 (k 0)
+
+
+open Light in
+/-- Materialize the regional cap inputs for the full catalog. -/
+def oracleLightPhysicalRegionalMaskCatalogBody (pBatch : ℕ) : Stmt :=
+  .for 9 (v 8)
+    (.call pBatch [v 0 +' v 3 *' v 9,v 1,v 2,v 3,
+      v 4 +' (v 1 *' v 7) *' v 9,v 5 +' (k 2 *' v 7) *' v 9,v 6,v 7] 10) ;;
+  .set 0 (k 0)
+
+
+/-- Decode the natural-number format shared by the cover writer and
+the evaluator's packed shift reads. -/
+def oracleLightPhysicalRegionalDecodeShift (M rank : ℕ) : Fin M → ZMod 2 :=
+  if h : rank < 2^M then walshVectorEquiv M ((walshWordIndex M).symm ⟨rank,h⟩) else 0
+
+theorem oracleLightPhysicalRegionalDecodeShift_rank {M rank : ℕ} (hRank : rank < 2^M) :
+    (walshWordIndex M (fun i => walshBitEquiv.symm (oracleLightPhysicalRegionalDecodeShift M rank i))).val =
+      rank := by
+  let w := (walshWordIndex M).symm ⟨rank,hRank⟩
+  have he : (fun i => walshBitEquiv.symm (oracleLightPhysicalRegionalDecodeShift M rank i)) = w := by
+    funext i
+    rw [oracleLightPhysicalRegionalDecodeShift,dif_pos hRank]
+    exact walshBitEquiv.symm_apply_apply (w i)
+  rw [he]
+  simp [w]
+
+
+/-- The catalog-major request order used by the native record writer
+is the product of the catalog and packed address orders. -/
+def oracleLightPhysicalRegionalRequestIndex (blocks M : ℕ) :
+    Fin blocks × (Fin M → Bool) ≃ Fin (blocks*2^M) :=
+  (Equiv.prodCongr (Equiv.refl _) (walshWordIndex M)).trans finProdFinEquiv
+
+
+
+open Light in
+/-- ABI: [records, alphabet, blocks, contexts, stride, score, active, output, rounds]. -/
+def oracleLightPhysicalRegionalWriteAndCoverBody (pWrite pCover : ℕ) : Stmt :=
+  .call pWrite [v 0,v 1,v 2,v 3,v 4] 9 ;;
+  .call pCover [v 5,v 1,v 6,v 2 *' v 1,v 0,v 7,v 8] 0
+
+
+open Light in
+/-- Build the acceptance tables before writing records and running the cover.
+The final two arguments are the table base and the table-builder contexts. -/
+def oracleLightPhysicalRegionalTablesAndCoverBody (pTables pWriteCover : ℕ) : Stmt :=
+  .call pTables [v 9,v 1,v 2,v 10] 11 ;;
+  .call pWriteCover [v 0,v 1,v 2,v 3,v 4,v 5,v 6,v 7,v 8] 0
+
+
+
+
+
+
+
+open Light in
+/-- Publish the first-hit routes for all catalog blocks on one axis. -/
+def oracleLightPhysicalRegionalOrdinalCatalogBody (pOrdinal : ℕ) : Stmt :=
+  .for 6 (v 2)
+    (.call pOrdinal [v 0 +' v 1 *' v 6,v 1,v 3,v 4,v 5 +' k 3 *' v 6] 7) ;;
+  .set 0 (k 0)
+
+
+
+
+open Light in
+/-- Build the shared active ordinal catalog and the inactive axis's
+constant rows once, using disjoint output regions. -/
+def oracleLightPhysicalRegionalSourceRouteSetupBody (pCatalog pConstant : ℕ) : Stmt :=
+  .call pCatalog [v 0,v 1,v 2,v 3,v 4,v 5] 8 ;;
+  .call pConstant [v 6,v 1,v 7] 0
+
+
+
+
+open Light in
+/-- The regional acceptance probe reads the initialized context and
+XOR powers, then reads the acceptance bit at the proved XOR address. -/
+theorem oracleLightPhysicalRegionalTableTest_initialized
+    {lim : Limits} {P : Program} {d t pXor M ctx powers table : ℕ}
+    {μ : ℕ → ℤ} {out : State} {r : Set ℤ}
+    (word : Fin M → Bool) (shift : Fin M → ZMod 2)
+    (hx : P[pXor]? = some walshMiddleXorBody)
+    (hPowers : ∀ i < M, μ (powers+i) = ((2^i : ℕ) : ℤ))
+    (hPowersRegion : powers+M ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hOne : 1 ≤ lim.word) (hPow : ((2^M : ℕ) : ℤ) ≤ lim.word)
+    (hM : μ ctx = (M : ℤ)) (hP : μ (ctx+1) = (powers : ℤ)) (hT : μ (ctx+2) = (table : ℤ))
+    (hCtxLive : OracleWalshInitializedRange r ctx 3)
+    (hPowersLive : OracleWalshInitializedRange r powers M)
+    (hTableLive : OracleWalshInitializedRange r table ((2^M : ℕ) : ℤ))
+    (h : Exec lim P d (oracleLightPhysicalRegionalTableTestBody pXor)
+      ⟨frame [(walshWordIndex M word).val,
+        (walshWordIndex M (fun i => walshBitEquiv.symm (shift i))).val,ctx],μ⟩ out t) :
+    OracleNativeInitializedExec lim P d (oracleLightPhysicalRegionalTableTestBody pXor)
+      ⟨frame [(walshWordIndex M word).val,
+        (walshWordIndex M (fun i => walshBitEquiv.symm (shift i))).val,ctx],μ⟩ out t r r ∧
+      out.mem = μ := by
+  unfold oracleLightPhysicalRegionalTableTestBody at h ⊢
+  cases h with | seq hCall hRead =>
+  cases hCall with | call hSafe hCode hDepth hRun =>
+  rw [hx,Option.some.injEq] at hCode
+  cases hCode
+  have hCtx1 : μ ((ctx : ℤ)+1).toNat = (powers : ℤ) := by
+    rwa [show ((ctx : ℤ)+1).toNat = ctx+1 by omega]
+  have hCtx2 : μ ((ctx : ℤ)+2).toNat = (table : ℤ) := by
+    rwa [show ((ctx : ℤ)+2).toNat = ctx+2 by omega]
+  change Exec lim P (d+1) walshMiddleXorBody
+    ⟨frame [(walshWordIndex M word).val,(walshWordIndex M (fun i => walshBitEquiv.symm (shift i))).val,
+      μ ((ctx : ℤ)+1).toNat,μ ctx],μ⟩ _ _ at hRun
+  rw [hCtx1,hM] at hRun
+  have hX := walshMiddleInverseShift_meets (d := d+1) word shift hx hPowers hPowersRegion hSpace hOne hPow
+  obtain ⟨_,hXCode,hEnd⟩ := hX
+  rw [hx,Option.some.injEq] at hXCode
+  cases hXCode
+  obtain ⟨reference,work,hReference,_,hVal⟩ := hEnd
+  obtain ⟨rfl,_⟩ := oracleNativeExec_unique hReference hRun
+  obtain ⟨hTrace,hMem⟩ := oracleLightWalshMiddleXor_initialized (r := r) hPowersLive hRun
+  have hReads : ∀ e ∈ [v 0,v 1,.load (v 2 +' k 1),.load (v 2)], OracleNativeExpressionReads
+      ⟨frame [(walshWordIndex M word).val,
+        (walshWordIndex M (fun i => walshBitEquiv.symm (shift i))).val,ctx],μ⟩ r e := by
+    have h0 : (ctx : ℤ) ∈ r := by simpa using hCtxLive 0 (by decide) (by decide)
+    have h1 := hCtxLive 1 (by decide) (by decide)
+    simp [OracleNativeExpressionReads,Expr.val,Op.eval,frame,h0,h1]
+  cases hRead with | set hRead =>
+  refine ⟨.seq (.call hSafe hReads hx hDepth (by
+    simpa [Expr.val,Op.eval,frame,hCtx1,hP,hM] using hTrace)) (.set hRead ?_),hMem⟩
+  have hOffset := (walshWordIndex M ((walshMiddleShift shift).symm word)).isLt
+  have hCell := hTableLive ((walshWordIndex M ((walshMiddleShift shift).symm word)).val : ℤ) (by positivity) (by exact_mod_cast hOffset)
+  have hCtxLive2 := hCtxLive 2 (by decide) (by decide)
+  simpa [OracleNativeExpressionReads,Expr.val,Op.eval,frame,hMem,hCtx2,hVal.1,hCtxLive2] using hCell
+
+
+
+open Light in
+/-- Publish one initialized ordinal row by tracking each native search
+call and the following store. -/
+theorem oracleLightWalshTranslationTable_initialized
+    {lim : Limits} {P : Program} {d t pRoute : ℕ}
+    {callee : Stmt} {a b : State} {r : Set ℤ}
+    (keep : ℕ → Prop)
+    (hDisjoint : ∀ i, 0 ≤ i → i < a.loc 1 → ∀ z, keep z → (a.loc 0+i).toNat ≠ z)
+    (hRoute : P[pRoute]? = some callee)
+    (h : Exec lim P d (walshTranslationTableBody pRoute) a b t)
+    (hSearch : ∀ i, 0 ≤ i → i < a.loc 1 → ∀ mem after work live, r ⊆ live →
+      (∀ z, keep z → mem z = a.mem z) →
+      let args := [a.loc 2,a.loc 3,i,a.loc 4]
+      Exec lim P (d+1) callee ⟨frame args,mem⟩ after work →
+      ∃ final, OracleNativeInitializedExec lim P (d+1) callee
+        ⟨frame args,mem⟩ after work live final ∧ after.mem = mem) :
+    ∃ final, OracleNativeInitializedExec lim P d (walshTranslationTableBody pRoute) a b t r final ∧
+      OracleWalshInitializedRange final (a.loc 0) (a.loc 1) ∧
+      (∀ z, keep z → b.mem z = a.mem z) := by
+  let body := .call pRoute [v 2,v 3,v 5,v 4] 6 ;; .store (v 0 +' v 5) (v 6)
+  have loop {before after : State} {code : Stmt} {dep work : ℕ}
+      (hRun : Exec lim P dep code before after work) (hDep : dep = d)
+      (hCode : code = .while (v 5 <' v 1) (body ;; .set 5 (v 5 +' k 1)))
+      (live : Set ℤ) (hLive : r ⊆ live)
+      (hLoc : ∀ j ≠ 5, j ≠ 6 → before.loc j = a.loc j)
+      (hIndex : 0 ≤ before.loc 5)
+      (hStable : ∀ z, keep z → before.mem z = a.mem z)
+      (hPrefix : OracleWalshInitializedRange live (a.loc 0) (before.loc 5)) :
+      ∃ final, OracleNativeInitializedExec lim P dep code before after work live final ∧
+        OracleWalshInitializedRange final (a.loc 0) (a.loc 1) ∧
+        (∀ z, keep z → after.mem z = a.mem z) := by
+    induction hRun generalizing live with
+    | @whileFalse dep before c step hSafe hStop =>
+      cases hCode
+      have hGe : ¬ before.loc 5 < a.loc 1 := by
+        simpa only [Cond.Holds,Expr.val,hLoc 1 (by decide) (by decide)] using hStop
+      exact ⟨live,.whileFalse hSafe hStop (by trivial),fun i hi hb => hPrefix i hi (by omega),hStable⟩
+    | @whileTrue dep before mid after c code k₁ k₂ hSafe hCond hStep _ _ ih =>
+      cases hCode
+      have hLt : before.loc 5 < a.loc 1 := by
+        simpa only [Cond.Holds,Expr.val,hLoc 1 (by decide) (by decide)] using hCond
+      have hFixed (j : ℕ) (hj : j ≠ 5) (hk : j ≠ 6) : mid.loc j = a.loc j :=
+        (hStep.loc_eq_of_notMem_assigns (by simp [body,hj,hk])).trans (hLoc j hj hk)
+      cases hStep with | seq hBody hInc =>
+      change Exec lim P dep (.call pRoute [v 2,v 3,v 5,v 4] 6 ;; .store (v 0 +' v 5) (v 6)) _ _ _ at hBody
+      cases hBody with | seq hCall hStore =>
+      cases hCall with | call hArgs hLink hDepth hSub =>
+      rw [hRoute,Option.some.injEq] at hLink
+      cases hLink
+      subst dep
+      have hArgsEq : [v 2,v 3,v 5,v 4].map (·.val before) =
+          [a.loc 2,a.loc 3,before.loc 5,a.loc 4] := by
+        simp [Expr.val,hLoc 2 (by decide) (by decide),hLoc 3 (by decide) (by decide),
+          hLoc 4 (by decide) (by decide)]
+      rw [hArgsEq] at hSub
+      obtain ⟨ready,hTrace,hReadOnly⟩ := hSearch _ hIndex hLt _ _ _ live hLive hStable hSub
+      cases hStore with | store hs0 hs1 hs2 =>
+      cases hInc with | set hSet =>
+      have hStored := OracleNativeInitializedExec.store (P := P) (d := d) (r := ready)
+        hs0 hs1 hs2 (by trivial) (by trivial)
+      have hNew : OracleWalshInitializedRange (insert (a.loc 0+before.loc 5) ready)
+          (a.loc 0) (before.loc 5+1) := by
+        intro i hi hb
+        by_cases he : i = before.loc 5
+        · exact Or.inl (by rw [he])
+        · exact Or.inr (hTrace.keeps (hPrefix i hi (by omega)))
+      obtain ⟨final,hTail,hResult,hPreserved⟩ := ih rfl rfl _ (hLive.trans (hTrace.keeps.trans hStored.keeps))
+        hFixed (by simp [Expr.val,Op.eval]; omega)
+        (by
+          intro z hz
+          simp only [State.mem,Expr.val,Op.eval,Function.update_of_ne (by decide : 0 ≠ 6),
+            Function.update_of_ne (by decide : 5 ≠ 6),hLoc 0 (by decide) (by decide)]
+          rw [Function.update_of_ne (Ne.symm (hDisjoint _ hIndex hLt z hz)),hReadOnly]
+          exact hStable z hz)
+        (by simpa [Expr.val,Op.eval,hLoc 0 (by decide) (by decide)] using hNew)
+      exact ⟨final,.whileTrue hSafe hCond (by trivial)
+        (.seq (.seq (.call hArgs (by simp [OracleNativeExpressionReads]) hRoute hDepth
+          (by rwa [hArgsEq])) hStored) (.set hSet (by trivial))) hTail,hResult,hPreserved⟩
+    | skip | set | store | seq | iteTrue | iteFalse | call => cases hCode
+  unfold walshTranslationTableBody Stmt.for at h ⊢
+  cases h with | seq hFor hRet =>
+  cases hFor with | seq hZero hLoop =>
+  cases hZero with | set hZero =>
+  obtain ⟨final,hTrace,hRange,hPreserved⟩ := loop hLoop rfl rfl r Set.Subset.rfl
+    (fun j hj _ => by simp [Function.update_of_ne hj]) (by simp [Expr.val]) (fun _ _ => rfl)
+    (by intro i hi hb; simp [Expr.val] at hb; omega)
+  cases hRet with | set hRet =>
+  exact ⟨final,.seq (.seq (.set hZero (by trivial)) hTrace) (.set hRet (by trivial)),hRange,hPreserved⟩
+
+
+
+
+
+
+
+
+
+
+
+open Light in
+/-- Run the same routing writer for both axes. -/
+def oracleLightPhysicalRegionalTwoOrdinalsBody (pCatalog : ℕ) : Stmt :=
+  .call pCatalog [v 0,v 2,v 3,v 4,v 5,v 6] 10 ;;
+  .call pCatalog [v 1,v 2,v 3,v 7,v 8,v 9] 0
+
+
+
+
+
+open Classical in
+/-- Candidate locators with prescribed private-site counts in the
+physical regions. These quotas are imposed before choosing the maps. -/
+noncomputable def oracleLightPhysicalQuotaFamily {Region : Type*} (M k : ℕ)
+    (regions : Finset Region) (sites : Region → Finset (Fin (M+k))) (quota : Region → ℕ) :
+    Finset (WalshBandBlock M k) :=
+  Finset.univ.filter fun Q => ∀ r ∈ regions, (Q.val ∩ sites r).card = quota r
+
+open Classical in
+/-- Select good locators inside the quota-constrained family. -/
+noncomputable def oracleLightPhysicalQuotaCatalog {M k : ℕ}
+    (family : Finset (WalshBandBlock M k)) : Finset (WalshBandBlock M k) :=
+  family.filter fun Q => binaryLocatorGood (deterministicBinaryLocatorMatrices M k family) Q = true
+
+
+
+open Classical in
+/-- Independent complementation in the tracked regions sends every
+retained vector to one meeting all half caps. Record the flipped regions
+to keep the map injective. -/
+theorem oracleLightPhysicalRegionalVolume_half_lower {M k : ℕ} {Region : Type*}
+    (Q : WalshBandBlock M k) (regions : Finset Region)
+    (sites : Region → Finset (Fin (M+k))) (cap : Region → ℕ)
+    (hDisjoint : ∀ r ∈ regions, ∀ s ∈ regions, r ≠ s → Disjoint (sites r) (sites s))
+    (hHalf : ∀ r ∈ regions, (Q.val ∩ sites r).card/2 ≤ cap r) :
+    2^M ≤ walshRegionalVolume Q regions sites cap * 2^regions.card := by
+  let e := binaryLocatorIndex M k Q
+  let value (x : Fin M → ZMod 2) (i : Fin (M+k)) :=
+    Sum.elim x (0 : Fin k → ZMod 2) (e.symm i)
+  let weight (x : Fin M → ZMod 2) (r : Region) :=
+    ((sites r).filter (fun i => value x i ≠ 0)).card
+  let bad (x : Fin M → ZMod 2) := regions.filter (fun r => cap r < weight x r)
+  let flip (b : Finset Region) (x : Fin M → ZMod 2) (j : Fin M) :=
+    x j + if ∃ r ∈ b, e (.inl j) ∈ sites r then 1 else 0
+  have hRestrict (x : Fin M → ZMod 2) (r : Region) :
+      weight x r = ((Q.val ∩ sites r).filter (fun i => value x i ≠ 0)).card := by
+    change ((sites r).filter (fun i => value x i ≠ 0)).card = _
+    apply congrArg Finset.card
+    ext i
+    simp only [Finset.mem_filter,Finset.mem_inter]
+    constructor
+    · rintro ⟨hi,hv⟩
+      refine ⟨⟨?_,hi⟩,hv⟩
+      rcases h : e.symm i with j | j
+      · have he := e.apply_symm_apply i
+        rw [h] at he
+        rw [← he]
+        exact binaryLocatorIndex_left M k Q j
+      · have hz : value x i = 0 := by simp [value,h]
+        exact (hv hz).elim
+    · exact fun ⟨⟨_,hi⟩,hv⟩ => ⟨hi,hv⟩
+  have hFlip (x : Fin M → ZMod 2) (r : Region) (hr : r ∈ regions)
+      (i : Fin (M+k)) (hi : i ∈ Q.val ∩ sites r) :
+      value (flip (bad x) x) i = value x i + if r ∈ bad x then 1 else 0 := by
+    obtain ⟨hq,hs⟩ := Finset.mem_inter.mp hi
+    rcases h : e.symm i with j | j
+    · have he := e.apply_symm_apply i
+      rw [h] at he
+      have hh : (∃ s ∈ bad x, e (.inl j) ∈ sites s) ↔ r ∈ bad x := by
+        constructor
+        · rintro ⟨s,hb,hsite⟩
+          have hs' := (Finset.mem_filter.mp hb).1
+          have eq : s = r := by
+            by_contra hne
+            exact (Finset.disjoint_left.mp (hDisjoint s hs' r hr hne)) (he ▸ hsite) hs
+          simpa [eq] using hb
+        · intro hb
+          exact ⟨r,hb,he ▸ hs⟩
+      simp [value,h,flip,hh]
+    · have he := e.apply_symm_apply i
+      rw [h] at he
+      exact (binaryLocatorIndex_right M k Q j (he ▸ hq)).elim
+  let accepted : Finset (Fin M → ZMod 2) := Finset.univ.filter (fun x =>
+    ∀ r ∈ regions, weight x r ≤ cap r)
+  have hAccept (x : Fin M → ZMod 2) : flip (bad x) x ∈ accepted := by
+    apply Finset.mem_filter.mpr
+    refine ⟨Finset.mem_univ _,?_⟩
+    intro r hr
+    by_cases hb : r ∈ bad x
+    · have hComp :
+          ((Q.val ∩ sites r).filter (fun i => value (flip (bad x) x) i ≠ 0)) =
+            ((Q.val ∩ sites r).filter (fun i => ¬(value x i ≠ 0))) := by
+        ext i
+        simp only [Finset.mem_filter]
+        by_cases hi : i ∈ Q.val ∩ sites r
+        · simp only [hi,true_and,hFlip x r hr i hi,if_pos hb]
+          generalize value x i = z
+          fin_cases z
+          · change (0 : ZMod 2)+1 ≠ 0 ↔ ¬((0 : ZMod 2) ≠ 0)
+            simp
+          · change (1 : ZMod 2)+1 ≠ 0 ↔ ¬((1 : ZMod 2) ≠ 0)
+            simp [show (1 : ZMod 2)+1 = 0 by decide]
+        · simp [hi]
+      rw [hRestrict,hComp]
+      have hCount := Finset.card_filter_add_card_filter_not
+        (s := Q.val ∩ sites r) (fun i => value x i ≠ 0)
+      have hBad := (Finset.mem_filter.mp hb).2
+      rw [hRestrict x r] at hBad
+      have hCap := hHalf r hr
+      omega
+    · have hEq :
+          ((Q.val ∩ sites r).filter (fun i => value (flip (bad x) x) i ≠ 0)) =
+            ((Q.val ∩ sites r).filter (fun i => value x i ≠ 0)) := by
+        ext i
+        simp only [Finset.mem_filter]
+        by_cases hi : i ∈ Q.val ∩ sites r
+        · simp [hi,hFlip x r hr i hi,hb]
+        · simp [hi]
+      rw [hRestrict,hEq,← hRestrict]
+      exact Nat.le_of_not_gt (fun h => hb (Finset.mem_filter.mpr ⟨hr,h⟩))
+  let encode (x : Fin M → ZMod 2) := (flip (bad x) x,bad x)
+  have hCard := Finset.card_le_card_of_injOn encode
+    (s := (Finset.univ : Finset (Fin M → ZMod 2))) (t := accepted ×ˢ regions.powerset)
+    (fun x _ => Finset.mem_product.mpr ⟨hAccept x,Finset.mem_powerset.mpr (Finset.filter_subset _ _)⟩)
+    (by
+      intro x _ y _ h
+      have hBad : bad x = bad y := congrArg Prod.snd h
+      have hFlipEq : flip (bad x) x = flip (bad y) y := congrArg Prod.fst h
+      rw [← hBad] at hFlipEq
+      funext j
+      exact add_right_cancel (congrFun hFlipEq j))
+  simpa [accepted,weight,value,e,walshRegionalVolume,Finset.card_product,Finset.card_powerset,
+    Fintype.card_fun,Fintype.card_fin,ZMod.card] using hCard
+
+/-- Convert the half-cap volume guarantee to the packed shift ranks
+actually enumerated by the loaded cover driver. -/
+theorem oracleLightPhysicalRegionalPacked_half {M k : ℕ} {Region : Type*}
+    (Γ : Matrix (Fin M) (Fin (M+k)) (ZMod 2)) (Q : WalshBandBlock M k)
+    (regions : Finset Region) (sites : Region → Finset (Fin (M+k))) (cap : Region → ℕ)
+    (address : Fin M → ZMod 2)
+    (hGood : goodRestriction (binaryLocatorIndex M k Q) Γ = true)
+    (hDisjoint : ∀ r ∈ regions, ∀ s ∈ regions, r ≠ s → Disjoint (sites r) (sites s))
+    (hHalf : ∀ r ∈ regions, (Q.val ∩ sites r).card/2 ≤ cap r) :
+    let alphabet := 2^M
+    let loss := (2 : ℕ)^regions.card
+    let volume := alphabet ⌈/⌉ loss
+    0 < volume ∧ volume ≤ alphabet ∧
+      volume ≤ (Finset.univ.filter fun rank : Fin alphabet =>
+        walshRegionalTranslationGood Γ Q regions sites cap address
+          (walshVectorEquiv M ((walshWordIndex M).symm rank)) = true).card ∧
+      ∀ bits, translationCoverRounds alphabet volume bits ≤ (loss+1)*bits := by
+  intro alphabet loss volume
+  have hLoss : 0 < loss := by dsimp [loss]; positivity
+  have ha : 0 < alphabet := by dsimp [alphabet]; positivity
+  have hc : alphabet ≤ loss*volume := le_smul_ceilDiv hLoss
+  have hv : 0 < volume := by
+    by_contra h
+    have hz : volume = 0 := by omega
+    rw [hz,Nat.mul_zero] at hc
+    omega
+  have hva : volume ≤ alphabet :=
+    (ceilDiv_le_iff_le_mul hLoss).mpr (Nat.le_mul_of_pos_left _ hLoss)
+  refine ⟨hv,hva,?_,?_⟩
+  · let convert := (walshWordIndex M).symm.trans (walshVectorEquiv M)
+    let accept := walshRegionalTranslationGood Γ Q regions sites cap address
+    have hCounts :
+        (Finset.univ.filter fun rank : Fin alphabet => accept (convert rank) = true).card =
+          (Finset.univ.filter fun shift => accept shift = true).card := by
+      apply Finset.card_equiv convert
+      intro rank
+      simp only [Finset.mem_filter,Finset.mem_univ,true_and]
+    change volume ≤ (Finset.univ.filter fun rank : Fin alphabet => accept (convert rank) = true).card
+    rw [hCounts,walshRegionalTranslationGood_card Γ Q hGood]
+    apply (ceilDiv_le_iff_le_mul hLoss).mpr
+    rw [Nat.mul_comm]
+    exact oracleLightPhysicalRegionalVolume_half_lower Q regions sites cap hDisjoint hHalf
+  · intro bits
+    have hDiv : alphabet/volume ≤ loss := by
+      apply Nat.le_of_lt_succ
+      apply (Nat.div_lt_iff_lt_mul hv).mpr
+      rw [Nat.succ_mul]
+      omega
+    exact Nat.mul_le_mul_right _ (by omega : alphabet/volume+1 ≤ loss+1)
+
+
+
+
 
 end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCountedSupportGather` -/
+/-! ### merged from `OracleLightPhysicalRegionalCoverInitialization` -/
 
 section
 
@@ -7846,86 +4975,12 @@ namespace APSPResearch
 
 open Light
 
-/-- Build compact support records, count their Cartesian product, then
-initialize the seed and evaluate the sparse gather. The term count is a
-return value from the count pass, so it has no caller argument. -/
-def selectorLowCountedSupportGatherBody (pRecords pCount pSeed pGather : ℕ) : Stmt :=
-  .call pRecords [v 0,v 1,v 2,v 3,v 4,v 5] 15 ;;
-  .call pCount [v 5,v 0] 14 ;;
-  .call pSeed [v 6,v 7,v 10,v 13] 15 ;;
-  .call pGather [v 6,v 7,v 8,v 9,v 0,v 5,v 15,v 14,v 11,v 12] 0
-
-def selectorLowCountedSupportGatherTime (dim recordTime gatherTime : ℕ) : ℕ :=
-  recordTime+selectorLowSupportCountTime dim+gatherTime+90
-
-theorem selectorLowCountedSupportGather_meets
-    {lim : Limits} {P : Program}
-    {d entry pRecords pCount pSeed pGather dim input scratch ranks weights descriptors
-      rankA weightA rankB weightB seed liveWeight base recordTime gatherTime : ℕ}
-    {μ : ℕ → ℤ} {scale : ℤ} (kind : ℕ → SelectorLowLocalRow) (a b : ℕ → Bool) (stride : ℕ → ℕ)
-    (keep : ℕ → Prop) (value : ℤ)
-    (he : P[entry]? = some (selectorLowCountedSupportGatherBody pRecords pCount pSeed pGather))
-    (hCount : P[pCount]? = some selectorLowSupportCountBody)
-    (hSeed : P[pSeed]? = some selectorLowScheduleSeedBody)
-    (hDepth : d < lim.depth) (hSeedRank : rankA < lim.space) (hSeedWeight : weightA < lim.space)
-    (hSeedSep : rankA ≠ weightA) (hSeedWord : (seed : ℤ) ≤ lim.word)
-    (hScale : |scale| ≤ lim.word) (hSmall : (4 : ℤ) ≤ lim.word)
-    (hSpace : (lim.space : ℤ) ≤ lim.word) (hDescriptors : descriptors+3*dim ≤ lim.space)
-    (hSeedKeep : ∀ z, keep z → z ≠ rankA ∧ z ≠ weightA)
-    (hRecords : Meets lim P pRecords (d+1) [dim,input,scratch,ranks,weights,descriptors]
-      μ recordTime (fun _ mid =>
-        (∀ i < dim, selectorLowSupportRecordLoaded (kind i) (a i) (b i)
-          (stride i) (ranks+4*i) (weights+4*i) (descriptors+3*i) mid) ∧
-        ∀ z, keep z → mid z = μ z)) :
-    let choices := fun i =>
-      let words := selectorLowLocalRowWords (kind i) (a i) (b i)
-      selectorLowLocalSupportCount (fun j => words[j]?.getD 0) words.length
-    let terms := selectorLowProductCount choices dim
-    (terms : ℤ) ≤ lim.word →
-    (∀ mid seeded,
-      (∀ i < dim, selectorLowSupportRecordLoaded (kind i) (a i) (b i)
-        (stride i) (ranks+4*i) (weights+4*i) (descriptors+3*i) mid) →
-      (∀ z, keep z → mid z = μ z) →
-      seeded rankA = (seed : ℤ) → seeded weightA = scale →
-      (∀ z, z ≠ rankA → z ≠ weightA → seeded z = mid z) →
-      Meets lim P pGather (d+1)
-        [rankA,weightA,rankB,weightB,dim,descriptors,1,terms,liveWeight,base]
-        seeded gatherTime (fun ret out => ret = value ∧ ∀ z, keep z → out z = seeded z)) →
-    Meets lim P entry d
-      [dim,input,scratch,ranks,weights,descriptors,rankA,weightA,rankB,weightB,
-        seed,liveWeight,base,scale] μ (selectorLowCountedSupportGatherTime dim recordTime gatherTime)
-      (fun ret out => ret = value ∧ ∀ z, keep z → out z = μ z) := by
-  intro choices terms hTerms hGather
-  have hTermsEq : terms = ∏ i ∈ Finset.range dim, choices i :=
-    selectorLowProductCount_eq choices dim
-  apply Meets.of_body he
-  unfold selectorLowCountedSupportGatherBody selectorLowCountedSupportGatherTime
-  refine Ends.callToThen hRecords ?_ (by light_side) hDepth (by light_time)
-  intro ret mid ⟨hLoaded,hKeep⟩
-  have hSize := selectorLowSupportCount_records_meets (d := d+1) (μ := mid)
-    kind a b stride (fun i => ranks+4*i) (fun i => weights+4*i)
-    hCount hDescriptors hSpace hSmall hLoaded
-    (by simpa [hTermsEq,choices] using hTerms)
-  refine Ends.callToThen hSize ?_ (by light_side) hDepth (by light_time)
-  intro retCount counted hCounted
-  obtain ⟨hRetCount,hCountNoWrites⟩ := hCounted
-  subst counted
-  have hRet : retCount = (terms : ℤ) := by simpa [hTermsEq,choices] using hRetCount
-  have hInit := selectorLowScheduleSeed_meets (d := d+1) (μ := mid)
-    hSeed hSeedRank hSeedWeight hSeedSep hSeedWord hScale (by omega)
-  refine Ends.callToThen hInit ?_ (by light_side) hDepth (by light_time)
-  rintro _ seeded ⟨rfl,hRank,hWeight,hSeedFrame⟩
-  refine Ends.callTo (hGather mid seeded hLoaded hKeep hRank hWeight hSeedFrame) ?_
-    (by light_side [hRet]) hDepth (by light_time)
-  intro result out ⟨hValue,hFrame⟩
-  exact ⟨hValue,fun z hz => (hFrame z hz).trans
-    ((hSeedFrame z (hSeedKeep z hz).1 (hSeedKeep z hz).2).trans (hKeep z hz))⟩
 
 end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCanonicalCountedGather` -/
+/-! ### merged from `OracleLightPhysicalCommonLCM` -/
 
 section
 
@@ -7935,213 +4990,3186 @@ set_option cse true
 
 namespace APSPResearch
 
-open Light Polynomial
+open Light Light.Filter2
 
-/-- Execute the concrete support-record producer, initialize the empty
-word seeds, and evaluate the canonical sparse gather. -/
-theorem selectorLowCanonicalCountedSupportGather_meets {lim : Limits} {P : Program}
-    {d entry pSchedule pGather rankA weightA rankB weightB descriptors
-      base stride pLayer pExtend pMain pRecords pCount pSeed pDispatch pIN pIO pON pOO pCompact
-      input scratch ranks localWeights : ℕ} {μ : ℕ → ℤ}
-    (keep : ℕ → Prop)
-    {M k : ℕ} (right : Bool) (inside : Fin k ⊕ Fin k → Prop) [DecidablePred inside]
-    (cap degree : ℕ) (group : LowWindowMixedGroup inside)
-    (slot : LowWindowCoordinate {i // inside i} cap)
-    (order : Fin (k+k) ≃ Fin k ⊕ Fin k)
-    (channel : Finset (LowRunSite M)) (raw : AlignedRawHalf M k → ℤ)
-    (pBuild pRow : SelectorLowLocalRow → ℕ)
-    (hMain : P[pMain]? = some (selectorLowCountedSupportGatherBody pRecords pCount pSeed entry))
-    (hCountBody : P[pCount]? = some selectorLowSupportCountBody)
-    (hSeedBody : P[pSeed]? = some selectorLowScheduleSeedBody)
-    (hRecordsBody : P[pRecords]? = some (selectorLowSupportWindowBody pDispatch))
-    (hDispatch : P[pDispatch]? = some (selectorLowSupportDispatchBody pIN pIO pON pOO))
-    (hRecord : ∀ t, P[(match t with
-      | .insideNormal => pIN | .insideOpposite => pIO
-      | .outsideNormal => pON | .outsideOpposite => pOO)]? =
-        some (selectorLowLocalSupportRecordBody (pBuild t)))
-    (hBuild : ∀ t, P[pBuild t]? = some (selectorLowLocalSupportBuildBody (pRow t) pCompact))
-    (hRow : ∀ t, P[pRow t]? = some (selectorLowLocalRowBody t))
-    (hCompact : P[pCompact]? = some selectorLowLocalSupportBody)
-    (he : P[entry]? = some (selectorLowSparseGatherBody pSchedule pGather))
-    (hGather : P[pGather]? = some selectorLowWeightedGatherBody)
-    (hSchedule : P[pSchedule]? = some (selectorLowSparseScheduleBody pLayer))
-    (hLayer : P[pLayer]? = some (selectorLowSparseLayerBody pExtend))
-    (hExtend : P[pExtend]? = some selectorLowSparseExtendBody)
-    (hDepth : d+4 < lim.depth) (hSmall : (5 : ℤ) ≤ lim.word)
-    (hDim : ((k+k : ℕ) : ℤ) ≤ lim.word) (hDescriptors : descriptors+3*(k+k) ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
-    (hBase : base+(4^k*3^k)*(2^M*stride) ≤ lim.space) (hDegree : degree < stride) :
-    let dim := k+k
-    let row := fun i => if hi : i < dim then selectorLowOuterRow inside cap group slot
-      (order ⟨i,hi⟩) else (.insideNormal,false,false)
-    let kind := fun i => (row i).1
-    let a := fun i => (row i).2.1
-    let b := fun i => (row i).2.2
-    let protect := fun z => keep z ∨ ¬ Outside ranks (4*dim) z ∨
-      ¬ Outside localWeights (4*dim) z ∨ ¬ Outside descriptors (3*dim) z
-    let deltaPtr := fun i => ranks+4*i
-    let factorPtr := fun i => localWeights+4*i
-    let words := selectorLowOuterScheduleWords order inside cap group slot
-    let rare := fun i : Fin M => decide ((if right then Sum.inr i else Sum.inl i) ∈ channel)
-    let factor := (2 : ℤ)^((Finset.univ : Finset (Fin M)).filter
-      (fun i => (if right then Sum.inl i else Sum.inr i) ∉ channel)).card
-    let w := fun i j => (words i)[j]?.getD 0
-    let choices := fun i => selectorLowLocalSupportCount (w i) (words i).length
-    let count := selectorLowProductCount choices
-    let digit := fun i q => if h : q < choices i then
-      ((selectorLowLocalSupportEquiv (w i) (words i).length).symm ⟨q,h⟩).val.val else 0
-    let place := fun i => if hi : i < dim then selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride) else 0
-    let delta := fun i q => if hi : i < dim then digit i q *
-      (selectorLowOuterWordPlace (order ⟨i,hi⟩)*(2^M*stride)) else 0
-    let localFactor := fun i q => w i (digit i q)
-    let seed := (selectorLowPrivateChannelRank rare).val*stride+degree
-    let scale := (∏ i ∈ slot.val, if group.1 i then -1 else 1)*factor
-    let indices := selectorLowProductIndices choices delta seed
-    let weights := selectorLowProductWeights choices localFactor scale
-    let terms := selectorLowProductCount choices dim
-    let job := selectorLowOuterScheduleJob order inside cap group slot
-    let offset := fun outer => selectorLowRootWindowOffset stride (selectorLowOuterWordRank outer).val rare degree
-    let rank := fun j => if h : j < terms then offset ((lowWindowSplit inside).symm (job ⟨j,h⟩)) else 0
-    let weight := fun j => if h : j < terms then
-      selectorLowRootWindowWeight inside cap group slot (job ⟨j,h⟩)*factor else 0
-    ((selectorLowPrivateBuffers rankA rankB dim).1+terms ≤ lim.space) →
-    ((selectorLowPrivateBuffers weightA weightB dim).1+terms ≤ lim.space) →
-    (∀ outer, (lowRunChannelRoot right raw channel outer).coeff degree = factor * μ (base+offset outer)) →
-    (∀ outer, keep (base+offset outer)) →
-    (∀ j < terms, |weight j| ≤ lim.word ∧ |μ (base+rank j)| ≤ lim.word) →
-    ((∑ j ∈ Finset.range terms, |weight j*μ (base+rank j)|) ≤ lim.word) →
-    (∀ i ≤ dim, (count i : ℤ) ≤ lim.word) →
-    (∀ i < dim, (choices i : ℤ) ≤ lim.word) →
-    input+5*dim ≤ lim.space → scratch+4 ≤ lim.space →
-    ranks+4*dim ≤ lim.space → localWeights+4*dim ≤ lim.space →
-    Apart ranks (4*dim) localWeights (4*dim) →
-    Apart scratch 4 ranks (4*dim) → Apart scratch 4 localWeights (4*dim) →
-    Apart scratch 4 descriptors (3*dim) →
-    Apart descriptors (3*dim) ranks (4*dim) →
-    Apart descriptors (3*dim) localWeights (4*dim) →
-    (∀ i < dim, ∀ j < 5, μ (input+5*i+j) =
-      selectorLowSupportRowField (kind i) (a i) (b i) (place i) j) →
-    (∀ i < dim, ∀ j < 5, keep (input+5*i+j)) →
-    (∀ z, keep z → Outside ranks (4*dim) z ∧ Outside localWeights (4*dim) z ∧
-      Outside descriptors (3*dim) z) →
-    (∀ z, keep z → Outside scratch 4 z) →
-    (∀ i < dim, (((selectorLowLocalRowWords (kind i) (a i) (b i)).length*place i : ℕ) : ℤ)
-      ≤ lim.word) →
-    rankA < lim.space → weightA < lim.space → rankA ≠ weightA →
-    (seed : ℤ) ≤ lim.word → |scale| ≤ lim.word →
-    (∀ z, protect z → z ≠ rankA ∧ z ≠ weightA) →
-    (∀ i ≤ dim,
-      (selectorLowPrivateBuffers rankA rankB i).1+count i ≤ lim.space ∧
-      (selectorLowPrivateBuffers weightA weightB i).1+count i ≤ lim.space) →
-    (∀ i ≤ dim, Apart (selectorLowPrivateBuffers rankA rankB i).1 (count i)
-        (selectorLowPrivateBuffers weightA weightB i).1 (count i)) →
-    (∀ i < dim, ∀ j < count i,
-      let r := selectorLowPrivateBuffers rankA rankB i
-      let w := selectorLowPrivateBuffers weightA weightB i
-      (Outside r.2 (count (i+1)) (r.1+j) ∧ Outside w.2 (count (i+1)) (r.1+j)) ∧
-      (Outside r.2 (count (i+1)) (w.1+j) ∧ Outside w.2 (count (i+1)) (w.1+j))) →
-    (∀ i < dim, ∀ z, protect z →
-      Outside (selectorLowPrivateBuffers rankA rankB i).2 (count (i+1)) z ∧
-        Outside (selectorLowPrivateBuffers weightA weightB i).2 (count (i+1)) z) →
-    (∀ i < dim, deltaPtr i+choices i ≤ lim.space ∧ factorPtr i+choices i ≤ lim.space) →
-    (∀ i < dim, ∀ a < choices i, ∀ j < count i,
-      (indices i j : ℤ)+delta i a ≤ lim.word ∧ |weights i j*localFactor i a| ≤ lim.word) →
-    let scheduleTime := (∑ i ∈ Finset.range dim, (choices i*(80*count i+75)+110))+10
-    Meets lim P pMain d [dim,input,scratch,ranks,localWeights,descriptors,rankA,weightA,
-      rankB,weightB,seed,(selectorLowPrivateBuffers weightA weightB dim).1,base,scale] μ
-      (selectorLowCountedSupportGatherTime dim (640*dim+20)
-        (scheduleTime+selectorLowWeightedGatherTime terms+35))
-      (fun ret out => ret = (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree ∧
-        ∀ z, keep z → out z = μ z) := by
-  intro dim row kind a b protect deltaPtr factorPtr words rare factor w choices count digit place delta
-    localFactor seed scale indices weights terms job offset rank weight
-    hRank hWeight hPacked hRootKeep hWord hSum hCount hChoices
-    hInput hScratch hR hW hSep hSR hSW hSD hDR hDW
-    hFields hFieldKeep hProtected hKeepScratch hStride
-    hSeedRank hSeedWeight hSeedSep hSeedWord hScale hSeedProtect
-    hBuffers hOutSep hInSep hKeepSep hLocal hValues scheduleTime
-  have hRecordRun := selectorLowSupportWindowRecords_meets
-    (d := d+1) (μ := μ) kind a b place pBuild pRow keep
-    hRecordsBody hDispatch hRecord hBuild hRow hCompact (by omega) hSpace hSmall hInput
-    hScratch hR hW hDescriptors hSep hSR hSW hSD hDR hDW hFields hFieldKeep
-    hProtected hKeepScratch hStride
-  have hEq : selectorLowProductCount (fun i => let ws := selectorLowLocalRowWords (kind i) (a i) (b i)
-        selectorLowLocalSupportCount (fun j => ws[j]?.getD 0) ws.length) dim = terms := by
-    change _ = selectorLowProductCount choices dim
-    rw [selectorLowProductCount_eq,selectorLowProductCount_eq]
-    apply Finset.prod_congr rfl
-    intro i hi
-    have hilt : i < dim := Finset.mem_range.mp hi
-    simp [words,w,choices,selectorLowOuterScheduleWords,row,kind,a,b,hilt,dim] at *
-  let result := (lowWindowStoredVector cap group.1
-        (lowWindowForward (fun i => lowWindowMixedBasis i.val)
-          (lowWindowRestrictedRaw inside
-            (fun i => lowWindowMixedWeight (lowWindowMixedGroupAnchor inside group) i.val)
-            (lowRunChannelRoot right raw channel))) slot).coeff degree
-  have hMainSpec := selectorLowCountedSupportGather_meets (rankB := rankB) (weightB := weightB)
-    (liveWeight := (selectorLowPrivateBuffers weightA weightB dim).1) (base := base)
-    (gatherTime := scheduleTime+selectorLowWeightedGatherTime terms+35)
-    kind a b place keep result hMain hCountBody hSeedBody
-    (by omega) hSeedRank hSeedWeight hSeedSep hSeedWord hScale (by omega) hSpace hDescriptors
-    (fun z hz => hSeedProtect z (Or.inl hz)) hRecordRun
-  dsimp only at hMainSpec
-  rw [hEq] at hMainSpec
-  refine hMainSpec (hCount dim le_rfl) ?_
-  intro mid seeded hRows hKeep hRankSeed hWeightSeed hSeedFrame
-  have hExt (z : ℕ) (hz : keep z) : seeded z = μ z :=
-    let h := hSeedProtect z (Or.inl hz)
-    (hSeedFrame z h.1 h.2).trans (hKeep z hz)
-  have hLive : ∀ j < terms, keep (base+rank j) := by
+/-- Build the power table once and return the shared LCM. The two
+consumers can use the returned integer and different prefixes of the table. -/
+def oracleLightPhysicalCommonLCMBody : Stmt :=
+  .call 52 [v 0,v 1] 4 ;;
+  .call 49 [v 2,v 3,v 1,v 4 -' k 2] 0
+
+def oracleLightPhysicalCommonLCMProgram : Program :=
+  oracleLightLCMPowerSetupProcedures ++ [oracleLightPhysicalCommonLCMBody]
+
+def oracleLightPhysicalCommonLCMTime (n H : ℕ) : ℕ :=
+  oracleLightLCMPowerSetupTime n+
+    walshLCMTime H (2^(60*(Nat.log 2 n+1))) (60*(Nat.log 2 n+1)+1)+13
+
+theorem oracleLightPhysicalCommonLCMTime_log_le {n H : ℕ}
+    (hn : 0 < n) (hH : H ≤ 6*(Nat.log 2 n+1)) :
+    oracleLightPhysicalCommonLCMTime n H ≤ 122000*(Nat.log 2 n+1)^3 := by
+  let L := Nat.log 2 n+1
+  have hL : 1 ≤ L := by dsimp [L]; omega
+  have hPow : L ≤ L^3 := by
+    simpa only [pow_one] using Nat.pow_le_pow_right (by omega : 0 < L) (by decide : 1 ≤ 3)
+  have hOne : 1 ≤ L^3 := hL.trans hPow
+  have hLCM := walshLCMTime_log_le (n := n) hH
+  change walshLCMTime H (2^(60*L)) (60*L+1) ≤ 120000*L^3 at hLCM
+  unfold oracleLightPhysicalCommonLCMTime
+  rw [oracleLightLCMPowerSetupTime_eq hn]
+  change 1040*L+128+walshLCMTime H (2^(60*L)) (60*L+1)+13 ≤ 122000*L^3
+  omega
+
+
+
+/-- Initialize the common state and seed the first high-weight row.
+The LCM stays in the return register for later rows and finalization. -/
+def oracleLightPhysicalCommonWeightBody : Stmt :=
+  .call 53 [v 0,v 1,v 2,v 3] 0 ;;
+  .call 54 [v 4,v 2,v 0,v 1,k 10 *' v 2 +' k 3,v 5] 7
+
+def oracleLightPhysicalCommonWeightProgram : Program :=
+  oracleLightPhysicalCommonLCMProgram ++ [walshRedistributionWeightsBody 32,oracleLightPhysicalCommonWeightBody]
+
+
+/-- Retain the shared LCM at a separately allocated address. The high
+stages and the finalizer can load it without depending on caller registers. -/
+def oracleLightPhysicalPublishedWeightsBody : Stmt :=
+  .call 55 [v 0,v 1,v 2,v 3,v 4,v 5] 7 ;;
+  .store (v 6) (v 7) ;;
+  .set 0 (v 7)
+
+def oracleLightPhysicalPublishedWeightsProgram : Program :=
+  oracleLightPhysicalCommonWeightProgram ++ [oracleLightPhysicalPublishedWeightsBody]
+
+
+/-- Later rows read the authenticated shared LCM from its slot. -/
+def oracleLightPhysicalStoredWeightBody (pWeight : ℕ) : Stmt :=
+  .call pWeight [v 0,v 1,M (v 2),v 3,v 4,v 5] 0
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `FrontierH2_C1` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+/-!
+# H2 / C1: the raw-word interpreter loop as an initialized native execution
+
+`oracleLightWordTrackedUntil_meets` gives an ordinary `Exec`. Here every Light heap read made by
+the interpreter (operand cells, pointer cells, and the remainder routine's own table) is shown to
+hit a live cell, provided the initialized raw cells map into the live set.
+-/
+
+set_option linter.unusedSimpArgs false
+
+namespace APSPResearch
+
+open Light ThreeSumApsp.WordRam
+
+/-! ## Procedure bodies -/
+
+theorem h2c1_one {lim : Limits} {P : Program} {d t : ℕ} {vals : List ℤ} {μ : ℕ → ℤ} {out : State}
+    {r : Set ℤ} (h : Exec lim P d oracleLightWordOneBody ⟨frame vals,μ⟩ out t) :
+    OracleNativeInitializedExec lim P d oracleLightWordOneBody ⟨frame vals,μ⟩ out t r
+      (insert (frame vals 0) r) := by
+  cases h with
+  | store ha he haddr => exact .store ha he haddr trivial trivial
+
+theorem h2c1_zero {lim : Limits} {P : Program} {d t : ℕ} {vals : List ℤ} {μ : ℕ → ℤ} {out : State}
+    {r : Set ℤ} (h : Exec lim P d oracleLightWordZeroBody ⟨frame vals,μ⟩ out t) :
+    OracleNativeInitializedExec lim P d oracleLightWordZeroBody ⟨frame vals,μ⟩ out t r
+      (insert (frame vals 0) r) := by
+  cases h with
+  | store ha he haddr => exact .store ha he haddr trivial trivial
+
+theorem h2c1_load {lim : Limits} {P : Program} {d t : ℕ} {vals : List ℤ} {μ : ℕ → ℤ} {out : State}
+    {r : Set ℤ} (h : Exec lim P d oracleLightWordLoadBody ⟨frame vals,μ⟩ out t)
+    (h1 : frame vals 1 ∈ r) (h2 : frame vals 2+μ (frame vals 1).toNat ∈ r) :
+    OracleNativeInitializedExec lim P d oracleLightWordLoadBody ⟨frame vals,μ⟩ out t r
+      (insert (frame vals 0) r) := by
+  cases h with
+  | store ha he haddr => exact .store ha he haddr trivial ⟨⟨trivial,trivial,h1⟩,h2⟩
+
+theorem h2c1_store {lim : Limits} {P : Program} {d t : ℕ} {vals : List ℤ} {μ : ℕ → ℤ} {out : State}
+    {r : Set ℤ} (h : Exec lim P d oracleLightWordStoreBody ⟨frame vals,μ⟩ out t)
+    (h0 : frame vals 0 ∈ r) (h1 : frame vals 1 ∈ r) :
+    OracleNativeInitializedExec lim P d oracleLightWordStoreBody ⟨frame vals,μ⟩ out t r
+      (insert (frame vals 2+μ (frame vals 0).toNat) r) := by
+  cases h with
+  | store ha he haddr => exact .store ha he haddr ⟨trivial,trivial,h0⟩ ⟨trivial,h1⟩
+
+theorem h2c1_branch {lim : Limits} {P : Program} {d t : ℕ} {vals : List ℤ} {μ : ℕ → ℤ} {out : State}
+    {r : Set ℤ} (h : Exec lim P d oracleLightWordBranchBody ⟨frame vals,μ⟩ out t)
+    (h0 : frame vals 0 ∈ r) :
+    OracleNativeInitializedExec lim P d oracleLightWordBranchBody ⟨frame vals,μ⟩ out t r r := by
+  cases h with
+  | iteTrue hs hc hb =>
+    cases hb with
+    | set he => exact .iteTrue hs hc ⟨⟨trivial,h0⟩,trivial⟩ (.set he trivial)
+  | iteFalse hs hc hb =>
+    cases hb with
+    | set he => exact .iteFalse hs hc ⟨⟨trivial,h0⟩,trivial⟩ (.set he trivial)
+
+theorem h2c1_wrap {lim : Limits} {P : Program} {d t pMod : ℕ} {σ out : State} {r : Set ℤ}
+    (hm : P[pMod]? = some emodBody)
+    (h : Exec lim P d (oracleLightWordWrapBody pMod) σ out t) :
+    ∃ r', OracleNativeInitializedExec lim P d (oracleLightWordWrapBody pMod) σ out t r r' := by
+  cases h with
+  | seq hCall hTail =>
+    cases hCall with
+    | call hs hp hd hBody =>
+      rw [hm,Option.some.injEq] at hp
+      subst hp
+      obtain ⟨r₁,hBody'⟩ := oracleLightEmod_initialized (r := r) hBody
+      obtain ⟨r₂,hTail'⟩ := oracleNativeInitializedExec_of_noHeapReads (allowed := fun _ => false) hTail
+        (fun _ _ h _ => Bool.noConfusion h) (by decide) r₁
+      exact ⟨r₂,.seq (.call hs (fun e he => by
+        simp only [List.mem_cons,List.mem_nil_iff,or_false] at he
+        rcases he with rfl|rfl|rfl <;> trivial) hm hd hBody') hTail'⟩
+
+theorem h2c1_arith {lim : Limits} {P : Program} {d t pWrap pMod : ℕ} {op : Op} {vals : List ℤ}
+    {μ : ℕ → ℤ} {out : State} {r : Set ℤ}
+    (hWrap : P[pWrap]? = some (oracleLightWordWrapBody pMod)) (hm : P[pMod]? = some emodBody)
+    (h : Exec lim P d (oracleLightWordArithmeticBody pWrap op) ⟨frame vals,μ⟩ out t)
+    (h1 : frame vals 1 ∈ r) (h2 : frame vals 2 ∈ r) :
+    ∃ r', r ⊆ r' ∧ OracleNativeInitializedExec lim P d (oracleLightWordArithmeticBody pWrap op)
+      ⟨frame vals,μ⟩ out t r (insert (frame vals 0) r') := by
+  cases h with
+  | seq hCall hStore =>
+    cases hCall with
+    | call hs hp hd hBody =>
+      rw [hWrap,Option.some.injEq] at hp
+      subst hp
+      obtain ⟨r₁,hBody'⟩ := h2c1_wrap (r := r) hm hBody
+      cases hStore with
+      | store ha he haddr =>
+        refine ⟨r₁,hBody'.keeps,.seq (.call hs ?_ hWrap hd hBody') (.store ha he haddr trivial trivial)⟩
+        intro e he
+        simp only [List.mem_cons,List.mem_nil_iff,or_false] at he
+        rcases he with rfl|rfl|rfl|rfl
+        · exact ⟨⟨trivial,h1⟩,⟨trivial,h2⟩⟩
+        all_goals trivial
+
+/-! ## One handler -/
+
+/-- Raw cells already initialized are mirrored by live Light cells. -/
+def H2C1Live (bias lower bound : ℕ) (I r : Set ℤ) : Prop :=
+  ∀ z ∈ I, OracleWordAddressValid bias lower bound z → ((oracleWordAddress bias z : ℕ) : ℤ) ∈ r
+
+
+theorem H2C1Live.insert {bias lower bound : ℕ} {I r r' : Set ℤ} {z : ℤ}
+    (h : H2C1Live bias lower bound I r) (hr : r ⊆ r')
+    (hz : OracleWordAddressValid bias lower bound z → ((oracleWordAddress bias z : ℕ) : ℤ) ∈ r') :
+    H2C1Live bias lower bound (Insert.insert z I) r' := by
+  intro y hy hv
+  rcases hy with rfl|hy
+  · exact hz hv
+  · exact hr (h y hy hv)
+
+theorem h2c1_addressExpr_reg (z : ℤ) : oracleNativeRegisterExpr (oracleLightWordAddressExpr z) = true := by
+  unfold oracleLightWordAddressExpr
+  split <;> rfl
+
+theorem h2c1_handlerCall {lim : Limits} {P : Program} {d t : ℕ} {σ out : State} {r : Set ℤ}
+    {p : OracleWordProcedures} {instr : EndStatement.Instr} {entry : ℕ} {args : List Expr} {flag : Bool}
+    (hExpr : oracleLightWordInstructionExprs p instr = some (entry,args,flag))
+    (hArgs : ∀ e ∈ args, oracleNativeRegisterExpr e = true)
+    (h : Exec lim P d (oracleLightWordHandler p instr) σ out t) (Good : Set ℤ → Prop)
+    (hBody : ∀ body σ' t', P[entry]? = some body →
+      Exec lim P (d+1) body ⟨frame (args.map (·.val σ)),σ.mem⟩ σ' t' →
+      ∃ r', Good r' ∧ OracleNativeInitializedExec lim P (d+1) body
+        ⟨frame (args.map (·.val σ)),σ.mem⟩ σ' t' r r') :
+    ∃ r', Good r' ∧ OracleNativeInitializedExec lim P d (oracleLightWordHandler p instr) σ out t r r' := by
+  rw [oracleLightWordHandler,hExpr] at h ⊢
+  cases h with
+  | seq hCall hSet =>
+    cases hCall with
+    | call hs hp hd hB =>
+      obtain ⟨r',hGood,hB'⟩ := hBody _ _ _ hp hB
+      cases hSet with
+      | set he =>
+        refine ⟨r',hGood,.seq (.call hs (fun e he => oracleNativeRegisterExpr_reads (hArgs e he) _ _) hp hd hB')
+          (.set he ?_)⟩
+        cases flag <;> trivial
+
+theorem h2c1_handler {lim : Limits} {P : Program} {d t w V bias lower bound pc : ℕ} {μ : ℕ → ℤ}
+    {m : ℤ → BitVec w} {out : State} {I r : Set ℤ} {instr : EndStatement.Instr}
+    (p : OracleWordProcedures) (hLink : p.Linked P)
+    (hBias : (bias : ℤ) ≤ lim.word) (hBound : (bound : ℤ) ≤ lim.word)
+    (hPC : ((pc+1 : ℕ) : ℤ) ≤ lim.word)
+    (hJump : ∀ i target, instr = .bltz i target → (target : ℤ) ≤ lim.word)
+    (hHeap : OracleWordTrackedHeap bias lower bound I μ m)
+    (hRead : OracleWordReadsInitialized m I instr)
+    (hSafe : OracleWordInstructionSafe bias lower bound V m instr)
+    (hLive : H2C1Live bias lower bound I r)
+    (h : Exec lim P d (oracleLightWordHandler p instr)
+      ⟨frame (oracleLightWordHandlerLocals pc bias bound w),μ⟩ out t) :
+    ∃ r', H2C1Live bias lower bound (oracleWordInitializedAfter m I instr) r' ∧
+      OracleNativeInitializedExec lim P d (oracleLightWordHandler p instr)
+        ⟨frame (oracleLightWordHandlerLocals pc bias bound w),μ⟩ out t r r' := by
+  obtain ⟨hOne,hArith,hLoad,hStore,hBranch,hWrap,hMod,hZero⟩ := hLink
+  have hAddr (z : ℤ) (hz : -(bias : ℤ) ≤ z) : ((oracleWordAddress bias z : ℕ) : ℤ) = bias+z :=
+    oracleWordAddress_cast hz
+  have hCell (z : ℤ) (hz : z ∈ I) (hv : OracleWordAddressValid bias lower bound z) :
+      μ (oracleWordAddress bias z) = (m z).toInt := hHeap z hv.1 hv.2.1 hv.2.2 hz
+  -- generic arithmetic case
+  have arith (op : Op) (i j k : ℤ) (hj : j ∈ I) (hk : k ∈ I)
+      (hi : OracleWordAddressValid bias lower bound i) (hjv : OracleWordAddressValid bias lower bound j)
+      (hkv : OracleWordAddressValid bias lower bound k) (body : Stmt) (σ' : State) (t' : ℕ)
+      (hp : P[p.arithmetic op]? = some body)
+      (hB : Exec lim P (d+1) body ⟨frame (oracleWordArithmeticArgs bias bound w i j k),μ⟩ σ' t') :
+      ∃ r', H2C1Live bias lower bound (insert i I) r' ∧ OracleNativeInitializedExec lim P (d+1) body
+        ⟨frame (oracleWordArithmeticArgs bias bound w i j k),μ⟩ σ' t' r r' := by
+    rw [hArith op,Option.some.injEq] at hp
+    subst hp
+    obtain ⟨r',hr',hE⟩ := h2c1_arith (r := r) hWrap hMod hB (hLive j hj hjv) (hLive k hk hkv)
+    exact ⟨_,hLive.insert (hr'.trans (Set.subset_insert _ _)) (fun _ => Set.mem_insert _ _),hE⟩
+  cases instr with
+  | accept | reject => exact hSafe.elim
+  | one i =>
+    obtain ⟨args,hExpr,_,hVals⟩ := oracleLightWordInstructionExprs_correct (μ := μ) (m := m) (V := V)
+      (lower := lower) (w := w) p hBias hBound hPC hJump hSafe rfl
+    refine h2c1_handlerCall hExpr ?_ h _ (fun body σ' t' hp hB => ?_)
+    · cases hExpr; simp [h2c1_addressExpr_reg,oracleNativeRegisterExpr,oracleLightWordArithmeticExprs]
+    · change args.map (·.val ⟨frame (oracleLightWordHandlerLocals pc bias bound w),μ⟩) = _ at hVals
+      rw [hVals] at hB ⊢
+      rw [hOne,Option.some.injEq] at hp
+      subst hp
+      exact ⟨_,hLive.insert (Set.subset_insert _ _) (fun _ => Set.mem_insert _ _),h2c1_one hB⟩
+  | add i j k | mul i j k =>
+    obtain ⟨args,hExpr,_,hVals⟩ := oracleLightWordInstructionExprs_correct (μ := μ) (m := m) (V := V)
+      (lower := lower) (w := w) p hBias hBound hPC hJump hSafe rfl
+    refine h2c1_handlerCall hExpr ?_ h _ (fun body σ' t' hp hB => ?_)
+    · cases hExpr; simp [h2c1_addressExpr_reg,oracleNativeRegisterExpr,oracleLightWordArithmeticExprs]
+    · change args.map (·.val ⟨frame (oracleLightWordHandlerLocals pc bias bound w),μ⟩) = _ at hVals
+      rw [hVals] at hB ⊢
+      exact arith _ i j k hRead.1 hRead.2 hSafe.1 hSafe.2.1 hSafe.2.2.1 body σ' t' hp hB
+  | sub i j k =>
+    by_cases hjk : j = k
+    · have hCall : oracleWordInstructionCall p bias bound w pc (.sub i j k) =
+          some (p.zero,[(oracleWordAddress bias i : ℤ)],false) := by
+        simp [oracleWordInstructionCall,hjk]
+      obtain ⟨args,hExpr,_,hVals⟩ := oracleLightWordInstructionExprs_correct (μ := μ) (m := m) (V := V)
+        (lower := lower) (w := w) p hBias hBound hPC hJump hSafe hCall
+      refine h2c1_handlerCall hExpr ?_ h _ (fun body σ' t' hp hB => ?_)
+      · simp [oracleLightWordInstructionExprs,hjk] at hExpr
+        obtain ⟨-,rfl⟩ := hExpr
+        simp [h2c1_addressExpr_reg,oracleNativeRegisterExpr,oracleLightWordArithmeticExprs]
+      · change args.map (·.val ⟨frame (oracleLightWordHandlerLocals pc bias bound w),μ⟩) = _ at hVals
+        rw [hVals] at hB ⊢
+        rw [hZero,Option.some.injEq] at hp
+        subst hp
+        exact ⟨_,hLive.insert (Set.subset_insert _ _) (fun _ => Set.mem_insert _ _),h2c1_zero hB⟩
+    · have hCall : oracleWordInstructionCall p bias bound w pc (.sub i j k) =
+          some (p.arithmetic .sub,oracleWordArithmeticArgs bias bound w i j k,false) := by
+        simp [oracleWordInstructionCall,hjk]
+      obtain ⟨args,hExpr,_,hVals⟩ := oracleLightWordInstructionExprs_correct (μ := μ) (m := m) (V := V)
+        (lower := lower) (w := w) p hBias hBound hPC hJump hSafe hCall
+      have hRead' : j ∈ I ∧ k ∈ I := hRead.resolve_left hjk
+      refine h2c1_handlerCall hExpr ?_ h _ (fun body σ' t' hp hB => ?_)
+      · simp [oracleLightWordInstructionExprs,hjk] at hExpr
+        obtain ⟨-,rfl⟩ := hExpr
+        simp [h2c1_addressExpr_reg,oracleNativeRegisterExpr,oracleLightWordArithmeticExprs]
+      · change args.map (·.val ⟨frame (oracleLightWordHandlerLocals pc bias bound w),μ⟩) = _ at hVals
+        rw [hVals] at hB ⊢
+        exact arith _ i j k hRead'.1 hRead'.2 hSafe.1 hSafe.2.1 hSafe.2.2.1 body σ' t' hp hB
+  | load i j =>
+    obtain ⟨args,hExpr,_,hVals⟩ := oracleLightWordInstructionExprs_correct (μ := μ) (m := m) (V := V)
+      (lower := lower) (w := w) p hBias hBound hPC hJump hSafe rfl
+    refine h2c1_handlerCall hExpr ?_ h _ (fun body σ' t' hp hB => ?_)
+    · cases hExpr; simp [h2c1_addressExpr_reg,oracleNativeRegisterExpr,oracleLightWordArithmeticExprs]
+    · change args.map (·.val ⟨frame (oracleLightWordHandlerLocals pc bias bound w),μ⟩) = _ at hVals
+      rw [hVals] at hB ⊢
+      rw [hLoad,Option.some.injEq] at hp
+      subst hp
+      obtain ⟨hi,hj,hp⟩ := hSafe
+      have h1 := hLive j hRead.1 hj
+      have h2 : (bias : ℤ)+μ (oracleWordAddress bias j) ∈ r := by
+        rw [hCell j hRead.1 hj,← hAddr _ hp.1]
+        exact hLive _ hRead.2 hp
+      exact ⟨_,hLive.insert (Set.subset_insert _ _) (fun _ => Set.mem_insert _ _),
+        h2c1_load hB h1 (by simpa [frame] using h2)⟩
+  | store i j =>
+    obtain ⟨args,hExpr,_,hVals⟩ := oracleLightWordInstructionExprs_correct (μ := μ) (m := m) (V := V)
+      (lower := lower) (w := w) p hBias hBound hPC hJump hSafe rfl
+    refine h2c1_handlerCall hExpr ?_ h _ (fun body σ' t' hp hB => ?_)
+    · cases hExpr; simp [h2c1_addressExpr_reg,oracleNativeRegisterExpr,oracleLightWordArithmeticExprs]
+    · change args.map (·.val ⟨frame (oracleLightWordHandlerLocals pc bias bound w),μ⟩) = _ at hVals
+      rw [hVals] at hB ⊢
+      rw [hStore,Option.some.injEq] at hp
+      subst hp
+      obtain ⟨hi,hj,hp⟩ := hSafe
+      have hE := h2c1_store (r := r) hB (hLive i hRead.1 hi) (hLive j hRead.2 hj)
+      have hDest : (bias : ℤ)+μ (oracleWordAddress bias i) =
+          ((oracleWordAddress bias (m i).toInt : ℕ) : ℤ) := by
+        rw [hCell i hRead.1 hi,hAddr _ hp.1]
+      refine ⟨_,hLive.insert (Set.subset_insert _ _) (fun _ => ?_),hE⟩
+      simp only [frame,List.getD_cons_zero,List.getD_cons_succ,Int.toNat_natCast]
+      rw [hDest]
+      exact Set.mem_insert _ _
+  | bltz i jump =>
+    obtain ⟨args,hExpr,_,hVals⟩ := oracleLightWordInstructionExprs_correct (μ := μ) (m := m) (V := V)
+      (lower := lower) (w := w) p hBias hBound hPC hJump hSafe rfl
+    refine h2c1_handlerCall hExpr ?_ h _ (fun body σ' t' hp hB => ?_)
+    · cases hExpr; simp [h2c1_addressExpr_reg,oracleNativeRegisterExpr,oracleLightWordArithmeticExprs]
+    · change args.map (·.val ⟨frame (oracleLightWordHandlerLocals pc bias bound w),μ⟩) = _ at hVals
+      rw [hVals] at hB ⊢
+      rw [hBranch,Option.some.injEq] at hp
+      subst hp
+      exact ⟨r,hLive,h2c1_branch hB (hLive i hRead hSafe)⟩
+
+/-! ## Dispatch table and loop -/
+
+theorem h2c1_dispatchChain {lim : Limits} {P : Program} {d t : ℕ} {σ out : State} {r : Set ℤ}
+    (Good : Set ℤ → Prop) (handlers : List Stmt) {base pc : ℕ}
+    (hpc : σ.loc 0 = (pc : ℤ)) (hbase : base ≤ pc)
+    (h : Exec lim P d (oracleLightWordDispatch base handlers) σ out t)
+    (hH : ∀ out t, Exec lim P d (handlers.getD (pc-base) .skip) σ out t →
+      ∃ r', Good r' ∧ OracleNativeInitializedExec lim P d (handlers.getD (pc-base) .skip) σ out t r r') :
+    ∃ r', Good r' ∧ OracleNativeInitializedExec lim P d (oracleLightWordDispatch base handlers) σ out t r r' := by
+  induction handlers generalizing base t with
+  | nil =>
+    rw [oracleLightWordDispatch] at h ⊢
+    simpa using hH out t (by simpa using h)
+  | cons handler rest ih =>
+    rw [oracleLightWordDispatch] at h ⊢
+    cases h with
+    | iteTrue hs hc hb =>
+      change σ.loc 0 = (base : ℤ) at hc
+      rw [hpc] at hc
+      have hp : pc = base := by exact_mod_cast hc
+      subst pc
+      obtain ⟨r',hg,he⟩ := hH out _ (by simpa using hb)
+      exact ⟨r',hg,.iteTrue hs (by change σ.loc 0 = (base : ℤ); exact hpc) ⟨trivial,trivial⟩ (by simpa using he)⟩
+    | iteFalse hs hc hb =>
+      have hne : pc ≠ base := fun e => hc (by change σ.loc 0 = (base : ℤ); rw [hpc,e])
+      have hOffset : pc-base = (pc-(base+1))+1 := by omega
+      obtain ⟨r',hg,he⟩ := ih (base := base+1) (by omega) hb (fun out t hx => by
+        have := hH out t (by rw [hOffset]; simpa using hx)
+        rw [hOffset] at this
+        simpa using this)
+      exact ⟨r',hg,.iteFalse hs hc ⟨trivial,trivial⟩ he⟩
+
+theorem h2c1_dispatchBody {lim : Limits} {P : Program} {raw : List EndStatement.Instr}
+    {d t w V bias lower bound : ℕ} {μ : ℕ → ℤ} {c : Cfg w} {out : State} {I r : Set ℤ}
+    (p : OracleWordProcedures) (hLink : p.Linked P)
+    (hBias : (bias : ℤ) ≤ lim.word) (hBound : (bound : ℤ) ≤ lim.word) (hCode : (raw.length : ℤ) ≤ lim.word)
+    (hIdx : c.pc < raw.length)
+    (hJump : ∀ i target, raw.getD c.pc .reject = .bltz i target → (target : ℤ) ≤ lim.word)
+    (hHeap : OracleWordTrackedHeap bias lower bound I μ c.mem)
+    (hRead : OracleWordReadsInitialized c.mem I (raw.getD c.pc .reject))
+    (hSafe : OracleWordInstructionSafe bias lower bound V c.mem (raw.getD c.pc .reject))
+    (hLive : H2C1Live bias lower bound I r)
+    (h : Exec lim P d (oracleLightWordDispatchBody p raw)
+      ⟨frame (oracleLightWordHandlerLocals c.pc bias bound w),μ⟩ out t) :
+    ∃ r', H2C1Live bias lower bound (oracleWordInitializedAfter c.mem I (raw.getD c.pc .reject)) r' ∧
+      OracleNativeInitializedExec lim P d (oracleLightWordDispatchBody p raw)
+        ⟨frame (oracleLightWordHandlerLocals c.pc bias bound w),μ⟩ out t r r' := by
+  have hPC : ((c.pc+1 : ℕ) : ℤ) ≤ lim.word :=
+    (Int.ofNat_le.mpr (Nat.succ_le_of_lt hIdx)).trans hCode
+  have hMap : (raw.map (oracleLightWordHandler p)).getD (c.pc-0) .skip =
+      oracleLightWordHandler p (raw.getD c.pc .reject) := by
+    simp only [Nat.sub_zero,List.getD_eq_getElem?_getD,List.getElem?_map,List.getElem?_eq_getElem hIdx,
+      Option.map_some,Option.getD_some]
+  unfold oracleLightWordDispatchBody at h ⊢
+  refine h2c1_dispatchChain _ _ (pc := c.pc) rfl (Nat.zero_le _) h (fun out t hx => ?_)
+  rw [hMap] at hx ⊢
+  exact h2c1_handler p hLink hBias hBound hPC hJump hHeap hRead hSafe hLive hx
+
+theorem h2c1_frame_step (pc pc' bias bound w : ℕ) (rest : List ℤ) :
+    Function.update (frame (oracleLightWordHandlerLocals pc bias bound w ++ rest)) 0 (pc' : ℤ) =
+      frame (oracleLightWordHandlerLocals pc' bias bound w ++ rest) := by
+  funext i
+  rcases i with _|i
+  · simp [frame,oracleLightWordHandlerLocals]
+  · simp [frame,oracleLightWordHandlerLocals,Function.update]
+
+theorem h2c1_until {lim : Limits} {P : Program} {raw : List EndStatement.Instr}
+    {pDispatch d w V bias lower bound n : ℕ} {μ : ℕ → ℤ} {first last : Cfg w}
+    {initialized final : Set ℤ} {live : Set ℤ}
+    (p : OracleWordProcedures) (hLink : p.Linked P)
+    (hDispatch : P[pDispatch]? = some (oracleLightWordDispatchBody p raw))
+    (hd : d+3 < lim.depth) (hw : 1 < w) (hpre : Light.Emod.Pre lim (2^w) V bound)
+    (hBias : (bias : ℤ) ≤ lim.word) (hCode : (raw.length : ℤ) ≤ lim.word)
+    (hJump : ∀ i target, EndStatement.Instr.bltz i target ∈ raw → (target : ℤ) ≤ lim.word)
+    (hHeap : OracleWordTrackedHeap bias lower bound initialized μ first.mem)
+    (hInit : OracleWordInitializationTrace raw n first initialized final)
+    (hTrace : OracleWordSafeTrace raw bias lower bound V n first last)
+    (hBefore : OracleWordBeforeExit raw last.pc n first)
+    (hLive : H2C1Live bias lower bound initialized live) :
+    ∃ (out : State) (t : ℕ) (live' : Set ℤ), t ≤ oracleLightWordUntilTime w raw.length n ∧
+      OracleNativeInitializedExec lim P d (oracleLightWordUntilBody pDispatch)
+        ⟨frame (oracleLightWordHandlerLocals first.pc bias bound w ++ [(last.pc : ℤ)]),μ⟩
+        out t live live' ∧
+      OracleWordTrackedHeap bias lower bound final out.mem last.mem ∧ Kept μ out.mem lower ∧
+      H2C1Live bias lower bound final live' := by
+  have hBound : (bound : ℤ) ≤ lim.word := by
+    have h := hpre.free
+    exact (Int.ofNat_le.mpr (by omega)).trans hpre.space
+  induction n generalizing μ first initialized live with
+  | zero =>
+    obtain rfl : first = last := hTrace
+    obtain rfl : initialized = final := hInit
+    refine ⟨_,_,live,?_,.whileFalse (by simp [Cond.Safe,Expr.Safe])
+      (by simp [Cond.Holds,oracleLightWordHandlerLocals,frame,Expr.val]) ⟨trivial,trivial⟩,hHeap,
+      fun _ _ => rfl,hLive⟩
+    simp [Cond.cost,Expr.cost,oracleLightWordUntilTime]
+  | succ n ih =>
+    obtain ⟨hPC,hSafe,next,hStep,hRest⟩ := hTrace
+    obtain ⟨hBefore,hLater⟩ := hBefore
+    obtain ⟨hRead,hInitRest⟩ := hInit
+    have hJump' i target (hh : raw.getD first.pc .reject = .bltz i target) : (target : ℤ) ≤ lim.word := by
+      apply hJump i target
+      rw [← hh,List.getD_eq_getElem?_getD,List.getElem?_eq_getElem hPC,Option.getD_some]
+      exact List.getElem_mem _
+    obtain ⟨result,hRaw,σ₁,t₁,hE₁,ht₁,hHeap₁,hKeep₁,tmp,hLoc₁⟩ :=
+      oracleLightWordTrackedDispatchBody_ends (d := d+1) p hLink (by omega) hw hpre hBias hCode hPC hJump'
+        hHeap hRead hSafe
+    have heq : result = next := Sum.inl.inj (hRaw.symm.trans hStep)
+    subst result
+    obtain ⟨r₁,hLive₁,hI₁⟩ := h2c1_dispatchBody p hLink hBias hBound hCode hPC hJump' hHeap hRead hSafe hLive hE₁
+    obtain ⟨out,t,live',ht,hI,hHeapF,hKeepF,hLiveF⟩ :=
+      ih (μ := σ₁.mem) (first := next) (live := r₁) hHeap₁ (hInitRest next hStep) hRest (hLater next hStep) hLive₁
+    let σ : State := ⟨frame (oracleLightWordHandlerLocals first.pc bias bound w ++ [(last.pc : ℤ)]),μ⟩
+    have hArgs : ([v 0,v 1,v 2,v 3,v 4] : List Expr).map (·.val σ) =
+        oracleLightWordHandlerLocals first.pc bias bound w := by
+      simp [σ,Expr.val,frame,oracleLightWordHandlerLocals]
+    have hCall : OracleNativeInitializedExec lim P d (.call pDispatch [v 0,v 1,v 2,v 3,v 4] 0) σ
+        ⟨frame (oracleLightWordHandlerLocals next.pc bias bound w ++ [(last.pc : ℤ)]),σ₁.mem⟩
+        (5+2+t₁) live r₁ := by
+      have hc := OracleNativeInitializedExec.call (lim := lim) (P := P) (d := d) (σ := σ) (p := pDispatch)
+        (args := [v 0,v 1,v 2,v 3,v 4]) (x := 0) (r := live) (r' := r₁) (t := t₁)
+        (by simp [Expr.Safe]) (by simp [OracleNativeExpressionReads]) hDispatch (by omega)
+        (by rw [hArgs]; exact hI₁)
+      have hRet : σ₁.loc 0 = (next.pc : ℤ) := by
+        rw [hLoc₁]; simp [frame,oracleLightWordHandlerLocals]
+      have hLocEq : Function.update σ.loc 0 (σ₁.loc 0) =
+          frame (oracleLightWordHandlerLocals next.pc bias bound w ++ [(last.pc : ℤ)]) := by
+        rw [hRet]; exact h2c1_frame_step _ _ _ _ _ _
+      simpa [hLocEq] using hc
+    refine ⟨out,_,live',?_,.whileTrue (by simp [Cond.Safe,Expr.Safe])
+      (by
+        change (first.pc : ℤ) < (last.pc : ℤ)
+        exact_mod_cast hBefore) ⟨trivial,trivial⟩ hCall hI,hHeapF,hKeep₁.trans hKeepF,hLiveF⟩
+    dsimp [Cond.cost,Expr.cost,oracleLightWordUntilTime] at ht ⊢
+    rw [show (n+1)*(43*(w+1)+143+4*raw.length) =
+      n*(43*(w+1)+143+4*raw.length)+(43*(w+1)+143+4*raw.length) from Nat.succ_mul ..]
+    omega
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodComplementRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Emit the omitted indices in increasing order, and compute the
+positive binary key of the selected set. ABI [flags,sites,dst,powers]. -/
+def selectorGoodComplementBody : Stmt :=
+  .for 4 (v 1)
+    (.ite (M (v 0 +' v 4) =' k 1)
+      (.set 6 (v 6 +' M (v 3 +' v 4)))
+      (.store (v 2 +' v 5) (v 4) ;; .set 5 (v 5 +' k 1))) ;;
+  .set 0 (v 6 +' k 1)
+
+def selectorGoodComplementTime (n : ℕ) : ℕ := 65*n+30
+
+def selectorGoodOmittedPrefix (selected : ℕ → Bool) (j : ℕ) : List ℕ :=
+  (List.range j).filter (fun i => !(selected i))
+
+def selectorGoodMaskPrefix (selected : ℕ → Bool) (j : ℕ) : ℕ :=
+  ∑ i ∈ Finset.range j, if selected i then 2^i else 0
+
+private theorem goodOmitted_succ (selected : ℕ → Bool) (j : ℕ) :
+    selectorGoodOmittedPrefix selected (j+1) =
+      selectorGoodOmittedPrefix selected j ++ if selected j then [] else [j] := by
+  unfold selectorGoodOmittedPrefix
+  rw [List.range_succ,List.filter_append]
+  cases h : selected j <;> simp [h]
+
+private theorem goodOmitted_le (selected : ℕ → Bool) (j : ℕ) :
+    (selectorGoodOmittedPrefix selected j).length ≤ j := by
+  simpa [selectorGoodOmittedPrefix] using List.length_filter_le (fun i => !(selected i)) (List.range j)
+
+private theorem goodMask_lt (selected : ℕ → Bool) (j : ℕ) : selectorGoodMaskPrefix selected j < 2^j := by
+  induction j with
+  | zero => simp [selectorGoodMaskPrefix]
+  | succ j ih =>
+    unfold selectorGoodMaskPrefix at *
+    rw [Finset.sum_range_succ,pow_succ]
+    split <;> omega
+
+set_option maxHeartbeats 1500000 in
+theorem selectorGoodComplement_meets
+    {lim : Limits} {P : Program} {d entry flags n dst powers : ℕ} {μ : ℕ → ℤ}
+    (selected : ℕ → Bool)
+    (he : P[entry]? = some selectorGoodComplementBody)
+    (hFlags : flags+n ≤ lim.space) (hDst : dst+n ≤ lim.space) (hPowers : powers+n ≤ lim.space)
+    (hFlagSep : Apart dst n flags n) (hPowSep : Apart dst n powers n)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hWord : ((2^n : ℕ) : ℤ) ≤ lim.word)
+    (hOne : 1 ≤ lim.word)
+    (hFlag : ∀ i < n, μ (flags+i) = selectorGoodBinaryWord (selected i))
+    (hPow : ∀ i < n, μ (powers+i) = ((2^i : ℕ) : ℤ)) :
+    Meets lim P entry d [flags,n,dst,powers] μ (selectorGoodComplementTime n)
+      (fun ret out => ret = ((selectorGoodMaskPrefix selected n+1 : ℕ) : ℤ) ∧
+        (∀ i (hi : i < (selectorGoodOmittedPrefix selected n).length),
+          out (dst+i) = ((selectorGoodOmittedPrefix selected n)[i] : ℤ)) ∧ SameOutside μ out dst n) := by
+  let omitted := selectorGoodOmittedPrefix selected
+  let key := selectorGoodMaskPrefix selected
+  let state (j : ℕ) (mem : ℕ → ℤ) :=
+    State.mk (frame [flags,n,dst,powers,j,(omitted j).length,key j]) mem
+  let inv (j : ℕ) (σ : State) := ∃ mem, σ = state j mem ∧
+    (∀ i (hi : i < (omitted j).length), mem (dst+i) = ((omitted j)[i] : ℤ)) ∧ SameOutside μ mem dst n
+  have hN : (n : ℤ) ≤ lim.word := by omega
+  have hF : (flags : ℤ) ≤ lim.word := by omega
+  have hD : (dst : ℤ) ≤ lim.word := by omega
+  have hP : (powers : ℤ) ≤ lim.word := by omega
+  have hw (j : ℕ) (hj : j ≤ n) : ((2^j : ℕ) : ℤ) ≤ lim.word :=
+    (Nat.cast_le.mpr (Nat.pow_le_pow_right (by decide) hj)).trans hWord
+  apply Meets.of_body he
+  unfold selectorGoodComplementBody selectorGoodComplementTime
+  refine Ends.next (65*n+18) (Ends.for inv n 55 ?_ ?_ ?_ ?_ hN ?_) ?_
+  · refine ⟨μ,?_,by simp [omitted,selectorGoodOmittedPrefix],fun _ _ => rfl⟩
+    rw [update_frame_setLocal]
+    exact congrArg (fun z => State.mk z μ) (frame_append_zeros _ 2).symm
+  · rintro j _ hj _ ⟨mem,rfl,hPrefix,hFrame⟩
+    have hAddr (x : ℕ) : ((x : ℤ)+j).toNat = x+j := by omega
+    have hFlagRead : mem (flags+j) = selectorGoodBinaryWord (selected j) :=
+      (hFrame _ (by unfold Apart Outside at *; omega)).trans (hFlag j hj)
+    have hPowRead : mem (powers+j) = ((2^j : ℕ) : ℤ) :=
+      (hFrame _ (by unfold Apart Outside at *; omega)).trans (hPow j hj)
+    have hFlagW : |selectorGoodBinaryWord (selected j)| ≤ lim.word := by
+      cases selected j <;> simp [selectorGoodBinaryWord] <;> omega
+    have hFW := abs_le.mp hFlagW
+    have hPowW := hw j hj.le
+    have hKeyW : (key j : ℤ) ≤ lim.word := (Nat.cast_le.mpr (goodMask_lt selected j).le).trans hPowW
+    have hLen : (omitted j).length ≤ j := goodOmitted_le selected j
+    have hLenW : ((omitted j).length : ℤ) ≤ lim.word := (Nat.cast_le.mpr hLen).trans (by omega)
+    have hKeyStep : key (j+1) = key j + if selected j then 2^j else 0 :=
+      Finset.sum_range_succ _ _
+    have hOmit := goodOmitted_succ selected j
+    refine Ends.iteLast ?_ ?_ (by light_side [state,hAddr,hFlagRead]) (by light_time)
+    · intro hHit
+      have hSel : selected j = true := by
+        cases h : selected j <;> simp [state,Cond.Holds,Expr.val,Op.eval,frame,hAddr,hFlagRead,selectorGoodBinaryWord,h] at hHit ⊢
+      have hSame : omitted (j+1) = omitted j := by simpa [hSel] using hOmit
+      have hNew : key (j+1) = key j+2^j := by simpa [hSel] using hKeyStep
+      have hW := hw (j+1) (by omega)
+      have hK : key (j+1) < 2^(j+1) := goodMask_lt selected (j+1)
+      have hNewW : (key j : ℤ)+((2^j : ℕ) : ℤ) ≤ lim.word := by
+        rw [← Nat.cast_add,← hNew]
+        exact (Nat.cast_le.mpr hK.le).trans hW
+      have hNewWZ : (key j : ℤ)+(2 : ℤ)^j ≤ lim.word := by exact_mod_cast hNewW
+      have hNonneg : 0 ≤ (key j : ℤ)+(2 : ℤ)^j := by positivity
+      have hKeyValue : (key (j+1) : ℤ) = (key j : ℤ)+(2 : ℤ)^j := by exact_mod_cast hNew
+      refine Ends.setTo ((key (j+1) : ℕ) : ℤ) ⟨by rfl,mem,?_,?_,hFrame⟩
+        (by light_side [state,hAddr,hPowRead,hKeyValue,hSel]) (by light_time)
+      · simp [state,setLocal,update_frame_setLocal,Nat.cast_succ,hSame]
+      · simpa [hSame] using hPrefix
+    · intro hMiss
+      have hSel : selected j = false := by
+        cases h : selected j <;> simp [state,Cond.Holds,Expr.val,Op.eval,frame,hAddr,hFlagRead,selectorGoodBinaryWord,h] at hMiss ⊢
+      have hNew : key (j+1) = key j := by simpa [hSel] using hKeyStep
+      have hAppend : omitted (j+1) = omitted j++[j] := by simpa [hSel] using hOmit
+      have hStore : dst+(omitted j).length < lim.space := by omega
+      light_store (dst+(omitted j).length) (j : ℤ) using state
+      refine Ends.setTo (((omitted j).length+1 : ℕ) : ℤ) ⟨by rfl,Function.update mem (dst+(omitted j).length) (j : ℤ),?_,?_,?_⟩
+        (by light_side [state,Nat.cast_add]) (by light_time)
+      · simp [state,setLocal,update_frame_setLocal,Nat.cast_succ,hAppend,hNew]
+      · intro i hi
+        revert hi
+        rw [hAppend]
+        intro hi
+        by_cases hAt : i < (omitted j).length
+        · rw [List.getElem_append_left hAt,Function.update_of_ne (by omega)]
+          exact hPrefix i hAt
+        · have hi' : i = (omitted j).length := by simp at hi; omega
+          subst i
+          simp
+      · intro z hz
+        rw [Function.update_of_ne (by unfold Outside at hz; omega)]
+        exact hFrame z hz
+  · rintro _ _ ⟨mem,rfl,hPrefix,hFrame⟩
+    have hKey : key n < 2^n := goodMask_lt selected n
+    exact Ends.setTo (((key n+1 : ℕ) : ℤ)) ⟨rfl,hPrefix,hFrame⟩
+      (by light_side [state,Nat.cast_add]) (by light_time)
+  · rintro _ _ _ _ ⟨mem,rfl,_,_⟩
+    light_side [state]
+  · light_time
+  · light_time
+
+
+noncomputable def selectorGoodSelected {m k : ℕ} (s : WalshBandBlock m k) (j : ℕ) : Bool :=
+  if hj : j < m+k then decide ((⟨j,hj⟩ : Fin (m+k)) ∈ s.val) else false
+
+theorem selectorGoodMaskPrefix_eq_physical {m k : ℕ} (s : WalshBandBlock m k) :
+    selectorGoodMaskPrefix (selectorGoodSelected s) (m+k) = selectorPhysicalGoodMask s := by
+  change (∑ i ∈ Finset.range (m+k), if selectorGoodSelected s i then 2^i else 0) =
+    (finFunctionFinEquiv (fun i : Fin (m+k) => finTwoEquiv.symm (decide (i ∈ s.val)))).val
+  rw [finFunctionFinEquiv_apply,← Fin.sum_univ_eq_sum_range]
+  apply Finset.sum_congr rfl
+  intro i hi
+  simp only [selectorGoodSelected,dif_pos i.isLt,Fin.eta]
+  by_cases hs : i ∈ s.val <;> simp [hs,finTwoEquiv]
+
+theorem selectorGoodOmittedPrefix_mem {m k : ℕ} (s : WalshBandBlock m k) (i : Fin (m+k)) :
+    i.val ∈ selectorGoodOmittedPrefix (selectorGoodSelected s) (m+k) ↔ i ∉ s.val := by
+  simp [selectorGoodOmittedPrefix,selectorGoodSelected,i.isLt]
+
+theorem selectorGoodOmittedPrefix_length {m k : ℕ} (s : WalshBandBlock m k) :
+    (selectorGoodOmittedPrefix (selectorGoodSelected s) (m+k)).length = k := by
+  let l := selectorGoodOmittedPrefix (selectorGoodSelected s) (m+k)
+  have hNodup : l.Nodup := (List.nodup_range).filter _
+  have hCard : l.toFinset.card = l.length := List.toFinset_card_of_nodup hNodup
+  have hEq : l.toFinset = (s.valᶜ).map Fin.valEmbedding := by
+    ext i
+    constructor
+    · intro hi
+      have hm : i ∈ l := List.mem_toFinset.mp hi
+      have hb : i < m+k := List.mem_range.mp (List.mem_filter.mp hm).1
+      let j : Fin (m+k) := ⟨i,hb⟩
+      apply Finset.mem_map.mpr
+      exact ⟨j,Finset.mem_compl.mpr ((selectorGoodOmittedPrefix_mem s j).mp hm),rfl⟩
+    · intro hi
+      obtain ⟨j,hj,rfl⟩ := Finset.mem_map.mp hi
+      exact List.mem_toFinset.mpr ((selectorGoodOmittedPrefix_mem s j).mpr (Finset.mem_compl.mp hj))
+  change l.length = k
+  rw [← hCard,hEq,Finset.card_map,Finset.card_compl,Fintype.card_fin,s.property]
+  omega
+
+
+/-- Build the selected-site indicator from the current sparse subset and
+emit the ordered complement and positive mask tag. -/
+def selectorGoodPrepareCandidateBody (pFill pScatter pComplement : ℕ) : Stmt :=
+  .call pFill [v 2,v 3,k 0] 6 ;;
+  .call pScatter [v 0,v 1,v 2] 6 ;;
+  .call pComplement [v 2,v 3,v 4,v 5] 0
+
+def selectorGoodPrepareCandidateTime (m n : ℕ) :=
+  fillTime n+walshSupportScatterTime m+selectorGoodComplementTime n+65
+
+set_option maxHeartbeats 1000000 in
+theorem selectorGoodPrepareCandidate_meets
+    {lim : Limits} {P : Program} {d entry pFill pScatter pComplement m k sites flags dst powers : ℕ}
+    {μ : ℕ → ℤ} (s : WalshBandBlock m k) (rank : ℕ → ℕ)
+    (he : P[entry]? = some (selectorGoodPrepareCandidateBody pFill pScatter pComplement))
+    (hf : P[pFill]? = some fillBody) (hsc : P[pScatter]? = some walshSupportScatterBody)
+    (hc : P[pComplement]? = some selectorGoodComplementBody)
+    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hWord : ((2^(m+k) : ℕ) : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hSites : sites+m ≤ lim.space)
+    (hFlags : flags+(m+k) ≤ lim.space) (hDst : dst+(m+k) ≤ lim.space)
+    (hPowers : powers+(m+k) ≤ lim.space)
+    (hSitesSep : Apart flags (m+k) sites m)
+    (hPowerSep : Apart flags (m+k) powers (m+k))
+    (hFlagDst : Apart flags (m+k) dst (m+k))
+    (hPowerDst : Apart powers (m+k) dst (m+k))
+    (hRead : ∀ i < m, rank i < m+k ∧ μ (sites+i) = (rank i : ℤ))
+    (hSelected : ∀ j : Fin (m+k), j ∈ s.val ↔ ∃ i < m, rank i = j.val)
+    (hPow : ∀ i < m+k, μ (powers+i) = ((2^i : ℕ) : ℤ)) :
+    Meets lim P entry d [sites,m,flags,((m+k : ℕ) : ℤ),dst,powers] μ
+      (selectorGoodPrepareCandidateTime m (m+k)) (fun ret out =>
+        ret = ((selectorPhysicalGoodMask s+1 : ℕ) : ℤ) ∧
+        (∀ i (hi : i < (selectorGoodOmittedPrefix (selectorGoodSelected s) (m+k)).length),
+          out (dst+i) = ((selectorGoodOmittedPrefix (selectorGoodSelected s) (m+k))[i] : ℤ)) ∧
+        SameOutside2 μ out flags (m+k) dst (m+k)) := by
+  have hSiteW : (sites : ℤ) ≤ lim.word := by omega
+  have hM : (m : ℤ) ≤ lim.word := by omega
+  have hFlagW : (flags : ℤ) ≤ lim.word := by omega
+  have hN : ((m+k : ℕ) : ℤ) ≤ lim.word := by omega
+  have hDstW : (dst : ℤ) ≤ lim.word := by omega
+  have hPowW : (powers : ℤ) ≤ lim.word := by omega
+  apply Meets.of_body he
+  unfold selectorGoodPrepareCandidateBody selectorGoodPrepareCandidateTime
+  refine Ends.callToThen (fill_meets (d := d+1) (μ := μ) (x := 0) hf hSpace hFlags) ?_
+    (by light_side) hDepth (by light_time)
+  rintro _ filled ⟨hZero,hFillFrame⟩
+  have hSparse := walshSupportScatter_meets (d := d+1) (μ := filled) rank hsc hSpace hOne
+    hSites hFlags hSitesSep.symm (by
+      intro i hi
+      exact ⟨(hRead i hi).1,(hFillFrame _ (by unfold Apart Outside at *; omega)).trans (hRead i hi).2⟩)
+    (by
+      intro i hi
+      have h := hZero i (by simpa using hi)
+      simpa using h)
+  refine Ends.callToThen hSparse ?_ (by light_side) hDepth (by light_time)
+  rintro _ scattered ⟨hMask,hScatterFrame⟩
+  have hFlag (i : ℕ) (hi : i < m+k) :
+      scattered (flags+i) = selectorGoodBinaryWord (selectorGoodSelected s i) := by
+    rw [hMask i hi]
+    simp only [selectorGoodSelected,dif_pos hi,selectorGoodBinaryWord,decide_eq_true_eq]
+    simp [hSelected ⟨i,hi⟩]
+  have hPRead (i : ℕ) (hi : i < m+k) : scattered (powers+i) = ((2^i : ℕ) : ℤ) := by
+    have hout : Outside flags (m+k) (powers+i) := by unfold Outside Apart at *; omega
+    exact (hScatterFrame _ hout).trans ((hFillFrame _ hout).trans (hPow i hi))
+  refine Ends.callTo (selectorGoodComplement_meets (d := d+1) (selectorGoodSelected s) hc
+    hFlags hDst hPowers hFlagDst.symm hPowerDst.symm hSpace hWord hOne hFlag hPRead)
+    ?_ (by light_side) hDepth (by light_time)
+  intro ret out hPost
+  refine ⟨by rw [← selectorGoodMaskPrefix_eq_physical]; exact hPost.1,hPost.2.1,?_⟩
+  intro z h
+  exact (hPost.2.2 z h.2).trans ((hScatterFrame z h.1).trans (hFillFrame z h.1))
+
+
+/-- The exact native order of the omitted site buffer. -/
+noncomputable def selectorGoodOmittedSite {m k : ℕ} (s : WalshBandBlock m k)
+    (j : Fin k) : Fin (m+k) :=
+  let l := selectorGoodOmittedPrefix (selectorGoodSelected s) (m+k)
+  have hj : j.val < l.length := by rw [selectorGoodOmittedPrefix_length]; exact j.isLt
+  ⟨l[j.val],List.mem_range.mp (List.mem_filter.mp (List.getElem_mem hj)).1⟩
+
+theorem selectorGoodOmittedSite_omitted {m k : ℕ} (s : WalshBandBlock m k) (j : Fin k) :
+    selectorGoodOmittedSite s j ∉ s.val := by
+  apply (selectorGoodOmittedPrefix_mem s _).mp
+  exact List.getElem_mem _
+
+/-- The visiter's selected addresses and the scan's omitted addresses
+form an exact enumeration of the full coordinate range. -/
+noncomputable def selectorGoodCandidateOrder {m k : ℕ} (s : WalshBandBlock m k)
+    (selected : Fin m ↪ Fin (m+k))
+    (hSelected : ∀ j : Fin (m+k), j ∈ s.val ↔ ∃ i, selected i = j) :
+    Fin m ⊕ Fin k ≃ Fin (m+k) := by
+  apply Equiv.ofBijective (Sum.elim selected (selectorGoodOmittedSite s))
+  constructor
+  · intro a b h
+    cases a with
+    | inl a =>
+      cases b with
+      | inl b => exact congrArg Sum.inl (selected.injective h)
+      | inr b =>
+        exact (selectorGoodOmittedSite_omitted s b ((hSelected _).mpr ⟨a,h⟩)).elim
+    | inr a =>
+      cases b with
+      | inl b =>
+        exact (selectorGoodOmittedSite_omitted s a ((hSelected _).mpr ⟨b,h.symm⟩)).elim
+      | inr b =>
+        let l := selectorGoodOmittedPrefix (selectorGoodSelected s) (m+k)
+        have hNodup : l.Nodup := List.nodup_range.filter _
+        have ha : a.val < l.length := by rw [selectorGoodOmittedPrefix_length]; exact a.isLt
+        have hb : b.val < l.length := by rw [selectorGoodOmittedPrefix_length]; exact b.isLt
+        have hv : l[a.val] = l[b.val] := congrArg Fin.val h
+        exact congrArg Sum.inr (Fin.ext (hNodup.getElem_inj_iff.mp hv))
+  · intro j
+    by_cases hIn : j ∈ s.val
+    · obtain ⟨i,hi⟩ := (hSelected j).mp hIn
+      exact ⟨.inl i,hi⟩
+    · have hMem := (selectorGoodOmittedPrefix_mem s j).mpr hIn
+      obtain ⟨i,hi,hEq⟩ := List.mem_iff_getElem.mp hMem
+      have hFit : i < k := by rwa [selectorGoodOmittedPrefix_length] at hi
+      exact ⟨.inr ⟨i,hFit⟩,Fin.ext hEq⟩
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodCandidateTestRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light APSP.PriceCertificate
+
+/-- Build the complement and tag once. Both square restrictions are
+tested in sequence in the same reusable matrix and row workspace.
+ABI [left matrix,right matrix,m,k,sites,flags,omitted,powers,matrix work,row work]. -/
+def selectorGoodCandidateTestBody (pPrepare pTest : ℕ) : Stmt :=
+  .call pPrepare [v 4,v 2,v 5,v 2 +' v 3,v 6,v 7] 10 ;;
+  .call pTest [v 0,v 2 +' v 3,v 2,v 4,v 8,v 9] 11 ;;
+  .ite (v 11 =' k 1)
+    (.call pTest [v 1,v 2 +' v 3,v 3,v 6,v 8,v 9] 11 ;;
+      .ite (v 11 =' k 1) (.set 0 (v 10)) (.set 0 (k 0)))
+    (.set 0 (k 0))
+
+def selectorGoodCandidateTestTime (m k : ℕ) :=
+  selectorGoodPrepareCandidateTime m (m+k)+selectorGoodRestrictionTestTime m+
+    selectorGoodRestrictionTestTime k+125
+
+set_option maxHeartbeats 1300000 in
+theorem selectorGoodCandidateTest_meets
+    {lim : Limits} {P : Program} {d entry pPrepare pTest m k srcLeft srcRight sites flags omitted powers
+      work scratch : ℕ}
+    {μ : ℕ → ℤ} {R : (ℕ → ℤ) → Prop}
+    (M : BinaryLocatorMatrixPair m k) (s : WalshBandBlock m k) (e : Fin m ⊕ Fin k ≃ Fin (m+k))
+    (hl : ∀ j, e (.inl j) ∈ s.val) (hr : ∀ j, e (.inr j) ∉ s.val)
+    (he : P[entry]? = some (selectorGoodCandidateTestBody pPrepare pTest))
+    (hDepth : d < lim.depth) (hOne : 1 ≤ lim.word)
+    (hSum : ((m+k : ℕ) : ℤ) ≤ lim.word)
+    (hTag : ((selectorPhysicalGoodMask s+1 : ℕ) : ℤ) ≤ lim.word)
+    (hArgs : ∀ v ∈ ([srcLeft,srcRight,m,k,sites,flags,omitted,powers,work,scratch] : List ℤ),
+      |v| ≤ lim.word)
+    (hPrepare : Meets lim P pPrepare (d+1) [sites,m,flags,((m+k : ℕ) : ℤ),omitted,powers] μ
+      (selectorGoodPrepareCandidateTime m (m+k)) (fun ret out =>
+        ret = ((selectorPhysicalGoodMask s+1 : ℕ) : ℤ) ∧ R out))
+    (hLeft : ∀ mem, R mem →
+      Meets lim P pTest (d+1) [srcLeft,((m+k : ℕ) : ℤ),m,sites,work,scratch] mem
+        (selectorGoodRestrictionTestTime m) (fun ret out =>
+          ret = (if (M.1.submatrix id (fun j => e (.inl j))).det = 0 then 0 else 1) ∧ R out))
+    (hRight : ∀ mem, R mem →
+      Meets lim P pTest (d+1) [srcRight,((m+k : ℕ) : ℤ),k,omitted,work,scratch] mem
+        (selectorGoodRestrictionTestTime k) (fun ret out =>
+          ret = (if (M.2.submatrix id (fun j => e (.inr j))).det = 0 then 0 else 1) ∧ R out)) :
+    Meets lim P entry d [srcLeft,srcRight,m,k,sites,flags,omitted,powers,work,scratch] μ
+      (selectorGoodCandidateTestTime m k)
+      (fun ret out => ret = (if binaryLocatorGood M s then ((selectorPhysicalGoodMask s+1 : ℕ) : ℤ) else 0)
+        ∧ R out) := by
+  let L := (M.1.submatrix id (fun j => e (.inl j))).det
+  let Rdet := (M.2.submatrix id (fun j => e (.inr j))).det
+  let tag := ((selectorPhysicalGoodMask s+1 : ℕ) : ℤ)
+  classical
+  have hAccept := selectorGoodLocator_determinants_iff M s e hl hr
+  change binaryLocatorGood M s = true ↔ L ≠ 0 ∧ Rdet ≠ 0 at hAccept
+  have hTagVal : (if binaryLocatorGood M s then tag else 0) =
+      if L = 0 then 0 else if Rdet = 0 then 0 else tag := by
+    by_cases hL : L = 0 <;> by_cases hR : Rdet = 0 <;> simp_all
+  have hSum' : (m : ℤ)+k ≤ lim.word := by exact_mod_cast hSum
+  have hWord (z : ℕ) (hz : (z : ℤ) ∈ ([srcLeft,srcRight,m,k,sites,flags,omitted,powers,work,scratch] : List ℤ)) :
+      (z : ℤ) ≤ lim.word := (abs_le.mp (hArgs _ hz)).2
+  have hSL := hWord srcLeft (by simp)
+  have hSR := hWord srcRight (by simp)
+  have hm := hWord m (by simp)
+  have hk := hWord k (by simp)
+  have hS := hWord sites (by simp)
+  have hf := hWord flags (by simp)
+  have ho := hWord omitted (by simp)
+  have hp := hWord powers (by simp)
+  have hw := hWord work (by simp)
+  have hs := hWord scratch (by simp)
+  apply Meets.of_body he
+  unfold selectorGoodCandidateTestBody selectorGoodCandidateTestTime
+  change Ends _ _ _ _ _ _ (fun out => out.loc 0 =
+    (if binaryLocatorGood M s then tag else 0) ∧ R out.mem)
+  simp only [hTagVal]
+  refine Ends.callToThen hPrepare ?_ (by light_side [Nat.cast_add]) hDepth (by light_time)
+  rintro _ prepared ⟨rfl,hPrepared⟩
+  have hL := hLeft prepared hPrepared
+  change Meets _ _ _ _ _ _ _ (fun ret out => ret = (if L = 0 then 0 else 1) ∧ R out) at hL
+  refine Ends.callToThen hL ?_ (by light_side [Nat.cast_add]) hDepth (by light_time)
+  rintro _ afterL ⟨rfl,hAfterL⟩
+  by_cases hFailL : L = 0
+  · simp only [hFailL,ite_true]
+    refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
+    · intro hFalse
+      simp [Cond.Holds,Expr.val,frame] at hFalse
+    · intro _
+      exact Ends.setTo 0 ⟨rfl,hAfterL⟩ (by light_side) (by light_time)
+  · simp only [hFailL,ite_false]
+    refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
+    swap
+    · intro hFalse
+      simp [Cond.Holds,Expr.val,frame] at hFalse
+    intro _
+    have hR := hRight afterL hAfterL
+    change Meets _ _ _ _ _ _ _ (fun ret out => ret = (if Rdet = 0 then 0 else 1) ∧ R out) at hR
+    refine Ends.callToThen hR ?_ (by light_side [Nat.cast_add]) hDepth (by light_time)
+    rintro _ afterR ⟨rfl,hAfterR⟩
+    by_cases hFailR : Rdet = 0
+    · simp only [hFailR,ite_true]
+      refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
+      · intro hFalse
+        simp [Cond.Holds,Expr.val,frame] at hFalse
+      · intro _
+        exact Ends.setTo 0 ⟨rfl,hAfterR⟩ (by light_side) (by light_time)
+    · simp only [hFailR,ite_false]
+      refine Ends.iteLast ?_ ?_ (by light_side) (by light_time)
+      · intro _
+        exact Ends.setTo tag ⟨rfl,hAfterR⟩ (by light_side [tag]) (by light_time)
+      · intro hFalse
+        simp [Cond.Holds,Expr.val,frame] at hFalse
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodCandidateConcreteRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light APSP.PriceCertificate
+
+def selectorGoodCandidateScratch (n : ℕ) := n*n+4*n
+
+set_option maxHeartbeats 2000000 in
+/-- Use one contiguous candidate workspace following the loaded
+matrices, selected sites and powers. Every linked subcall is verified
+and the only memory writes are within this workspace. -/
+theorem selectorGoodCandidateConcrete_meets
+    {lim : Limits} {P : Program} {d entry pPrepare pTest pFill pScatter pComplement pRestrict pRow
+      pDet pStage pFind pChooseSwap pSwap pCopy pEliminate pAdd m k srcLeft srcRight sites powers fr : ℕ}
+    {μ : ℕ → ℤ}
+    (M : BinaryLocatorMatrixPair m k) (s : WalshBandBlock m k)
+    (pick : Fin m ↪ Fin (m+k))
+    (hSelected : ∀ j : Fin (m+k), j ∈ s.val ↔ ∃ i, pick i = j)
+    (he : P[entry]? = some (selectorGoodCandidateTestBody pPrepare pTest))
+    (hPrepare : P[pPrepare]? = some (selectorGoodPrepareCandidateBody pFill pScatter pComplement))
+    (hFill : P[pFill]? = some fillBody)
+    (hScatter : P[pScatter]? = some walshSupportScatterBody)
+    (hComplement : P[pComplement]? = some selectorGoodComplementBody)
+    (hTest : P[pTest]? = some (selectorGoodRestrictionTestBody pRestrict pDet))
+    (hRestrict : P[pRestrict]? = some (selectorGoodRestrictionBody pRow))
+    (hRow : P[pRow]? = some selectorGoodRestrictionRowBody)
+    (hDet : P[pDet]? = some (selectorGoodBinaryDeterminantBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hDepth : d+5 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hWord : ((2^(m+k) : ℕ) : ℤ) ≤ lim.word)
+    (hLeft : srcLeft+m*(m+k) ≤ fr) (hRight : srcRight+k*(m+k) ≤ fr)
+    (hSites : sites+m ≤ fr) (hPowers : powers+(m+k) ≤ fr)
+    (hRoom : fr+selectorGoodCandidateScratch (m+k) ≤ lim.space)
+    (hA : ∀ i j, μ (srcLeft+i.val*(m+k)+j.val) = ((M.1 i j).val : ℤ))
+    (hB : ∀ i j, μ (srcRight+i.val*(m+k)+j.val) = ((M.2 i j).val : ℤ))
+    (hPick : ∀ i : Fin m, μ (sites+i.val) = ((pick i).val : ℤ))
+    (hPow : ∀ i < m+k, μ (powers+i) = ((2^i : ℕ) : ℤ)) :
+    let n := m+k
+    let omitted := fr+n
+    let work := omitted+n
+    let scratch := work+n*n+n
+    Meets lim P entry d [srcLeft,srcRight,m,k,sites,fr,omitted,powers,work,scratch] μ
+      (selectorGoodCandidateTestTime m k)
+      (fun ret out => ret = (if binaryLocatorGood M s then ((selectorPhysicalGoodMask s+1 : ℕ) : ℤ) else 0)
+        ∧ SameOutside μ out fr (selectorGoodCandidateScratch n)) := by
+  intro n omitted work scratch
+  let e := selectorGoodCandidateOrder s pick hSelected
+  let R (mem : ℕ → ℤ) :=
+    (∀ i : Fin k, mem (omitted+i.val) = ((selectorGoodOmittedSite s i).val : ℤ)) ∧
+    SameOutside μ mem fr (selectorGoodCandidateScratch n)
+  have hScratchEnd : scratch+n = fr+selectorGoodCandidateScratch n := by
+    dsimp [scratch,work,omitted,selectorGoodCandidateScratch]
+    omega
+  have hScratchSpace : scratch+n ≤ lim.space := hScratchEnd.trans_le hRoom
+  have hM : m ≤ n := by dsimp [n]; omega
+  have hK : k ≤ n := by dsimp [n]; omega
+  have hM2 : m*m ≤ n*n := Nat.mul_le_mul hM hM
+  have hK2 : k*k ≤ n*n := Nat.mul_le_mul hK hK
+  have hN : (n : ℤ) ≤ lim.word := by omega
+  have hTag : ((selectorPhysicalGoodMask s+1 : ℕ) : ℤ) ≤ lim.word :=
+    (Nat.cast_le.mpr (show selectorPhysicalGoodMask s+1 ≤ 2^(m+k) from
+      (walshWordIndex (m+k) (fun i => decide (i ∈ s.val))).isLt)).trans hWord
+  have hLeftIndex (i : Fin m) (j : Fin n) : srcLeft+i.val*n+j.val < fr := by
+    have hI := Nat.mul_le_mul_right n i.isLt
+    rw [Nat.succ_mul] at hI
+    have hj := j.isLt
+    change srcLeft+m*n ≤ fr at hLeft
+    omega
+  have hRightIndex (i : Fin k) (j : Fin n) : srcRight+i.val*n+j.val < fr := by
+    have hI := Nat.mul_le_mul_right n i.isLt
+    rw [Nat.succ_mul] at hI
+    have hj := j.isLt
+    change srcRight+k*n ≤ fr at hRight
+    omega
+  have hOutPrefix {mem : ℕ → ℤ} (h : R mem) (z : ℕ) (hz : z < fr) :
+      mem z = μ z := h.2 z (Or.inl hz)
+  have hl (j : Fin m) : e (.inl j) ∈ s.val := (hSelected _).mpr ⟨j,rfl⟩
+  have hr (j : Fin k) : e (.inr j) ∉ s.val := selectorGoodOmittedSite_omitted s j
+  refine (selectorGoodCandidateTest_meets (R := R) M s e hl hr he (by omega) hOne
+    hN hTag ?_ ?_ ?_ ?_).mono le_rfl (fun _ _ h => ⟨h.1,h.2.2⟩)
+  · intro z hz
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hz
+    rcases hz with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+    all_goals rw [abs_of_nonneg (by positivity)]
+    all_goals simp only [work,omitted,scratch] at hScratchSpace ⊢
+    all_goals omega
+  · let rank (i : ℕ) := if hi : i < m then (pick ⟨i,hi⟩).val else 0
+    have hRank (i : ℕ) (hi : i < m) : rank i < n ∧ μ (sites+i) = (rank i : ℤ) := by
+      simp only [rank,dif_pos hi]
+      exact ⟨(pick ⟨i,hi⟩).isLt,hPick ⟨i,hi⟩⟩
+    have hMem (j : Fin n) : j ∈ s.val ↔ ∃ i < m, rank i = j.val := by
+      rw [hSelected]
+      constructor
+      · rintro ⟨i,rfl⟩
+        exact ⟨i.val,i.isLt,by simp [rank,i.isLt]⟩
+      · rintro ⟨i,hi,heq⟩
+        exact ⟨⟨i,hi⟩,Fin.ext (by simpa [rank,hi] using heq)⟩
+    refine (selectorGoodPrepareCandidate_meets (d := d+1) (dst := omitted) (flags := fr) s rank hPrepare hFill hScatter hComplement
+      (by omega) hSpace hWord hOne (hSites.trans (by omega)) (by omega) (by
+        simp only [omitted,work,scratch] at hScratchSpace ⊢; omega) (hPowers.trans (by omega))
+      (Or.inr hSites) (Or.inr hPowers) (Or.inl le_rfl) (Or.inl (by simp only [omitted]; omega))
+      hRank hMem hPow).mono le_rfl ?_
+    intro ret out hResult
+    refine ⟨hResult.1,?_,?_⟩
+    · intro i
+      have hi : i.val < (selectorGoodOmittedPrefix (selectorGoodSelected s) n).length := by
+        rw [selectorGoodOmittedPrefix_length]
+        exact i.isLt
+      exact hResult.2.1 i.val hi
+    · intro z hz
+      apply hResult.2.2 z
+      dsimp [omitted,selectorGoodCandidateScratch] at *
+      unfold Outside at *
+      constructor <;> omega
+  · intro mem hm
+    have hLoaded (i : Fin m) (j : Fin n) : mem (srcLeft+i.val*n+j.val) = ((M.1 i j).val : ℤ) :=
+      (hOutPrefix hm _ (hLeftIndex i j)).trans (hA i j)
+    have hRead (i : Fin m) : mem (sites+i.val) = ((pick i).val : ℤ) :=
+      (hOutPrefix hm _ (by have := i.isLt; omega)).trans (hPick i)
+    have hTestRun := selectorGoodRestrictionTest_meets (d := d+1) M.1 pick hTest hRestrict hRow hDet hStage hFind
+      hChooseSwap hSwap hCopy hEliminate hAdd (by omega) hSpace hOne hN
+      (hLeft.trans (by omega)) (dst := work) (scratch := scratch) (by dsimp [scratch] at hScratchSpace; omega)
+      (hSites.trans (by omega)) (by omega) (Or.inr (by dsimp [work,omitted]; omega))
+      (Or.inr (by dsimp [work,omitted]; omega)) (Or.inl (by dsimp [scratch]; omega)) hLoaded hRead
+    refine hTestRun.mono le_rfl ?_
+    intro ret out hResult
+    refine ⟨hResult.1,?_,?_⟩
+    · intro i
+      have hi := i.isLt
+      exact (hResult.2 _ (by dsimp [omitted,work,scratch]; unfold Outside; constructor <;> omega)).trans (hm.1 i)
+    · intro z hz
+      exact (hResult.2 z (by
+        simp only [omitted,work,scratch,selectorGoodCandidateScratch] at *
+        unfold Outside at *
+        constructor <;> omega)).trans (hm.2 z hz)
+  · intro mem hm
+    have hLoaded (i : Fin k) (j : Fin n) : mem (srcRight+i.val*n+j.val) = ((M.2 i j).val : ℤ) :=
+      (hOutPrefix hm _ (hRightIndex i j)).trans (hB i j)
+    have hTestRun := selectorGoodRestrictionTest_meets (d := d+1) M.2 (selectorGoodOmittedSite s)
+      hTest hRestrict hRow hDet hStage hFind hChooseSwap hSwap hCopy hEliminate hAdd (by omega)
+      hSpace hOne hN (hRight.trans (by omega)) (dst := work) (scratch := scratch)
+      (by dsimp [scratch] at hScratchSpace; omega) (by dsimp [omitted,work,scratch] at hScratchSpace ⊢; omega)
+      (by omega) (Or.inr (by dsimp [work,omitted]; omega)) (Or.inr (by dsimp [work]; omega))
+      (Or.inl (by dsimp [scratch]; omega)) hLoaded hm.1
+    refine hTestRun.mono le_rfl ?_
+    intro ret out hResult
+    refine ⟨hResult.1,?_,?_⟩
+    · intro i
+      have hi := i.isLt
+      exact (hResult.2 _ (by dsimp [omitted,work,scratch]; unfold Outside; constructor <;> omega)).trans (hm.1 i)
+    · intro z hz
+      exact (hResult.2 z (by
+        simp only [omitted,work,scratch,selectorGoodCandidateScratch] at *
+        unfold Outside at *
+        constructor <;> omega)).trans (hm.2 z hz)
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodCatalogVisitorRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light APSP.PriceCertificate
+
+/-- Adapt the subset visitor's [selected count, subset pointer, context]
+ABI to the concrete restriction tester. Context fields 0–7 load the
+matrix addresses, omitted count, and the workspace addresses. -/
+def selectorGoodCatalogVisitorBody (pTest : ℕ) : Stmt :=
+  let field (i : ℕ) := M (v 2 +' k i)
+  .call pTest [field 0,field 1,v 0,field 2,v 1,field 3,field 4,field 5,field 6,field 7] 0
+
+def selectorGoodCatalogVisitorTime (m k : ℕ) := selectorGoodCandidateTestTime m k+100
+
+set_option maxHeartbeats 1200000 in
+theorem selectorGoodCatalogVisitor_meets
+    {lim : Limits} {P : Program} {d entry pTest m k srcLeft srcRight sites flags omitted powers work scratch ctx : ℕ}
+    {μ : ℕ → ℤ} {Q : ℤ → (ℕ → ℤ) → Prop}
+    (he : P[entry]? = some (selectorGoodCatalogVisitorBody pTest))
+    (hDepth : d < lim.depth)
+    (hRoom : ctx+8 ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (_hSmall : 7 ≤ lim.word)
+    (_hM : (m : ℤ) ≤ lim.word) (_hSites : (sites : ℤ) ≤ lim.word)
+    (hFit : ∀ z ∈ ([srcLeft,srcRight,k,flags,omitted,powers,work,scratch] : List ℤ), |z| ≤ lim.word)
+    (hContext : Seg μ ctx [srcLeft,srcRight,k,flags,omitted,powers,work,scratch])
+    (hTest : Meets lim P pTest (d+1) [srcLeft,srcRight,m,k,sites,flags,omitted,powers,work,scratch] μ
+      (selectorGoodCandidateTestTime m k) Q) :
+    Meets lim P entry d [m,sites,ctx] μ (selectorGoodCatalogVisitorTime m k) Q := by
+  have hWord (z : ℕ) (hz : (z : ℤ) ∈ ([srcLeft,srcRight,k,flags,omitted,powers,work,scratch] : List ℤ)) :
+      (z : ℤ) ≤ lim.word := (abs_le.mp (hFit _ hz)).2
+  have hL := hWord srcLeft (by simp)
+  have hR := hWord srcRight (by simp)
+  have hk := hWord k (by simp)
+  have hf := hWord flags (by simp)
+  have ho := hWord omitted (by simp)
+  have hp := hWord powers (by simp)
+  have hw := hWord work (by simp)
+  have hs := hWord scratch (by simp)
+  have hA (i : ℕ) : ((ctx : ℤ)+i).toNat = ctx+i := by omega
+  have hA1 : ((ctx : ℤ)+1).toNat = ctx+1 := by omega
+  have hA2 : ((ctx : ℤ)+2).toNat = ctx+2 := by omega
+  have hA3 : ((ctx : ℤ)+3).toNat = ctx+3 := by omega
+  have hA4 : ((ctx : ℤ)+4).toNat = ctx+4 := by omega
+  have hA5 : ((ctx : ℤ)+5).toNat = ctx+5 := by omega
+  have hA6 : ((ctx : ℤ)+6).toNat = ctx+6 := by omega
+  have hA7 : ((ctx : ℤ)+7).toNat = ctx+7 := by omega
+  have h0 : μ ctx = (srcLeft : ℤ) := by simpa using hContext 0 (by change 0 < 8; decide)
+  have h1 : μ (ctx+1) = (srcRight : ℤ) := hContext 1 (by change 1 < 8; decide)
+  have h2 : μ (ctx+2) = (k : ℤ) := hContext 2 (by change 2 < 8; decide)
+  have h3 : μ (ctx+3) = (flags : ℤ) := hContext 3 (by change 3 < 8; decide)
+  have h4 : μ (ctx+4) = (omitted : ℤ) := hContext 4 (by change 4 < 8; decide)
+  have h5 : μ (ctx+5) = (powers : ℤ) := hContext 5 (by change 5 < 8; decide)
+  have h6 : μ (ctx+6) = (work : ℤ) := hContext 6 (by change 6 < 8; decide)
+  have h7 : μ (ctx+7) = (scratch : ℤ) := hContext 7 (by change 7 < 8; decide)
+  apply Meets.of_body he
+  unfold selectorGoodCatalogVisitorBody selectorGoodCatalogVisitorTime
+  exact Ends.callTo hTest (fun _ _ hp => hp)
+    (by light_side [hA,hA1,hA2,hA3,hA4,hA5,hA6,hA7,h0,h1,h2,h3,h4,h5,h6,h7]) hDepth (by light_time)
+
+private noncomputable def selectorGoodVisitorPick (m k j : ℕ) : Fin m ↪ Fin (m+k) :=
+  (SelectorSubset.embeddingEquiv (m+k) m (selectorSubsetSequence (Nat.le_add_right _ _) j)).toEmbedding
+
+private theorem selectorGoodVisitorPick_val {m k j : ℕ} (i : Fin m) :
+    (selectorGoodVisitorPick m k j i).val =
+      (selectorSubsetSequence (Nat.le_add_right m k) j).coords i.val := by
+  rw [SelectorSubset.coords,dif_pos i.isLt]
+  rfl
+
+private theorem selectorGoodVisitorPick_mem {m k j : ℕ} (hj : j < (m+k).choose m)
+    (i : Fin (m+k)) :
+    i ∈ (selectorGoodLocatorRank m k ⟨j,hj⟩).val ↔ ∃ r : Fin m, selectorGoodVisitorPick m k j r = i := by
+  rw [selectorGoodLocatorRank_mem (Nat.le_add_right m k) hj]
+  constructor
+  · rintro ⟨r,hr,heq⟩
+    exact ⟨⟨r,hr⟩,Fin.ext ((selectorGoodVisitorPick_val ⟨r,hr⟩).trans heq)⟩
+  · rintro ⟨r,hr⟩
+    exact ⟨r.val,r.isLt,(selectorGoodVisitorPick_val r).symm.trans (congrArg Fin.val hr)⟩
+
+/-- Links for the concrete good-locator tester. The visitor uses these
+same procedures at every subset rank. -/
+structure SelectorGoodCatalogTestLinks (P : Program) (entry : ℕ) where
+  (tester prepare test fill scatter complement restrict row determinant stage find chooseSwap swap copy eliminate addRow : ℕ)
+  visitor : P[entry]? = some (selectorGoodCatalogVisitorBody tester)
+  testerCode : P[tester]? = some (selectorGoodCandidateTestBody prepare test)
+  prepareCode : P[prepare]? = some (selectorGoodPrepareCandidateBody fill scatter complement)
+  fillCode : P[fill]? = some fillBody
+  scatterCode : P[scatter]? = some walshSupportScatterBody
+  complementCode : P[complement]? = some selectorGoodComplementBody
+  testCode : P[test]? = some (selectorGoodRestrictionTestBody restrict determinant)
+  restrictCode : P[restrict]? = some (selectorGoodRestrictionBody row)
+  rowCode : P[row]? = some selectorGoodRestrictionRowBody
+  determinantCode : P[determinant]? = some (selectorGoodBinaryDeterminantBody stage)
+  stageCode : P[stage]? = some (selectorGoodBinaryStageBody find chooseSwap eliminate)
+  findCode : P[find]? = some selectorGoodBinaryPivotBody
+  chooseSwapCode : P[chooseSwap]? = some (selectorGoodBinaryMaybeSwapBody swap)
+  swapCode : P[swap]? = some (selectorGoodBinarySwapBody copy)
+  copyCode : P[copy]? = some copyBody
+  eliminateCode : P[eliminate]? = some (selectorGoodBinaryEliminateBody addRow)
+  addRowCode : P[addRow]? = some selectorGoodBinaryRowAddBody
+
+/-- The concrete tester consumes the exact subset emitted by the
+enumerator and returns that rank's authenticated output tag. -/
+theorem selectorGoodCatalogVisitor_rank_meets
+    {lim : Limits} {P : Program} {d entry m k j srcLeft srcRight sites powers fr ctx : ℕ}
+    {μ : ℕ → ℤ} (M : BinaryLocatorMatrixPair m k) (L : SelectorGoodCatalogTestLinks P entry)
+    (hj : j < (m+k).choose m)
+    (hDepth : d+6 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : 7 ≤ lim.word)
+    (hWord : ((2^(m+k) : ℕ) : ℤ) ≤ lim.word)
+    (hLeft : srcLeft+m*(m+k) ≤ fr) (hRight : srcRight+k*(m+k) ≤ fr)
+    (hSites : sites+m ≤ fr) (hPowers : powers+(m+k) ≤ fr)
+    (hRoom : fr+selectorGoodCandidateScratch (m+k) ≤ lim.space)
+    (hCtx : ctx+8 ≤ lim.space)
+    (hA : ∀ i q, μ (srcLeft+i.val*(m+k)+q.val) = ((M.1 i q).val : ℤ))
+    (hB : ∀ i q, μ (srcRight+i.val*(m+k)+q.val) = ((M.2 i q).val : ℤ))
+    (hPick : ∀ i < m, μ (sites+i) =
+      ((selectorSubsetSequence (Nat.le_add_right m k) j).coords i : ℤ))
+    (hPow : ∀ i < m+k, μ (powers+i) = ((2^i : ℕ) : ℤ)) :
+    let n := m+k
+    let omitted := fr+n
+    let work := omitted+n
+    let scratch := work+n*n+n
+    Seg μ ctx [srcLeft,srcRight,k,fr,omitted,powers,work,scratch] →
+    Meets lim P entry d [m,sites,ctx] μ (selectorGoodCatalogVisitorTime m k)
+      (fun ret out => ret = selectorGoodLocatorTag M j ∧ SameOutside μ out fr (selectorGoodCandidateScratch n)) := by
+  intro n omitted work scratch hContext
+  let s := selectorGoodLocatorRank m k ⟨j,hj⟩
+  let pick := selectorGoodVisitorPick m k j
+  have hPick' (i : Fin m) : μ (sites+i.val) = ((pick i).val : ℤ) := by
+    rw [selectorGoodVisitorPick_val]
+    exact hPick i.val i.isLt
+  have hNative := selectorGoodCandidateConcrete_meets (d := d+1) M s pick
+    (selectorGoodVisitorPick_mem hj) L.testerCode L.prepareCode L.fillCode L.scatterCode L.complementCode
+    L.testCode L.restrictCode L.rowCode L.determinantCode L.stageCode L.findCode L.chooseSwapCode
+    L.swapCode L.copyCode L.eliminateCode L.addRowCode (by omega) hSpace (by omega) hWord
+    hLeft hRight hSites hPowers hRoom hA hB hPick' hPow
+  have hArgs : ∀ z ∈ ([srcLeft,srcRight,k,fr,omitted,powers,work,scratch] : List ℤ), |z| ≤ lim.word := by
+    intro z hz
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hz
+    rcases hz with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+    all_goals rw [abs_of_nonneg (by positivity)]
+    all_goals simp only [omitted,work,scratch,n,selectorGoodCandidateScratch] at hRoom ⊢
+    all_goals omega
+  refine (selectorGoodCatalogVisitor_meets L.visitor (by omega) hCtx hSpace hSmall (by omega)
+    (by omega) hArgs hContext hNative).mono le_rfl ?_
+  intro ret out hPost
+  refine ⟨?_,hPost.2⟩
+  rw [hPost.1,selectorGoodLocatorTag,dif_pos hj]
+  simp [s,Nat.cast_add]
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodCatalogConcreteRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light APSP.PriceCertificate
+
+structure SelectorGoodCatalogScanLinks (P : Program) (entry : ℕ) where
+  (visit init loop emit step pivot suffix sink test : ℕ)
+  collectCode : P[entry]? = some (selectorBuildGoodCatalogBody visit)
+  visitCode : P[visit]? = some (selectorInitVisitSubsetsBody init loop)
+  initCode : P[init]? = some selectorSubsetSuffixBody
+  loopCode : P[loop]? = some (selectorVisitSubsetsBody emit step)
+  emitCode : P[emit]? = some (selectorEmitMaskVisitBody test sink)
+  stepCode : P[step]? = some (selectorSubsetStepBody pivot suffix)
+  pivotCode : P[pivot]? = some selectorSubsetPivotBody
+  suffixCode : P[suffix]? = some selectorSubsetSuffixBody
+  sinkCode : P[sink]? = some selectorAppendMaskTagBody
+  tester : SelectorGoodCatalogTestLinks P test
+
+def selectorGoodCatalogConcreteTime (m k : ℕ) :=
+  16*m+(m+k).choose m*(selectorGoodCatalogVisitorTime m k+60*m+215)+100
+
+set_option maxHeartbeats 1700000 in
+/-- Starting from the loaded locator matrices, this native controller
+enumerates each candidate, tests both restrictions, emits the positive
+physical tags in visitor order, and returns the exact number of good sets.
+The coordinate buffer, catalog, cursor, and test scratch are consecutive. -/
+theorem selectorGoodCatalogConcrete_meets
+    {lim : Limits} {P : Program} {d entry m k srcLeft srcRight sites powers ctx : ℕ}
+    {μ : ℕ → ℤ} (M : BinaryLocatorMatrixPair m k) (L : SelectorGoodCatalogScanLinks P entry)
+    (hDepth : d+10 < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word) (hSmall : 17 ≤ lim.word)
+    (hWord : ((2^(m+k) : ℕ) : ℤ) ≤ lim.word)
+    (hLeft : srcLeft+m*(m+k) ≤ sites) (hRight : srcRight+k*(m+k) ≤ sites)
+    (hPowers : powers+(m+k) ≤ sites) (hCtx : ctx+18 ≤ sites)
+    (hRoom : sites+m+(m+k).choose m+1+selectorGoodCandidateScratch (m+k) ≤ lim.space)
+    (hA : ∀ i q, μ (srcLeft+i.val*(m+k)+q.val) = ((M.1 i q).val : ℤ))
+    (hB : ∀ i q, μ (srcRight+i.val*(m+k)+q.val) = ((M.2 i q).val : ℤ))
+    (hPow : ∀ i < m+k, μ (powers+i) = ((2^i : ℕ) : ℤ)) :
+    let n := m+k
+    let capacity := n.choose m
+    let dst := sites+m
+    let cursor := dst+capacity
+    let fr := cursor+1
+    let omitted := fr+n
+    let work := omitted+n
+    let scratch := work+n*n+n
+    Seg μ ctx [srcLeft,srcRight,k,fr,omitted,powers,work,scratch] →
+    μ (ctx+16) = (cursor : ℤ) → μ (ctx+17) = (dst : ℤ) →
+    Meets lim P entry d [m,n,sites,ctx,cursor] μ (selectorGoodCatalogConcreteTime m k)
+      (fun ret out =>
+        ret = (((Finset.univ.filter (fun s : WalshBandBlock m k => binaryLocatorGood M s)).card : ℕ) : ℤ) ∧
+        SelectorTagStream cursor dst (selectorGoodCatalogPrefix (selectorGoodLocatorTag M) capacity) out ∧
+        ∀ z < sites, out z = μ z) := by
+  intro n capacity dst cursor fr omitted work scratch hCtxSeg hCurField hDstField
+  let tag := selectorGoodLocatorTag M
+  let tags := selectorGoodCatalogPrefix tag capacity
+  let seed := Function.update μ cursor 0
+  let span := selectorGoodCandidateScratch n
+  have hRoom' : fr+span ≤ lim.space := hRoom
+  have hSpan : n ≤ span := by unfold span selectorGoodCandidateScratch; omega
+  have hN : (n : ℤ) ≤ lim.word := by omega
+  have hCur : cursor < lim.space := by dsimp [fr] at hRoom'; omega
+  have hDst : dst+capacity ≤ lim.space := hCur.le
+  have hCtxRoom : ctx+18 ≤ lim.space := by dsimp [dst,cursor,fr] at hRoom'; omega
+  have hSeedKeep (z : ℕ) (hz : z < sites) : seed z = μ z :=
+    Function.update_of_ne (by dsimp [cursor,dst]; omega) ..
+  have hTagsLen : tags.length ≤ capacity := by
+    rw [selectorGoodCatalogPrefix_length]
+    exact (Finset.card_filter_le _ _).trans_eq (Finset.card_range capacity)
+  have hScan := selectorVisitGoodCatalog_meets (d := d+1) (μ := seed) (n := n) (k := m)
+    (pTest := L.test) (ptr := sites) (ctx := ctx) (cursor := cursor) (dst := dst)
+    (scratch := fr) (span := span) (T := selectorGoodCatalogVisitorTime m k) tag
+    (Nat.le_add_right m k)
+    L.visitCode L.initCode L.loopCode L.stepCode L.pivotCode L.suffixCode L.emitCode L.sinkCode
+    (by dsimp [dst,cursor,fr] at hRoom'; omega) hN hCtxRoom hCur hDst hSpace hSmall (by omega)
+    (Or.inr le_rfl) (Or.inr (by dsimp [cursor,dst]; omega)) (Or.inr le_rfl)
+    (Or.inl le_rfl) (Or.inl (by dsimp [fr,cursor]; omega))
+    (Or.inl (by dsimp [fr,cursor,dst]; omega)) (Or.inl hCtx)
+    (Or.inl (by dsimp [fr,cursor,dst]; omega)) (Or.inl (by dsimp [cursor,dst]; omega))
+    (Or.inl (by dsimp [dst]; omega))
+    (Function.update_self ..) ((hSeedKeep _ (by omega)).trans hCurField)
+    ((hSeedKeep _ (by omega)).trans hDstField) ?_ ?_
+  · have hArgs v (hv : v ∈ ([m,n,sites,ctx] : List ℤ)) : |v| ≤ lim.word := by
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at hv
+      rcases hv with rfl|rfl|rfl|rfl
+      all_goals rw [abs_of_nonneg (by positivity)]
+      all_goals dsimp [dst,cursor,fr] at hRoom'
+      all_goals omega
+    refine (selectorBuildGoodCatalog_meets (tags := tags) L.collectCode (by omega)
+      hCur hSpace hArgs (by omega) hScan).mono ?_ ?_
+    · unfold selectorGoodCatalogConcreteTime
+      rfl
+    · intro _ out hPost
+      refine ⟨?_,hPost.2.1,?_⟩
+      · rw [hPost.1]
+        exact congrArg (fun a : ℕ => (a : ℤ)) (selectorGoodLocatorCatalog_card M)
+      · intro z hz
+        exact (hPost.2.2 z (Or.inl hz) (Or.inl (by dsimp [fr,cursor,dst]; omega))
+          (by dsimp [cursor,dst]; omega) (Or.inl (by dsimp [dst]; omega))).trans (hSeedKeep z hz)
+  · intro j hj
+    let s := selectorGoodLocatorRank m k ⟨j,hj⟩
+    have hBound : selectorPhysicalGoodMask s+1 ≤ 2^n :=
+      (walshWordIndex n (fun i => decide (i ∈ s.val))).isLt
+    have hTag := (Nat.cast_le.mpr hBound).trans hWord
+    unfold tag selectorGoodLocatorTag
+    rw [dif_pos hj]
+    change |if binaryLocatorGood M s then (selectorPhysicalGoodMask s : ℤ)+1 else 0| ≤ lim.word
+    cases hGood : binaryLocatorGood M s
+    · simp [hGood]
+      omega
+    · simp only [hGood,ite_true]
+      rw [abs_of_nonneg (by positivity)]
+      exact_mod_cast hTag
+  · intro j hj mem hKeep hCoordinates
+    have hPrefix (z : ℕ) (hz : z < sites) : mem z = μ z :=
+      (hKeep z (Or.inl hz) (Or.inl (by dsimp [fr,cursor,dst]; omega))
+        (by dsimp [cursor,dst]; omega) (Or.inl (by dsimp [dst]; omega))).trans (hSeedKeep z hz)
+    have hContext : Seg mem ctx [srcLeft,srcRight,k,fr,omitted,powers,work,scratch] := by
+      apply hCtxSeg.congr
+      intro i hi
+      exact hPrefix _ (by change i < 8 at hi; omega)
+    have hSrcIndex (rows src : ℕ) (i : Fin rows) (q : Fin n) (hSrc : src+rows*n ≤ sites) :
+        src+i.val*n+q.val < sites := by
+      have hI := Nat.mul_le_mul_right n i.isLt
+      rw [Nat.succ_mul] at hI
+      have hQ := q.isLt
+      omega
+    have hA' (i : Fin m) (q : Fin n) : mem (srcLeft+i.val*n+q.val) = ((M.1 i q).val : ℤ) :=
+      (hPrefix _ (hSrcIndex _ _ i q hLeft)).trans (hA i q)
+    have hB' (i : Fin k) (q : Fin n) : mem (srcRight+i.val*n+q.val) = ((M.2 i q).val : ℤ) :=
+      (hPrefix _ (hSrcIndex _ _ i q hRight)).trans (hB i q)
+    have hPow' (i : ℕ) (hi : i < n) : mem (powers+i) = ((2^i : ℕ) : ℤ) :=
+      (hPrefix _ (by omega)).trans (hPow i hi)
+    exact selectorGoodCatalogVisitor_rank_meets M L.tester hj (by omega) hSpace (by omega) hWord
+      (hLeft.trans (by dsimp [fr,cursor,dst]; omega)) (hRight.trans (by dsimp [fr,cursor,dst]; omega))
+      (by dsimp [fr,cursor,dst]; omega) (hPowers.trans (by dsimp [fr,cursor,dst]; omega))
+      hRoom' (by omega) hA' hB' hCoordinates hPow' hContext
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodCatalogOrdering` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open APSP.PriceCertificate
+
+noncomputable def selectorGoodLocatorFamily {m k : ℕ} (M : BinaryLocatorMatrixPair m k) :
+    Finset (WalshBandBlock m k) :=
+  Finset.univ.filter (fun s => binaryLocatorGood M s)
+
+private def selectorGoodPositiveKey (m k : ℕ) : WalshBandBlock m k ↪ ℤ :=
+  ⟨fun s => (selectorPhysicalGoodMask s : ℤ)+1,
+    fun a b h => selectorPhysicalGoodMask.injective (by exact_mod_cast add_right_cancel h)⟩
+
+theorem selectorGoodCatalog_mem {m k : ℕ} (M : BinaryLocatorMatrixPair m k) (tag : ℤ) :
+    tag ∈ selectorGoodCatalogPrefix (selectorGoodLocatorTag M) ((m+k).choose m) ↔
+      ∃ s ∈ selectorGoodLocatorFamily M, tag = (selectorPhysicalGoodMask s : ℤ)+1 := by
+  rw [selectorGoodCatalogPrefix,List.mem_filter,List.mem_map]
+  constructor
+  · rintro ⟨⟨j,hj,rfl⟩,hPositive⟩
+    have hLt := List.mem_range.mp hj
+    let s := selectorGoodLocatorRank m k ⟨j,hLt⟩
+    have hGood := (selectorGoodLocatorTag_positive M hLt).mp (of_decide_eq_true hPositive)
+    refine ⟨s,Finset.mem_filter.mpr ⟨Finset.mem_univ _,hGood⟩,?_⟩
+    unfold selectorGoodLocatorTag
+    rw [dif_pos hLt]
+    change (if binaryLocatorGood M s then (selectorPhysicalGoodMask s : ℤ)+1 else 0) = _
+    rw [show binaryLocatorGood M s = true from hGood]
+    rfl
+  · rintro ⟨s,hs,rfl⟩
+    let i := (selectorGoodLocatorRank m k).symm s
+    have hEq := (selectorGoodLocatorRank m k).apply_symm_apply s
+    have hGood := (Finset.mem_filter.mp hs).2
+    have hTag : selectorGoodLocatorTag M i.val = (selectorPhysicalGoodMask s : ℤ)+1 := by
+      unfold selectorGoodLocatorTag
+      rw [dif_pos i.isLt]
+      change (if binaryLocatorGood M ((selectorGoodLocatorRank m k) i) then
+        (selectorPhysicalGoodMask ((selectorGoodLocatorRank m k) i) : ℤ)+1 else 0) = _
+      change selectorGoodLocatorRank m k i = s at hEq
+      rw [hEq,hGood]
+      rfl
+    exact ⟨⟨i.val,List.mem_range.mpr i.isLt,hTag⟩,by exact decide_eq_true (by positivity)⟩
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodCatalogRadixRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Initialize the identity permutation, then use one stable binary pass
+per digit. Each pass has just three counter cells. -/
+def selectorGoodCatalogRadixBody (pCount pCopy : ℕ) : Stmt :=
+  .for 6 (v 0) (.store (v 5 +' v 6) (v 6)) ;;
+  .for 6 (v 2) (radixPass pCount pCopy (v 1) (v 2) (v 6) (k 2) (v 3)) ;;
+  .set 0 (k 0)
+
+def selectorGoodCatalogRadixTime (count bits : ℕ) : ℕ :=
+  24*count+bits*(84*count+220)+60
+
+set_option maxHeartbeats 2400000 in
+theorem selectorGoodCatalogRadix_meets
+    {lim : Limits} {P : Program} {d entry pCount pCopy count digits bits cnt perm : ℕ}
+    {μ : ℕ → ℤ} (word : ℕ → Fin bits → Bool)
+    (he : P[entry]? = some (selectorGoodCatalogRadixBody pCount pCopy))
+    (hc : P[pCount]? = some countSortBody) (hp : P[pCopy]? = some copyBody)
+    (hDepth : d < lim.depth) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hTwo : 2 ≤ lim.word) (hBits : (bits : ℤ) ≤ lim.word)
+    (hDigits : digits+count*bits ≤ perm) (hCnt : perm+2*count ≤ cnt)
+    (hRoom : cnt+3 ≤ lim.space)
+    (hData : ∀ i < count, ∀ j : Fin bits,
+      μ (digits+i*bits+j.val) = if word i j then 1 else 0) :
+    Meets lim P entry d [count,digits,bits,cnt,0,perm] μ (selectorGoodCatalogRadixTime count bits)
+      (fun ret out => ret = 0 ∧ ∃ π : List ℕ, π.Perm (List.range count) ∧ SegN out perm π ∧
+        (π.map (fun i => (walshWordIndex bits (word i)).val)).Pairwise (· ≤ ·) ∧
+        ∀ z < perm, out z = μ z) := by
+  let f (i : ℕ) : ℤ := i
+  let inv (j : ℕ) (mem : ℕ → ℤ) := ∃ π : List ℕ, π.Perm (List.range count) ∧ SegN mem perm π ∧
+    (π.map (fun i => walshFrequencyPrefix (word i) j)).Pairwise (· ≤ ·) ∧
+    ∀ z < perm, mem z = μ z
+  have hCount : (count : ℤ) ≤ lim.word := by omega
+  have hDigitsW : (digits : ℤ) ≤ lim.word := by omega
+  have hCntW : (cnt : ℤ) ≤ lim.word := by omega
+  have hPermW : (perm : ℤ) ≤ lim.word := by omega
+  apply Meets.of_body he
+  unfold selectorGoodCatalogRadixBody selectorGoodCatalogRadixTime
+  let input : List ℤ := [count,digits,bits,cnt,0,perm,count]
+  refine Ends.pieceThen (T₁ := 24*count+20)
+    (R := fun σ => σ.loc = frame input ∧ σ.mem = wrote μ perm f count)
+    (Ends.forScratch [] (fun j mem => mem = wrote μ perm f j) count 16 wrote_zero.symm
+      ?_ ?_ ?_ (by simp) (by simp) hCount ?_) ?_ (by light_time)
+  · intro j loc mem hj h
+    subst mem
+    exact Ends.storeTo (perm+j) (j : ℤ) (wrote_succ (μ := μ) (dst := perm) (f := f) (j := j))
+      (by light_side) (by light_time)
+  · intro _ _ h
+    exact ⟨rfl,h⟩
+  · intros
+    light_side
+  · light_time
+  · rintro ⟨_,initMem⟩ ⟨rfl,hInit⟩
+    change initMem = wrote μ perm f count at hInit
+    refine Ends.pieceThen (T₁ := bits*(84*count+220)+25)
+      (Ends.forScratch (Q := fun σ => inv bits σ.mem) [7] inv bits (84*count+205) ?_ ?_ ?_ ?_ ?_ ?_ hBits ?_) ?_ (by light_time)
+    · refine ⟨List.range count,List.Perm.refl _,?_,?_,?_⟩
+      · intro j hj
+        have hj' : j < count := by simpa using hj
+        simp [hInit,f,wrote_done (μ := μ) (dst := perm) (f := f) hj']
+      · simp [walshFrequencyPrefix]
+      · intro z hz
+        rw [hInit]
+        exact wrote_rest (Or.inl hz)
+    · intro j loc mem hj hInv
+      obtain ⟨π,hπ,hSeg,hSorted,hKeep⟩ := hInv
+      let kd (i : ℕ) : ℕ := if word i ⟨j,hj⟩ then 1 else 0
+      let args : RadixPass.Args := ⟨count,perm,digits,bits,j,2,cnt,cnt+3-perm⟩
+      have hLen : π.length = count := hπ.length_eq.trans List.length_range
+      have hLt (i : ℕ) (hi : i ∈ π) : i < count := List.mem_range.mp (hπ.mem_iff.mp hi)
+      have hBefore (i : ℕ) (hi : i < count) : digits+i*bits+j < perm := by
+        have hs := Nat.mul_le_mul_right bits hi
+        rw [Nat.succ_mul] at hs
+        omega
+      have hKey (i : ℕ) (hi : i < count) : mem (digits+i*bits+j) = (kd i : ℤ) := by
+        rw [hKeep _ (hBefore i hi),hData i hi ⟨j,hj⟩]
+        cases h : word i ⟨j,hj⟩ <;> simp [kd,h]
+      have hPre : RadixPass.Pre lim mem args π kd :=
+        ⟨hSpace,hLen,hLt,hSeg,hBefore,hKey,fun i _ => by cases h : word i ⟨j,hj⟩ <;> simp [args,kd,h],
+          hCnt,by dsimp [args]; omega,by dsimp [args]; omega⟩
+      refine (radixPass_ends hc hp hPre (ekey := v 1) (estride := v 2) (eoff := v 6)
+        (enb := k 2) (ecnt := v 3) rfl rfl
+        (by light_side [args,input]) (by light_side [args,input]) (by light_side [args,input])
+        (by light_side [args,input]) (by light_side [args,input])
+        hDepth (by dsimp [args]; light_time)).mono le_rfl ?_
+      intro out hPost
+      obtain ⟨π',hStable,hSeg'⟩ := hPost.2.sorted
+      refine ⟨π',hStable.perm.trans hπ,hSeg',?_,fun z hz => (hPost.2.same z (Or.inl hz)).trans (hKeep z hz)⟩
+      have hPair := hStable.sorted (fun i _ => walshFrequencyPrefix_lt (word i) j) hSorted
+      have hNext (i : ℕ) : walshFrequencyPrefix (word i) (j+1) =
+          kd i * 2^j + walshFrequencyPrefix (word i) j := by
+        rw [walshFrequencyPrefix,Finset.sum_range_succ,← walshFrequencyPrefix,dif_pos hj]
+        cases h : word i ⟨j,hj⟩ <;> simp [kd,h,Nat.add_comm]
+      simpa only [hNext] using hPair
+    · intro _ _ h
+      exact h
+    · intros
+      light_side [input]
+    · simp [radixPass,Stmt.assigns]
+    · decide
+    · light_time
+    · rintro ⟨loc,mem⟩ h
+      obtain ⟨π,hPerm,hSeg,hSorted,hKeep⟩ := h
+      exact Ends.setLast ⟨rfl,π,hPerm,hSeg,by simpa only [walshFrequencyPrefix_full] using hSorted,hKeep⟩
+        (by light_side [input]) (by light_time)
+
+
+/-- Decode every positive tag, after removing its one-word bias, into
+the physical low-digit-first binary keys for the radix passes. -/
+def selectorGoodCatalogDigitsBody (pBits : ℕ) : Stmt :=
+  .for 5 (v 0)
+    (.call pBits [M (v 1 +' v 5) -' k 1,v 4,v 2 +' v 5 *' v 3,v 3] 6) ;;
+  .set 0 (k 0)
+
+def selectorGoodCatalogDigitsTime (count bits : ℕ) :=
+  count*(walshPackedSelectorBitsTime bits+50)+25
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodCatalogSortedRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light APSP.PriceCertificate
+
+/-- Decode the compact positive tags, sort their ranks, and gather the
+unbiased physical mask keys. ABI [count,tags,bits,powers,workspace]. -/
+def selectorGoodCatalogSortedBody (pDigits pRadix pGather : ℕ) : Stmt :=
+  .set 5 (v 4 +' v 0 *' v 2) ;;
+  .set 6 (v 5 +' k 2 *' v 0) ;;
+  .set 7 (v 6 +' k 3) ;;
+  .call pDigits [v 0,v 1,v 4,v 2,v 3] 8 ;;
+  .call pRadix [v 0,v 4,v 2,v 6,k 0,v 5] 8 ;;
+  .call pGather [v 0,v 5,v 1,v 7] 8 ;;
+  .set 0 (v 0)
+
+def selectorGoodCatalogSortedTime (count bits : ℕ) : ℕ :=
+  selectorGoodCatalogDigitsTime count bits+selectorGoodCatalogRadixTime count bits+
+    selectorSparseTagGatherTime count+155
+
+def selectorGoodCatalogSortSpace (count bits : ℕ) := count*bits+3*count+3
+
+
+
+
+/-- The final emitted count is passed directly to the sorter. -/
+def selectorGoodCatalogCollectSortedBody (pCollect pSort : ℕ) : Stmt :=
+  .call pCollect [v 0,v 1,v 2,v 3,v 4] 8 ;;
+  .call pSort [v 8,v 5,v 1,v 6,v 7] 0
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodCatalogReaderKey` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Decode the little-endian physical mask, then compute the distinct
+Horner key used by the reader's binary search. ABI [mask,powers,digits,
+bits,radices], with the radices table filled with 2. -/
+def selectorGoodCatalogReaderKeyBody (pBits pRank : ℕ) : Stmt :=
+  .call pBits [v 0,v 1,v 2,v 3] 5 ;;
+  .call pRank [v 3,v 4,v 2] 0
+
+def selectorGoodCatalogReaderKeyTime (bits : ℕ) : ℕ :=
+  walshPackedSelectorBitsTime bits+(40*bits+20)+60
+
+
+
+/-- Convert all physical masks in place-order into search keys. The
+unmodified position is the payload that must travel through the next sort.
+ABI [physical masks, count, powers, scratch digits, bits, radices, output keys]. -/
+def selectorGoodCatalogReaderKeysBody (pKey : ℕ) : Stmt :=
+  .for 7 (v 1)
+    (.call pKey [M (v 0 +' v 7),v 2,v 3,v 4,v 5] 8 ;;
+      .store (v 6 +' v 7) (v 8)) ;;
+  .set 0 (k 0)
+
+def selectorGoodCatalogReaderKeysTime (count bits : ℕ) :=
+  count*(selectorGoodCatalogReaderKeyTime bits+70)+25
+
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorGoodReaderCatalogPublish` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Decode untagged reader keys into little-endian radix digits. -/
+def selectorGoodReaderCatalogDigitsBody (pBits : ℕ) : Stmt :=
+  .for 5 (v 0)
+    (.call pBits [M (v 1 +' v 5),v 4,v 2 +' v 5 *' v 3,v 3] 6) ;;
+  .set 0 (k 0)
+
+def selectorGoodReaderCatalogDigitsTime (count bits : ℕ) :=
+  count*(walshPackedSelectorBitsTime bits+50)+25
+
+
+
+/-- Publish a sorted search key together with its original one-based
+physical rank. The same sorted permutation selects both output words. -/
+def selectorGoodReaderCatalogGatherBody : Stmt :=
+  .for 5 (v 0)
+    (.set 6 (M (v 1 +' v 5)) ;;
+      .store (v 3 +' v 5) (M (v 2 +' v 6)) ;;
+      .store (v 4 +' v 5) (v 6 +' k 1)) ;;
+  .set 0 (k 0)
+
+def selectorGoodReaderCatalogGatherTime (n : ℕ) : ℕ := n*60+25
+
+
+
+/-- Stable binary radix with the original row IDs kept through the two
+published columns. ABI [count, source keys, digits, bits, powers,
+permutation, counters, sorted keys, one-based payload]. -/
+def selectorGoodReaderCatalogPublishBody (pDigits pRadix pGather : ℕ) : Stmt :=
+  .call pDigits [v 0,v 1,v 2,v 3,v 4] 9 ;;
+  .call pRadix [v 0,v 2,v 3,v 6,k 0,v 5] 9 ;;
+  .call pGather [v 0,v 5,v 1,v 7,v 8] 0
+
+def selectorGoodReaderCatalogPublishTime (n bits : ℕ) : ℕ :=
+  selectorGoodReaderCatalogDigitsTime n bits+selectorGoodCatalogRadixTime n bits+
+    selectorGoodReaderCatalogGatherTime n+95
+
+
+
+/-- Convert physical masks, sort by Horner key, and publish both reader
+columns. ABI [count, physical masks, bits, powers, bit scratch, radices,
+rekeyed words, radix digit bank, permutation, counters, keys, payload]. -/
+def selectorGoodReaderCatalogBody (pRekey pPublish : ℕ) : Stmt :=
+  .call pRekey [v 1,v 0,v 3,v 4,v 2,v 5,v 6] 12 ;;
+  .call pPublish [v 0,v 6,v 7,v 2,v 3,v 8,v 9,v 10,v 11] 0
+
+
+
+/-- Install the binary-search context for the published dictionary
+columns. ABI [destination, levels, count, keys, powers, payload]. -/
+def selectorGoodReaderCatalogContextBody : Stmt :=
+  selectorArenaEmit (v 0) 0 [v 1,v 2,v 3,v 4,v 5]
+
+
+
+/-- Finish catalog publication by installing its reader context. The
+catalog ABI is followed by the context destination and binary search levels. -/
+def selectorGoodReaderCatalogWithContextBody (pCatalog pContext : ℕ) : Stmt :=
+  .call pCatalog [v 0,v 1,v 2,v 3,v 4,v 5,v 6,v 7,v 8,v 9,v 10,v 11] 14 ;;
+  .call pContext [v 12,v 13,v 0,v 10,v 3,v 11] 0
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `OracleLightGoodCatalogRadixInitialization` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light ThreeSumApsp
+
+set_option maxHeartbeats 2600000 in
+/-- One binary radix pass reads initialized keys and the old permutation,
+then copies the freshly initialized stable counting-sort output back. -/
+theorem oracleLightGoodCatalogRadixPass_initialized
+    {lim : Limits} {P : Program} {d t pCount pCopy : ℕ} {a b : State} {ready : Set ℤ}
+    {A : RadixPass.Args} {π : List ℕ} {kd : ℕ → ℕ}
+    (hCount : P[pCount]? = some countSortBody) (hCopy : P[pCopy]? = some copyBody)
+    (hPre : RadixPass.Pre lim a.mem A π kd)
+    (hABI : a.loc 0 = A.w ∧ a.loc 5 = A.perm ∧ a.loc 1 = A.key ∧ a.loc 2 = A.stride ∧
+      a.loc 6 = A.off ∧ a.loc 3 = A.cnt ∧ A.nb = 2)
+    (hPerm : OracleWalshInitializedRange ready A.perm A.w)
+    (hKeys : ∀ i < A.w, ((A.key+i*A.stride+A.off : ℕ) : ℤ) ∈ ready)
+    (h : Exec lim P d (radixPass pCount pCopy (v 1) (v 2) (v 6) (k 2) (v 3)) a b t) :
+    ∃ final, OracleNativeInitializedExec lim P d
+      (radixPass pCount pCopy (v 1) (v 2) (v 6) (k 2) (v 3)) a b t ready final ∧
+      OracleWalshInitializedRange final A.perm A.w ∧
+      (∃ π', IsStablePass kd π π' ∧ SegN b.mem A.perm π') ∧
+      ∀ z < A.perm, b.mem z = a.mem z := by
+  obtain ⟨hN,hP,hK,hS,hO,hC,hNb⟩ := hABI
+  have hAllKeys (i : ℕ) (hi : i < A.sort.n) :
+      (A.sort.keyCell (π.getD i 0) : ℤ) ∈ ready := by
+    have hl : i < π.length := by rw [hPre.len]; exact hi
+    have hlt : π.getD i 0 < A.w := by
+      rw [List.getD_eq_getElem _ _ hl]
+      exact hPre.lt _ (List.getElem_mem hl)
+    exact hKeys _ hlt
+  unfold radixPass at h ⊢
+  cases h with | seq hFirst hSecond =>
+  cases hFirst with | @call _ _ counted _ _ _ _ _ hSafe hCode hDepth hRun =>
+  rw [hCount,Option.some.injEq] at hCode
+  cases hCode
+  have hStart :
+      ([v 0,v 5,v 5 +' v 0,v 1,v 2,v 6,k 2,v 3] : List Expr).map (Expr.val a) =
+        [A.sort.n,A.sort.src,A.sort.dst,A.sort.key,A.sort.stride,A.sort.off,A.sort.nb,A.sort.cnt] := by
+    simp [Expr.val,Op.eval,hN,hP,hK,hS,hO,hC,hNb,Nat.cast_add]
+  rw [show List.map (fun x => Expr.val a x)
+      [v RadixPass.Num,v RadixPass.Perm,v RadixPass.Perm +' v RadixPass.Num,v 1,v 2,v 6,k 2,v 3] =
+        [A.sort.n,A.sort.src,A.sort.dst,A.sort.key,A.sort.stride,A.sort.off,A.sort.nb,A.sort.cnt] from hStart] at hRun
+  obtain ⟨rCount,hTrack,hTemp,_,hPost,_⟩ :=
+    oracleLightCountSort_initialized hCount hPre.sort hPerm hAllKeys hRun
+  have hPlaced (j : ℕ) (hj : j < π.length) :
+      counted.mem (A.perm+A.w+sortPos (keyAt kd π) π.length j) = (π[j] : ℤ) := by
+    have hh : j < A.sort.n := by rw [hPre.len] at hj; exact hj
+    have hp := hPost.placed j hh
+    simpa only [← hPre.len,List.getD_eq_getElem _ _ hj] using hp
+  obtain ⟨π',hStable,hSorted⟩ := exists_stablePass hPlaced
+  cases hSecond with | @call _ _ copied _ _ _ _ _ hSafe' hCode' hDepth' hRun' =>
+  rw [hCopy,Option.some.injEq] at hCode'
+  cases hCode'
+  have hCopyArgs :
+      ([v 5 +' v 0,v 5,v 0] : List Expr).map
+        (Expr.val ⟨Function.update a.loc 7 (counted.loc 0),counted.mem⟩) =
+        [↑(A.perm+A.w),↑A.perm,↑A.w] := by
+    simp [Expr.val,Op.eval,Function.update_of_ne,hP,hN,Nat.cast_add]
+  rw [show List.map
+      (fun x => Expr.val ⟨Function.update a.loc 7 (counted.loc 0),counted.mem⟩ x)
+      [v 5 +' v 0,v 5,v 0] = [↑(A.perm+A.w),↑A.perm,↑A.w] from hCopyArgs] at hRun'
+  obtain ⟨final,hTrackCopy,hLive⟩ := oracleLightCopy_initialized hRun'
+    (by simpa [frame] using hTemp)
+  have hDisj : Apart (A.perm+A.w) A.w A.perm A.w := Or.inr le_rfl
+  have hW : A.perm+2*A.w ≤ lim.space := by
+    have hh := hPre.cntAfter
+    have hi := hPre.cntIn
+    have hj := hPre.space
+    omega
+  obtain ⟨_,hCode,ref,_,hRef,_,hCopied,hCopyFrame⟩ := copy_meets (d := d+1) (μ := counted.mem)
+    hCopy hPre.hw (show A.perm+A.w+A.w ≤ lim.space by omega)
+    (show A.perm+A.w ≤ lim.space by omega) hDisj
+  rw [hCopy,Option.some.injEq] at hCode
+  cases hCode
+  rw [(oracleNativeExec_unique hRef hRun').1] at hCopied hCopyFrame
+  refine ⟨final,.seq (.call (r' := rCount) hSafe (by simp [OracleNativeExpressionReads,radixPass]) hCount hDepth ?_)
+    (.call (r := rCount) hSafe' (by simp [OracleNativeExpressionReads,radixPass]) hCopy hDepth' ?_),?_,?_,?_⟩
+  · rw [hStart]
+    exact hTrack
+  · rw [hCopyArgs]
+    exact hTrackCopy
+  · simpa [OracleWalshInitializedRange,frame] using hLive
+  · refine ⟨π',hStable,?_⟩
     intro j hj
-    simpa only [rank,dif_pos hj] using
-      hRootKeep ((lowWindowSplit inside).symm (job ⟨j,hj⟩))
-  have hRows' (i : Fin dim) :
-      let r := selectorLowOuterRow inside cap group slot (order i)
-      selectorLowSupportRecordLoaded r.1 r.2.1 r.2.2 (place i.val)
-        (deltaPtr i.val) (factorPtr i.val) (descriptors+3*i.val) seeded := by
-    have hi := i.isLt
-    have hLoaded := hRows i.val hi
-    have h := SelectorLowSupportRecordLoaded.preserve_seed hLoaded hSeedFrame
-      (fun j hj => hSeedProtect _ (Or.inr (Or.inr (Or.inr (by unfold Outside; omega)))))
-      (fun j hj => hSeedProtect _ (Or.inr (Or.inl (by unfold Outside; omega))))
-      (fun j hj => hSeedProtect _ (Or.inr (Or.inr (Or.inl (by unfold Outside; omega)))))
-    simpa only [kind,a,b,row,dif_pos hi,deltaPtr,factorPtr] using h
-  have hChoiceSmall (i : ℕ) (hi : i < dim) : choices i ≤ 4 := by
-    have hi' : i < k+k := hi
-    exact (selectorLowLocalSupportCount_le (w i) (words i).length).trans (by
-      simpa only [words,selectorLowOuterScheduleWords,dif_pos hi'] using
-        selectorLowLocalRowWords_length_le
-          (selectorLowOuterRow inside cap group slot (order ⟨i,hi⟩)).1
-          (selectorLowOuterRow inside cap group slot (order ⟨i,hi⟩)).2.1
-          (selectorLowOuterRow inside cap group slot (order ⟨i,hi⟩)).2.2)
-  have hD (i : ℕ) (hi : i < dim) (j : ℕ) (hj : j < 3) :
-      protect (descriptors+3*i+j) := Or.inr (Or.inr (Or.inr (by unfold Outside; omega)))
-  have hL (i : ℕ) (hi : i < dim) (j : ℕ) (hj : j < choices i) :
-      protect (deltaPtr i+j) ∧ protect (factorPtr i+j) := by
-    have hSmall := hChoiceSmall i hi
-    exact ⟨Or.inr (Or.inl (by unfold Outside; dsimp [deltaPtr]; omega)),
-      Or.inr (Or.inr (Or.inl (by unfold Outside; dsimp [factorPtr]; omega)))⟩
-  have hPacked' (outer : LowRunOuterLetters k) :
-      (lowRunChannelRoot right raw channel outer).coeff degree =
-        factor * seeded (base+offset outer) := by rw [hExt _ (hRootKeep outer)]; exact hPacked outer
-  have hWord' (j : ℕ) (hj : j < terms) :
-      |weight j| ≤ lim.word ∧ |seeded (base+rank j)| ≤ lim.word := by
-    rw [hExt _ (hLive j hj)]
-    exact hWord j hj
-  have hSum' : (∑ j ∈ Finset.range terms, |weight j*seeded (base+rank j)|) ≤ lim.word := by
-    convert hSum using 1
-    exact Finset.sum_congr rfl (fun j hj => by rw [hExt _ (hLive j (Finset.mem_range.mp hj))])
-  refine (selectorLowCanonicalRecordsGather_meets (d := d+1) (μ := seeded)
-    protect right inside cap degree group slot order channel raw deltaPtr factorPtr he hGather
-    hSchedule hLayer hExtend (by omega) (by omega) hDim hDescriptors hSpace hBase hDegree
-    hRank hWeight hPacked' (fun j hj => Or.inl (hLive j hj)) hWord' hSum'
-    hCount hChoices hRows' hD hRankSeed hWeightSeed hBuffers hOutSep hInSep hKeepSep
-    hLocal hL hValues).mono le_rfl ?_
-  intro ret out h
-  exact ⟨h.1,fun z hz => h.2 z (Or.inl hz)⟩
+    have hlen : π'.length = A.w := hStable.perm.length_eq.trans hPre.len
+    have hlt : j < A.w := by simpa [hlen] using hj
+    exact (hCopied j hlt).trans (hSorted j hj)
+  · intro z hz
+    have h1 : Outside A.sort.dst A.sort.n z := by
+      change Outside (A.perm+A.w) A.w z
+      exact Or.inl (by omega)
+    have h2 : Outside A.sort.cnt (A.sort.nb+1) z := by
+      change Outside A.cnt (A.nb+1) z
+      exact Or.inl (by have := hPre.cntAfter; omega)
+    exact (hCopyFrame z (Or.inl hz)).trans (hPost.same z ⟨h1,h2⟩)
+
+
+private theorem oracleGoodCatalogRadixLoop_initialized
+    {lim : Limits} {P : Program} {d t pCount pCopy n digits bits cnt perm : ℕ}
+    {s : Stmt} {a b : State} {known ready : Set ℤ} {μ : ℕ → ℤ}
+    (word : ℕ → Fin bits → Bool)
+    (hCount : P[pCount]? = some countSortBody) (hCopy : P[pCopy]? = some copyBody)
+    (h : Exec lim P d s a b t)
+    (hCode : s = .while (v 6 <' v 2)
+      (.seq (radixPass pCount pCopy (v 1) (v 2) (v 6) (k 2) (v 3)) (.set 6 (v 6 +' k 1))))
+    (hLoc : a.loc 0 = n ∧ a.loc 1 = digits ∧ a.loc 2 = bits ∧ a.loc 3 = cnt ∧ a.loc 5 = perm)
+    (hStep : 0 ≤ a.loc 6)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hDigitEnd : digits+n*bits ≤ perm)
+    (hCnt : perm+2*n ≤ cnt) (hRoom : cnt+3 ≤ lim.space)
+    (hKnown : known ⊆ ready)
+    (hDigit : ∀ i < n, ∀ j : Fin bits, ((digits+i*bits+j.val : ℕ) : ℤ) ∈ known)
+    (hData : ∀ i < n, ∀ j : Fin bits, μ (digits+i*bits+j.val) = if word i j then 1 else 0)
+    (hFrame : ∀ z < perm, a.mem z = μ z)
+    (hPermLive : OracleWalshInitializedRange ready perm n)
+    (hPerm : ∃ π : List ℕ, π.Perm (List.range n) ∧ SegN a.mem perm π) :
+    ∃ final, OracleNativeInitializedExec lim P d s a b t ready final ∧
+      OracleWalshInitializedRange final perm n ∧
+      ∃ π : List ℕ, π.Perm (List.range n) ∧ SegN b.mem perm π := by
+  induction h generalizing ready with
+  | whileFalse hSafe hStop =>
+    cases hCode
+    exact ⟨ready,.whileFalse hSafe hStop ⟨trivial,trivial⟩,hPermLive,hPerm⟩
+  | @whileTrue dep a mid _ _ _ _ _ hSafe hOn hRun hTail _ ihTail =>
+    cases hCode
+    have hj : a.loc 6 < bits := by simpa [Cond.Holds,Expr.val,hLoc.2.2.1] using hOn
+    obtain ⟨j,hjEq⟩ := Int.eq_ofNat_of_zero_le hStep
+    have hj' : j < bits := by exact_mod_cast (show (j : ℤ) < bits by simpa [hjEq] using hj)
+    let J : Fin bits := ⟨j,hj'⟩
+    let A : RadixPass.Args := ⟨n,perm,digits,bits,j,2,cnt,cnt+3-perm⟩
+    let kd (i : ℕ) : ℕ := if word i J then 1 else 0
+    obtain ⟨π,hπ,hSeg⟩ := hPerm
+    have hBefore (i : ℕ) (hi : i < n) : digits+i*bits+j < perm := by
+      have hh := Nat.mul_le_mul_right bits (Nat.succ_le_of_lt hi)
+      rw [Nat.succ_mul] at hh
+      omega
+    have hPre : RadixPass.Pre lim a.mem A π kd := by
+      refine ⟨hSpace,hπ.length_eq.trans List.length_range,?_,hSeg,hBefore,?_,?_,hCnt,?_,?_⟩
+      · intro i hi
+        exact List.mem_range.mp (hπ.mem_iff.mp hi)
+      · intro i hi
+        change a.mem (digits+i*bits+j) = (kd i : ℤ)
+        rw [hFrame _ (hBefore i hi),hData i hi J]
+        cases h : word i J <;> simp [kd,h]
+      · intro i hi
+        change kd i < 2
+        cases h : word i J <;> simp [kd,h]
+      · dsimp [A]; omega
+      · dsimp [A]; omega
+    cases hRun with | @seq _ _ passOut _ _ _ _ _ hPass hInc =>
+    obtain ⟨next,hTrack,hSpan,⟨π',hStable,hSeg'⟩,hStableFrame⟩ :=
+      oracleLightGoodCatalogRadixPass_initialized hCount hCopy hPre
+        ⟨hLoc.1,hLoc.2.2.2.2,hLoc.2.1,hLoc.2.2.1,hjEq,hLoc.2.2.2.1,rfl⟩ hPermLive
+        (fun i hi => hKnown (hDigit i hi J)) hPass
+    have hElse : ∀ i, i ≠ 7 → passOut.loc i = a.loc i := by
+      intro i hi
+      unfold radixPass at hPass
+      cases hPass with | seq h1 h2 =>
+      cases h1 with | call =>
+      cases h2 with | call =>
+      simpa [Function.update_of_ne,hi]
+    cases hInc with | set hIncSafe =>
+    obtain ⟨final,hTail',hFinal,hPerm'⟩ := ihTail (ready := next) rfl
+      (by simpa [Function.update_of_ne,hElse] using hLoc)
+      (by simp [Expr.val,Op.eval,Function.update_of_ne]; rw [hElse 6 (by decide)]; omega)
+      (hKnown.trans hTrack.keeps)
+      (fun z hz => (hStableFrame z hz).trans (hFrame z hz))
+      hSpan ⟨π',hStable.perm.trans hπ,hSeg'⟩
+    exact ⟨final,.whileTrue hSafe hOn ⟨trivial,trivial⟩
+      (.seq hTrack (.set hIncSafe ⟨trivial,trivial⟩)) hTail',hFinal,hPerm'⟩
+  | skip | set | store | seq | iteTrue | iteFalse | call => cases hCode
+
+
+private def goodCatalogIdentity : Stmt :=
+  .for 6 (v 0) (.store (v 5 +' v 6) (v 6))
+
+private theorem goodCatalogIdentity_ends
+    {lim : Limits} {P : Program} {d n digits bits cnt perm : ℕ} {μ : ℕ → ℤ}
+    (hRoom : perm+n ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hMisc : ∀ z ∈ ([digits,bits,cnt] : List ℕ), (z : ℤ) ≤ lim.word) :
+    Ends lim P d goodCatalogIdentity ⟨frame [n,digits,bits,cnt,0,perm],μ⟩ (24*n+20)
+      (fun out => out.loc = frame [n,digits,bits,cnt,0,perm,n] ∧
+        out.mem = wrote μ perm (fun i => (i : ℤ)) n) := by
+  have hCount : (n : ℤ) ≤ lim.word := by omega
+  have hDigits := hMisc digits (by simp)
+  have hBits := hMisc bits (by simp)
+  have hCnt := hMisc cnt (by simp)
+  unfold goodCatalogIdentity
+  refine Ends.forScratch [] (fun j mem => mem = wrote μ perm (fun i => (i : ℤ)) j) n 16
+    wrote_zero.symm ?_ ?_ ?_ (by simp) (by simp) hCount ?_
+  · intro j loc mem hj h
+    subst mem
+    exact Ends.storeTo (perm+j) (j : ℤ) (wrote_succ (μ := μ) (dst := perm)
+      (f := fun i => (i : ℤ)) (j := j)) (by light_side) (by light_time)
+  · intro _ _ h
+    exact ⟨rfl,h⟩
+  · intros
+    light_side
+  · light_time
+
+/-- Initialize the identity permutation and track every actual binary
+pass. The final permutation has no uninitialized cells. -/
+theorem oracleLightGoodCatalogRadix_initialized
+    {lim : Limits} {P : Program} {d t pCount pCopy n digits bits cnt perm : ℕ}
+    {μ : ℕ → ℤ} {b : State} {ready : Set ℤ}
+    (word : ℕ → Fin bits → Bool)
+    (hCount : P[pCount]? = some countSortBody) (hCopy : P[pCopy]? = some copyBody)
+    (hRoom : cnt+3 ≤ lim.space) (hSpace : (lim.space : ℤ) ≤ lim.word)
+    (hDigitEnd : digits+n*bits ≤ perm) (hCnt : perm+2*n ≤ cnt)
+    (hBits : (bits : ℤ) ≤ lim.word)
+    (hDigits : ∀ i < n, ∀ j : Fin bits, ((digits+i*bits+j.val : ℕ) : ℤ) ∈ ready)
+    (hData : ∀ i < n, ∀ j : Fin bits, μ (digits+i*bits+j.val) = if word i j then 1 else 0)
+    (h : Exec lim P d (selectorGoodCatalogRadixBody pCount pCopy)
+      ⟨frame [n,digits,bits,cnt,0,perm],μ⟩ b t) :
+    ∃ final, OracleNativeInitializedExec lim P d (selectorGoodCatalogRadixBody pCount pCopy)
+      ⟨frame [n,digits,bits,cnt,0,perm],μ⟩ b t ready final ∧
+      OracleWalshInitializedRange final perm n ∧
+      ∃ π : List ℕ, π.Perm (List.range n) ∧ SegN b.mem perm π := by
+  unfold selectorGoodCatalogRadixBody at h ⊢
+  cases h with | @seq _ _ initOut _ _ _ _ _ hInit hRest =>
+  change Exec lim P d goodCatalogIdentity _ _ _ at hInit
+  obtain ⟨ref,_,hRef,_,hLoc,hWrote⟩ :=
+    goodCatalogIdentity_ends (P := P) (d := d) (n := n) (digits := digits) (bits := bits)
+      (cnt := cnt) (perm := perm) (μ := μ) (by omega) hSpace (by
+        intro z hz
+        simp only [List.mem_cons,List.not_mem_nil,or_false] at hz
+        rcases hz with rfl|rfl|rfl <;> omega)
+  rw [(oracleNativeExec_unique hRef hInit).1] at hLoc hWrote
+  obtain ⟨first,hInitTrack,hWrites⟩ := oracleTrackedStoreFor_initialized (by decide)
+    (fun i => ({(perm : ℤ)+i} : Set ℤ)) hInit (ready := ready) (by
+      intro next live hLoc' _ _ _
+      refine ⟨⟨trivial,trivial⟩,trivial,?_⟩
+      rw [Set.singleton_subset_iff]
+      simp only [Expr.val,Op.eval,hLoc' 5 (by decide)]
+      exact Set.mem_insert _ _)
+  have hInitReady : OracleWalshInitializedRange first perm n := by
+    intro i hi hlt
+    simpa [frame] using hWrites i hi (by simpa [frame] using hlt) (Set.mem_singleton _)
+  have hInitSeg : SegN initOut.mem perm (List.range n) := by
+    intro i hi
+    have hi' : i < n := by simpa using hi
+    simpa [hWrote] using (wrote_done (μ := μ) (dst := perm) (f := fun i => (i : ℤ)) hi')
+  cases hRest with | seq hFor hRet =>
+  unfold Stmt.for at hFor
+  cases hFor with | seq hSet hLoop =>
+  cases hSet with | set hSafe =>
+  cases hRet with | set hDone =>
+  obtain ⟨final,hTrack,hLive,hPerm⟩ := oracleGoodCatalogRadixLoop_initialized word hCount hCopy hLoop rfl
+    (by simp [Function.update_of_ne,hLoc,frame]) (by simp [Expr.val]) hSpace hDigitEnd hCnt hRoom
+    hInitTrack.keeps hDigits hData (by intro z hz; exact hWrote ▸ wrote_rest (Or.inl hz))
+    hInitReady ⟨List.range n,List.Perm.refl _,hInitSeg⟩
+  exact ⟨final,.seq hInitTrack (.seq (.seq (.set hSafe trivial) hTrack) (.set hDone trivial)),
+    hLive,hPerm⟩
+
+
+
+
+
+private def goodReaderGatherStep : Stmt :=
+  .set 6 (M (v 1 +' v 5)) ;;
+  .store (v 3 +' v 5) (M (v 2 +' v 6)) ;;
+  .store (v 4 +' v 5) (v 6 +' k 1)
+
+
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `OracleLightPackedCoordinateInitialization` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light
+
+
+
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `OracleLightPackedSourceSweepInitialization` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+namespace APSPResearch
+open Light
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowCanonicalPackedKeyBatchSetup` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light
+
+/-- Initialize the shared key tables once and run the existing packed-key
+sweep. ABI `[context,base,count,k,powers,radices]`. -/
+def selectorLowCanonicalPackedKeyBatchSetupBody (pPower pFill pBatch : ℕ) : Stmt :=
+  .call pPower [v 4,k 2 *' v 3 +' k 1,k 2] 6 ;;
+  .call pFill [v 5,k 2 *' v 3,k 2] 6 ;;
+  .call pBatch [v 0,v 1,v 2,k 4,k 0] 0
+
+def selectorLowCanonicalPackedKeyBatchSetupTime {k count : ℕ}
+    (request : Fin count → SelectorLowPackedKeyInput k) : ℕ :=
+  powTableTime (k+k+1)+fillTime (k+k)+selectorLowCanonicalPackedKeyBatchTime request+45
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `OracleLightPackedKeyInitialization` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+open Light
+
+
+
+
+
+private def packedKeyReadOnly : Stmt → Bool
+  | .skip | .set _ _ => true
+  | .seq x y | .ite _ x y => packedKeyReadOnly x && packedKeyReadOnly y
+  | .while _ x => packedKeyReadOnly x
+  | .store _ _ | .call _ _ _ => false
+
+
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `OracleLightGoodCatalogDigitsInitialization` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+private def readerDigitsArgs : List Expr :=
+  [M (v 1 +' v 5),v 4,v 2 +' v 5 *' v 3,v 3]
+
+
+
+
+
+private def readerRekeyArgs : List Expr := [M (v 0 +' v 7),v 2,v 3,v 4,v 5]
+
+
+
+
+
+
+end APSPResearch
+
+end
+
+/-! ### merged from `OracleLightGoodCatalogAppendInitialization` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Track the two context lookups and the initialized cursor read. Both
+the next compact tag and the cursor are live after a native append. -/
+theorem oracleLightGoodCatalogAppend_initialized
+    {lim : Limits} {P : Program} {d t ctx cursor dst used : ℕ} {tag : ℤ}
+    {μ : ℕ → ℤ} {out : State} {ready : Set ℤ}
+    (hCursorPtr : μ (ctx+16) = (cursor : ℤ)) (hDstPtr : μ (ctx+17) = (dst : ℤ))
+    (hCursor : μ cursor = (used : ℤ))
+    (hReadyCursorPtr : ((ctx+16 : ℕ) : ℤ) ∈ ready)
+    (hReadyDstPtr : ((ctx+17 : ℕ) : ℤ) ∈ ready)
+    (hReadyCursor : (cursor : ℤ) ∈ ready)
+    (h : Exec lim P d selectorAppendMaskTagBody ⟨frame [tag,ctx],μ⟩ out t) :
+    ∃ final, OracleNativeInitializedExec lim P d selectorAppendMaskTagBody
+      ⟨frame [tag,ctx],μ⟩ out t ready final ∧ ((dst+used : ℕ) : ℤ) ∈ final ∧
+      (cursor : ℤ) ∈ final := by
+  unfold selectorAppendMaskTagBody at h ⊢
+  cases h with | seq hSet2 hRest =>
+  cases hRest with | seq hSet3 hRest =>
+  cases hRest with | seq hSet4 hRest =>
+  cases hRest with | seq hStore1 hRest =>
+  cases hRest with | seq hStore2 hDone =>
+  cases hSet2 with | set hs2 =>
+  cases hSet3 with | set hs3 =>
+  cases hSet4 with | set hs4 =>
+  cases hStore1 with | store hAddr1 hVal1 hFit1 =>
+  cases hStore2 with | store hAddr2 hVal2 hFit2 =>
+  cases hDone with | set hRet =>
+  have hCursorZ : μ ((ctx : ℤ)+16).toNat = (cursor : ℤ) := by exact_mod_cast hCursorPtr
+  have hDstZ : μ ((ctx : ℤ)+17).toNat = (dst : ℤ) := by exact_mod_cast hDstPtr
+  refine ⟨_,.seq (.set hs2 ?_) (.seq (.set hs3 ?_) (.seq (.set hs4 ?_) (.seq
+    (.store hAddr1 hVal1 hFit1 ?_ ?_) (.seq (.store hAddr2 hVal2 hFit2 ?_ ?_)
+      (.set hRet trivial))))),?_,?_⟩
+  · simpa [OracleNativeExpressionReads,Expr.val,Op.eval,frame,Nat.cast_add] using hReadyCursorPtr
+  · simpa [OracleNativeExpressionReads,Expr.val,Op.eval,frame,Function.update_of_ne,hCursorZ] using hReadyCursor
+  · simpa [OracleNativeExpressionReads,Expr.val,Op.eval,frame,Function.update_of_ne,Nat.cast_add] using hReadyDstPtr
+  · simp [OracleNativeExpressionReads]
+  · trivial
+  · trivial
+  · simp [OracleNativeExpressionReads]
+  · apply Set.mem_insert_of_mem
+    apply Set.mem_insert_iff.mpr
+    left
+    simp [Expr.val,Op.eval,frame,Function.update_of_ne,hCursorZ,hDstZ,hCursor,Nat.cast_add]
+  · apply Set.mem_insert_iff.mpr
+    left
+    simp [Expr.val,Op.eval,frame,Function.update_of_ne,hCursorZ,hDstZ,hCursor]
+
+
+/-- Native visit tracking uses the candidate tester's postcondition to
+authenticate the append fields. A rejected candidate leaves the tag span
+unchanged, while an accepted candidate initializes its next entry. -/
+theorem oracleLightGoodCatalogEmit_initialized
+    {lim : Limits} {P : Program} {d t pVisit pSink candidate ptr ctx cursor dst used : ℕ}
+    {body : Stmt} {μ : ℕ → ℤ} {out : State} {ready : Set ℤ} {tag : ℤ}
+    (hVisit : P[pVisit]? = some body) (hSink : P[pSink]? = some selectorAppendMaskTagBody)
+    (hCursorPtr : ((ctx+16 : ℕ) : ℤ) ∈ ready)
+    (hDstPtr : ((ctx+17 : ℕ) : ℤ) ∈ ready)
+    (hCursor : (cursor : ℤ) ∈ ready)
+    (h : Exec lim P d (selectorEmitMaskVisitBody pVisit pSink)
+      ⟨frame [candidate,ptr,ctx],μ⟩ out t)
+    (hTest : ∀ mid steps, Exec lim P (d+1) body ⟨frame [candidate,ptr,ctx],μ⟩ mid steps →
+      (mid.loc 0 = tag ∧ mid.mem (ctx+16) = (cursor : ℤ) ∧
+        mid.mem (ctx+17) = (dst : ℤ) ∧ mid.mem cursor = (used : ℤ)) ∧
+      ∃ final, OracleNativeInitializedExec lim P (d+1) body
+        ⟨frame [candidate,ptr,ctx],μ⟩ mid steps ready final) :
+    ∃ final, OracleNativeInitializedExec lim P d (selectorEmitMaskVisitBody pVisit pSink)
+      ⟨frame [candidate,ptr,ctx],μ⟩ out t ready final ∧
+      (0 < tag → ((dst+used : ℕ) : ℤ) ∈ final) := by
+  unfold selectorEmitMaskVisitBody at h ⊢
+  cases h with | seq hFirst hBranch =>
+  cases hFirst with | call hSafe hActual hDepth hRun =>
+  rw [hVisit,Option.some.injEq] at hActual
+  cases hActual
+  obtain ⟨⟨hTag,hCursorPtrVal,hDstPtrVal,hCursorVal⟩,mid,hTrack⟩ :=
+    hTest _ _ (by simpa [frame,Expr.val] using hRun)
+  have hFirst := OracleNativeInitializedExec.call (x := 3) hSafe
+    (by simp [OracleNativeExpressionReads]) hVisit hDepth
+    (by simpa [frame,Expr.val] using hTrack)
+  cases hBranch with
+  | iteTrue hCondition hPositive hCall =>
+    cases hCall with | call hArgs hCode hD hAppend =>
+    rw [hSink,Option.some.injEq] at hCode
+    cases hCode
+    obtain ⟨final,hAppendTrack,hNew,_⟩ := oracleLightGoodCatalogAppend_initialized
+      hCursorPtrVal hDstPtrVal hCursorVal (hTrack.keeps hCursorPtr) (hTrack.keeps hDstPtr)
+      (hTrack.keeps hCursor) (by simp [frame,Expr.val,Function.update_of_ne,hTag] at hAppend ⊢; exact hAppend)
+    refine ⟨final,.seq hFirst (.iteTrue hCondition hPositive ⟨trivial,trivial⟩
+      (.call hArgs (by simp [OracleNativeExpressionReads]) hSink hD ?_)),fun _ => hNew⟩
+    simpa [frame,Expr.val,Function.update_of_ne,hTag] using hAppendTrack
+  | iteFalse hCondition hNonpositive hRet =>
+    cases hRet with | set hSafeRet =>
+    have hNeg : ¬ 0 < tag := by simpa [Cond.Holds,Expr.val,hTag] using hNonpositive
+    exact ⟨mid,.seq hFirst (.iteFalse hCondition hNonpositive ⟨trivial,trivial⟩ (.set hSafeRet trivial)),
+      fun hp => (hNeg hp).elim⟩
+
+
+/-- The visitor loads exactly the first eight words of the tester context
+and calls the linked tester under its certified natural-word ABI. -/
+theorem oracleLightGoodCatalogVisitor_initialized
+    {lim : Limits} {P : Program}
+    {d t pTest m k srcLeft srcRight sites flags omitted powers work scratch ctx : ℕ}
+    {body : Stmt} {μ : ℕ → ℤ} {out : State} {ready : Set ℤ}
+    (hTestCode : P[pTest]? = some body)
+    (hContext : Seg μ ctx [srcLeft,srcRight,k,flags,omitted,powers,work,scratch])
+    (hLive : oracleLightDenseSpan ready ctx 8)
+    (h : Exec lim P d (selectorGoodCatalogVisitorBody pTest) ⟨frame [m,sites,ctx],μ⟩ out t)
+    (hTest : ∀ next steps,
+      Exec lim P (d+1) body
+        ⟨frame [srcLeft,srcRight,m,k,sites,flags,omitted,powers,work,scratch],μ⟩ next steps →
+      ∃ final, OracleNativeInitializedExec lim P (d+1) body
+        ⟨frame [srcLeft,srcRight,m,k,sites,flags,omitted,powers,work,scratch],μ⟩ next steps ready final) :
+    ∃ final, OracleNativeInitializedExec lim P d (selectorGoodCatalogVisitorBody pTest)
+      ⟨frame [m,sites,ctx],μ⟩ out t ready final := by
+  have h0 : μ ctx = (srcLeft : ℤ) := by simpa using hContext 0 (by change 0 < 8; decide)
+  have h1 : μ (ctx+1) = (srcRight : ℤ) := hContext 1 (by change 1 < 8; decide)
+  have h2 : μ (ctx+2) = (k : ℤ) := hContext 2 (by change 2 < 8; decide)
+  have h3 : μ (ctx+3) = (flags : ℤ) := hContext 3 (by change 3 < 8; decide)
+  have h4 : μ (ctx+4) = (omitted : ℤ) := hContext 4 (by change 4 < 8; decide)
+  have h5 : μ (ctx+5) = (powers : ℤ) := hContext 5 (by change 5 < 8; decide)
+  have h6 : μ (ctx+6) = (work : ℤ) := hContext 6 (by change 6 < 8; decide)
+  have h7 : μ (ctx+7) = (scratch : ℤ) := hContext 7 (by change 7 < 8; decide)
+  have hCtxZ : (((ctx : ℤ)+1).toNat = ctx+1) ∧ (((ctx : ℤ)+2).toNat = ctx+2) ∧
+    (((ctx : ℤ)+3).toNat = ctx+3) ∧ (((ctx : ℤ)+4).toNat = ctx+4) ∧
+    (((ctx : ℤ)+5).toNat = ctx+5) ∧ (((ctx : ℤ)+6).toNat = ctx+6) ∧
+    (((ctx : ℤ)+7).toNat = ctx+7) := by omega
+  obtain ⟨hAddr1,hAddr2,hAddr3,hAddr4,hAddr5,hAddr6,hAddr7⟩ := hCtxZ
+  unfold selectorGoodCatalogVisitorBody at h ⊢
+  cases h with | call hSafe hActual hD hRun =>
+  rw [hTestCode,Option.some.injEq] at hActual
+  cases hActual
+  obtain ⟨final,hTrack⟩ := hTest _ _ (by
+    simpa [frame,Expr.val,Op.eval,hAddr1,hAddr2,hAddr3,hAddr4,hAddr5,hAddr6,hAddr7,
+      h0,h1,h2,h3,h4,h5,h6,h7] using hRun)
+  refine ⟨final,.call hSafe ?_ hTestCode hD ?_⟩
+  · have hCell (i : ℤ) (hi : 0 ≤ i) (hj : i < 8) := hLive i hi hj
+    simp only [List.mem_cons,List.not_mem_nil,or_false]
+    rintro e (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl)
+    all_goals simp only [OracleNativeExpressionReads, Expr.val,Op.eval,frame,
+      List.getD_cons_zero,List.getD_cons_succ,true_and]
+    all_goals first | trivial | (apply hCell <;> omega)
+  · simpa [frame,Expr.val,Op.eval,hAddr1,hAddr2,hAddr3,hAddr4,hAddr5,hAddr6,hAddr7,
+      h0,h1,h2,h3,h4,h5,h6,h7] using hTrack
+
+end APSPResearch
+
+end
+
+/-! ### merged from `OracleLightGoodBinaryInitialization` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+private theorem goodBinaryForLoop_initialized
+    {lim : Limits} {P : Program} {d t idx size : ℕ} {body s : Stmt}
+    {a b origin : State} {known ready : Set ℤ}
+    (scratch : Finset ℕ)
+    (hSize : size ≠ idx) (hKeepSize : size ∉ scratch)
+    (h : Exec lim P d s a b t)
+    (hCode : s = .while (v idx <' v size) (body ;; .set idx (v idx +' k 1)))
+    (hLoc : ∀ i, i ≠ idx → i ∉ scratch → a.loc i = origin.loc i)
+    (hStart : 0 ≤ a.loc idx) (hKeep : known ⊆ ready)
+    (hBody : ∀ {work} {start stop : State} {live : Set ℤ},
+      (∀ i, i ≠ idx → i ∉ scratch → start.loc i = origin.loc i) →
+      0 ≤ start.loc idx → start.loc idx < origin.loc size → known ⊆ live →
+      Exec lim P d body start stop work →
+      ∃ next, OracleNativeInitializedExec lim P d body start stop work live next ∧
+      stop.loc idx = start.loc idx ∧
+      ∀ i, i ≠ idx → i ∉ scratch → stop.loc i = start.loc i) :
+    ∃ final, OracleNativeInitializedExec lim P d s a b t ready final := by
+  induction h generalizing ready with
+  | whileFalse hs hf =>
+    cases hCode
+    exact ⟨ready,.whileFalse hs hf ⟨trivial,trivial⟩⟩
+  | @whileTrue dep a _ _ _ _ _ _ hs ht hStep hTail _ ihTail =>
+    cases hCode
+    have hj : a.loc idx < origin.loc size := by
+      simpa [Cond.Holds,Expr.val,hLoc size hSize hKeepSize] using ht
+    cases hStep with | seq hRun hInc =>
+    obtain ⟨next,hTrack,hIdx,hFrame⟩ := hBody hLoc hStart hj hKeep hRun
+    cases hInc with | set hInc =>
+    obtain ⟨final,hRest⟩ := ihTail (ready := next) rfl
+      (by intro i hi hs; simp [Function.update_of_ne,hi,hFrame i hi hs,hLoc i hi hs])
+      (by simp [Expr.val,Op.eval,hIdx]; omega) (hKeep.trans hTrack.keeps) hBody
+    exact ⟨final,.whileTrue hs ht ⟨trivial,trivial⟩
+      (.seq hTrack (.set hInc ⟨trivial,trivial⟩)) hRest⟩
+  | skip | set | store | seq | iteTrue | iteFalse | call => cases hCode
+
+private theorem goodBinaryFor_initialized
+    {lim : Limits} {P : Program} {d t idx size : ℕ} {body : Stmt}
+    {a b : State} {ready : Set ℤ}
+    (scratch : Finset ℕ)
+    (hSize : size ≠ idx) (hKeepSize : size ∉ scratch)
+    (h : Exec lim P d (.for idx (v size) body) a b t)
+    (hBody : ∀ {work} {start stop : State} {live : Set ℤ},
+      (∀ i, i ≠ idx → i ∉ scratch → start.loc i = a.loc i) →
+      0 ≤ start.loc idx → start.loc idx < a.loc size → ready ⊆ live →
+      Exec lim P d body start stop work →
+      ∃ next, OracleNativeInitializedExec lim P d body start stop work live next ∧
+      stop.loc idx = start.loc idx ∧
+      ∀ i, i ≠ idx → i ∉ scratch → stop.loc i = start.loc i) :
+    ∃ final, OracleNativeInitializedExec lim P d (.for idx (v size) body) a b t ready final := by
+  unfold Stmt.for at h ⊢
+  cases h with | seq hSet hLoop =>
+  cases hSet with | set hSafe =>
+  obtain ⟨final,hTrack⟩ := goodBinaryForLoop_initialized (known := ready) (origin := a)
+    scratch hSize hKeepSize hLoop rfl
+    (by intro i hi _; simp [Function.update_of_ne,hi])
+    (by simp [Expr.val]) Set.Subset.rfl hBody
+  exact ⟨final,.seq (.set hSafe trivial) hTrack⟩
+
+/-- Row addition reads only the two live row spans. -/
+theorem oracleLightGoodBinaryRowAdd_initialized
+    {lim : Limits} {P : Program} {d t : ℕ} {a b : State} {ready : Set ℤ}
+    (h : Exec lim P d selectorGoodBinaryRowAddBody a b t)
+    (hLeft : oracleLightDenseSpan ready (a.loc 0) (a.loc 2))
+    (hRight : oracleLightDenseSpan ready (a.loc 1) (a.loc 2)) :
+    ∃ final, OracleNativeInitializedExec lim P d selectorGoodBinaryRowAddBody a b t ready final := by
+  unfold selectorGoodBinaryRowAddBody at h ⊢
+  cases h with | seq hFor hRet =>
+  cases hRet with | set hDone =>
+  obtain ⟨final,hTrack⟩ := goodBinaryFor_initialized ∅ (by decide) (by simp) hFor (ready := ready) (by
+    intro work start stop live hLoc hi hj hKeep hRun
+    have hReads : OracleNativeConditionReads start live (M (v 0 +' v 3) =' M (v 1 +' v 3)) := by
+      refine ⟨⟨⟨trivial,trivial⟩,?_⟩,⟨⟨trivial,trivial⟩,?_⟩⟩
+      · simpa [Expr.val,Op.eval,hLoc 0 (by decide) (by simp)] using hKeep (hLeft _ hi hj)
+      · simpa [Expr.val,Op.eval,hLoc 1 (by decide) (by simp)] using hKeep (hRight _ hi hj)
+    cases hRun with
+    | iteTrue hSafe hOn hStore =>
+      cases hStore with | store ha hv hf =>
+      exact ⟨_,.iteTrue hSafe hOn hReads (.store ha hv hf ⟨trivial,trivial⟩ trivial),rfl,fun _ _ _ => rfl⟩
+    | iteFalse hSafe hOff hStore =>
+      cases hStore with | store ha hv hf =>
+      exact ⟨_,.iteFalse hSafe hOff hReads (.store ha hv hf ⟨trivial,trivial⟩ trivial),rfl,fun _ _ _ => rfl⟩)
+  exact ⟨final,.seq hTrack (.set hDone trivial)⟩
+
+/-- Pivot search is read-only on an initialized strided column. -/
+theorem oracleLightGoodBinaryPivot_initialized
+    {lim : Limits} {P : Program} {d t : ℕ} {a b : State} {ready : Set ℤ}
+    (h : Exec lim P d selectorGoodBinaryPivotBody a b t)
+    (hColumn : ∀ i : ℤ, 0 ≤ i → i < a.loc 2 → a.loc 0+i*a.loc 1 ∈ ready) :
+    ∃ final, OracleNativeInitializedExec lim P d selectorGoodBinaryPivotBody a b t ready final := by
+  unfold selectorGoodBinaryPivotBody at h ⊢
+  cases h with | seq hFirst hRest =>
+  cases hFirst with | set hInit =>
+  cases hRest with | seq hFor hDone =>
+  cases hDone with | set hRet =>
+  obtain ⟨final,hTrack⟩ := goodBinaryFor_initialized {4} (by decide) (by decide) hFor (ready := ready) (by
+    intro work start stop live hLoc hi hj hKeep hRun
+    cases hRun with
+    | iteFalse hs hf hSkip =>
+      cases hSkip
+      exact ⟨live,.iteFalse hs hf ⟨trivial,trivial⟩ .skip,rfl,fun _ _ _ => rfl⟩
+    | iteTrue hs ht hCheck =>
+      have hRead : OracleNativeConditionReads start live (M (v 0 +' v 5 *' v 1) =' k 1) := by
+        refine ⟨⟨⟨trivial,⟨trivial,trivial⟩⟩,?_⟩,trivial⟩
+        have hAt (i : ℕ) (h4 : i ≠ 4) (h5 : i ≠ 5) := hLoc i h5 (by simpa using h4)
+        simpa [Expr.val,Op.eval,hAt 0 (by decide) (by decide),hAt 1 (by decide) (by decide),
+          Function.update_of_ne] using hKeep (hColumn _ hi (by simpa [Function.update_of_ne] using hj))
+      cases hCheck with
+      | iteFalse hs' hf hSkip =>
+        cases hSkip
+        exact ⟨live,.iteTrue hs ht ⟨trivial,trivial⟩ (.iteFalse hs' hf hRead .skip),rfl,fun _ _ _ => rfl⟩
+      | iteTrue hs' ht' hSet =>
+        cases hSet with | set hSet =>
+        refine ⟨live,.iteTrue hs ht ⟨trivial,trivial⟩ (.iteTrue hs' ht' hRead (.set hSet trivial)),
+          by simp [Function.update_of_ne],?_⟩
+        intro i _ h4
+        simp [Function.update_of_ne (show i ≠ 4 by simpa using h4)])
+  exact ⟨final,.seq (.set hInit trivial) (.seq hTrack (.set hRet trivial))⟩
+
+
+private theorem goodBinaryCopyCall_initialized
+    {lim : Limits} {P : Program} {d t pCopy x : ℕ} {a b : State}
+    {args : List Expr} {ready : Set ℤ}
+    (hCopy : P[pCopy]? = some copyBody)
+    (h : Exec lim P d (.call pCopy args x) a b t)
+    (hArgs : ∀ e ∈ args, OracleNativeExpressionReads a ready e)
+    (hSource : oracleLightDenseSpan ready (frame (args.map (·.val a)) 0) (frame (args.map (·.val a)) 2)) :
+    ∃ final, OracleNativeInitializedExec lim P d (.call pCopy args x) a b t ready final ∧
+      oracleLightDenseSpan final (frame (args.map (·.val a)) 1) (frame (args.map (·.val a)) 2) := by
+  cases h with | call hSafe hCode hDepth hRun =>
+  rw [hCopy,Option.some.injEq] at hCode
+  cases hCode
+  obtain ⟨final,hTrack,hDst⟩ := oracleLightCopy_initialized hRun hSource
+  exact ⟨final,.call hSafe hArgs hCopy hDepth hTrack,hDst⟩
+
+/-- Swapping rows initializes temporary storage on its first copy, before
+the third copy reads it. No prior scratch initialization is required. -/
+theorem oracleLightGoodBinarySwap_initialized
+    {lim : Limits} {P : Program} {d t pCopy : ℕ} {a b : State} {ready : Set ℤ}
+    (hCopy : P[pCopy]? = some copyBody)
+    (h : Exec lim P d (selectorGoodBinarySwapBody pCopy) a b t)
+    (hLeft : oracleLightDenseSpan ready (a.loc 0) (a.loc 3))
+    (hRight : oracleLightDenseSpan ready (a.loc 1) (a.loc 3)) :
+    ∃ final, OracleNativeInitializedExec lim P d (selectorGoodBinarySwapBody pCopy) a b t ready final := by
+  unfold selectorGoodBinarySwapBody at h ⊢
+  cases h with | seq hFirst hRest =>
+  obtain ⟨r₁,hFirstTrack,hTmp⟩ := goodBinaryCopyCall_initialized hCopy hFirst
+    (by simp [OracleNativeExpressionReads]) (by simpa [frame,Expr.val] using hLeft)
+  cases hFirst with | call hSafe hCode hD hRun =>
+  cases hRest with | seq hSecond hRest =>
+  obtain ⟨r₂,hSecondTrack,_⟩ := goodBinaryCopyCall_initialized hCopy hSecond
+    (by simp [OracleNativeExpressionReads]) (by
+      simpa [frame,Expr.val,Function.update_of_ne] using
+        (show oracleLightDenseSpan r₁ (a.loc 1) (a.loc 3) from fun i hi hj => hFirstTrack.keeps (hRight i hi hj)))
+  cases hSecond with | call hSafe' hCode' hD' hRun' =>
+  cases hRest with | seq hThird hDone =>
+  obtain ⟨final,hThirdTrack,_⟩ := goodBinaryCopyCall_initialized hCopy hThird
+    (by simp [OracleNativeExpressionReads]) (by
+      have hTmp' : oracleLightDenseSpan r₁ (a.loc 2) (a.loc 3) := by simpa [frame,Expr.val] using hTmp
+      simpa [frame,Expr.val,Function.update_of_ne] using
+        (show oracleLightDenseSpan r₂ (a.loc 2) (a.loc 3) from fun i hi hj => hSecondTrack.keeps (hTmp' i hi hj)))
+  cases hDone with | set hRet =>
+  exact ⟨final,.seq hFirstTrack (.seq hSecondTrack (.seq hThirdTrack (.set hRet trivial)))⟩
+
+theorem oracleLightGoodBinaryMaybeSwap_initialized
+    {lim : Limits} {P : Program} {d t pSwap pCopy : ℕ} {a b : State} {ready : Set ℤ}
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (h : Exec lim P d (selectorGoodBinaryMaybeSwapBody pSwap) a b t)
+    (hLeft : oracleLightDenseSpan ready (a.loc 0) (a.loc 3))
+    (hRight : oracleLightDenseSpan ready (a.loc 1) (a.loc 3)) :
+    ∃ final, OracleNativeInitializedExec lim P d (selectorGoodBinaryMaybeSwapBody pSwap) a b t ready final := by
+  unfold selectorGoodBinaryMaybeSwapBody at h ⊢
+  cases h with
+  | iteTrue hs ht hSet =>
+    cases hSet with | set hRet =>
+    exact ⟨ready,.iteTrue hs ht ⟨trivial,trivial⟩ (.set hRet trivial)⟩
+  | iteFalse hs hf hCall =>
+    cases hCall with | call hArgs hCode hD hRun =>
+    rw [hSwap,Option.some.injEq] at hCode
+    cases hCode
+    obtain ⟨final,hTrack⟩ := oracleLightGoodBinarySwap_initialized hCopy hRun
+      (by simpa [frame,Expr.val] using hLeft) (by simpa [frame,Expr.val] using hRight)
+    exact ⟨final,.iteFalse hs hf ⟨trivial,trivial⟩
+      (.call hArgs (by simp [OracleNativeExpressionReads]) hSwap hD hTrack)⟩
+
+
+private theorem goodBinaryRowSpan {ready : Set ℤ} {base n row : ℤ}
+    (hMatrix : oracleLightDenseSpan ready base (n*n)) (hRow : 0 ≤ row) (hRowEnd : row < n) :
+    oracleLightDenseSpan ready (base+row*n) n := by
+  have hn : 0 ≤ n := by omega
+  have hEnd := mul_le_mul_of_nonneg_right (show row+1 ≤ n by omega) hn
+  rw [add_mul,one_mul] at hEnd
+  intro i hi hj
+  simpa [add_assoc] using hMatrix (row*n+i)
+    (by have hp := mul_nonneg hRow hn; omega) (by omega)
+
+/-- Each elimination iteration reads the current pivot-column cell and
+conditionally adds the initialized pivot row to the initialized current row. -/
+theorem oracleLightGoodBinaryEliminate_initialized
+    {lim : Limits} {P : Program} {d t pAdd : ℕ} {a b : State} {ready : Set ℤ}
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (h : Exec lim P d (selectorGoodBinaryEliminateBody pAdd) a b t)
+    (hMatrix : oracleLightDenseSpan ready (a.loc 0) (a.loc 1*a.loc 1))
+    (hPivot : 0 ≤ a.loc 2) (hPivotEnd : a.loc 2 < a.loc 1) :
+    ∃ final, OracleNativeInitializedExec lim P d (selectorGoodBinaryEliminateBody pAdd)
+      a b t ready final := by
+  unfold selectorGoodBinaryEliminateBody at h ⊢
+  cases h with | seq hFor hDone =>
+  cases hDone with | set hRet =>
+  obtain ⟨final,hTrack⟩ := goodBinaryFor_initialized {4} (by decide) (by decide) hFor (ready := ready) (by
+    intro work start stop live hLoc hi hj hKeep hRun
+    have hAt (i : ℕ) (h3 : i ≠ 3) (h4 : i ≠ 4) := hLoc i h3 (by simpa using h4)
+    have hLoc0 := hAt 0 (by decide) (by decide)
+    have hLoc1 := hAt 1 (by decide) (by decide)
+    have hLoc2 := hAt 2 (by decide) (by decide)
+    have hTarget : oracleLightDenseSpan live (a.loc 0+start.loc 3*a.loc 1) (a.loc 1) :=
+      fun j hj₀ hjEnd => hKeep (goodBinaryRowSpan hMatrix hi hj j hj₀ hjEnd)
+    have hSrc : oracleLightDenseSpan live (a.loc 0+a.loc 2*a.loc 1) (a.loc 1) :=
+      fun j hj₀ hjEnd => hKeep (goodBinaryRowSpan hMatrix hPivot hPivotEnd j hj₀ hjEnd)
+    cases hRun with
+    | iteTrue hSafe hEq hSkip =>
+      cases hSkip
+      exact ⟨live,.iteTrue hSafe hEq ⟨trivial,trivial⟩ .skip,rfl,fun _ _ _ => rfl⟩
+    | iteFalse hSafe hNe hInner =>
+      have hRead : OracleNativeConditionReads start live
+        (M (v 0 +' v 3 *' v 1 +' v 2) =' k 1) := by
+        refine ⟨⟨⟨⟨trivial,⟨trivial,trivial⟩⟩,trivial⟩,?_⟩,trivial⟩
+        simpa [Expr.val,Op.eval,hLoc0,hLoc1,hLoc2] using hTarget _ hPivot hPivotEnd
+      cases hInner with
+      | iteFalse hCond hSkip hRun =>
+        cases hRun
+        exact ⟨live,.iteFalse hSafe hNe ⟨trivial,trivial⟩
+          (.iteFalse hCond hSkip hRead .skip),rfl,fun _ _ _ => rfl⟩
+      | iteTrue hCond hAddNow hCall =>
+        cases hCall with | call hArgs hCode hDepth hRun =>
+        rw [hAdd,Option.some.injEq] at hCode
+        cases hCode
+        obtain ⟨next,hAddTrack⟩ := oracleLightGoodBinaryRowAdd_initialized hRun
+          (by simpa [frame,Expr.val,Op.eval,hLoc0,hLoc1,hLoc2] using hTarget)
+          (by simpa [frame,Expr.val,Op.eval,hLoc0,hLoc1,hLoc2] using hSrc)
+        refine ⟨next,.iteFalse hSafe hNe ⟨trivial,trivial⟩ (.iteTrue hCond hAddNow hRead
+          (.call hArgs (by simp [OracleNativeExpressionReads]) hAdd hDepth hAddTrack)),
+          by simp [Function.update_of_ne],?_⟩
+        intro i _ h4
+        simp [Function.update_of_ne (show i ≠ 4 by simpa using h4)])
+  exact ⟨final,.seq hTrack (.set hRet trivial)⟩
+
+
+private def goodBinaryPivotStep : Stmt :=
+  .ite (v 4 =' v 2)
+    (.ite (M (v 0 +' v 5 *' v 1) =' k 1) (.set 4 (v 5)) .skip) .skip
+
+private theorem goodBinaryPivotLoop_bound
+    {lim : Limits} {P : Program} {d t : ℕ} {s : Stmt} {a b : State} {rows : ℤ}
+    (h : Exec lim P d s a b t)
+    (hCode : s = .while (v 5 <' v 2) (goodBinaryPivotStep ;; .set 5 (v 5 +' k 1)))
+    (hRows : a.loc 2 = rows) (hStart : 0 ≤ a.loc 5)
+    (hBest : 0 ≤ a.loc 4 ∧ a.loc 4 ≤ rows) :
+    0 ≤ b.loc 4 ∧ b.loc 4 ≤ rows := by
+  induction h with
+  | whileFalse hs hf =>
+    cases hCode
+    exact hBest
+  | @whileTrue _ a _ _ _ _ _ _ hs ht hStep hTail _ ihTail =>
+    cases hCode
+    have hIndex : a.loc 5 < rows := by simpa [Cond.Holds,Expr.val,hRows] using ht
+    cases hStep with | seq hBranch hNext =>
+    unfold goodBinaryPivotStep at hBranch
+    cases hBranch with
+    | iteFalse hs hf hSkip =>
+      cases hSkip
+      cases hNext with | set hNext =>
+      exact ihTail rfl (by simpa [Function.update_of_ne] using hRows)
+        (by simp [Expr.val,Op.eval]; omega) (by simpa [Function.update_of_ne] using hBest)
+    | iteTrue hs ht hInner =>
+      cases hInner with
+      | iteFalse hs hf hSkip =>
+        cases hSkip
+        cases hNext with | set hNext =>
+        exact ihTail rfl (by simpa [Function.update_of_ne] using hRows)
+          (by simp [Expr.val,Op.eval]; omega) (by simpa [Function.update_of_ne] using hBest)
+      | iteTrue hs ht hSet =>
+        cases hSet with | set hSet =>
+        cases hNext with | set hNext =>
+        exact ihTail rfl (by simpa [Function.update_of_ne] using hRows)
+          (by simp [Expr.val,Op.eval,Function.update_of_ne]; omega)
+          (by simpa [Expr.val,Function.update_of_ne] using And.intro hStart hIndex.le)
+  | skip | set | store | seq | iteTrue | iteFalse | call => cases hCode
+
+theorem oracleLightGoodBinaryPivot_bound
+    {lim : Limits} {P : Program} {d t : ℕ} {a b : State}
+    (h : Exec lim P d selectorGoodBinaryPivotBody a b t) (hRows : 0 ≤ a.loc 2) :
+    0 ≤ b.loc 0 ∧ b.loc 0 ≤ a.loc 2 := by
+  unfold selectorGoodBinaryPivotBody Stmt.for at h
+  cases h with | seq hInit hRest =>
+  cases hInit with | set hInit =>
+  cases hRest with | seq hFor hRet =>
+  cases hFor with | seq hSet hLoop =>
+  cases hSet with | set hSet =>
+  cases hRet with | set hRet =>
+  have hBound := goodBinaryPivotLoop_bound (rows := a.loc 2) hLoop rfl
+    (by simp [Function.update_of_ne]) (by simp [Expr.val])
+    (by simpa [Expr.val,Function.update_of_ne] using hRows)
+  simpa [Expr.val] using hBound
+
+theorem oracleLightGoodBinaryStage_initialized
+    {lim : Limits} {P : Program} {d t pFind pMaybeSwap pSwap pCopy pEliminate pAdd : ℕ}
+    {a b : State} {ready : Set ℤ}
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hMaybeSwap : P[pMaybeSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (h : Exec lim P d (selectorGoodBinaryStageBody pFind pMaybeSwap pEliminate) a b t)
+    (hMatrix : oracleLightDenseSpan ready (a.loc 0) (a.loc 1*a.loc 1))
+    (hCurrent : 0 ≤ a.loc 3) (hCurrentEnd : a.loc 3 < a.loc 1) :
+    ∃ final, OracleNativeInitializedExec lim P d
+      (selectorGoodBinaryStageBody pFind pMaybeSwap pEliminate) a b t ready final := by
+  unfold selectorGoodBinaryStageBody at h ⊢
+  cases h with | seq hFirst hRest =>
+  cases hFirst with | @call _ _ pivot _ _ _ _ _ hArgs hCode hDepth hRun =>
+  rw [hFind,Option.some.injEq] at hCode
+  cases hCode
+  obtain ⟨r₁,hFindTrack⟩ := oracleLightGoodBinaryPivot_initialized hRun (ready := ready) (by
+    intro i hi hj
+    simp [frame,Expr.val,Op.eval] at hj ⊢
+    have hRow := goodBinaryRowSpan hMatrix (row := a.loc 3+i) (by omega) (by omega)
+      (a.loc 3) hCurrent hCurrentEnd
+    simpa [add_mul,add_assoc,add_left_comm,add_comm] using hRow)
+  have hPivot := oracleLightGoodBinaryPivot_bound hRun (by simp [frame,Expr.val,Op.eval]; omega)
+  have hPivot' : 0 ≤ pivot.loc 0 ∧ pivot.loc 0 ≤ a.loc 1-a.loc 3 := by
+    simpa [frame,Expr.val,Op.eval] using hPivot
+  have hFirst := OracleNativeInitializedExec.call (x := 4) hArgs
+    (by simp [OracleNativeExpressionReads]) hFind hDepth hFindTrack
+  cases hRest with
+  | iteTrue hSafe hEq hSet =>
+    cases hSet with | set hRet =>
+    exact ⟨r₁,.seq hFirst (.iteTrue hSafe hEq ⟨trivial,⟨trivial,trivial⟩⟩ (.set hRet trivial))⟩
+  | iteFalse hSafe hNe hBody =>
+    have hNe' : pivot.loc 0 ≠ a.loc 1-a.loc 3 := by
+      simpa [Cond.Holds,Expr.val,Op.eval,Function.update_of_ne] using hNe
+    have hOther : 0 ≤ a.loc 3+pivot.loc 0 := by omega
+    have hOtherEnd : a.loc 3+pivot.loc 0 < a.loc 1 := by omega
+    cases hBody with | seq hCall hRest =>
+    cases hCall with | call hArgs' hCode' hDepth' hRun' =>
+    rw [hMaybeSwap,Option.some.injEq] at hCode'
+    cases hCode'
+    obtain ⟨r₂,hSwapTrack⟩ := oracleLightGoodBinaryMaybeSwap_initialized hSwap hCopy hRun' (ready := r₁)
+      (by simpa [frame,Expr.val,Op.eval,Function.update_of_ne] using
+        (show oracleLightDenseSpan r₁ (a.loc 0+a.loc 3*a.loc 1) (a.loc 1) from
+          fun i hi hj => hFindTrack.keeps (goodBinaryRowSpan hMatrix hCurrent hCurrentEnd i hi hj)))
+      (by simpa [frame,Expr.val,Op.eval,Function.update_of_ne] using
+        (show oracleLightDenseSpan r₁ (a.loc 0+(a.loc 3+pivot.loc 0)*a.loc 1) (a.loc 1) from
+          fun i hi hj => hFindTrack.keeps (goodBinaryRowSpan hMatrix hOther hOtherEnd i hi hj)))
+    cases hRest with | seq hCall hDone =>
+    cases hCall with | call hArgs'' hCode'' hDepth'' hRun'' =>
+    rw [hEliminate,Option.some.injEq] at hCode''
+    cases hCode''
+    obtain ⟨final,hEliminateTrack⟩ := oracleLightGoodBinaryEliminate_initialized hAdd hRun'' (ready := r₂)
+      (by simpa [frame,Expr.val,Op.eval,Function.update_of_ne] using
+        (show oracleLightDenseSpan r₂ (a.loc 0) (a.loc 1*a.loc 1) from
+          fun i hi hj => hSwapTrack.keeps (hFindTrack.keeps (hMatrix i hi hj))))
+      (by simpa [frame,Expr.val,Function.update_of_ne] using hCurrent)
+      (by simpa [frame,Expr.val,Function.update_of_ne] using hCurrentEnd)
+    cases hDone with | set hDone =>
+    exact ⟨final,.seq hFirst (.iteFalse hSafe hNe ⟨trivial,⟨trivial,trivial⟩⟩ (.seq
+      (.call hArgs' (by simp [OracleNativeExpressionReads]) hMaybeSwap hDepth' hSwapTrack)
+      (.seq (.call hArgs'' (by simp [OracleNativeExpressionReads]) hEliminate hDepth'' hEliminateTrack)
+        (.set hDone trivial))))⟩
+
+
+/-- The actual determinant controller executes only initialized reads.
+Its swap scratch needs no initial contents. -/
+theorem oracleLightGoodBinaryDeterminant_initialized
+    {lim : Limits} {P : Program} {d t pStage pFind pMaybeSwap pSwap pCopy pEliminate pAdd : ℕ}
+    {a b : State} {ready : Set ℤ}
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pMaybeSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hMaybeSwap : P[pMaybeSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (h : Exec lim P d (selectorGoodBinaryDeterminantBody pStage) a b t)
+    (hMatrix : oracleLightDenseSpan ready (a.loc 0) (a.loc 1*a.loc 1)) :
+    ∃ final, OracleNativeInitializedExec lim P d (selectorGoodBinaryDeterminantBody pStage)
+      a b t ready final := by
+  unfold selectorGoodBinaryDeterminantBody at h ⊢
+  cases h with | seq hFirst hRest =>
+  cases hFirst with | set hInit =>
+  cases hRest with | seq hFor hDone =>
+  cases hDone with | set hRet =>
+  obtain ⟨final,hTrack⟩ := goodBinaryFor_initialized {3} (by decide) (by decide) hFor
+    (ready := ready) (by
+      intro work start stop live hLoc hi hj hKeep hRun
+      cases hRun with
+      | iteFalse hSafe hFail hSkip =>
+        cases hSkip
+        exact ⟨live,.iteFalse hSafe hFail ⟨trivial,trivial⟩ .skip,rfl,fun _ _ _ => rfl⟩
+      | iteTrue hSafe hOn hCall =>
+        cases hCall with | call hArgs hCode hDepth hRun =>
+        rw [hStage,Option.some.injEq] at hCode
+        cases hCode
+        have hLoc0 : start.loc 0 = a.loc 0 := by
+          simpa [Function.update_of_ne] using hLoc 0 (by decide) (by decide)
+        have hLoc1 : start.loc 1 = a.loc 1 := by
+          simpa [Function.update_of_ne] using hLoc 1 (by decide) (by decide)
+        obtain ⟨next,hStageTrack⟩ := oracleLightGoodBinaryStage_initialized
+          hFind hMaybeSwap hSwap hCopy hEliminate hAdd hRun (ready := live)
+          (by simpa [Expr.val,frame,hLoc0,hLoc1] using
+            (show oracleLightDenseSpan live (a.loc 0) (a.loc 1*a.loc 1) from
+              fun i hi hj => hKeep (hMatrix i hi hj)))
+          (by simpa [Expr.val,frame] using hi) (by simpa [Expr.val,frame,hLoc1,Function.update_of_ne] using hj)
+        refine ⟨next,.iteTrue hSafe hOn ⟨trivial,trivial⟩
+          (.call hArgs (by simp [OracleNativeExpressionReads]) hStage hDepth hStageTrack),
+          by simp [Function.update_of_ne],?_⟩
+        intro i _ h3
+        simp [Function.update_of_ne (show i ≠ 3 by simpa using h3)])
+  exact ⟨final,.seq (.set hInit trivial) (.seq hTrack (.set hRet trivial))⟩
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLocatorPrefixRank` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+
+/-- A coefficient vector supported on the assigned prefix cannot express
+a nontrivial column dependence. -/
+def SelectorLocatorPrefixIndependent {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (count : ℕ) : Prop :=
+  ∀ w : Fin n → ZMod 2, (∀ j, count ≤ j.val → w j = 0) →
+    (∀ i, ∑ j, A i j*w j = 0) → ∀ j, w j = 0
+
+theorem selectorLocatorPrefixIndependent_swap {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (a b : Fin n) (count : ℕ) :
+    SelectorLocatorPrefixIndependent (A.submatrix (Equiv.swap a b) id) count ↔
+      SelectorLocatorPrefixIndependent A count := by
+  constructor
+  · intro h w hs hz
+    exact h w hs fun i => hz (Equiv.swap a b i)
+  · intro h w hs hz
+    apply h w hs
+    intro i
+    simpa using hz (Equiv.swap a b i)
+
+private theorem selectorLocatorElimination_row {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p i : Fin n) (seen : ℕ)
+    (w : Fin n → ZMod 2) :
+    (∑ j, selectorGoodBinaryEliminatePrefix A p seen i j*w j) =
+      if i.val < seen ∧ i ≠ p ∧ A i p = 1
+      then (∑ j, A i j*w j)+(∑ j, A p j*w j)
+      else ∑ j, A i j*w j := by
+  split <;> rename_i h <;>
+    simp [selectorGoodBinaryEliminatePrefix,h,add_mul,Finset.sum_add_distrib]
+
+theorem selectorLocatorPrefixIndependent_eliminate {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p : Fin n) (seen count : ℕ) :
+    SelectorLocatorPrefixIndependent (selectorGoodBinaryEliminatePrefix A p seen) count ↔
+      SelectorLocatorPrefixIndependent A count := by
+  constructor
+  · intro h w hs hz
+    apply h w hs
+    intro i
+    rw [selectorLocatorElimination_row,hz i,hz p]
+    simp
+  · intro h w hs hz
+    apply h w hs
+    have hp := hz p
+    rw [selectorLocatorElimination_row] at hp
+    simp at hp
+    intro i
+    have hi := hz i
+    rw [selectorLocatorElimination_row,hp,add_zero] at hi
+    simpa using hi
+
+theorem selectorLocatorPrefixIndependent_of_reduced {n count : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2))
+    (h : SelectorGoodBinaryReduced A count) :
+    SelectorLocatorPrefixIndependent A count := by
+  classical
+  intro w hw hker i
+  by_cases hi : i.val < count
+  · have hsum := hker i
+    have heq : (∑ j, A i j*w j) = A i i*w i := by
+      apply Finset.sum_eq_single i (fun j _ hj => ?_) (by simp)
+      by_cases hj' : j.val < count
+      · rw [h j hj' i, if_neg hj.symm]
+        simp
+      · simp [hw j (by omega)]
+    rw [heq,h i hi i,if_pos rfl,one_mul] at hsum
+    exact hsum
+  · exact hw i (by omega)
+
+theorem selectorLocatorPrefixIndependent_missing {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (p : Fin n)
+    (h : SelectorGoodBinaryReduced A p.val)
+    (hMissing : ∀ i : Fin n, p.val ≤ i.val → A i p = 0) :
+    ¬ SelectorLocatorPrefixIndependent A (p.val+1) := by
+  classical
+  intro hInd
+  let w : Fin n → ZMod 2 := fun j =>
+    (if j = p then 1 else 0) + (if j < p then -A j p else 0)
+  have hSupport : ∀ j : Fin n, p.val+1 ≤ j.val → w j = 0 := by
+    intro j hj
+    have hNe : j ≠ p := by intro hh; subst j; omega
+    have hGe : ¬ j < p := by change ¬ j.val < p.val; omega
+    simp [w,hNe,hGe]
+  have hKer : ∀ i : Fin n, ∑ j, A i j*w j = 0 := by
+    intro i
+    simp only [w,mul_add,Finset.sum_add_distrib]
+    have hPivot : (∑ j, A i j*(if j = p then 1 else 0)) = A i p := by
+      simp
+    rw [hPivot]
+    by_cases hi : i < p
+    · have hSum : (∑ j, A i j*(if j < p then -A j p else 0)) = -A i p := by
+        rw [Finset.sum_eq_single i (fun j _ hj => ?_) (by simp)]
+        · simp [hi,h i hi i]
+        · by_cases hj' : j < p
+          · simp [hj',h j hj' i,hj.symm]
+          · simp [hj']
+      rw [hSum,add_neg_cancel]
+    · rw [hMissing i (le_of_not_gt hi),zero_add]
+      apply Finset.sum_eq_zero
+      intro j _
+      by_cases hj : j < p
+      · have hNe : i ≠ j := by intro he; subst i; exact hi hj
+        simp [hj,h j hj i,hNe]
+      · simp [hj]
+  have hz := hInd w hSupport hKer p
+  simp [w] at hz
+
+open APSP.PriceCertificate in
+/-- The executable prefix test checks exactly the assigned-column list used
+by the conditional expectation score. The unassigned suffix is unrestricted. -/
+theorem selectorLocatorPrefixIndependent_list {n : ℕ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2)) (cols : List (Fin n → ZMod 2))
+    (hCount : cols.length ≤ n)
+    (hCols : ∀ (j : Fin cols.length) i, A i (Fin.castLE hCount j) = cols.get j i) :
+    SelectorLocatorPrefixIndependent A cols.length ↔ binaryIndependent cols = true := by
+  classical
+  rw [binaryIndependent_correct,Fintype.linearIndependent_iff]
+  let emb : Fin cols.length ↪ Fin n := ⟨Fin.castLE hCount,fun a b h => Fin.ext (congrArg (fun x : Fin n => x.val) h)⟩
+  have hSum (w : Fin n → ZMod 2) (hw : ∀ j, cols.length ≤ j.val → w j = 0) (i : Fin n) :
+      (∑ j, A i j*w j) = ∑ j : Fin cols.length, w (emb j)*cols.get j i := by
+    let t := Finset.univ.map emb
+    calc
+      _ = ∑ j ∈ t, A i j*w j := by
+        symm
+        apply Finset.sum_subset (Finset.subset_univ _)
+        intro j _ hj
+        have hGe : cols.length ≤ j.val := by
+          apply Nat.le_of_not_gt
+          intro hl
+          apply hj
+          exact Finset.mem_map.mpr ⟨⟨j.val,hl⟩,Finset.mem_univ _,Fin.ext rfl⟩
+        simp [hw j hGe]
+      _ = _ := by
+        rw [Finset.sum_map]
+        apply Finset.sum_congr rfl
+        intro j _
+        rw [show A i (emb j) = cols.get j i from hCols j i,mul_comm]
+  constructor
+  · intro h w hz j
+    let ext : Fin n → ZMod 2 := fun i => if hi : i.val < cols.length then w ⟨i.val,hi⟩ else 0
+    have hZero : ∀ i, cols.length ≤ i.val → ext i = 0 := by
+      intro i hi
+      simp [ext,not_lt_of_ge hi]
+    have hExt (i : Fin cols.length) : ext (emb i) = w i := by
+      have hVal : (emb i).val < cols.length := i.isLt
+      rw [show ext (emb i) = w ⟨(emb i).val,hVal⟩ by exact dif_pos hVal]
+      rfl
+    have hKer : ∀ i, ∑ j, A i j*ext j = 0 := by
+      intro i
+      rw [hSum ext hZero i]
+      have hz' := congrFun hz i
+      simpa [hExt,Finset.sum_apply] using hz'
+    rw [← hExt j]
+    exact h ext hZero hKer (emb j)
+  · intro h w hw hz j
+    by_cases hj : j.val < cols.length
+    · let j' : Fin cols.length := ⟨j.val,hj⟩
+      have hh : ∑ j : Fin cols.length, w (emb j) • cols.get j = 0 := by
+        funext i
+        simpa [Finset.sum_apply] using (hSum w hw i).symm.trans (hz i)
+      exact h _ hh j'
+    · exact hw j (by omega)
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLocatorPrefixRankRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+noncomputable section
+local instance (p : Prop) : Decidable p := Classical.propDecidable p
+
+theorem selectorLocatorPrefixIndependent_mono {n a b : ℕ}
+    {A : Matrix (Fin n) (Fin n) (ZMod 2)}
+    (h : SelectorLocatorPrefixIndependent A b) (hab : a ≤ b) :
+    SelectorLocatorPrefixIndependent A a :=
+  fun w hs hz => h w (fun j hj => hs j (hab.trans hj)) hz
+
+/-- Test independence of the first count loaded columns.
+ABI [matrix base, square dimension, swap scratch, assigned column count]. -/
+def selectorLocatorPrefixRankBody (pStage : ℕ) : Stmt :=
+  .set 4 (k 1) ;;
+  .for 5 (v 3)
+    (.ite (v 4 =' k 1) (.call pStage [v 0,v 1,v 2,v 5] 4) .skip) ;;
+  .set 0 (v 4)
+
+def selectorLocatorPrefixRankTime (n count : ℕ) :=
+  count*(selectorGoodBinaryStageTime n+50)+35
+
+set_option maxHeartbeats 1700000 in
+theorem selectorLocatorPrefixRank_meets
+    {lim : Limits} {P : Program} {d entry pStage pFind pChooseSwap pSwap pCopy pEliminate pAdd
+      base scratch n count : ℕ} {μ : ℕ → ℤ}
+    (A : Matrix (Fin n) (Fin n) (ZMod 2))
+    (he : P[entry]? = some (selectorLocatorPrefixRankBody pStage))
+    (hStage : P[pStage]? = some (selectorGoodBinaryStageBody pFind pChooseSwap pEliminate))
+    (hFind : P[pFind]? = some selectorGoodBinaryPivotBody)
+    (hChooseSwap : P[pChooseSwap]? = some (selectorGoodBinaryMaybeSwapBody pSwap))
+    (hSwap : P[pSwap]? = some (selectorGoodBinarySwapBody pCopy))
+    (hCopy : P[pCopy]? = some copyBody)
+    (hEliminate : P[pEliminate]? = some (selectorGoodBinaryEliminateBody pAdd))
+    (hAdd : P[pAdd]? = some selectorGoodBinaryRowAddBody)
+    (hCount : count ≤ n) (hDepth : d+3 < lim.depth) (hRoom : base+n*n+n ≤ lim.space)
+    (hScratch : scratch+n ≤ lim.space) (hApart : Apart base (n*n) scratch n)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hLoad : SelectorGoodBinaryMatrixLoaded μ base A) :
+    Meets lim P entry d [base,n,scratch,count] μ (selectorLocatorPrefixRankTime n count) (fun ret out =>
+      ret = (if SelectorLocatorPrefixIndependent A count then 1 else 0) ∧
+      ∀ z, Outside base (n*n) z → Outside scratch n z → out z = μ z) := by
+  classical
+  let state (j : ℕ) (ok : ℤ) (mem : ℕ → ℤ) := State.mk (frame [base,n,scratch,count,ok,j]) mem
+  let survivor (j : ℕ) (mem : ℕ → ℤ) := ∃ B : Matrix (Fin n) (Fin n) (ZMod 2),
+    SelectorGoodBinaryMatrixLoaded mem base B ∧ (∀ c, SelectorLocatorPrefixIndependent B c ↔ SelectorLocatorPrefixIndependent A c) ∧ SelectorGoodBinaryReduced B j
+  let frameMem (mem : ℕ → ℤ) := ∀ z, Outside base (n*n) z → Outside scratch n z → mem z = μ z
+  let inv (j : ℕ) (σ : State) := ∃ ok mem, σ = state j ok mem ∧ frameMem mem ∧
+    ((ok = 0 ∧ ¬ SelectorLocatorPrefixIndependent A count) ∨ (ok = 1 ∧ survivor j mem))
+  have hb : (base : ℤ) ≤ lim.word := by omega
+  have hn : (n : ℤ) ≤ lim.word := by omega
+  have hs : (scratch : ℤ) ≤ lim.word := by omega
+  apply Meets.of_body he
+  unfold selectorLocatorPrefixRankBody selectorLocatorPrefixRankTime
+  have hc : (count : ℤ) ≤ lim.word := by omega
+  light_set (1 : ℤ)
+  refine Ends.next (count*(selectorGoodBinaryStageTime n+50)+15)
+    (Ends.for inv count (selectorGoodBinaryStageTime n+40) ?_ ?_ ?_ ?_ hc ?_) ?_
+  · refine ⟨1,μ,?_,fun _ _ _ => rfl,Or.inr ⟨rfl,A,hLoad,(fun _ => Iff.rfl),by simp [SelectorGoodBinaryReduced]⟩⟩
+    rw [update_frame_setLocal]
+    rfl
+  · rintro j σ hj _ ⟨ok,mem,rfl,hFrame,hState⟩
+    have hfit : |ok| ≤ lim.word := hState.elim (fun h => h.1.symm ▸ by simp; omega)
+      (fun h => h.1.symm ▸ by simp; omega)
+    have hLow := abs_le.mp hfit
+    refine Ends.iteLast ?_ ?_ (by light_side [state]) (by light_time)
+    · intro hOn
+      have hOk : ok = 1 := by simpa [state,Cond.Holds,Expr.val,frame] using hOn
+      subst ok
+      have hSurvive : survivor j mem := hState.elim (fun h => by omega) (·.2)
+      obtain ⟨B,hB,hDet,hRed⟩ := hSurvive
+      let p : Fin n := ⟨j,lt_of_lt_of_le hj hCount⟩
+      have hCall := selectorGoodBinaryStage_structural_meets (d := d+1) B p hStage hFind hChooseSwap hSwap hCopy
+        hEliminate hAdd (by omega) hRoom hScratch hApart hSpace hOne hB hRed
+      refine Ends.callTo hCall ?_ (by light_side [state,p]) (by omega) (by light_time)
+      intro ret out hPost
+      rcases hPost with ⟨rfl,_,rfl,hMissing⟩ | ⟨rfl,C,hC,_,hCRed,hCFrame,q,rfl⟩
+      · refine ⟨by rfl,0,out,?_,hFrame,Or.inl ⟨rfl,fun hGood => selectorLocatorPrefixIndependent_missing B p hRed hMissing
+            (selectorLocatorPrefixIndependent_mono ((hDet count).mpr hGood) (by show j+1 ≤ count; omega))⟩⟩
+        simp [state,setLocal,update_frame_setLocal,Nat.cast_succ]
+      · refine ⟨by rfl,1,out,?_,fun z h1 h2 => (hCFrame z h1 h2).trans (hFrame z h1 h2),
+          Or.inr ⟨rfl,_,hC,fun c => (selectorLocatorPrefixIndependent_eliminate _ _ _ _).trans
+            ((selectorLocatorPrefixIndependent_swap B p q c).trans (hDet c)),hCRed⟩⟩
+        simp [state,setLocal,update_frame_setLocal,Nat.cast_succ]
+    · intro hOff
+      have hNot : ok ≠ 1 := by simpa [state,Cond.Holds,Expr.val,frame] using hOff
+      obtain ⟨rfl,hDet⟩ := hState.elim id (fun h => (hNot h.1).elim)
+      refine Ends.skip ⟨by rfl,0,mem,?_,hFrame,Or.inl ⟨rfl,hDet⟩⟩
+      simp [state,setLocal,update_frame_setLocal,Nat.cast_succ]
+  · rintro _ _ ⟨ok,mem,rfl,hFrame,hState⟩
+    have hVal : ok = if SelectorLocatorPrefixIndependent A count then 1 else 0 := by
+      rcases hState with ⟨rfl,hZero⟩ | ⟨rfl,B,_,hDet,hRed⟩
+      · simp [hZero]
+      · exact (if_pos ((hDet count).mp (selectorLocatorPrefixIndependent_of_reduced B hRed))).symm
+    have hfit : |ok| ≤ lim.word := by rw [hVal]; split <;> simp <;> omega
+    have hLow := abs_le.mp hfit
+    exact Ends.setTo ok ⟨hVal,hFrame⟩ (by light_side [state]) (by light_time)
+  · rintro _ _ _ _ ⟨ok,mem,rfl,_,_⟩
+    light_side [state]
+  · light_time
+  · light_time
+
+
+end
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLocatorScoreCompareRAM` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light
+
+/-- Compare two equally long little-endian nonnegative score vectors.
+The last differing limb is the most significant difference. -/
+def selectorLocatorScoreCompareBody : Stmt :=
+  .for 4 (v 2)
+    (.ite (M (v 0 +' v 4) <' M (v 1 +' v 4)) (.set 3 (k 0 -' k 1))
+      (.ite (M (v 1 +' v 4) <' M (v 0 +' v 4)) (.set 3 (k 1)) .skip)) ;;
+  .set 0 (v 3)
+
+def selectorLocatorScoreCompareTime (limbs : ℕ) : ℕ := 52*limbs+20
+
+def selectorLocatorScorePrefix (radix : ℕ) (digits : ℕ → ℕ) (len : ℕ) : ℕ :=
+  ∑ j ∈ Finset.range len, digits j*radix^j
+
+def selectorLocatorScoreComparison (a b : ℕ) : ℤ :=
+  if a < b then -1 else if b < a then 1 else 0
+
+theorem selectorLocatorScorePrefix_lt (radix : ℕ) (digits : ℕ → ℕ) (len : ℕ)
+    (hDigits : ∀ i < len, digits i < radix) :
+    selectorLocatorScorePrefix radix digits len < radix^len := by
+  induction len with
+  | zero => simp [selectorLocatorScorePrefix]
+  | succ i ih =>
+    have hPre := ih (fun j hj => hDigits j (Nat.lt_succ_of_lt hj))
+    have hDigit := Nat.mul_le_mul_right (radix^i) (hDigits i (by omega))
+    rw [Nat.succ_mul] at hDigit
+    unfold selectorLocatorScorePrefix at hPre ⊢
+    rw [Finset.sum_range_succ,pow_succ,Nat.mul_comm (radix^i) radix]
+    omega
+
+private theorem scoreCompare_step (radix : ℕ) (a b : ℕ → ℕ) (j : ℕ)
+    (ha : ∀ i < j, a i < radix) (hb : ∀ i < j, b i < radix) :
+    selectorLocatorScoreComparison (selectorLocatorScorePrefix radix a (j+1))
+      (selectorLocatorScorePrefix radix b (j+1)) =
+      if a j < b j then -1 else if b j < a j then 1 else
+        selectorLocatorScoreComparison (selectorLocatorScorePrefix radix a j) (selectorLocatorScorePrefix radix b j) := by
+  have ha' := selectorLocatorScorePrefix_lt radix a j ha
+  have hb' := selectorLocatorScorePrefix_lt radix b j hb
+  have step (c : ℕ → ℕ) :
+      selectorLocatorScorePrefix radix c (j+1) = selectorLocatorScorePrefix radix c j+c j*radix^j :=
+    Finset.sum_range_succ _ _
+  rw [step a,step b]
+  unfold selectorLocatorScoreComparison
+  by_cases hab : a j < b j
+  · have hMul := Nat.mul_le_mul_right (radix^j) hab
+    rw [Nat.succ_mul] at hMul
+    simp [hab,show selectorLocatorScorePrefix radix a j+a j*radix^j <
+      selectorLocatorScorePrefix radix b j+b j*radix^j by omega]
+  · by_cases hba : b j < a j
+    · have hMul := Nat.mul_le_mul_right (radix^j) hba
+      rw [Nat.succ_mul] at hMul
+      have hlt : selectorLocatorScorePrefix radix b j+b j*radix^j <
+          selectorLocatorScorePrefix radix a j+a j*radix^j := by omega
+      simp [hab,hba,hlt,not_lt_of_ge hlt.le]
+    · have hEq : a j = b j := by omega
+      simp [hEq]
+
+set_option maxHeartbeats 1600000 in
+theorem selectorLocatorScoreCompare_meets
+    {lim : Limits} {P : Program} {d entry left right len radix : ℕ} {μ : ℕ → ℤ}
+    (a b : ℕ → ℕ) (he : P[entry]? = some selectorLocatorScoreCompareBody)
+    (hLeft : left+len ≤ lim.space) (hRight : right+len ≤ lim.space)
+    (hSpace : (lim.space : ℤ) ≤ lim.word) (hOne : 1 ≤ lim.word)
+    (hRadix : (radix : ℤ) ≤ lim.word)
+    (hA : ∀ i < len, a i < radix ∧ μ (left+i) = (a i : ℤ))
+    (hB : ∀ i < len, b i < radix ∧ μ (right+i) = (b i : ℤ)) :
+    Meets lim P entry d [left,right,len] μ (selectorLocatorScoreCompareTime len) (fun ret out =>
+      ret = selectorLocatorScoreComparison (selectorLocatorScorePrefix radix a len)
+        (selectorLocatorScorePrefix radix b len) ∧ out = μ) := by
+  let cmp (j : ℕ) := selectorLocatorScoreComparison (selectorLocatorScorePrefix radix a j)
+    (selectorLocatorScorePrefix radix b j)
+  let state (j : ℕ) := State.mk (frame [left,right,len,cmp j,j]) μ
+  let inv (j : ℕ) (σ : State) := σ = state j
+  have hCmp (j : ℕ) : |cmp j| ≤ lim.word := by
+    dsimp [cmp,selectorLocatorScoreComparison]
+    split <;> (try split) <;> simp <;> omega
+  have hLen : (len : ℤ) ≤ lim.word := by omega
+  have hL : (left : ℤ) ≤ lim.word := by omega
+  have hR : (right : ℤ) ≤ lim.word := by omega
+  apply Meets.of_body he
+  unfold selectorLocatorScoreCompareBody selectorLocatorScoreCompareTime
+  refine Ends.next (52*len+10) (Ends.for inv len 42 ?_ ?_ ?_ ?_ hLen ?_) ?_
+  · change (⟨Function.update (frame [↑left,↑right,↑len]) 4 0,μ⟩ : State) = state 0
+    congr 1
+    funext i
+    have hh := frame_append_zeros [↑left,↑right,↑len] 2
+    rw [Function.update_apply]
+    by_cases hi : i = 4
+    · subst i
+      rfl
+    · simpa [state,hi,cmp,selectorLocatorScoreComparison,selectorLocatorScorePrefix] using congrFun hh.symm i
+  · rintro j _ hj _ rfl
+    obtain ⟨ha,haRead⟩ := hA j hj
+    obtain ⟨hb,hbRead⟩ := hB j hj
+    have haW : (a j : ℤ) ≤ lim.word := by omega
+    have hbW : (b j : ℤ) ≤ lim.word := by omega
+    have hAddr (p : ℕ) : ((p : ℤ)+j).toNat = p+j := by omega
+    have hStep := scoreCompare_step radix a b j (fun i hi => (hA i (hi.trans hj)).1)
+      (fun i hi => (hB i (hi.trans hj)).1)
+    change cmp (j+1) = _ at hStep
+    refine Ends.iteLast ?_ ?_ (by light_side [state,hAddr,haRead,hbRead]) (by light_time)
+    · intro h
+      have hab : a j < b j := by simpa [Cond.Holds,Expr.val,Op.eval,frame,state,hAddr,haRead,hbRead] using h
+      have hNew : cmp (j+1) = -1 := by simp [hStep,hab]
+      refine Ends.setTo (-1) ⟨by rfl,?_⟩ (by light_side [state]) (by light_time)
+      simp [inv,state,setLocal,update_frame_setLocal,Nat.cast_succ,hNew]
+    · intro h
+      have hab : ¬ a j < b j := by simpa [Cond.Holds,Expr.val,Op.eval,frame,state,hAddr,haRead,hbRead] using h
+      refine Ends.iteLast ?_ ?_ (by light_side [state,hAddr,haRead,hbRead]) (by light_time)
+      · intro h'
+        have hba : b j < a j := by simpa [Cond.Holds,Expr.val,Op.eval,frame,state,hAddr,haRead,hbRead] using h'
+        have hNew : cmp (j+1) = 1 := by simp [hStep,hab,hba]
+        refine Ends.setTo 1 ⟨by rfl,?_⟩ (by light_side [state]) (by light_time)
+        simp [inv,state,setLocal,update_frame_setLocal,Nat.cast_succ,hNew]
+      · intro h'
+        have hba : ¬ b j < a j := by simpa [Cond.Holds,Expr.val,Op.eval,frame,state,hAddr,haRead,hbRead] using h'
+        have hNew : cmp (j+1) = cmp j := by simp [hStep,hab,hba,cmp]
+        apply Ends.skip
+        exact ⟨by rfl,by simp [inv,state,setLocal,update_frame_setLocal,Nat.cast_succ,hNew]⟩
+  · rintro _ _ rfl
+    have hw := abs_le.mp (hCmp len)
+    exact Ends.setTo (cmp len) ⟨rfl,rfl⟩ (by light_side [state]) (by light_time)
+  · rintro _ _ _ _ rfl
+    light_side [state]
+  · light_time
+  · light_time
+
+end APSPResearch
+
+end
+
+/-! ### merged from `SelectorLowWindowStartupInventory` -/
+
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open scoped BigOperators
+open Light.Filter2
+
+
+
+
+
+
 
 end APSPResearch
 
