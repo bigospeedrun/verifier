@@ -3,8 +3,6 @@ import Submission.M27
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Bin` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.CertificateReflection
 
@@ -14,5 +12,3 @@ theorem btab_ok : btab.ok (fBin binC binV) = true := by
   simp only [btab, ETree.ok, btab_0_ok, btab_1_ok, btab_2_ok, btab_3_ok, btab_4_ok, Bool.and_self]
 
 end
-
--- ported by pkg/scripts/port.py

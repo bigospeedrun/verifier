@@ -13,8 +13,6 @@ import Submission.M69
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorLocatorScoreAddRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -176,8 +174,6 @@ def selectorLocatorShiftedAddedDigit (a b : ℕ → ℕ) (shift i : ℕ) : ℕ :
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_LocPass_IEnds` -/
 
 section
 
@@ -523,8 +519,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorScoreAccumulateRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -619,8 +613,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorScoreDescriptorRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -659,8 +651,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorScoreContributionRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -686,8 +676,6 @@ def selectorLocatorScoreContributionTime (m a k b : ℕ) :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorGatherPrefixRAM` -/
 
 section
 
@@ -730,8 +718,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorGatherContributionRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -757,8 +743,6 @@ def selectorLocatorGatherContributionTime (m a k b : ℕ) :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorAssignedSitesRAM` -/
 
 section
 
@@ -804,8 +788,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorAssignedContributionRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -831,8 +813,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorRestrictionFlagsRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -855,8 +835,6 @@ def selectorLocatorRestrictionFlagsTime (count width : ℕ) :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorSparseContributionRAM` -/
 
 section
 
@@ -883,8 +861,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorCatalogTermRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -906,8 +882,6 @@ noncomputable def selectorLocatorCatalogColumns {m k rounds columns dim : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorCatalogRowsRAM` -/
 
 section
 
@@ -933,8 +907,6 @@ def selectorLocatorCatalogAppendTime (width : ℕ) := copyTime width+50
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorCandidateColumnRAM` -/
 
 section
 
@@ -976,8 +948,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorCandidatePairRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1006,8 +976,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorCandidateScoreTermRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1032,8 +1000,6 @@ def selectorLocatorCandidateScoreTermTime (m a k b rounds : ℕ) :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorFamilyScoreRAM` -/
 
 section
 
@@ -1072,8 +1038,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorCandidateFamilyRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1096,8 +1060,6 @@ def selectorLocatorCandidateFamilyBody (pPair pFamily : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorBuiltCandidateScoreRAM` -/
 
 section
 
@@ -1132,8 +1094,6 @@ def SelectorLocatorRowsLoaded (mem : ℕ → ℤ) (rows m k : ℕ) : Prop :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorChooseStepRAM` -/
 
 section
 
@@ -1252,8 +1212,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorRankSweepRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1308,8 +1266,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorFamilyTermRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1332,8 +1288,6 @@ def selectorLocatorFamilyTermTime (scoreFuel : ℕ) := scoreFuel+115
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorWinnerCommitRAM` -/
 
 section
 
@@ -1520,8 +1474,6 @@ def SelectorLocatorCandidateStable {m k columns : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightGoodCatalogSubsetInitialization` -/
 
 section
 
@@ -1774,8 +1726,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightGoodCatalogComplementInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1880,8 +1830,6 @@ theorem oracleLightGoodCatalogComplement_initialized
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightGoodCatalogRestrictionInitialization` -/
 
 section
 
@@ -2149,8 +2097,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightGoodCatalogRestrictionTestInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2193,8 +2139,6 @@ theorem oracleLightGoodRestrictionTestConcrete_initialized
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_CatalogScan` -/
 
 section
 
@@ -2897,8 +2841,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BankAlloc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3329,8 +3271,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_MixLocal_Proofs2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3711,8 +3651,6 @@ end APSPResearch.Mix
 
 end
 
-/-! ### merged from `FrontierH2_MixShape_Proofs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3720,8 +3658,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# Proofs of the `FrontierH2_MixShape` stubs: the curve and its convexity
-
 * `mixOmega_eq_matrixCurve_done`: the certificate's `omega` is the sorted curve value
   (`matrixCurve_eq_sorted`).
 * `matrixCurve_convexOn_done`: on `0 < a ≤ 1 ≤ k` the curve `Ω(a,1,k)` is a supremum of
@@ -3912,8 +3848,6 @@ end APSPResearch.Mix
 
 end
 
-/-! ### merged from `FrontierH2_MixLocal_SampleBase` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3925,8 +3859,7 @@ set_option cse true
 
 * `UnitAct.ShapedW`: the routed shape of one word. These are the sampler's candidates.
 * `UnitSpec.histLevel_card'`, `UnitSpec.shell_card'`: catalog levels and query shells have
-  their catalog sizes. They copy `FrontierH2_Mix_BalanceShell`, so that this file does not
-  import `FrontierH2_Mix`.
+  their catalog sizes.
 -/
 
 namespace APSPResearch.Mix
@@ -4014,8 +3947,6 @@ instance (U : UnitSpec) (ρ : Fin (U.L+1) → ℕ) (q b : Word U.n) : Decidable 
 end APSPResearch.Mix
 
 end
-
-/-! ### merged from `FrontierH2_MixLocal_SampleElig` -/
 
 section
 
@@ -4288,8 +4219,6 @@ end APSPResearch.Mix
 
 
 end
-
-/-! ### merged from `FrontierH2_MixLocal_SampleCap` -/
 
 section
 
@@ -4584,8 +4513,6 @@ end APSPResearch.Mix
 
 end
 
-/-! ### merged from `FrontierH2_MixLocal_SampleGreedy` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4656,8 +4583,6 @@ end APSPResearch.Mix.Greedy
 
 
 end
-
-/-! ### merged from `FrontierH2_MixLocal_SampleAlg` -/
 
 section
 
@@ -4792,8 +4717,6 @@ end APSPResearch.Mix
 
 
 end
-
-/-! ### merged from `FrontierH2_MixLocal_SampleBound` -/
 
 section
 
@@ -4968,8 +4891,6 @@ end APSPResearch.Mix.SampleBound
 
 end
 
-/-! ### merged from `FrontierH2_MixLocal_SampleMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4979,10 +4900,10 @@ set_option cse true
 /-!
 # `unitSample_exists`: the deterministic sampler meets the spec
 
-`UnitAct.smpOf_ok`: the explicit sampler `smpOf` (FrontierH2_MixLocal_SampleAlg) covers, is
+`UnitAct.smpOf_ok`: the explicit sampler `smpOf` covers, is
 shaped, and meets both list bounds (the route bound only for queries of the prefix, as in the
-corrected statement). The start potential is below `3/4` (`phi0_lt`), by the counting lemmas
-(FrontierH2_MixLocal_SampleElig, _SampleCap) and the numeric bounds (_SampleBound). So the
+corrected statement).
+So the
 greedy pass meets every cover and cap (`Greedy.run_spec`), and completion adds nothing.
 -/
 
@@ -5271,8 +5192,6 @@ end APSPResearch.Mix
 
 
 end
-
-/-! ### merged from `FrontierH2_MixLocal_SampleFix` -/
 
 section
 
@@ -5573,8 +5492,6 @@ end APSPResearch.Mix.Greedy
 
 end
 
-/-! ### merged from `FrontierH2_MixLocal_SampleFixRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5869,8 +5786,6 @@ end APSPResearch.Mix.Greedy
 
 end
 
-/-! ### merged from `FrontierH2_MixLocal_SampleFixMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5999,8 +5914,6 @@ end APSPResearch.Mix
 
 end
 
-/-! ### merged from `FrontierL2_Build_BankBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6011,8 +5924,7 @@ set_option cse true
 # L2 writer, B2: the run of the bank body (generic in the callees)
 
 `l2wbBody_iends`: an initialized run of `l2wbBody` from the frame `[0,r,fr]`, given the plan
-header words at `r+1`, `r+2` and callbacks for the alloc and fill procedures. The callees'
-postconditions stay abstract (`RA`, `RF`); `FrontierL2_Build_Bank.lean` instantiates them.
+header words at `r+1`, `r+2` and callbacks for the alloc and fill procedures.
 -/
 
 namespace APSPResearch
@@ -6235,8 +6147,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKDirRadix` -/
 
 section
 
@@ -6675,8 +6585,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_TablesInit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6829,8 +6737,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_InvInitA` -/
 
 section
 
@@ -7044,8 +6950,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_InvInitB` -/
 
 section
 
@@ -7388,8 +7292,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_InvInit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7473,8 +7375,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierP_Cover_TabInitA` -/
 
 section
 
@@ -7866,8 +7766,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_TabInitB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8242,5 +8140,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

@@ -23,8 +23,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `OracleLightHighTileTagExpansionInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -47,8 +45,6 @@ private def expandTileTagLoop (p : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighCompactGatherInitialization` -/
 
 section
 
@@ -81,8 +77,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighBankCSRBlock` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -104,8 +98,6 @@ def oracleLightHighBankCSRBlockBody (pBank pCSR : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighCSRFrame` -/
 
 section
 
@@ -129,8 +121,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighCSRScheduleProtected` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -148,8 +138,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighCountRunDispatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -164,8 +152,6 @@ open Light Light.Compiler Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerMaskQuota` -/
 
 section
 
@@ -201,8 +187,6 @@ def selectorHighOwnerMaskQuotaBody (pViolation pRemove pAdd : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerLabelQuota` -/
 
 section
 
@@ -243,8 +227,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerSamplerRoute` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -277,8 +259,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerSamplerEvents` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -305,8 +285,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerEventPair` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -328,8 +306,6 @@ def selectorHighOwnerEventPairBody : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerEventCandidate` -/
 
 section
 
@@ -354,8 +330,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerEventTable` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -379,8 +353,6 @@ def selectorHighOwnerEventTableBody (pCandidate : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerLabelEventHit` -/
 
 section
 
@@ -437,8 +409,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerLabelEventTable` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -454,8 +424,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerLabelEventDescriptor` -/
 
 section
 
@@ -506,8 +474,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerLabelEventDescriptorBatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -531,8 +497,6 @@ def selectorHighOwnerLabelEventDescriptorBatchBody (pRow : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerAllCatalog` -/
 
 section
 
@@ -564,8 +528,6 @@ def selectorHighOwnerAllDecodeBody (pRanks pDecode : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerFixedLabelExpand` -/
 
 section
 
@@ -602,8 +564,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerOrdinarySites` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -639,8 +599,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerEventCacheSeed` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -674,8 +632,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerEventCacheInit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -696,8 +652,6 @@ def selectorHighOwnerEventCacheInitBody (pDiv pSeed : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerEventTakeGather` -/
 
 section
 
@@ -721,8 +675,6 @@ def selectorHighOwnerEventTakeGatherBody : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerEventHitCount` -/
 
 section
 
@@ -751,8 +703,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerEventExponent` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -774,8 +724,6 @@ def selectorHighOwnerEventExponentBody (pDiv : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheLightPrep` -/
 
 section
 
@@ -804,8 +752,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheRepeatLight` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -828,8 +774,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheRepeatFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -849,8 +793,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheRepeatRound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -865,8 +807,6 @@ open Light Light.Compiler ThreeSumApsp.WordRam
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerSelectCompactFrame` -/
 
 section
 
@@ -903,8 +843,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerSelectProtected` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -919,8 +857,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheAndSelect` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -935,8 +871,6 @@ open Light Light.Compiler ThreeSumApsp.WordRam
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerSelectLayout` -/
 
 section
 
@@ -975,8 +909,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerSelectMailboxWrite` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1001,8 +933,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerEventTableABI` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1017,8 +947,6 @@ namespace APSPResearch
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheRoundLayout` -/
 
 section
 
@@ -1063,8 +991,6 @@ def selectorHighOwnerCacheRoundLayout (cacheEnd events candidates bits depth sca
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheNativeLight` -/
 
 section
 
@@ -1128,8 +1054,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheTerm` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1143,8 +1067,6 @@ namespace APSPResearch
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheNativeRound` -/
 
 section
 
@@ -1173,8 +1095,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitReentry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1189,8 +1109,6 @@ open Light Light.Compiler ThreeSumApsp.WordRam
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheSplitLight` -/
 
 section
 
@@ -1226,8 +1144,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitRound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1241,8 +1157,6 @@ open Light Light.Compiler ThreeSumApsp.WordRam
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheNativeEvents` -/
 
 section
 
@@ -1271,8 +1185,6 @@ def SelectorHighOwnerCacheConfig.nativeEvents {C E : Type*} [DecidableEq C]
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheSplitABI` -/
 
 section
 
@@ -1327,8 +1239,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitStep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1376,8 +1286,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1403,8 +1311,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitSelect` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1425,8 +1331,6 @@ def SelectorHighOwnerCacheConfig.splitTick {C E : Type*} (c : SelectorHighOwnerC
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheSplitInput` -/
 
 section
 
@@ -1461,8 +1365,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1486,8 +1388,6 @@ def SelectorHighOwnerCacheConfig.splitTickUpper (c : SelectorHighOwnerCacheConfi
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheSplitPrepare` -/
 
 section
 
@@ -1515,7 +1415,19 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitLaunch` -/
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light Light.Compiler ThreeSumApsp.WordRam
+
+
+end APSPResearch
+
+end
 
 section
 
@@ -1531,24 +1443,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitPreparedSelect` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-open Light Light.Compiler ThreeSumApsp.WordRam
-
-
-end APSPResearch
-
-end
-
-/-! ### merged from `SelectorHighOwnerCacheSplitEventBridge` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1563,8 +1457,6 @@ open Light Light.Compiler ThreeSumApsp.WordRam
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheSplitEventPrepare` -/
 
 section
 
@@ -1588,8 +1480,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitEventLaunch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1604,8 +1494,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheSplitLabelTable` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1619,8 +1507,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheLabelSample` -/
 
 section
 
@@ -1662,8 +1548,6 @@ def selectorHighOwnerLabelRankSample {size : ℕ} (mask : Finset (Fin size))
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerLabelEventDescriptorJoin` -/
 
 section
 
@@ -1723,8 +1607,6 @@ def selectorHighOwnerLabelEventInputPrepareBody (pInput : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerEventTriples` -/
 
 section
 
@@ -1856,8 +1738,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerLabelLaunch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1885,8 +1765,6 @@ def selectorHighOwnerLabelLaunchBody (pQuota : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCoverStream` -/
 
 section
 
@@ -2004,8 +1882,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighOwnerScatterLayout` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2108,8 +1984,6 @@ theorem selectorHighSignedRunTarget_injective {requests dim : ℕ} (hi : ℕ) :
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighOwnerTileCoverage` -/
 
 section
 
@@ -2229,8 +2103,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedTileOccupiedJob` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2268,8 +2140,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedCompiledDispatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2287,8 +2157,6 @@ open scoped BigOperators
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileBankReadback` -/
 
 section
 
@@ -2316,8 +2184,6 @@ structure SelectorLowBankOwnership {w : ℕ} (jobs : ℕ → SelectorTileSchedul
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowRawWorkspaceCleanup` -/
 
 section
 
@@ -2374,8 +2240,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighRawCleanup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2428,8 +2292,6 @@ structure SelectorHighCleanupReady {w : ℕ} (J : SelectorTileScheduledJob w)
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighProductWitnessCore` -/
 
 section
 
@@ -2490,8 +2352,6 @@ theorem selectorHighProductGroupedCost_of_modulusBound_le
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighProductHostBudget` -/
 
 section
 
@@ -2565,8 +2425,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryPreparedBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2599,8 +2457,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionarySeedBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2629,8 +2485,6 @@ def selectorHighDictionaryPoweredSeedTime (L V bits binLen capLen operandFuel : 
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryWitnessBudget` -/
 
 section
 
@@ -2741,8 +2595,6 @@ noncomputable def WalshHostOracleWork.withHighDictionary
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighProductCharge` -/
 
 section
 
@@ -2867,8 +2719,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedRaggedOwnership` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2933,8 +2783,6 @@ theorem selectorLowBankOwnership_ofUniqueTargets {w : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedRaggedRestore` -/
 
 section
 
@@ -3199,8 +3047,6 @@ theorem selectorLowRaggedRestore_fullFoldRead {requests copies width dense : ℕ
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightSelectorLowRaggedRestoreInitialization` -/
 
 section
 
@@ -3580,8 +3426,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLowRaggedScatterRestore` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3599,8 +3443,6 @@ open scoped BigOperators
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCopyLengths` -/
 
 section
 
@@ -3645,8 +3487,6 @@ def selectorLowCopyLengthPrefix (pBatch lengthCtx : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowChannelCardinality` -/
 
 section
 
@@ -3943,8 +3783,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_MixLocal_Proofs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3952,8 +3790,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# Proofs of the local unit parts of `FrontierH2_MixLocal`
-
 `catalog_length_le`, `unitSys_correct` and `unitSys_keys_le`.
 -/
 
@@ -4410,8 +4246,6 @@ end APSPResearch.Mix
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteCountNum` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4501,8 +4335,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitTilesValueStored` -/
 
 section
 
@@ -4672,5 +4504,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

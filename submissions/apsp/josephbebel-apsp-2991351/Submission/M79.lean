@@ -17,8 +17,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsFwhtRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -251,8 +249,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandFwhtRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -262,7 +258,7 @@ set_option cse true
 /-!
 # H2 / Q3, bank F1a band: the in-place Walsh stage loop at an arbitrary base `g`
 
-A copy of `l2wbv_fwht_loop` (FrontierL2_Build_BKVecRawBandsFwhtRun) with the table at `g`
+A copy of `l2wbv_fwht_loop` with the table at `g`
 itself (no `+1`), so that `g = 0` is allowed.
 -/
 
@@ -463,8 +459,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsFwht` -/
 
 section
 
@@ -806,8 +800,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandFwht` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -816,19 +808,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank F1a band: `h2Q3K1a2_bFwht`
-
-STATUS NOTES (band stubs, prefix `h2q3k1ab_`; files `FrontierH2_Q3_DictBankL1aBand*`):
-* `…BandFwhtRun`: copy of `l2wbv_fwht_loop` with the table at `g` (allows `g = 0`).
-* `…BandFwht`: the driver and `h2q3k1ab_bFwht_done` (PROVED, bq-confirmed, axioms clean).
-* NOT STARTED (design notes). bCat: no L2 proc to reuse; write three phases by hand with `IEnds.for`
-  (pc table by doubling in the rank slots `out+1+2^L+m`, using `pw`; then one scan that zeroes
-  `sorted[m]`, tests `pc[m]=M` BEFORE reading `g[m]` (g is arbitrary off M-sets), writes sorted, rank, minus one;
-  then `mem out := cnt`). Math: `h2q3k1lg_mask_eq` (L1aLocGoodCat) links `selectorPhysicalGoodMask` to
-  `h2q3k1aMask`; sorted = filter of `List.range` via `List.eq_of_perm_of_sorted`; `pc` via
-  `Nat.bitIndices`. All `2^L+1` rank/sorted cells must end live (dense span), so zero sorted[m] in the scan.
-  bGate/bSrc/bTop: not started; need the PlanStored plan-layout reads feeding `GRd` inputs of
-  `l2gOuter_imeets` (GRd for pw, sorted masks, Gamma rows `g1`, region bit rows `rb`, caps `cp` stride 3,
-  shifts `sp`) -- the shim is the bulk of the work.
 -/
 
 namespace APSPResearch
@@ -1076,8 +1055,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCat` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1086,11 +1063,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank F1a band: `h2Q3K1a2_bCat`
-
-STATUS: `h2q3k1ab_bCat_done` (see below). Files `…BandCat{Math,Pc,ScanDef,ScanMem,ScanIter,Fin,TopDef,Top,
-Run,Imeets,Post}`: the popcount procedure `pcbuild` (single loop, `t = 2^⌊log m⌋`, `pc[m] = pc[m - t] + 1`),
-the scan (zero `sorted[m]`, read `g[m]` only through a conditional address into the zeroed slot, junk
-store into `rank[m]`), and the driver (two `Sm.call`s).
 -/
 
 namespace APSPResearch
@@ -1183,8 +1155,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsMath` -/
 
 section
 
@@ -1436,8 +1406,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsGlue` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1597,8 +1565,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsSrcMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1688,8 +1654,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsSrcLeaf` -/
 
 section
 
@@ -1956,8 +1920,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsSrcDefs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1993,8 +1955,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsSrcBlock` -/
 
 section
 
@@ -2374,8 +2334,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsSrcFin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2579,8 +2537,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesCore` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2699,8 +2655,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesSpec` -/
 
 section
 
@@ -2886,8 +2840,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2986,8 +2938,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL2Run` -/
 
 section
 
@@ -3127,8 +3077,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL2Time` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3200,8 +3148,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL2Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3210,11 +3156,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank fill F2 `links`: `h2Q3K2_body`
-
-Status: the body is proved (`h2Q3K2_body_done`), through the pieces
-`L2Pow` (the powers tables as `IMeets`), `L2Set` (the 21 register sets), `L2Pows` (the three
-calls), `L2Core` (the legacy link generator at the body's layout), `L2Run` (the whole body as an
-initialized run), `L2Time` (the clock bound `6000`).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -3318,8 +3259,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankLSweep` -/
 
 section
 
@@ -3517,8 +3456,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankLEntry` -/
 
 section
 
@@ -3726,8 +3663,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankLTopA` -/
 
 section
 
@@ -3950,8 +3885,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankLTop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4151,103 +4084,15 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_Owners` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
 
-/-!
-STATUS S5 (prefix `nsr_`): `h2q3nsel_s5_row_done` is PROVED (file `FrontierH2_Q3_OwnersSelK5Done`, built via
-`RowF2` `nsr_row_spec`; axioms propext/choice/Quot.sound only). Chain: K5Rec* (rec instance) -> RowA/B/C1-4
-(loads, frames, cost, record step `nsr_row_step`) -> RowD1 (`NsrRowH` instance) -> RowD2 (qloop) -> RowE1 (time)
--> RowF1 (`H2Q3NRowAt`, `nsr_selCond_frame`) -> RowF2 (`H2Q3NRowSpec`, c = c3+60+(c2+c7a+c4+600)+158+331).
-`_s6_driver` (prefix `nsd_`, files `OwnersSelK6*`) `h2q3nsel_s6_driver_done` is PROVED (file OwnersSelK6G29; c = 2*c0+c1+c5+1000;
-axioms propext/choice/Quot.sound only). Layout: the RECORD GOES AT THE TOP (`r' = a_final`), aOff = fr1 (2R), g, tri, scr (rp table + ptab), a0.
-Chain: K6A-E pure facts (`nsd_selAt`, `nsd_sel_of`, `nsd_selAt_zero`, `nsd_run_sum`, `nsd_rows_work/cells`); K6F machine + reads; K6G1-G15 stages
-(PA, sglob+PB1, tri+sort, ks, rp, PB2; `NsdBase`, `NsdLS`); G16-G21 first loop (`NsdLI`, `nsd_round_new/old`, `nsd_loop1`, row call via `H2Q3NRowSpec`);
-G22-G23 second loop (`NsdLJ`, offset table) and `nsd_fin_pos` (record + `nsd_selAt`); G24-G26 tail, cols>0 (`nsd_pos`) and cols=0 (`nsd_neg`) branches;
-G27 cost bounds; G28 `nsd_spec`; G29 `nsdPart` and `_done`.
-OLDER STATUS (select S4/S5/S6, prefix `h2q3nsk_`): `h2q3nsel_s4_utest_done` is PROVED (file
-OwnersSelK4Z; axioms propext/choice/Quot.sound only). `_s5_row` and `_s6_driver` are NOT started
-(no falsity found; they are large: row = per-record ctx/cdig/qunit/utest calls and slot-list append).
-S5/S6 PROGRESS (agent `nsr_`/`nsd_`; files `FrontierH2_Q3_OwnersSelK5*`): `H2Q3NRowSpec` checked against the
-s1-s4 contracts and the leaves: TRUE (word bounds: `NC*(nmax+1) <= (n+sites+2)^2` from `H2MGeoCap`;
-depths: row d, helper d+1, ctx d+2 needs d+6; ctx top = end of the digits). Built / compiling:
-* `K5Inj` (pure): `nsr_digits_inj`, `nsr_rawKeyWords_inj`, `nsr_keyW_inj`, `nsr_flatMap_inj`,
-  `nsr_seg_unique`, `nsr_flatten_slot`.
-* `K5Rec` (pure, the semantic core): `nsr_rec_slot`: for a route record `s=(rl z)[t]` it gives the
-  class/prefixes/words `c,p,ω`, `keys, descPtr, keyPtr`, the descriptor words, and for every slot `k<keys`
-  a `kk : ∀ f, Option RawKey` fitting `(p,ω)` with `Seg mem (keyPtr+k*2F) (flatMap h2Q3NKeyW kk)` and
-  `h2Q3NSelCond .. k ↔ ∀ f, ∃ κ, kk f = some κ ∧ h2Q3NUnitSel ..` (via `h2Q3N_selChar_done`).
-* `K5Desc` (pure): `nsr_desc_read`: `mem[descPtr..]` = `[τ, code, (p_f, ω_f)_f]`.
-* `K5Slot`, `K5SlotIter`, `K5SlotRun`: procedure `slot` (`nsrSlotBody au`), `nsr_slot_meets`: one key slot,
-  loop over units, `utest` calls abstracted as hypothesis `hU` (per-unit `IMeets` of `A.utest`, time `Tu f`);
-  result `1 ↔ ∀ f<F, 0 ≤ key word ∧ Pf f`; frame outside `[ws, ws+W)`; time `Σ (Tu f+128)+40`.
-* `K5Kl`, `K5KlIter`, `K5KlRun`: procedure `keyloop` (`nsrKlBody as`), `nsr_kl_meets`: for `k<keys` call `slot`
-  (abstract hypothesis `hS`, per-slot `IMeets` with frame outside `[ws,ws+W) ∪ [lo,lo+keys)`), append passing `k`
-  at `lo+cnt`; result `nsrSel Pk keys` (the filtered `range keys`), list written at `lo`.
-  Pieces compile with `lake env lean`; `K5Inj/Rec/Slot/SlotIter` built via bq, `SlotRun/KlRun` queued
-  (lakefile entries added). Sorry-free, no axioms beyond the kit's.
-S5 machine layer DONE (all abstract in the callee postconditions; each file has a lakefile entry):
-`K5Loop` (`nsr_callloop`: generic loop of calls with per-iteration frame/persistent fact), `K5Ctx`
-(`ctxloop`, `nsr_ctxloop_meets`, abstract `ctx` hypothesis `hC`), `K5Qloop` (`qloop`,
-`nsr_qloop_meets`), `K5Rec2` (`rec`: reads F,L,NC,keys,dsc,kp0,tau,code, cw=3L+14, sample base
-`sb`, calls cdig/ctxloop/keyloop; `nsr_rec_meets`, abstract posts `Pcd Pcx Pkl`), `K5RowLoop`/
-`K5RowIter`/`K5RowRun` (record loop: `NsrRowH`, `nsr_row_iter`, `nsr_row_loop`: reads `rOff`-list,
-calls rec at list end `a1`, writes `[a1,cnt]` at `aPtr+2t`, `a:=a+cnt`; abstract per-record fact
-`Rt`, hypotheses `hrec`/`hstab`), `K5Head` (`rows` = loop + return `a'`, `nsr_rows_meets`, post
-`NsrRowPost`; `row` = loads r0,rOff,grp,rd,dd,sites,smpT,F,L,rPtr,len from r1/g/z, layout,
-qloop, rows; `nsr_row_meets`), `K5Lib` (`nsrLib A b` = [row, rows, rec, ctxloop, qloop, keyloop,
-slot] at b, `nsr_lib_inst`). Layout chosen (differs from the earlier plan so the rec-writable
-workspace is ONE interval): `qa0 = w` (F blocks of `2*sites`), then digits `dg = qa0+F*2sites`,
-contexts `us = dg+F(L+1)` (width `cw = 3L+14 = h2Q3SCtxW L`), ctx scratch `sc = us+F*cw`
-(`sites+L+8`), utest scratch `ws = sc+sites+L+8`. `sites = M[M[M[r0+1]+2]]`, `r0 = M[r1+1]`,
-`rOff = M[r1+4]`, `grp = M[r1+5]`, `smpT = M[r0+6]`.
-UPDATE (nsr_ session 2): `SlotInst` now takes `r0 ⊆ r` (facts at r0, call at r); `KlInst` compiles with it
-(assumes `top ≤ lo`); `CtxInst`+`CtxInst2` (`nsr_ctxloop_inst`, Qc stability) compile (via scratch olean; bq queued).
-SESSION 3 (nsr_): BLOCKER RESOLVED by the approved spec fix (Fmt): keyloop writes to a buffer `bf = ws+4qs+8 = ws+h2Q3NUtestWs sites`
-(>= every ctx/q pointer), so `top <= lo` holds; `rec` then copies the `cnt` cells to `a` (`h2q3sCopy 21 9 20 22`, in
-`K5Rec2`, `nsr_rec_meets` post: `∃ μ2 r2 cnt, Pkl ret μ2 r2 ∧ ret = cnt ∧ copy facts`; hyps `hbf`, `hbr`). Spec changes applied: RowSpec
-pre/post carry `+h2Q3NRowOut`, `h2Q3NSelCells += ∑ keysOf` (Mcaps Num/Main adjusted: `h2q3nsm_cells_num` takes `hng`), row depth
-`d+8` (chain row d, rows d+1, rec d+2, ctxloop d+3, ctx d+4 needs +4) and driver `d+9` (OwnersSel `need` depth 9). All queued in bq
-(Fmt, Parts, McapsNum/Main, OwnersSel, Owners, GrpFinal, K5Rec2, K5Pkg): CONFIRM they build. New `K5Pkg` (`nsr_geo`, `NsrPkg`, `nsr_pkg`:
-class/prefix/word/desc/key facts of one record in the forms ctx/kl instances take; compiled via scratch olean).
-NEXT: `K5RecInst` (chain cdig->ctxloop->kl through `nsr_rec_meets`: layout qa0=w, dg=w+F*qs, us=dg+F(L+1), sc=us+F*cw, ws=sc+sites+L+8,
-kl `top`=sc (ctx/q mono via nsr_ctxAt_frame/nsr_qAt_frame), Rt = list `nsrSel` facts + Nodup + SelCond iff, stable under changes outside
-[a1,a1+cnt)), then NsrRowH instance + row loads, cost sum, RowAt/_done, s6.
-REMAINING for s5 (all semantic/arith discharge; no machine code left except the tiny `cdig`
-call glue): (1) `H2Q3SGlobAt` persistence under memory changes outside `[0,top)`; (2) the
-`NsrSlotH` instance from `H2Q3NUtestSpec` (`hU`), `nsr_rec_slot`, `nsr_desc_read`, ctx post,
-`H2Q3NQAt`, `H2Q3OSmpAt`; (3) `nsr_rec_meets` instance (Pcd/Pcx/Pkl chain from `H2Q3NCdigSpec`,
-`H2Q3SClassSpec.ctx`, `nsr_kl_meets`) giving `Rt`; (4) `NsrRowH` instance (`hs` loads of
-`rPtr+t`, region disjointness, `hstab` for `Rt`); (5) read the layout loads out of
-`k.Rec` (r1/r0/rd/dsc records); (6) cost sum `<= c*h2Q3NRowWork`, `H2Q3NRowAt`, the `H2Q3NSPart`
-and `_done`; (7) s6.
-PLAN for the rest of s5 (design notes): library `[row, rec, slot]` (row at ent 0). `rec` (one route
-record): `cdig` at the digit buffer `w`; `ctx` for every `f` at `us+f*ctxW` (digits are `In r 0 top'`, top' = `dg+F(L+1)`,
-`u >= top'`, scratch `sc = us+F*ctxW`, then `qa` data `qa+f*2*sites`, then the `utest` ws); read the
-record `[tag,entry,keys,descPtr,keyPtr]` at `grp+5s`, `τ,code` from `descPtr`, sample base `smpT+(τ*NC+code)*F`; loop `k<keys`: `slot` then
-append `k` to the list. `row`: reads `rOff+2z`, `qunit` for every `f`, loop `t<|rl z|` calling `rec`, writes `[kp,len]` at
-`aPtr+2t`. Each loop proof follows `nsr_slot_iter` (setI/callI/iteL chain, `NsrLd`-style load facts, `SameOutside`
-frames). `hU f` is discharged from `H2Q3NUtestSpec` using `nsr_rec_slot` (KeyFits, prefixIdx), ctx post (`H2Q3SCtxAt`,
-`H2Q3SBnd`), `H2Q3NQAt`, `H2Q3OSmpAt` (sample list `Seg`/`In`); utest cost `c4*(len+1)(n+1)(L+2)` with
-`len <= 5^n+25^n` (`H2Q3OSmpGood`) sums to `<= c*ScanW`. `0 < T` since `tau z : Fin T`. S6 not started.
-s4 layout: library `h2q3nskLib b` = main, pow, ldc, cp(b+2), dec, cnt, chk(b+5), bad, cz, k2 (10 procs, ent 0).
-Machine side: K4{Dec,Ldc,Cnt,Acc,Leaf,K2,Chk,Main,Dig,Env} leaves; K4{Pure,Mem,PreA-E,Arr,Body,Cost,Fin}:
-`nskMain_imeets` (cost 700*((len+1)*(n+1)*(L+2)), frame outside [ws, ws+4n+4)).
-Semantic side: K4G1 counting, G2 erased = shells<j, G3 `NskSpec`, G4 `nskMC_of_spec`, G5 arrays,
-G6 cnt flags, G7 KeyInc (`nsk_keyinc`), G8 Eligible (`nsk_el_iff`), G9 loop (`nsk_res_iff`), Z assembly.
--/
-
 
 /-!
 # H2 / Q3, b2' `owners`: sub-skeleton of `frontierH2Q3O_owners`
-
-`frontierH2Q3O_owners_of_parts : type_of% @frontierH2Q3O_owners` is proved here from five native
-stages (`H2QStage.seq`) and one math part that links the tables to the explicit owner.
 
 The stages work on **group descriptors**, word lists `[τ, code, tag, (p_f, ω_f)_f]`
 (`h2Q3NDescW`), not on the proof-side group type. `h2Q3NRte o z e` says that `e` describes a group
@@ -4273,90 +4118,6 @@ Math parts:
   anchor term: `Σ_z |anchors z|` exceeds the envelope (see `H2MTabsAt'`).
 -/
 
-
-/-!
-## Status note for the next designer (b2 owners, a2 bank, a2 geom)
-
-**incid kit (prefix `h2q3nik_`, files `FrontierH2_Q3_OwnersIncK*`):** `h2q3ninc_caps_done` proved
-(`IncKFacts`, `IncKReq`, `IncKCaps`; reusable: `h2q3nik_atoms`, `h2q3nik_rcnt_sum`,
-`h2q3nik_reqW_le` : per-request work `≤ 7(n+2)^2 W^9 + RCnt*(3+2F)`). Open: `i1_iroute`,
-`i2_ireq`, `i3_driver`, `cost` (cost needs `reqs*n^δ ≤ C*env` for `δ<h2EnvSlack`, a variant of
-`h2Width_main`; `h2q3nsc_absorb` only covers polylog factors).
-
-**Done (b2):** samples (kit, most parts proved); marg. The fill stage is proved from its kit
-(`FrontierH2_Q3_MargFmt` specs M1–M11, stubs in `FrontierH2_Q3_MargParts`, assembly in
-`FrontierH2_Q3_Marg`). Use the marg kit as the template for the splits below: `H2Q3MPart`
-(relocatable, explicit write regions, lower-only frames, early returns, `c·(…)` clocks), and a
-proved stage from a driver spec plus math stubs for the cost and caps.
-
-**Owners kits: done (procedure level; stubs open).** Each native stage except `pack` has a kit:
-a Fmt file (objects, `H2Q3N?Part`, specs), a Parts file (stubs), and a proved assembly
-(`driver_spec`, stage, `frontierH2Q3N_<stage>_done : type_of% @frontierH2Q3N_<stage>`).
-* Shared leaves (`FrontierH2_Q3_OwnersLib`, stubs in `…LibParts`): `sort` (M, `h2Q3NSorted` =
-  `insertionSort` on the lexicographic order), `oglob` (S), `cdig` (S), `qunit` (S), `prod` (M,
-  `h2Q3NProd`). Leaves enter a kit through `H2Q3NLeaf.toN?`; the samples parts
-  `consts`/`valid`/`ctx` through `H2Q3SPart.toN?`.
-* incid (`FrontierH2_Q3_OwnersInc{Fmt,Parts,}`): `i1_iroute` M (routed sampled words,
-  duplicate-free: the sample lists may repeat a word), `i2_ireq` L, `i3_driver` M; math
-  `h2q3ninc_cost` L, `h2q3ninc_caps` M.
-* groups (`FrontierH2_Q3_OwnersGrp{Fmt,Parts,}`): `g1_gcopy` S, `g2_gnum` M, `g3_rlist` S,
-  `g4_driver` M (two `sort` calls); math `h2q3ngrp_cost` M, `h2q3ngrp_caps` S.
-* keys (`FrontierH2_Q3_OwnersKey{Fmt,Parts,}`): `k1_kunit` M (options of one unit), `k2_krec` L,
-  `k3_driver` M; math `h2q3nkey_cost` M, `h2q3nkey_caps` M. The key count is `h2Q3NKCnt`
-  (`ncard` of the key set of a descriptor).
-* select (`FrontierH2_Q3_OwnersSel{Fmt,Parts,}`): `s1_sglob` S, `s2_cdig` S, `s3_qunit` S,
-  `s4_utest` M, `s5_row` L, `s6_driver` M; math `h2Q3N_selChar` L (the per-unit test
-  `h2Q3NUnitSel` characterizes anchor selection), `h2q3nsel_cost` L, `h2q3nsel_caps` M. The S2/S3
-  specs coincide with the leaves `H2Q3NCdigL`/`H2Q3NQunitL` up to the record they read.
-* Spec changes: the owners stages take `H2Q3NHyp` (owner cost, `Q.U = M.U`, `Q.η = ε/4`,
-  `0 < ε ≤ 10^{-11}`, `hFε`), passed by `frontierH2Q3O_owners`; `H2Q3OSmpGood` carries the
-  every-input sample-list cap `5^n+25^n`; `H2Q3NSelAt` is guarded by `0 < cols` (as
-  `H2Q3ORoutesAt'`), its clause is `h2Q3NSelCond`.
-* Open: `frontierH2Q3N_pack` (S, not split); math `h2Q3N_routesAt` (L), `h2Q3N_routeCount` (M,
-  true: `routes z ≤ NC·Π_f (5^{n_f}+25^{n_f}) ≤ (n+sites+1)·2^F·25^{sites}` and
-  `sites ≤ 2.55·log₂ n+2` from `h2Q3K_guard`). `h2Q3N_regCounts` is replaced by the per-kit
-  cost stubs. **Cost routes (settled):** `cols = 0` does not occur on the regular set
-  (`H2MDictPack` in `H2ADictedAt'`: `0 < Dm^U/2 ≤ cols`), so `h2Q3_rowKeyArea` applies to keys and
-  select; groups is paid by `h2Q3CR_incEnv`; incid is paid per request through the read slack
-  (`reqs·n^{δ} ≤ C·h2Env` for `δ < h2EnvSlack`, `h2Width_main`), which needs the linear duplicate
-  test of `iroute` (a quadratic one does not fit).
-
-**a2 bank: done (procedure level).**
-* Specs F1a–F5: `FrontierH2_Q3_DictBankFmt`.
-* Stubs: `FrontierH2_Q3_DictBankParts`. Native parts: `h2Q3K_k1a_octx` L, `k1b_dict` L,
-  `k1c_obs` M, `k2_links` M, `k3_szeta` M, `k4_store` S, `k5_driver` M. Math part: `h2Q3K_caps` M.
-* Assembly, proved: `FrontierH2_Q3_DictBankFill`. It contains `h2Q3KStage`,
-  `frontierH2Q3K_fill (hη)` and `frontierH2Q3D_bank_of_parts`.
-* `frontierH2Q3D_bank` now takes `hη : 0 < Q.η`.
-* `η` is capped by `h2MEtaMax = 2.5·10^{-13}` (Format). The cap runs through `frontierH2Q3_dict`/`_owner`
-  (Plan), `frontierH2Q3D_bank`, `frontierH2Q3K_fill` and `h2Q3K_fillCost`. The owner gets it from
-  `ε ≤ 10^{-12}`.
-* Still open in `FrontierH2_Q3_DictBank`: the `tabs` (M) and `pack` (S) stubs and the math stubs.
-* The driver prover states `h2Q3K_words` / `h2Q3K_queryCounts` (see the Parts doc).
-
-**Anchors are never enumerated (decided).** `|anchors z| = Dm^{0.5636}`, but the read budget is
-`Dm^{0.4031}`. `H2MTabsAt'` therefore carries the per-incidence selected key slots
-`sk : Fin reqs → Fin ng → List ℕ` with sorted `rl z`. b2 computes them once per row (equal query
-and tag). The cost is `Σ_g rows g·keys g·Λ·poly(sites)`, bounded by `h2Q3_rowKeyArea`
-(`FrontierH2_Q3_RowKeyArea`, stub M; proof route in its doc, inside the menu fuel margin `Dm^δ`).
-
-**a2 geom** (`frontierH2Q3D_geom`, L, `FrontierH2_Q3_Dict`): not split yet. `F_eff = min(F, Fcap
-n)`, the unit sizes, the `T` partitions by recursive cyclic-window search
-(`balancedPartitions_exists_max`), and `pick` per request. It writes `H2MGeomAt` and must give
-`H2MGeoCap` on **every** input: `F ≤ sites`, `L+1 ≤ |sizes|`, and `T·NC ≤ n+sites+1`, the
-fallback that every b2 cap uses. Math: `h2Q3D_sized`, `h2Q3D_fcap`, `h2Q3D_pack`.
-
-**Caps (added; option (A): `n`-only, since `InputFacts.guard` gives `(s·p)^4 ≤ n`, `p ≤ n`):**
-* `H2MTabsAt'`: `Σ|rl| ≤ polyBound 64 32 [x.n]`, `Σ keys·cols ≤ polyBound h2Q3VolK h2Q3VolK [x.n]`, and the last conjunct, the
-  `B`-operand cap `|mem (valPtr s+k·cols+c)| ≤ polyBound h2Q3ValK h2Q3ValK [x.n]`
-  (`h2Q3ValK = 4096`). `h2Q3_polyBound_n_le` lifts the caps to `pars`.
-* `H2ADictCellCap D mem r` (in `H2ADictedAt'` and `H2Q3DBanked`): every bank cell has
-  `(count+1)·(|cell|+1) ≤ polyBound h2Q3ValK h2Q3ValK [x.n]`. `H2ADictCellCap.cell` gives it per
-  cell and `H2ADictCellCap.compressed` (proved) gives the `B` cap. Marg's pack stage
-  (`frontierH2Q3M_pack`) discharges the `B` conjunct with it (tags `< tags` by routedness).
-* The b2-internal caps (`H2Q3ORoutesAt'`, `H2Q3MVals`, `h2Q3N_routeCount`, `h2Q3M_caps`) are
-  `[x.n]` as well. Their producers get the guard through `h2Q3K_guard`.
--/
 
 namespace APSPResearch
 namespace Frontier
@@ -4680,8 +4441,7 @@ run at it: for each `t < |rl z|` (record `s`, descriptor `[τ, code, tag, (p_f, 
 test below (key fits the query word of unit `f` under `p_f`, class of the key equals
 `code`, the first eligible sampled owner of the key's word is `ω_f`), and append `k`.
 Clock `O(reqs·(log reqs+1)·(sites+1) + Σ_g rows g·keys g·F·(Λ+1)·(n+1))` where `Λ` is the
-longest sample list; on the regular set `≤ K·(h2Env+1)` by `h2Q3_rowKeyArea`. Template: the
-marg kit (`FrontierH2_Q3_MargFmt`); the first-owner scan as in samples' `ctx`.
+longest sample list; on the regular set `≤ K·(h2Env+1)` by `h2Q3_rowKeyArea`.
 
 **Per-unit test (the splitter states and proves it as a math part `h2Q3N_selChar`, L):** for a
 record with descriptor `(τ, c, p, ω)` routed for `z` and a key `κ = (κ_f)_f` of it, some anchor
@@ -4702,7 +4462,7 @@ def frontierH2Q3N_pack.stmt (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMe
     Nonempty (H2QStage (H2Q3NSel C Q Nb M ε ps) (H2Q3ORoutes C Q Nb M ε ps))) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -4712,8 +4472,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersLib` -/
 
 section
 
@@ -4726,14 +4484,11 @@ set_option cse true
 
 The four owners kits (`incid`, `groups`, `keys`, `select`) each link their own library. Leaf
 procedures that several kits use, and that call nothing, are stated once here as
-`H2Q3NLeaf` (a relocatable library with one entry, no address record). A kit installs a leaf in
-its library like any other part (`H2Q3NLeaf.toPart` in the kit files).
+`H2Q3NLeaf` (a relocatable library with one entry, no address record).
 
 | leaf | procedure | size | used by |
 |---|---|---|---|
 | `h2q3nlib_sort` | `sort(m, w, a, ws)`: lexicographic merge sort of `m` records of width `w` | M | groups, select |
-
-The stubs are in `FrontierH2_Q3_OwnersLibParts`.
 -/
 
 namespace APSPResearch
@@ -4872,8 +4627,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4947,7 +4700,7 @@ def m : ℕ := ∑ z, (k.ie z).length
 
 end H2Q3NIObj
 
-/-- (proved) `H2Q3NInc` is `Rec` for some objects. -/
+/-- `H2Q3NInc` is `Rec` for some objects. -/
 theorem h2q3ngrp_inc_iff {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
     {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
     {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -5017,7 +4770,7 @@ structure H2Q3NGPart (m : ℕ) (own : H2Q3NGAddr → Fin m → ℕ)
   spec : ∀ (A : H2Q3NGAddr) (P : Program) (base : ℕ), (∀ i, own A i = base+ent i) →
     Installed P base (lib A) → Need A P → Give A P
 
-/-- (proved) A shared leaf as a groups part. -/
+/-- A shared leaf as a groups part. -/
 def H2Q3NLeaf.toNG {Give : ℕ → Program → Prop} (X : H2Q3NLeaf Give) (sel : H2Q3NGAddr → ℕ) :
     H2Q3NGPart 1 (fun A _ => sel A) (fun _ _ => True) (fun A P => Give (sel A) P) where
   lib _ := X.lib
@@ -5100,8 +4853,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitHeaderCode` -/
 
 section
 
@@ -5220,8 +4971,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKBase` -/
 
 section
 
@@ -5347,8 +5096,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP5Rules` -/
 
 section
 
@@ -5601,8 +5348,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Code` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5790,8 +5535,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Rd` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5923,8 +5666,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK5Set` -/
 
 section
 
@@ -6073,8 +5814,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Hdr` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6165,8 +5904,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Zero` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6253,8 +5990,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictAnchorMid` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6262,7 +5997,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3: the anchor is at most `H = 2·mid` (proved)
+# H2 / Q3: the anchor is at most `H = 2·mid`
 
 `H2Q3DictFacts` gives `anchor ≤ cutoff(mid)`. With the pass context (`H2QCtxOk`: `1 ≤ s` from the
 task precondition and `1 < p` from the input guard) `s·p ≥ 2`, so `mid = clog₄(s·p) ≥ 1`, and then
@@ -6277,7 +6012,7 @@ open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 
 noncomputable section
 
-/-- (proved) The pass context gives `0 < mid`. -/
+/-- The pass context gives `0 < mid`. -/
 theorem h2Q3_mid_pos {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
     {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {mem : ℕ → ℤ} {live : Set ℤ}
     {ctx : ℕ} (h : H2QCtxOk ps lim x hp hn source plan b mem live ctx) : 0 < mid x hp := by
@@ -6288,17 +6023,17 @@ theorem h2Q3_mid_pos {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.
   show 0 < Nat.clog 4 (x.s*x.p)
   exact Nat.clog_pos (by norm_num) h2
 
-/-- (proved) The cutoff is at most `2·mid` once `0 < mid`. -/
+/-- The cutoff is at most `2·mid` once `0 < mid`. -/
 theorem h2Q3_cutoff_le_two_mid {M : ℕ} (hM : 0 < M) : selectorLowFullFoldCutoff M ≤ 2*M :=
   (selectorLowFullFoldCutoff_legal hM).2.2.1
 
-/-- (proved) **`anchor ≤ 2·mid`** from the dictionary facts and `0 < mid`. -/
+/-- **`anchor ≤ 2·mid`** from the dictionary facts and `0 < mid`. -/
 theorem h2Q3_anchor_le_two_mid {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
     {hn : 0 < x.n} {source : ℕ → ℤ} (hD : H2Q3DictFacts D hn source) (hM : 0 < mid x hp) :
     D.anchor ≤ 2*mid x hp :=
   hD.2.1.trans (h2Q3_cutoff_le_two_mid hM)
 
-/-- (proved) `anchor ≤ 2·mid` from the dictionary facts and the pass context. -/
+/-- `anchor ≤ 2·mid` from the dictionary facts and the pass context. -/
 theorem h2Q3_anchor_le_two_mid_of_ctx {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p]
     {hp : 0 < x.p} {D : H2ADict x hp} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ}
     {mem : ℕ → ℤ} {live : Set ℤ} {ctx : ℕ} (hD : H2Q3DictFacts D hn source)
@@ -6311,15 +6046,13 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankWAnchor` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
 
-/-! # H2 / Q3 bank: `0 < mid` and `anchor ≤ 2·mid` from the tabs record (proved) -/
+/-! # H2 / Q3 bank: `0 < mid` and `anchor ≤ 2·mid` from the tabs record -/
 
 namespace APSPResearch
 namespace Frontier
@@ -6328,7 +6061,7 @@ open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 
 noncomputable section
 
-/-- (proved) The tabs record gives `0 < mid` and `anchor ≤ 2·mid` (the `a ≤ H` of `szeta`). -/
+/-- The tabs record gives `0 < mid` and `anchor ≤ 2·mid` (the `a ≤ H` of `szeta`). -/
 theorem H2Q3KObj.anchor_le_two_mid {Q : H2MDictReq} {ps : PlanStage} {lim : Limits}
     {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ}
     {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length} {mem : ℕ → ℤ}
@@ -6344,8 +6077,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK5Inv` -/
 
 section
 
@@ -6515,8 +6246,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Ctx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6649,8 +6378,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankKCapsCount` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6710,8 +6437,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK5Obs` -/
 
 section
 
@@ -6785,8 +6510,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK5Store` -/
 
 section
 
@@ -6883,8 +6606,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankMSeed` -/
 
 section
 
@@ -7057,8 +6778,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7105,8 +6824,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankMCell` -/
 
 section
 
@@ -7187,8 +6904,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK5Sz` -/
 
 section
 
@@ -7364,8 +7079,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Col` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7490,8 +7203,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK5Loop` -/
 
 section
 
@@ -7638,8 +7349,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Rows` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7750,8 +7459,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK5Pre` -/
 
 section
 
@@ -7911,8 +7618,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK5Mid` -/
 
 section
 
@@ -8080,8 +7785,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Time` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8175,8 +7878,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Cell` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8243,8 +7944,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierAsmMix` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.PriceTreeReplay
 
@@ -8273,5 +7972,3 @@ noncomputable def asmMixCert : MixCert where
 end APSPResearch.Frontier
 
 end
-
--- ported by pkg/scripts/port.py

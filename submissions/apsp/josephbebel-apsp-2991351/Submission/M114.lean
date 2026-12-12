@@ -11,8 +11,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_C2L_Tools` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -124,8 +122,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L_Relay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -231,8 +227,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L_LoadTools` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -334,8 +328,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C2L_Gather` -/
 
 section
 
@@ -556,8 +548,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L_Pointwise` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -763,8 +753,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C2L_BatchRead` -/
 
 section
 
@@ -1604,8 +1592,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L_Core` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1766,8 +1752,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C2L_dispatch` -/
 
 section
 
@@ -2141,8 +2125,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C2L_Kernel` -/
 
 section
 
@@ -2774,8 +2756,6 @@ end Frontier
 end APSPResearch
 end
 
-/-! ### merged from `FrontierH2_C2L_EvalTools` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2988,8 +2968,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L_Eval_Driver` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2999,9 +2977,7 @@ set_option cse true
 /-!
 # C2L-eval: the generator's handlers as exact runs with covered loads
 
-Each lemma replays one `selectorTraversalDriver_*` continuation lemma of
-`SelectorTraversalDriver.lean` on an exact run (`RunLoads`), in any program that holds the
-driver at position `e`. The facts about the final memory are those of the original lemma.
+The facts about the final memory are those of the original lemma.
 Loads: the stack pops (`fetch`), the power-table read (`outputGate`) and the space/offset-table
 reads (`child`, `outputLive`).
 -/
@@ -3800,8 +3776,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L_Eval` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3820,16 +3794,6 @@ set_option cse true
 * three register operations (no load);
 * `selectorInterpreter (e+238)` (27 instructions): reads the record stream
   (`[c.records, c.records+6*len)`) and the two sources of each record.
-
-Parts (each proved in its own file):
-* `H2C2LEvalGen`     — generator loads (`FrontierH2_C2L_Eval_Gen.lean`);
-* `H2C2LEvalInterp`  — interpreter loads (`FrontierH2_C2L_Eval_Interp.lean`);
-* `H2C2LEvalSources` — sources of the generated records lie in `h2EvalRegion`
-  (`FrontierH2_C2L_Eval_Sources.lean`).
-
-`frontierH2_C2L_eval_of_parts` assembles them (init by `RunLoads.ofSegment`, the generator's
-exact run by `steps_ofSegment` on `SelectorGeneratorConfig.generate`); the final theorem
-`frontierH2_C2L_eval_done` is in `FrontierH2_C2L_Eval_Done.lean`.
 -/
 
 namespace APSPResearch
@@ -4050,8 +4014,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C2L_Eval_Gen` -/
 
 section
 
@@ -4772,8 +4734,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L_Eval_Interp` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5035,8 +4995,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L_Eval_Sources` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5155,8 +5113,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L_Eval_Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5178,8 +5134,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C3FoldParts` -/
 
 section
 
@@ -5208,8 +5162,7 @@ there is no current run.
 | `h2c3f_runBound` (math) | `|run sum + stage c| ≤ width·B` and the full-run identity | S |
 | `h2c3f_init`, `h2c3f_final` (math) | the invariant at `0` is `mem`; at `width` it is the postcondition | S |
 
-All parts are proved. The composition `frontierH2_C3_fold_of_parts` (file `FrontierH2_C3Fold`) runs the loop by
-induction on the rounds left.
+All parts are proved.
 -/
 
 namespace APSPResearch
@@ -5599,8 +5552,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C3Fold` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5609,10 +5560,6 @@ set_option cse true
 
 /-!
 # H2 / C3f: the fold loop from its parts
-
-`frontierH2_C3_fold_of_parts : type_of% @frontierH2_C3_fold` runs `h2FoldBody` with the parts of
-`FrontierH2_C3FoldParts`: the two initial sets, the loop by induction on the rounds left
-(`h2c3f_step` per round, `≤ 64` steps with the test), and the final set.
 -/
 
 namespace APSPResearch
@@ -5710,8 +5657,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesUCells` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5726,7 +5671,6 @@ A job `J` whose fields are those of the raw layout (`h2q3ctuOk`: ids `P`, scatte
 `bank`, tile `0`, scatter base `stage`, requests the compact cells `cell i`). Every read, prepared,
 descriptor, data and job cell is in the descriptor row, in `[P, P+c+6)`, a bank cell
 `bank+cell i`, the batch arrays or the arena; the descriptor and spec words are signed.
-(As `FrontierL2_Build_EmitTilesCells`, for a job given by its fields.)
 -/
 
 namespace APSPResearch
@@ -6049,8 +5993,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsOrderBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6295,8 +6237,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsFormat` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6337,8 +6277,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsB` -/
 
 section
 
@@ -6424,8 +6362,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsFlatMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6479,8 +6415,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsFlatCode` -/
 
 section
 
@@ -7062,8 +6996,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanLeaf` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7555,8 +7487,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanProg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7651,8 +7581,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanSteps` -/
 
 section
 
@@ -7808,8 +7736,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7921,8 +7847,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterCode` -/
 
 section
 
@@ -8064,8 +7988,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterLoop1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8158,5 +8080,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

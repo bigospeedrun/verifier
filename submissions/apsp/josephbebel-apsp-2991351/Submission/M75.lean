@@ -10,8 +10,6 @@ import Submission.M73
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_Index` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -21,13 +19,11 @@ set_option cse true
 /-!
 # L2 writer, index stage: sub-skeleton of `frontierL2W_index`
 
-`frontierL2W_index_of_parts : type_of% @frontierL2W_index` is proved here from the parts below.
-
 ## Design
 
 Write `M = mid`, `k = outer`, `W = l2Win`, `B = |good|`, `width = B·4^k`. An endpoint is
 `q = slab·n²+pair`; positions, bands, blocks, labels and keys depend on `pair` only
-(`FrontierL2_Build_IndexSlab`). A request's group (`l2wGroupOf`) is the **pair group**
+. A request's group (`l2wGroupOf`) is the **pair group**
 `l2wPairGroup pair run side opp rem start`, where `(opp, rem)` is the *class* of the copy rank
 (`l2wOppOf`, `l2wRemOf`). So every group is a rectangle:
 
@@ -60,19 +56,6 @@ masks `< 2^{M+k}`, key codes `< 16^k`, copy ranks, degrees) is a function of `x`
 
 `need.word` of the jobs stage must cover the menu constants `l2wAction.rows/inner/cols`
 (their exponent `t` is not explicit); `PolyNeedN` allows any constant factor.
-
-## Math parts (pure, all **proved** in §6a, no sorry)
-
-| part | content | size |
-|---|---|---|
-| `l2wGroupOf_pair` | `l2wGroupOf hW ρ s = l2wPairGroup ρ.pair ρ.run side (l2Opp ρ) (l2Rem ρ) s` | M |
-| `l2wPairGroup_eq_iff` | with `(run, side, opp, rem, start)` fixed, pair groups agree iff signatures agree (`siteMask`, `l2wKeyCode` injective) | S/M |
-| `l2wIxGrid_good` | `L2WIGrid items → L2WPlanGood (l2wIxPlan hW items)` (rectangles, exact cover, chunking) | M/L |
-| `l2wWin_le` | `0 < k → l2Win ≤ k` | S |
-
-`l2wIxGrid_good` targets the strengthened conjunct 4 of `L2WPlanGood` (row/column lists equal or
-disjoint; partial row (column) lists equal). The glue `l2wIOut_indexed : L2WIOut ⇒ L2WIndexed` and
-the composition are proved here. Open: the five native stages.
 -/
 
 namespace APSPResearch
@@ -1192,7 +1175,7 @@ list. `L2WIGrid` holds by the bucket facts. Work `O(#groups + #jobs) ≤ O(k·l2
 def frontierL2WI_jobs.stmt (ps : PlanStage) (_ : Nonempty (L2Stage (L2WIBuckets ps) (L2WIOut ps))) :
     Prop := True
 
-/-! ## 8. Composition (proved) -/
+/-! ## 8. Composition -/
 
 /-- (glue) The native output and the grid lemma give the indexed postcondition. -/
 theorem l2wIOut_indexed {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p]
@@ -1215,8 +1198,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_IBucketsMath` -/
 
 section
 
@@ -1544,8 +1525,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IBucketsFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1647,8 +1626,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IBucketsCode` -/
 
 section
 
@@ -1850,8 +1827,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IBucketsExpr` -/
 
 section
 
@@ -2182,8 +2157,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLaySl` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2413,8 +2386,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLaySlLoops` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2506,8 +2477,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Mix_Balance` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2515,8 +2484,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# The partition-balancing lemma of `FrontierH2_Mix`
-
 `balancedPartitions_exists` is **false as stated** at `N = 0`, `F ≥ 2`: the bound
 `parts.length ≤ 0^(F-1) = 0` forces an empty family, but the empty query (`m = 0`) still needs a
 balanced partition (`balancedPartitions_exists_false`).
@@ -2930,8 +2897,6 @@ end APSPResearch.Mix
 
 end
 
-/-! ### merged from `FrontierH2_MixUMFix` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3119,8 +3084,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_Mix_Policy` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3275,8 +3238,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Mix_MenuBasic` -/
 
 section
 
@@ -3485,8 +3446,6 @@ end APSPResearch.Mix
 
 end
 
-/-! ### merged from `FrontierH2_Mix_MenuClass` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3637,8 +3596,6 @@ end APSPResearch.Mix
 
 
 end
-
-/-! ### merged from `FrontierH2_Mix_MenuConcrete` -/
 
 section
 
@@ -3937,8 +3894,6 @@ end APSPResearch.Frontier
 
 
 end
-
-/-! ### merged from `FrontierH2_Mix_Menu` -/
 
 section
 
@@ -4307,8 +4262,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_C6` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4317,9 +4270,6 @@ set_option cse true
 
 /-!
 # H2 / C6: the pass charge
-
-`frontierH2_C6_charge_done` discharges `frontierH2_C6_charge` (stated in `FrontierH2_C5`) for every
-choice of the C5 constants `pairC K W N g`.
 
 On charged parameter lists `[n,U,s,p]`, `walshHostTrialModulus_bounds` (with `ε = 10^-14`) gives
 `n^phase ≤ p ≤ n^(phase+ε)` and `p ≤ n`, so the list is eventually `h2Regular` (the `g` term
@@ -4625,8 +4575,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Prep_Small` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4638,8 +4586,7 @@ set_option cse true
 
 Discharged here: `frontierL2P_crop` (B2), `frontierL2P_cyclicSplit` (B2), `frontierL2P_packed` (B1),
 `frontierL2P_charge`
-(B4-ledger) and `frontierL2P_transfer` (B1). `frontierL2B_prep_viaSmall` composes them, so it
-depends on one remaining sorry, `frontierL2P_build`.
+(B4-ledger) and `frontierL2P_transfer` (B1).
 -/
 
 namespace APSPResearch
@@ -4871,8 +4818,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_Width` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5054,8 +4999,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_LayClock` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5235,8 +5178,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_Bank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5415,7 +5356,7 @@ structure L2WBFill (ps : PlanStage) where
 
 
 set_option linter.unusedVariables false in
-/-- (fill, native XL) B2 proper. Sub-skeleton in `FrontierL2_Build_BankFill.lean`. -/
+/-- (fill, native XL) B2 proper. -/
 def frontierL2WB_fill.stmt (ps : PlanStage) (_ : Nonempty (L2WBFill ps)) :
     Prop := True
 
@@ -5573,7 +5514,7 @@ theorem l2wb_clock_add (K₁ N₁ K₂ N₂ : ℕ) (g₁ g₂ : List ℕ → ℕ
     split_ifs <;> omega
 
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 theorem l2wb_time_le (AC FC B W len : ℕ) (hlen : len ≤ W) :
     150+128*len+AC*(W+1)+FC*(B+W+1) ≤ (AC+FC+300)*(B+W+1) := by
@@ -5834,8 +5775,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BankFill` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6084,8 +6023,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BankKeys` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6122,8 +6059,7 @@ Procedures (frame `[r, lay, B, e]` of the bank):
 | `frontierL2WBK_src` | native: the column-source table | S |
 | `frontierL2WBF_bank_of` | glue | **proved** |
 
-The clocks of dir/vec are stated against `l2wBankWork+Σ l2wPanelWork`. A `U`-dependent
-residue for the source reads is pending (see the coordinator's note); only `vec` reads `source`.
+The clocks of dir/vec are stated against `l2wBankWork+Σ l2wPanelWork`.
 -/
 
 namespace APSPResearch
@@ -6329,8 +6265,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVec` -/
 
 section
 
@@ -6572,8 +6506,7 @@ structure L2WBVCells (ps : PlanStage) where
 /-! ## The parts -/
 
 set_option linter.unusedVariables false in
-/-- (prelude, native M) `Γ.1`, `Γ.2` and the sorted good masks (reusing the `ISetup` procedures
-and the `FrontierP_Cover_Loc*` locator pass). -/
+/-- (prelude, native M) -/
 def frontierL2WBV_prelude.stmt (ps : PlanStage) (_ : Nonempty (L2WBVPre ps)) :
     Prop := True
 
@@ -6721,8 +6654,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecCells` -/
 
 section
 
@@ -7046,8 +6977,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKRow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7242,8 +7171,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecCell` -/
 
 section
 
@@ -7818,8 +7745,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawDiv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7939,8 +7864,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRootsMath` -/
 
 section
 
@@ -8099,8 +8022,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_PassFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8147,5 +8068,3 @@ end
 end Frontier
 end APSPResearch
 end
-
--- ported by pkg/scripts/port.py

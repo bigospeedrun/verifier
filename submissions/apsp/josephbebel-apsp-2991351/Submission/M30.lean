@@ -10,8 +10,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_MixCost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -39,9 +37,7 @@ must realize:
 
 The costs are then `[table+(W-k-1)z, route+(W-k-a)z, k z]` (`mixCosts_rates`, by `rfl`).
 
-Numerical check (scratch `mix/counts.py`): the explicit finite counts of the local
-construction in `FrontierH2_MixLocal` (catalog ratio, outside words, copies, group size, route
-list), divided by `H`, converge to `table`, `group` and `route` at every witness leaf. The
+The
 error is `1.6e-6, 9e-5, 5e-5, 5e-6` for `R`, `A`, `z`, `Q` at `H = 2·10^6`.
 -/
 
@@ -123,14 +119,14 @@ def actionRates (g : PriceTreeReplay.Geometry) (act : PriceTreeReplay.Action)
 def mixExcess (budgets : List ℚ) (costs : List ℝ) (i : Fin 3) : ℝ :=
   ((costs.zip budgets).map fun (cost,budget) => cost-((1*budget : ℚ) : ℝ))[i.val]?.getD 0
 
-/-- (proved) `actionBudgetExcess` is `mixExcess` of `mixCosts`. -/
+/-- `actionBudgetExcess` is `mixExcess` of `mixCosts`. -/
 theorem actionBudgetExcess_eq (g : PriceTreeReplay.Geometry) (profile : List ℝ)
     (act : PriceTreeReplay.Action) (i : Fin 3) :
     PriceTreeReplay.actionBudgetExcess g profile act i =
       mixExcess g.budgets (mixCosts g.sizes g.sizes g.c g.v act.depth act.owners act.a act.k
         g.xi profile) i := rfl
 
-/-- (proved) With three budgets, the excess is cost minus budget, coordinate by coordinate. -/
+/-- With three budgets, the excess is cost minus budget, coordinate by coordinate. -/
 theorem mixExcess_three (b₀ b₁ b₂ : ℚ) (c₀ c₁ c₂ : ℝ) :
     mixExcess [b₀,b₁,b₂] [c₀,c₁,c₂] 0 = c₀-b₀ ∧ mixExcess [b₀,b₁,b₂] [c₀,c₁,c₂] 1 = c₁-b₁ ∧
       mixExcess [b₀,b₁,b₂] [c₀,c₁,c₂] 2 = c₂-b₂ := by
@@ -154,8 +150,6 @@ end APSPResearch.Mix
 
 
 end
-
-/-! ### merged from `RectangularCurve` -/
 
 section
 
@@ -361,8 +355,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `TensorSpectralRank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -454,8 +446,6 @@ theorem convolutionSelector_asymptoticRanks (n : ℕ) (hn : 0 < n) :
 end APSPResearch
 
 end
-
-/-! ### merged from `TensorFiniteExtension` -/
 
 section
 
@@ -585,8 +575,6 @@ theorem convolutionSelector_asymptoticRanks_rat (n : ℕ) (hn : 0 < n) :
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorFormula` -/
 
 section
 
@@ -761,8 +749,6 @@ def tiledSelectorScalarWork (i k j r n rows cols height width : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTrace` -/
 
 section
 
@@ -1174,8 +1160,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTraceRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1233,8 +1217,6 @@ end SelectorTraceRAMLayout
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorInterpreter` -/
 
 section
 
@@ -1754,8 +1736,6 @@ theorem selectorRecordsLoaded_of_words {w : ℕ} (m : ℤ → BitVec w) (p : ℤ
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorRecordGenerate` -/
 
 section
 
@@ -2329,8 +2309,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTransformSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2797,8 +2775,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTraversalRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3166,8 +3142,6 @@ def selectorStackTaskRegs : List ℤ := [22,23,24,25,26,27]
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTaskArithmetic` -/
 
 section
 
@@ -3580,8 +3554,6 @@ theorem selectorOutputAdvance_continue {w : ℕ} (before after : List EndStateme
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTraversalDriver` -/
 
 section
 
@@ -4610,8 +4582,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTraversalLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5256,8 +5226,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTraversalBounds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5319,8 +5287,6 @@ theorem selectorTraversalRecordReserve_step {cap p count next limit : ℤ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorPositionalRecords` -/
 
 section
 
@@ -5488,8 +5454,6 @@ theorem selectorPositionalDotRecords_loaded {w n : ℕ} (m : ℤ → BitVec w)
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorPreparedGenerator` -/
 
 section
 
@@ -6063,8 +6027,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGeneratorSemantics` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6230,8 +6192,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorPreparedEvaluator` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6257,8 +6217,6 @@ theorem selectorPreparedEvaluator_length (entry : ℕ) : (selectorPreparedEvalua
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTransformInit` -/
 
 section
 
@@ -6971,8 +6929,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTransformFootprint` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7325,8 +7281,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTransformDescriptor` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7506,8 +7460,6 @@ theorem selectorScatterLoadDescriptor_continue {w : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTransformFrame` -/
 
 section
 
@@ -7811,8 +7763,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTransformFootprintFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7866,8 +7816,6 @@ theorem selectorTransformEvaluator_footprint_frame {w a b : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTileDescriptorPlan` -/
 
 section
 
@@ -7974,8 +7922,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTagTensorHandoff` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8069,8 +8015,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshSparseSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8127,5 +8071,3 @@ def oracleSparseLeftSupportBody (pSeed pEmit : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

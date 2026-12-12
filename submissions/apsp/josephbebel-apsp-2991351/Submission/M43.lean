@@ -14,8 +14,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Passes` -/
-
 section
 
 /-!
@@ -217,8 +215,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.PairsSpec` -/
-
 section
 
 /-!
@@ -331,8 +327,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Pairs` -/
 
 section
 
@@ -974,8 +968,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Parameters.Residues` -/
-
 section
 
 /-!
@@ -1373,8 +1365,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.CountPrime` -/
 
 section
 
@@ -1866,8 +1856,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.ChoosePrime` -/
-
 section
 
 /-!
@@ -2238,8 +2226,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.Text` -/
 
 section
 
@@ -2640,8 +2626,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.Need` -/
-
 section
 
 /-!
@@ -2794,8 +2778,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.Arrays` -/
 
 section
 
@@ -3139,8 +3121,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.ParametersStage` -/
-
 section
 
 /-!
@@ -3213,8 +3193,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.PrimeStage` -/
 
 section
 
@@ -3341,8 +3319,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.Time` -/
 
 section
 
@@ -3477,8 +3453,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.Correct` -/
-
 section
 
 /-!
@@ -3544,8 +3518,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.Program` -/
 
 section
 
@@ -3690,8 +3662,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Host` -/
 
 section
 
@@ -4175,8 +4145,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.NeedPolynomial` -/
-
 section
 
 /-!
@@ -4321,8 +4289,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.TimeBound.Terms` -/
 
 section
 
@@ -4840,8 +4806,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.TimeBound.Total` -/
-
 section
 
 /-!
@@ -5081,8 +5045,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.ClaimAtParameters` -/
-
 section
 
 /-!
@@ -5299,8 +5261,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.TimeClaims.Sec3.Theorem19` -/
 
 section
 
@@ -5569,8 +5529,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21b.RepeatedSquaring` -/
-
 section
 
 /-!
@@ -5778,8 +5736,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem21b.RepeatedSquaring` -/
-
 section
 
 /-!
@@ -5982,8 +5938,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.Apsp.Passes` -/
 
 section
 
@@ -6408,8 +6362,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.Apsp.Host` -/
-
 section
 
 /-!
@@ -6689,8 +6641,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.Apsp.TimeBound` -/
-
 section
 
 /-!
@@ -6745,8 +6695,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.MinPlus.CopyBlock` -/
 
 section
 
@@ -6872,8 +6820,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem21b.AllPairs` -/
 
 section
 
@@ -7133,8 +7079,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.MinPlus.AllPairs` -/
 
 section
 
@@ -7912,8 +7856,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem21b.FindNegativeTriangle` -/
-
 section
 
 /-!
@@ -8068,8 +8010,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.NegativeTriangle.TimeBound` -/
-
 section
 
 /-!
@@ -8149,8 +8089,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem19.BruteForceClaim` -/
-
 section
 
 /-!
@@ -8187,5 +8125,3 @@ end Light.Sec3
 
 end
 end
-
--- ported by pkg/scripts/port.py

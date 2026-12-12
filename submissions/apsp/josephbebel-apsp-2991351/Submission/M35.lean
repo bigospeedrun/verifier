@@ -8,8 +8,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Pass` -/
-
 section
 
 /-!
@@ -76,8 +74,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Copy` -/
 
 section
 
@@ -161,8 +157,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Encode.Step` -/
 
 section
 
@@ -375,8 +369,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Encode.Recursion` -/
 
 section
 
@@ -737,8 +729,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.RadixPass` -/
-
 section
 
 /-!
@@ -914,8 +904,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.MinPlus.Passes` -/
-
 section
 
 /-!
@@ -1018,8 +1006,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.MergeSort` -/
 
 section
 
@@ -1236,5 +1222,3 @@ end Light
 
 end
 end
-
--- ported by pkg/scripts/port.py

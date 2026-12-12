@@ -8,8 +8,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.ProgramCode` -/
-
 section
 
 /-!
@@ -266,8 +264,6 @@ end Light.Compiler
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.StartUp` -/
-
 section
 
 /-!
@@ -519,8 +515,6 @@ end Light.Compiler
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.WholeProgram` -/
 
 section
 
@@ -782,5 +776,3 @@ end Light.Compiler
 
 end
 end
-
--- ported by pkg/scripts/port.py

@@ -11,8 +11,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `OracleLightCoefficientLookupInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -33,8 +31,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightRankedLookupInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -50,8 +46,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightLocatorRankInitialization` -/
 
 section
 
@@ -232,8 +226,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepSetupInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -303,8 +295,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepTrialInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -344,8 +334,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepRawTrialInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -361,8 +349,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepRawPhysicalTrialInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -377,8 +363,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPhysicalLookupInitialization` -/
 
 section
 
@@ -503,8 +487,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPhysicalRelayInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -551,8 +533,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPhysicalBandQueryInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -571,8 +551,6 @@ open Light APSP.PriceCertificate
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepDecodeInitialization` -/
 
 section
 
@@ -616,8 +594,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPhysicalRankedReadInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -642,8 +618,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightAcceptedPackedRankInitialization` -/
 
 section
 
@@ -667,8 +641,6 @@ private def oracleLightCompactNormalRound : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightMaskCatalogInitialization` -/
 
 section
 
@@ -704,8 +676,6 @@ private def oracleLightMaskLookupRound (pStep : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightWeightedOperandInitialization` -/
 
 section
 
@@ -744,8 +714,6 @@ private def oracleLightLocatorPhysicalContextExpr (i : ℕ) : Expr :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowSparseScheduleRAM` -/
 
 section
 
@@ -1971,8 +1939,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCoordinateSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2013,8 +1979,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCoordinateScaledSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2035,8 +1999,6 @@ def selectorLowCoordinateScaledScheduleBody (pOpposite pNormal : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowSparseScheduleSemantics` -/
 
 section
 
@@ -2344,8 +2306,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowSparseScheduleBridge` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2632,8 +2592,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowOuterGatherRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2904,8 +2862,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCanonicalGatherPipeline` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2947,8 +2903,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCoordinateWindow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2977,8 +2931,6 @@ def selectorLowCoordinateWindowFlags {k : ℕ} (inside : Fin k ⊕ Fin k → Pro
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCoordinateFlagsRAM` -/
 
 section
 
@@ -3034,8 +2986,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCoordinateFlagsGather` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3061,8 +3011,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowSerializedGather` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3078,8 +3026,6 @@ open Light Polynomial
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowSharedRootsBatch` -/
 
 section
 
@@ -3152,8 +3098,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowSeedArithmetic` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3203,8 +3147,6 @@ def selectorLowDerivedSeedGatherBody (pRank pWeight pGather : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowSupportCountRAM` -/
 
 section
 
@@ -3336,8 +3278,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCountedSupportGather` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3426,8 +3366,6 @@ theorem selectorLowCountedSupportGather_meets
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCanonicalCountedGather` -/
 
 section
 
@@ -3649,8 +3587,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCoordinateFlagsSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3674,8 +3610,6 @@ def selectorLowCoordinateFlagsScheduleTime (k : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowScheduleWordBounds` -/
 
 section
 
@@ -3712,8 +3646,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowSerializedCountedGather` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3738,8 +3670,6 @@ def selectorLowSerializedCountedGatherTime (k gatherTime : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowSharedDerivedSeedJobs` -/
 
 section
 
@@ -3773,8 +3703,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowSharedCanonicalCounted` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3789,8 +3717,6 @@ open Light Polynomial
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowSharedCanonicalBatch` -/
 
 section
 
@@ -3998,8 +3924,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowSharedRootsProducer` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4017,8 +3941,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPackedCoordinateLane` -/
 
 section
 
@@ -4058,8 +3980,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPackedCoordinateRows` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4085,8 +4005,6 @@ def selectorLowPackedCoordinateRowsTime (dim : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPackedWindowSource` -/
 
 section
 
@@ -4131,8 +4049,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowSharedPackedSourceJob` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4167,8 +4083,6 @@ def selectorLowSharedPackedSourceJobTime (k jobTime : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowSharedPackedSourceBatch` -/
 
 section
 
@@ -4222,8 +4136,6 @@ end SelectorLowCanonicalJobArena
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowConcreteCanonicalBatch` -/
 
 section
 
@@ -4354,8 +4266,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowWeightedDescriptorRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4430,8 +4340,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowBuiltWeightedInput` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4468,8 +4376,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCartesianProjection` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4505,8 +4411,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCartesianRadixUnpack` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4538,8 +4442,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowNativeReaderFromTable` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4560,8 +4462,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorCompiledJobPreparation` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4576,5 +4476,3 @@ open Light Light.Compiler
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

@@ -8,8 +8,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorLowConcreteOperandFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -179,8 +177,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowNativeLoadedRoute` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -262,8 +258,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedTileKeys` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -295,8 +289,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedTileKeyBatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -326,8 +318,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedTileBucketSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -348,8 +338,6 @@ def selectorLowGroupedTileBucketScheduleBody (pKeys pBuckets : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileGeometry` -/
 
 section
 
@@ -394,8 +382,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedTileExtents` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -426,8 +412,6 @@ def selectorLowTileExtentsTime (rows cols height width bits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileGeometryBuild` -/
 
 section
 
@@ -464,8 +448,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedTileGeometrySort` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -493,8 +475,6 @@ def selectorLowTileGeometryKey (rows cols height width group row col : ℕ → �
 end APSPResearch
 
 end
-
-/-! ### merged from `SamplerRAM` -/
 
 section
 
@@ -560,8 +540,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerAccumulate` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -606,8 +584,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerEvent` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -620,8 +596,6 @@ namespace APSPResearch
 end APSPResearch
 
 end
-
-/-! ### merged from `SamplerEventLoop` -/
 
 section
 
@@ -650,8 +624,6 @@ def samplerRuntimeTake (entry : ℕ) : List EndStatement.Instr :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SamplerEventTraversal` -/
 
 section
 
@@ -743,8 +715,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerTraversalInit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -815,8 +785,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerReset` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -849,8 +817,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerDecision` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -881,8 +847,6 @@ def samplerDecisionBlock (entry skipTarget takeTarget : ℕ) : List EndStatement
 end APSPResearch
 
 end
-
-/-! ### merged from `SamplerInitialize` -/
 
 section
 
@@ -986,8 +950,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerCommit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1047,8 +1009,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerCheckCommit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1090,8 +1050,6 @@ def samplerCheckCommit (entry skipTarget takeTarget : ℕ) : List EndStatement.I
 end APSPResearch
 
 end
-
-/-! ### merged from `SamplerCandidateAdvance` -/
 
 section
 
@@ -1142,8 +1100,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerDecisionSpec` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1158,8 +1114,6 @@ namespace APSPResearch
 end APSPResearch
 
 end
-
-/-! ### merged from `SamplerGreedyInvariant` -/
 
 section
 
@@ -1202,8 +1156,6 @@ inductive SamplerGreedyRAMTrace {C : Type*} [DecidableEq C] {w n : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SamplerSchedule` -/
 
 section
 
@@ -1296,8 +1248,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerUniformSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1339,8 +1289,6 @@ def samplerUniformNext {w : ℕ} (m : ℤ → BitVec w) (out : ℤ) (count : ℕ
 end APSPResearch
 
 end
-
-/-! ### merged from `SamplerRecordEmit` -/
 
 section
 
@@ -1417,8 +1365,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerFactorTable` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1449,8 +1395,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SamplerCacheBuild` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1479,8 +1423,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheInvoke` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1507,8 +1449,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheCursor` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1528,8 +1468,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheCompiled` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1544,8 +1482,6 @@ open Light Light.Compiler ThreeSumApsp.WordRam
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheRepeatCounter` -/
 
 section
 
@@ -1567,8 +1503,6 @@ def selectorHighOwnerCacheRepeatAdvance (localIdx loopEntry : ℕ) : List EndSta
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheRepeat` -/
 
 section
 
@@ -1595,8 +1529,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheBackupLoad` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1616,8 +1548,6 @@ def selectorHighOwnerCacheBackupLoad (localIdx : ℕ) : List EndStatement.Instr 
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheProtected` -/
 
 section
 
@@ -1648,8 +1578,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheProtectedCompiled` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1664,8 +1592,6 @@ open Light Light.Compiler ThreeSumApsp.WordRam
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCacheRepeatArgs` -/
 
 section
 
@@ -1699,8 +1625,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheMailboxWrite` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1724,8 +1648,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheRepeatPack` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1738,8 +1660,6 @@ namespace APSPResearch
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerSelectInvoke` -/
 
 section
 
@@ -1773,8 +1693,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCacheGeometry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1794,8 +1712,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerSelectFromCaches` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1810,8 +1726,6 @@ open Light.Compiler
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerSelectCursorInvoke` -/
 
 section
 
@@ -1830,5 +1744,3 @@ def selectorHighOwnerSelectCursorInvoke (localIdx entry : ℕ) : List EndStateme
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

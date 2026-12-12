@@ -23,8 +23,6 @@ Parameter and numerical refinements (c) 2026 Joshua Wharton, QFEX.
 Author of modifications: Joshua Wharton <joshua@qfex.com>
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.FromClaims` -/
-
 section
 
 /-!
@@ -137,8 +135,6 @@ end ThreeSumApsp.FromClaims
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Corollary15_16` -/
-
 section
 
 /-!
@@ -195,8 +191,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Uniform` -/
 
 section
 
@@ -282,8 +276,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Theorem19` -/
-
 section
 
 /-!
@@ -353,8 +345,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Theorem22.MinPlusLayout` -/
 
 section
 
@@ -475,8 +465,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Theorem22` -/
 
 section
 
@@ -617,8 +605,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Chain` -/
-
 section
 
 /-!
@@ -734,8 +720,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Filter2.Chain` -/
-
 section
 
 /-!
@@ -818,5 +802,3 @@ end Light.Filter2
 
 end
 end
-
--- ported by pkg/scripts/port.py

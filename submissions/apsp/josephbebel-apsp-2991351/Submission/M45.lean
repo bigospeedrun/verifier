@@ -11,8 +11,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Claim` -/
-
 section
 
 /-!
@@ -345,8 +343,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.MinPlus.BitSearch` -/
 
 section
 
@@ -827,8 +823,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.MinPlus.FindNegativeTriangle` -/
 
 section
 
@@ -1370,8 +1364,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.MinPlus.TimeBound` -/
-
 section
 
 /-!
@@ -1664,8 +1656,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.TimeClaims.Sec3.Theorem21_22` -/
 
 section
 
@@ -1961,5 +1951,3 @@ end ThreeSumApsp
 
 end
 end
-
--- ported by pkg/scripts/port.py

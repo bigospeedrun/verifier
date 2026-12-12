@@ -18,8 +18,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Fin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -111,8 +109,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK5Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -121,11 +117,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank fill F5 `driver`: the stage
-
-STATUS: DONE. `h2Q3K_k5_driver_done` is proved (axioms: propext, Classical.choice, Quot.sound),
-built through bq.sh with the 21 modules `FrontierH2_Q3_DictBankK5*` (Lay, Code, Rd, Set, Hdr, Zero,
-Inv, Ctx, Obs, Store, Math, Sz, Col, Loop, Rows, Pre, Mid, Time, Cell, Fin, Main). Time constant
-`c = 860+c2+(40+c1+16*c3+c4)`. Degenerate case: `cc = if tags = 0 then 0 else cols*count`.
 
 The body (`h2q3k5Body`): read the records, lay out, header, zero the bank, the links, all
 columns, the record. The invariants are in `K5Inv`; the time is `k5_time_arith`.
@@ -238,8 +229,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1cLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -347,8 +336,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1cSetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -453,8 +440,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK1cMain` -/
 
 section
 
@@ -732,8 +717,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankKCapsMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -779,8 +762,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankKCapsDone` -/
 
 section
 
@@ -920,8 +901,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankLFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -931,21 +910,16 @@ set_option cse true
 /-!
 # H2 / Q3, bank: the links and zeta parts, from their proved pieces
 
-`h2Q3K_k2_links_of_parts` and `h2Q3K_k3_szeta_of_parts` compose the parts from stubs. Here the
+Here the
 same compositions use only `_done` versions.
 
 ## Pattern (for k1a/k1b and other parts)
 
-A `h2q3kNPart` def or `_of_parts` theorem is sorry-dependent if its body mentions any stub
-(shown by `#print axioms`), even when the stub's `_done` exists. Fix without editing Fmt/Parts:
-1. Restate each *intermediate lemma* that mentions a stub (here `h2Q3K_imeets_restrict`, which uses
-   `h2Q3K_iexec_restrict`) as `..._final`, copying the proof with the `_done` stub.
-2. Restate each part def (`h2q3k2PartF`, `h2q3k3PartF`), copying the body and replacing every stub
-   with its `_done` (`h2Q3K_imeets_restrict_final`, `h2Q3KT_links_done`,
-   `h2Q3K3_sweep_done`, `h2Q3K3_entry_done`). The type uses only defs, so it is unchanged.
-3. Re-prove `_done` of the keyed statement from the `_done` body stubs and the `F` part defs.
-Proved (sorry-free) helpers such as `h2q3k2_installed`, `h2q3k2_mono`, `h2q3k3_installed`
-are reused as is (check with `#print axioms`).
+Fix without editing Fmt/Parts:
+1.
+2.
+   The type uses only defs, so it is unchanged.
+3.
 -/
 
 namespace APSPResearch
@@ -1025,8 +999,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocGood` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1039,9 +1011,6 @@ set_option cse true
 `h2Q3K1a2_lGood_done`. The body (`GoodLib`..`GoodRun`) runs under the limits `⟨word, scr+goodScr,
 depth⟩`, where nothing can be written at or above `scr+goodScr`; restricting those limits
 (`h2Q3K_imeets_restrict_final`) gives the upper frame.
-
-Files: `GoodLib` (code, callee facts), `GoodCat` (catalog call, masks), `GoodPre` (prefix run),
-`GoodLoop` (scatter loop), `GoodMath` (final memory, cost), `GoodRun` (the run).
 -/
 
 namespace APSPResearch
@@ -1084,8 +1053,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopLib` -/
 
 section
 
@@ -1184,8 +1151,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopPre` -/
 
 section
 
@@ -1288,8 +1253,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopMath` -/
 
 section
 
@@ -1399,8 +1362,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP1Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1486,8 +1447,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP1Code` -/
 
 section
 
@@ -1754,8 +1713,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1969,8 +1926,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2bMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2075,8 +2030,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2bStep` -/
 
 section
 
@@ -2206,8 +2159,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2bCnt` -/
 
 section
 
@@ -2399,8 +2350,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2bRound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2580,8 +2529,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2bScan` -/
 
 section
 
@@ -2833,8 +2780,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2bTerms` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2912,8 +2857,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2bShell` -/
 
 section
 
@@ -3346,8 +3289,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2bSum` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3587,8 +3528,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2bMath2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3712,8 +3651,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2bAnd` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3789,8 +3726,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2bCtx` -/
 
 section
 
@@ -3964,8 +3899,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2bData` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4069,8 +4002,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2bHelp` -/
 
 section
 
@@ -4204,8 +4135,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopDefs` -/
 
 section
 
@@ -4351,8 +4280,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopTailE` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4420,8 +4347,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopTailD` -/
 
 section
 
@@ -4541,8 +4466,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopTailC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4643,8 +4566,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopTailB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4734,8 +4655,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopTailA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4819,8 +4738,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4901,8 +4818,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopTime` -/
 
 section
 
@@ -5052,8 +4967,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTopRoom` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5108,8 +5021,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5119,16 +5030,11 @@ set_option cse true
 /-!
 # H2 / Q3, bank F1a, `loc`: the driver `lTop`
 
-Status: DONE (`h2q3k1al_lTop_done`, standard axioms only). Specs unchanged (apart from `d+14` in
-`H2Q3K1a2LGoodSpec`). Time constant `c = 2400000*(c1+c2+c3+1)`.
-
 `h2Q3K1a2_lTop` (`h2q3k1al_lTop_done`). The driver (`TopLib`) runs under the limits
 `⟨word, w+goodScr, depth⟩`, where nothing can be written at or above `w+goodScr` (`≤ oc+colWs`);
 restricting those limits (`h2Q3K_imeets_restrict_final`) gives the upper frame.
 
-Files: `TopLib` (code), `TopPre` (prefix: callees, safety, cost), `TopMath` (the locator math:
-rows, flags, `pcΓ_fst_eq_pass`, `pcΓ_snd_eq_pass`), `TopDefs` (environment, arithmetic),
-`TopTailE .. TopTailA` (the five helper calls, last to first), `TopRun` (prefix and tails),
+TopTailA` (the five helper calls, last to first), `TopRun` (prefix and tails),
 `TopTime` (clock), `TopRoom` (fits the work area), `Top` (this file).
 -/
 
@@ -5227,8 +5133,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5298,7 +5202,7 @@ def h2q3k1atEnd (w L M : ℕ) : ℕ := h2q3k1atScrP w L+2*(2^M+3*M)
 
 /-- (`xor`) ABI `[M, s, pw, out]`: the table `out[h] = h ^^^ s` for `h < 2^M` (`s < 2^M`), with
 the scratch `[out+2^M, out+2^M+3M)` (three bit arrays `A, Bs, Z`). Per `h`: `l2gBits` of `h` into `A`,
-then `l2gXor` of `A, Bs = bits s, Z = 0` (`FrontierL2_Build_BKVecRawGates*`). -/
+then `l2gXor` of `A, Bs = bits s, Z = 0`. -/
 def H2Q3K1atXorSpec (c : ℕ) (p : ℕ) (P : Program) : Prop :=
   ∀ (lim : Limits) (d M s pw out : ℕ) (mem : ℕ → ℤ) (live : Set ℤ),
     Std lim → d+4 ≤ lim.depth → ((2^(M+1) : ℕ) : ℤ) ≤ lim.word → s < 2^M →
@@ -5381,8 +5285,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5390,11 +5292,8 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, bank F1a band: the driver `bTop` (stubs and the composition)
-
 Sizes: `cells` L (five nested loops, the xor tables), `glue` M (math), `run` L (driver, four
-helper calls plus `cells`, clock, room), `band_eq` S. The composition `h2q3k1ab_bTop_of_parts`
-(proved) gives `h2Q3K1a2_bTop`.
+helper calls plus `cells`, clock, room), `band_eq` S. The composition `h2q3k1ab_bTop_of_parts` gives `h2Q3K1a2_bTop`.
 -/
 
 namespace APSPResearch
@@ -5488,8 +5387,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierAsmR_Build` -/
 
 section
 
@@ -5611,8 +5508,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierAsmR_Prep` -/
-
 section
 
 namespace APSPResearch
@@ -5708,8 +5603,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierAsmR_Plan` -/
 
 section
 
@@ -5907,8 +5800,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierAsmR_Q3` -/
-
 section
 
 namespace APSPResearch
@@ -5943,8 +5834,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierE` -/
 
 section
 
@@ -6242,8 +6131,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierN` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6297,8 +6184,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierD` -/
 
 section
 
@@ -7025,8 +6910,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7041,10 +6924,7 @@ return register), overwrites slot 12 of the slab ABI with that header pointer an
 a one-statement wrapper running `oracleLightLowWorkspaceReadoutBody` at the 13-word ABI
 `original ++ [desc,lo,hi,powers,hdr]`. The readout procedures are linked behind it.
 
-The word-size side conditions are the L3 obligation. The stub
-`frontier_lowReadoutWords` as stated omits `0 < x.s`; the core result here only uses
-the corrected form `LowReadoutWordsFixed` (with `0 < x.s`, available from `Pre`), and the
-`_done` theorem derives it from the original stub statement.
+The word-size side conditions are the L3 obligation.
 -/
 
 namespace APSPResearch
@@ -7308,7 +7188,6 @@ theorem frontier_lowStage_of_bank_fixed (hW : LowReadoutWordsFixed) (ps : PlanSt
      spec := fun base P hInst lim d x _ hp hn source mem live fr plan stop hIn _ hNeed =>
        lowStage_spec hW bank base P hInst lim d x hp hn source mem live fr plan stop hIn hNeed }⟩
 
-/-- The original L3 stub statement implies the corrected one. -/
 theorem lowReadoutWordsFixed_of_stub (hL3 : stub_pi% @frontier_lowReadoutWords.stmt) :
     LowReadoutWordsFixed :=
   fun x _ hp hn hs source plan lim hG hsn hWord hL hR => hL3 x hp hn hs source plan lim hG hsn hWord hL hR
@@ -7320,43 +7199,24 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierAssembly` -/
-
 section
 
 
 /-!
 # Frontier assembly
 
-`fullFoldAPSP_assembled` / `apsp_target`: the end statement built from the `_done` theorems,
-with the parametric glue re-instantiated (`frontierPStage`, `frontierH2_pass` with a C6-discharged
-`toPrep`, `frontier_lowBank_of_bankProgram`) and, where a glue proof mentions a stub constant
-inside its own proof (`h2_spec`, `frontierL2B_spec`, `H2PrepareStage.toBuilder`), the proofs
-rewritten by `subst_stubs` (stub constant := its `_done` replacement, same type).
-
-Reusable tools: `#sorry_closure c` (direct `sorryAx` users in the closure of `c`, with a chain)
-and `subst_stubs`.
-
-Direct `sorry` declarations in the closure of `apsp_target` (21; the definitive remaining work):
-
 | group | declaration (namespace `APSPResearch.Frontier`) |
 |---|---|
-| P cover writer | frontierPC_locTable, frontierPC_locLeft, frontierPC_locAct, frontierPC_locRight (FrontierP_Cover_Locators) |
-| P cover writer | frontierPC_catalog, frontierPC_tables, frontierPC_greedy (FrontierP_Cover) |
-| H2 C5 builder (C5B) | frontierH2C5B_prepare, frontierH2C5B_widthEnv, frontierH2C5B_finish (FrontierH2_C5B) |
-| H2 C2L dispatch loads | frontierH2_C2L_relay, _gather, _eval, _pointwise, _batchRead, _scatter, _transform, _core, _kernel, _dispatch (FrontierH2_C2L) |
-| L2 bank | frontierL2B_prep (FrontierL2_Bank) |
-
-Notes: the C2L phase theorems are sorry in `FrontierH2_C2L`; their discharges live in files
-(`FrontierH2_C2L_dispatch`, ...) that cannot be imported together with `FrontierH2_C5`
-(duplicate `Frontier.h2Mid`), so they are not wired in here.
+| P cover writer | frontierPC_locTable, frontierPC_locLeft, frontierPC_locAct, frontierPC_locRight |
+| P cover writer | frontierPC_catalog, frontierPC_tables, frontierPC_greedy |
+| H2 C5 builder (C5B) | frontierH2C5B_prepare, frontierH2C5B_widthEnv, frontierH2C5B_finish |
+| H2 C2L dispatch loads | frontierH2_C2L_relay, _gather, _eval, _pointwise, _batchRead, _scatter, _transform, _core, _kernel, _dispatch |
+| L2 bank | frontierL2B_prep |
 -/
 
 open Lean Elab Command
 
-/-- `#sorry_closure c` : walks the constants reachable from `c` (types and values) and lists those
-whose own type or value mentions `sorryAx` directly (the remaining-work list), each with one
-chain of `APSPResearch.Frontier.*` constants leading to it from `c`. Reusable. -/
+/-- Reusable. -/
 elab "#sorry_closure " id:ident : command => do
   let env ← getEnv
   let root ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo id
@@ -7390,11 +7250,6 @@ elab "#sorry_closure " id:ident : command => do
   let lst := "\n".intercalate lines.toList
   logInfo m!"{ds.size} direct sorryAx users in closure of {root} ({visited.size} constants):\n{lst}"
 
-/-- `subst_stubs src => dst using [a := b, ...]` : adds the theorem `dst`, a copy of the theorem `src`
-in which every (transitive, through theorems) use of the constant `a` is replaced by `b`
-(which must have the same type: stub vs `type_of%`-discharged version). Intermediate theorems
-reaching a stub are copied with suffix `_asm`. Only proofs are rewritten, so this is sound
-(kernel-checked); a definition reaching a stub is reported as an error. -/
 syntax substPair := ident " := " ident
 syntax "subst_stubs " ident " => " ident " using " "[" substPair,* "]" : command
 
@@ -7451,7 +7306,6 @@ open Light Light.Filter2 Filter APSP.PriceCertificate
 
 noncomputable section
 
-/-- `H2PrepCore.toPrep` with the C6 stub replaced by `frontierH2_C6_charge_done`. -/
 def asmToPrep {ps : PlanStage} (c : H2PrepCore ps) : H2Prep ps where
   lib := c.lib
   entry := c.entry
@@ -7483,8 +7337,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerMenuDecR` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7493,9 +7345,6 @@ set_option cse true
 
 /-!
 # `h2Mix_menu_decR`: the menu with robust domination
-
-Status: DONE (`h2Mix_menu_decR_done`, axioms propext/choice/Quot.sound only).  The entry rule `menuEntryOfR` reads the key exponent at
-`Z+2ε+κ` with `κ = ε-1/N`, so the same entry dominates every rate within `κ` of the class rate.
 -/
 
 namespace APSPResearch.Frontier
@@ -7702,8 +7551,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3NtabMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7824,8 +7671,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3DecSeg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7925,8 +7770,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3DecBnd` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7994,8 +7837,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3DecIter` -/
 
 section
 
@@ -8114,8 +7955,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3DecOk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8202,8 +8041,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3DecBody` -/
 
 section
 
@@ -8292,5 +8129,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

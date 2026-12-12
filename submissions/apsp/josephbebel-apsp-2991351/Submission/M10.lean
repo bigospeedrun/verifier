@@ -3,8 +3,6 @@ import Submission.M6
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Tan1` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.CertificateReflection
 set_option maxRecDepth 100000
@@ -202,5 +200,3 @@ theorem tab_63_ok : tab_63.ok 63 256 = true := by
   rw [← K.kOOk_eq]; decide +kernel
 
 end
-
--- ported by pkg/scripts/port.py

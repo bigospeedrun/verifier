@@ -9,8 +9,6 @@ import Submission.M74
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_C5Q_Stage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -795,8 +793,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Tiles_Meta` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1300,8 +1296,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Tiles_RProcs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1604,8 +1598,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C5Q_Tiles_RJob` -/
 
 section
 
@@ -1982,8 +1974,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Tiles_RDesc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2310,8 +2300,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Tiles_RDump` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2621,8 +2609,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Tiles_RMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2646,8 +2632,6 @@ Light layout:
 org+hi : record   +1..+8 : header   ip = org+hi+9 : image (2·len words)
 lower = ip+2·len : window bottom (scratch: 10 words)   bias = lower+2^(w-1)   bound = bias+2^(w-1)
 ```
-
-The theorem `frontierH2C5Q_tiles_done` itself is stated in `FrontierH2_C5Q_Tiles`.
 -/
 
 namespace APSPResearch
@@ -3169,8 +3153,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Tiles` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3181,10 +3163,6 @@ set_option cse true
 # H2 / C5Q_tiles (part d): the tile library
 
 `frontierH2C5Q_tiles_done : type_of% @frontierH2C5Q_tiles`.
-
-The proof is `H2QT.h2qtTileLib` (`FrontierH2_C5Q_Tiles_RMain`), built on the relocated
-procedures of `FrontierH2_C5Q_Tiles_Meta`, `_RProcs`, `_RJob`, `_RDesc` and `_RDump`: the shadow
-of raw address `a` is the Light cell `org+a` with `org = fr-lo`.
 -/
 
 namespace APSPResearch
@@ -3199,8 +3177,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_Plan` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3208,26 +3184,16 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3: route B with the mixture owner (the swap of FRONTIER_MIX §3)
-
 `frontierH2C5P_plan_of_anchor_mix (C : MixCert) (hBr : H2AnchorBridge) : type_of% @frontierH2C5P_plan`
 is proved here. Its inputs are:
 * the three swapped parts `frontierH2Q3_dict`, `frontierH2Q3_owner` and `frontierH2Q3_csr`;
 * the proved staging library `H2QS.frontierH2Q2_stage_done`;
 * the proved tile library `frontierH2C5Q_tiles_done`.
 
-The swap does not edit Plan2. Plan2's `frontierH2Q2_dict`, `frontierH2Q2_owner`, `frontierH2Q2_csr`
-and `frontierH2C5P_plan_of_anchor` stay as they are (they have no users; the old owner cannot
-reach the target exponent, FRONTIER_MIX §1). The formats are in `FrontierH2_Q3_Format.lean`, and
-the sub-skeletons are in `FrontierH2_Q3_Dict*`, `FrontierH2_Q3_Owner*` and `FrontierH2_Q3_Csr*`.
-
 **Order of constants.** The packing constants `Cp, Cs` belong to a2 and come first. With them
 `h2Mix_owner C Cp Cs` fixes the menu, so b2 states `U = M.U`, `η = ε/4`, `F` and `Nh`. a2 then
 gives a threshold `N`, and b2 returns a menu `M` with `M.N ≥ N`, which only raises the menu's
 regularity threshold.
-
-`MixCert` is a hypothesis until the reflection certificate is assembled
-(`GeneratedReflection/Main.lean`, `GeneratedReflection/MixShapeCheck.lean`).
 -/
 
 namespace APSPResearch
@@ -3249,9 +3215,7 @@ procedures:
 * decode `(i,j)`, compute the physical suffixes, query words, tags and columns;
 * compute the caps and the seeded zeta columns;
 * run the balanced partition search and `pick`.
-
-It proves the anchor facts, `H2MGeom` with its tables, and on the regular set `Sized`,
-`UnitMatches` and `H2MDictPack` (sub-skeleton: `FrontierH2_Q3_Dict`). -/
+-/
 def frontierH2Q3_dict.stmt (C : MixCert) (ps : PlanStage) (hpc : ps.pairC ≤ planPairC) (_ :
     ∃ Cp Cs : ℝ, 0 < Cp ∧ 0 < Cs ∧ ∀ (U η : ℝ) (F Nh : ℕ), 0 < η → η ≤ h2MEtaMax → 0 ≤ U → U ≤ h2MUCap → 0 < F →
       (∃ q : ℚ, U = q) → ∃ N : ℕ, Nonempty (H2QStage (h2QStart ps) (H2ADicted' C ⟨U,Cp,Cs,η,F,Nh,N⟩ ps))) :
@@ -3260,8 +3224,7 @@ def frontierH2Q3_dict.stmt (C : MixCert) (ps : PlanStage) (hpc : ps.pairC ≤ pl
 set_option linter.unusedVariables false in
 /-- (b2', XL) The mixture owner. Its procedures: unit catalogs and shells; class digits; the
 computable policy and entry rule; greedy samples; routes, anchor owners and key slots; the
-marginal tables (compressed operands). The cost comes from `h2Mix_owner` (sub-skeleton:
-`FrontierH2_Q3_Owner`). -/
+marginal tables (compressed operands). -/
 def frontierH2Q3_owner.stmt (C : MixCert) (ps : PlanStage) (Cp Cs : ℝ) (hCp : 0 < Cp)
     (hCs : 0 < Cs) (_ :
     ∃ (U η : ℝ) (F Nh : ℕ), 0 < η ∧ η ≤ h2MEtaMax ∧ 0 ≤ U ∧ U ≤ h2MUCap ∧ 0 < F ∧ (∃ q : ℚ, U = q) ∧
@@ -3273,8 +3236,7 @@ set_option linter.unusedVariables false in
 /-- (c1', L) Rows, jobs and dense operands from the owner tables. Its procedures: merge rows by
 word id per group; decide the jobs per (group, tag) from the entry's tile; gather the `A`
 selectors from the anchor lists and the `B` panels from the compressed operands; write the
-spec words and the E2 header. It proves `H2AnchorCert`, and the clocks with the slack core-fuel
-bound once per menu entry (sub-skeleton: `FrontierH2_Q3_Csr`). -/
+spec words and the E2 header. -/
 def frontierH2Q3_csr.stmt (ps : PlanStage) (M : H2MMenu) (_ :
     ∃ B : H2QBudget, B.menu = M.tiles ∧ Nonempty (H2QStage (H2MOwned' M ps) (H2QDensed2 B))) :
     Prop := True
@@ -3290,8 +3252,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_Dict` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3301,18 +3261,14 @@ set_option cse true
 /-!
 # H2 / Q3, part a2': sub-skeleton of `frontierH2Q3_dict`
 
-`frontierH2Q3_dict_of_parts : type_of% @frontierH2Q3_dict` is proved here from four native stages,
-which are composed with `H2QStage.seq`.
-
 | part | stage | size |
 |---|---|---|
-| `frontierH2Q3D_reduce` | `h2QStart → H2Q3DRed`. Reduce the `3n²` entries of `ab, bc, ac` mod `p` once into a table (`emod_imeets_frame`, `FrontierL2_Build_EmodFrame`). This is the only stage that runs `emod`. Its clock `3n²·emodTime ≤ K·h2EnvU` is pitfall 5. | S/M |
+| `frontierH2Q3D_reduce` | `h2QStart → H2Q3DRed`.  This is the only stage that runs `emod`. Its clock `3n²·emodTime ≤ K·h2EnvU` is pitfall 5. | S/M |
 | `frontierH2Q3D_words` | `H2Q3DRed → H2Q3DWords`. Decode `(i,j)` of `b`. For every request `(q,r)`: positions from the reduced target, the physical suffixes `h2ALeft/h2ARight`, the query word. Then word ids, tags and columns (`cols ≈ Dm^U`), the site groups and caps, and the anchor. Writes the descriptor `H2ADictNat`. Proves `AnchorsCapped` and, on the regular set, `H2MDictPack`. | L |
 | `frontierH2Q3D_bank` | `H2Q3DWords → H2Q3DBanked`. The seeded zeta columns (`h2ASeed` from the reduced bands) into the bank `[bank, bank+tags·cols·count)`, via `oracleLightHighSeededZetaBank_fromWorkers_meets`. Writes format A2 (`H2ADictAt`). | XL |
 | `frontierH2Q3D_geom` | `H2Q3DBanked → H2ADicted'`. `F_eff = min(F, Fcap n)`. The unit sizes `propShare`, the `T` partitions by recursive cyclic-window search, `pick` per request (first balanced partition, checked), and the unit specs. Writes `H2MGeomAt` and the header `[fr,ra,dsc,geo]`. Proves `G.anch` (balance), and `F = Q.F`, `Sized`, `Nh` and `UnitMatches` on the regular set. | L |
 
 Math the stages use (separate parts):
-* `balancedPartitions_exists_max` (proved, FrontierH2_Mix_Balance): the window search succeeds.
 * `h2Q3D_pack` (M): the packing facts of the chosen `tags, cols, count`; `η` absorbs `runs·poly(M)`.
 * `h2Q3D_sized` (M): the explicit geometry is sized and matches `C`. This covers
   `|anchor − v·mass| ≤ 2`, `n_f ≈ c·h_f`, `nmax ≤ 11·mass+2` and `baseCount ≤ count`, from the
@@ -3454,7 +3410,7 @@ def frontierH2Q3D_geom.stmt (C : MixCert) (ps : PlanStage) (Q : H2MDictReq) (hF 
       Nonempty (H2QStage (H2Q3DBanked { Q with N := N } ps) (H2ADicted' C { Q with N := N } ps))) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -3465,8 +3421,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3476,9 +3430,6 @@ set_option cse true
 /-!
 # H2 / Q3, a2' `bank`: sub-skeleton of `frontierH2Q3D_bank`
 
-`frontierH2Q3D_bank_of_parts : type_of% @frontierH2Q3D_bank` is proved in `FrontierH2_Q3_DictBankFill` from three native
-stages (`H2QStage.seq`). Math stubs used inside the stages follow.
-
 The bank of format A2 must be written by **one** stage: every later stage keeps the cells below
 its `fr`, and the zeta transform rewrites every column. So the static tables come first, then
 the fill stage writes the A2 header and the whole bank, then a small pack stage writes the record.
@@ -3486,17 +3437,12 @@ the fill stage writes the A2 header and the whole bank, then a small pack stage 
 | part | stage | size |
 |---|---|---|
 | `frontierH2Q3K_tabs` | `H2Q3DWords → H2Q3KTabs`. The column representatives (`repT`, one pass over the requests), the orders, the mask-block offsets and the LCM powers. | M |
-| `frontierH2Q3K_fill` | `H2Q3KTabs → H2Q3KFilled`. The A2 header `[fra,ctx,bank,tags,cols,count]` at `ra`, then the bank right above it: for every column `(t,c)` with a representative `z`, the seeded zeta column of `z`; every other column is zero. **Proved** in `FrontierH2_Q3_DictBankFill` from the procedure kit (`FrontierH2_Q3_DictBankFmt` specs F1a–F5, stubs in `FrontierH2_Q3_DictBankParts`). | (kit) |
+| `frontierH2Q3K_fill` | `H2Q3KTabs → H2Q3KFilled`. The A2 header `[fra,ctx,bank,tags,cols,count]` at `ra`, then the bank right above it: for every column `(t,c)` with a representative `z`, the seeded zeta column of `z`; every other column is zero.
 | `frontierH2Q3K_pack` | `H2Q3KFilled → H2Q3DBanked`. The record `[fr,ra,dsc]`; `H2ADictNat` from the words record (frame); the cell cap by `h2Q3K_cellCap`; the packing facts (`H2MDictPack` does not read `bank`). | S |
 
-**The fill kit** (`FrontierH2_Q3_DictBankFmt`): F1a `octx` (operand reader context), F1b `dict`
-(one capped dictionary, the old 48-word pipeline relocated), F1c `obs` (both dictionaries and the
-products: the observations of a representative), F2 `links` (the capped zeta link table, once),
-F3 `szeta` (the LCM seed and capped zeta passes, `oracleLightLCMCappedSeedZeta_meets` re-proved
-with index parameters), F4 `store` (strided column store), F5 `driver`. The sizes
+The sizes
 `h2Q3KColWs`, `h2Q3KFillWork`, `h2Q3KFillCells` are defined below.
 
-Math stubs:
 * `h2Q3K_cellCap` (M): every-input bound of a zeta cell, from `(s·p)^4 ≤ n` (`InputFacts`).
 * `h2Q3K_guard` (S): `H2QCtxOk` gives `p ≤ n` and `(s·p)^4 ≤ n`.
 * `h2Q3K_fillCost` (M): the fill work on the regular set.
@@ -3552,7 +3498,7 @@ def H2Q3KWordsAt (Q : H2MDictReq) (ps : PlanStage) (lim : Limits) (x : OracleIns
     D.tags*(D.cols*D.count) ≤ polyBound h2Q3ValK h2Q3ValK [x.n] ∧
     (h2Regular Q.N (foldedScratchOracleTask.pars x) → H2MDictPack Q.U Q.Cp Q.Cs Q.η D)
 
-/-- (proved) `H2Q3DWords` is `H2Q3KWordsAt` for some objects. -/
+/-- `H2Q3DWords` is `H2Q3KWordsAt` for some objects. -/
 theorem h2Q3K_words_iff {Q : H2MDictReq} {ps : PlanStage} {lim : Limits} {x : OracleInst}
     [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ}
     {hb : b < plan.shiftsL.length*plan.shiftsR.length} {mem : ℕ → ℤ} {live : Set ℤ} {r fr : ℕ} :
@@ -3711,8 +3657,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3740,7 +3684,6 @@ The program `frontierPBody` (ABI: the slab frame, `r12 = F = freeBase`) runs in 
 5. The header `[len, len, F+6, F+6+len, 1, r15]` at `F`.
 6. It returns `stop = r15+3`.
 
-Sub-stubs:
 * `frontierP_coverWriter : Nonempty CoverWriter` (XL). Runtime good catalog
   (`deterministicBinaryLocatorMatrices M k univ`), decode tables, and the greedy cover
   (`oracleLightPhysicalRegionalCoverLoaded_meets`), in `cheapTime` time
@@ -4295,8 +4238,6 @@ def frontierPStage (cw : CoverWriter) (pw : ParamWriter) : PlanStage where
   spec base P hInst lim d x _ hp hn source mem live fr hIn hNeed :=
     frontierP_spec cw pw base P hInst lim d x hp hn source mem live fr hIn hNeed
 
-/-! ## Sub-stubs -/
-
 
 set_option linter.unusedVariables false in
 /-- (P-param, M) The runtime design parameters. -/
@@ -4312,8 +4253,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierP_Cover` -/
 
 section
 
@@ -4575,8 +4514,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_Locators` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4605,8 +4542,7 @@ Layout above `pcMatBase` (scratch for this phase only, later reused by the catal
 `locTab = pcMatBase+W·W` holds `cap` rows of `W` membership flags. `locAct = locTab+W·cap`
 holds `cap` survivor flags. `locScr = locAct+cap` is free scratch.
 
-The assembly `frontierPC_locators_of_parts` is proved here. The left and right phases come
-from one generic native pass, `LocPassProgram` (see `FrontierP_Cover_Locators_Pass.lean`).
+The assembly `frontierPC_locators_of_parts` is proved here.
 -/
 
 namespace APSPResearch
@@ -5022,8 +4958,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Param` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5393,8 +5327,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_Layout` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5404,7 +5336,6 @@ set_option cse true
 /-!
 # Shared layout prelude for the cover phases
 
-Register-only procedures that compute the layout values of `FrontierP_Cover`.
 * `pcClog4Body`: `[s,p] ↦ clog₄(s·p)`.
 * `pcCeilBody`: `[M] ↦ ⌈10.107·M⌉`, the least `T` with `1000T ≥ 10107M`.
 * `pcPow2Body`: `[e] ↦ 2^e`.
@@ -6175,8 +6106,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_CatalogProcs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6509,8 +6438,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierG` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6518,8 +6445,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# Frontier stub G: linking the four slab stages
-
 `frontier_slabStage_done` discharges `frontier_slabStage`: the slab body
 `slabBody` (plan, low, high, descriptor, return the descriptor) meets the corrected
 stage predicate `StageWithInput` for the linked program `core ps lo hi ds`.
@@ -6886,8 +6811,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Base` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7052,8 +6975,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Envelope` -/
 
 section
 
@@ -7285,8 +7206,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Readout` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7408,8 +7327,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7421,7 +7338,6 @@ set_option cse true
 namespace APSPResearch
 namespace Frontier
 
-/-- `frontier_lowBank` from the bank program alone (no `sorry`). -/
 theorem frontier_lowBank_of_bankProgram (hBank : stub_pi% @frontierL2_bankProgram.stmt) :
     stub_pi% @APSPResearch.Frontier.frontier_lowBank.stmt :=
   frontier_lowBank_of_parts frontierL2_baseWork_done frontierL2_envelopeCharge_done
@@ -7433,8 +7349,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Bank` -/
 
 section
 
@@ -7634,8 +7548,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Prep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7644,9 +7556,6 @@ set_option cse true
 
 /-!
 # L2-bank prep: sub-skeleton of `frontierL2B_prep`
-
-`frontierL2B_prep_done : type_of% @frontierL2B_prep` is proved here from the named parts below.
-Every part is a self-contained `sorry` with a precise contract.
 
 ## Levels (all glue proved)
 
@@ -7706,10 +7615,7 @@ def l2WidthMax (pairC : ℕ) (pars : List ℕ) : ℕ :=
     selectorLowFullFoldCutoff (h2Mid pars)
 
 set_option linter.unusedVariables false in
-/-- (P-charge, S/M) The bank charge for every choice of the core constants. Proof plan: the single
-ordinal `b = 0` of `frontierH2_C6_charge_done 1 K W N g` bounds the first two terms and the `200`;
-`h2BackTime (l2WidthMax pairC) = 30·l2WidthMax+30 ≤ lowEnvelope C` for a suitable `C`
-(as in `frontierL2_readout_le_done`), and `frontierL2_envelopeCharge_done` pays it. -/
+/-- (P-charge, S/M) The bank charge for every choice of the core constants. -/
 def frontierL2P_charge.stmt (pairC K W N : ℕ) (g : List ℕ → ℕ) (_ :
     HighProductCharge (fun pars => h2Clock K N g pars+h2RunTime (h2WMax W pars) (h2Clock K N g pars)+
       h2BackTime (l2WidthMax pairC pars)+200)) :
@@ -7868,7 +7774,7 @@ def L2BTiles (lim : Limits) (mem : ℕ → ℤ) (live : Set ℤ) (lowCut hdr wMa
     (∀ c < width, -(2 : ℤ)^(w-1) ≤ target c ∧ target c < (2 : ℤ)^(w-1)) ∧
     7+(∑ j ∈ Finset.range total, selectorBatchDispatchCharge (jobs j).b.count (jobs j).fuel) ≤ steps
 
-/-- (proved) The Light-level heap is the raw contract. -/
+/-- The Light-level heap is the raw contract. -/
 theorem L2BTiles.tileReady {lim : Limits} {mem : ℕ → ℤ} {live : Set ℤ}
     {lowCut hdr wMax steps width : ℕ} {target : ℕ → ℤ}
     (h : L2BTiles lim mem live lowCut hdr wMax steps width target) :
@@ -8040,8 +7946,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierQ` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8113,5 +8017,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

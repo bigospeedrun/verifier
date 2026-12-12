@@ -11,8 +11,6 @@ import Submission.M89
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Main` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.PriceTreeReplay
 open APSP.PriceCertificate.ActionReplay APSP.PriceCertificate.CertificateReflection
@@ -438,5 +436,3 @@ theorem concrete_shell_assignment (minParts : ℕ) :
 
 
 end
-
--- ported by pkg/scripts/port.py

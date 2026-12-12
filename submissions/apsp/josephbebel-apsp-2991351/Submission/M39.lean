@@ -13,8 +13,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Filter2.HostProcs` -/
-
 section
 
 /-!
@@ -774,8 +772,6 @@ end Light.Filter2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.ParameterSteps` -/
-
 section
 
 /-!
@@ -1012,8 +1008,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Corollary31` -/
 
 section
 
@@ -1481,8 +1475,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Setup` -/
-
 section
 
 /-!
@@ -1569,8 +1561,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Parameters` -/
 
 section
 
@@ -1931,8 +1921,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Ceiling` -/
-
 section
 
 /-!
@@ -2015,8 +2003,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Preprocessing` -/
 
 section
 
@@ -2271,8 +2257,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Layout` -/
-
 section
 
 /-!
@@ -2413,8 +2397,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Corollary31.RationalParameters` -/
-
 section
 
 /-!
@@ -2544,8 +2526,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.LibraryContracts` -/
-
 section
 
 /-!
@@ -2632,5 +2612,3 @@ end Light.Sec3.ChanHe
 
 end
 end
-
--- ported by pkg/scripts/port.py

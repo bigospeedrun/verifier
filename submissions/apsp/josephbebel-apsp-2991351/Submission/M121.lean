@@ -24,8 +24,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterStageB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -87,8 +85,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterStageC` -/
 
 section
 
@@ -250,8 +246,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterStageD` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -409,8 +403,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -484,8 +476,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -494,9 +484,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, c1' `jobs`, closed
-
-`frontierH2Q3C_jobs_final`: the composition of `FrontierH2_Q3_CsrJobs` from the proved parts
-(`..._done`) and the proved tiles (`h2q3cj_tiles_final`).
 -/
 
 namespace APSPResearch
@@ -524,8 +511,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitFrame` -/
 
 section
 
@@ -632,8 +617,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -682,8 +665,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanFacts` -/
 
 section
 
@@ -836,8 +817,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitHeaderPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -947,8 +926,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanPost` -/
 
 section
 
@@ -1062,8 +1039,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanClock` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1164,8 +1139,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitHeaderStage` -/
 
 section
 
@@ -1317,8 +1290,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1453,8 +1424,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1512,8 +1481,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsSortMath` -/
 
 section
 
@@ -1596,8 +1563,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsSortStage` -/
 
 section
 
@@ -1836,8 +1801,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanWid` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1889,8 +1852,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanProg` -/
 
 section
 
@@ -1974,8 +1935,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanPro` -/
 
 section
 
@@ -2128,8 +2087,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2220,8 +2177,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanGroup` -/
 
 section
 
@@ -2466,8 +2421,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2532,8 +2485,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanBridge` -/
 
 section
 
@@ -2771,8 +2722,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanData` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2896,8 +2845,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanStage` -/
 
 section
 
@@ -3072,8 +3019,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRows` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3083,9 +3028,7 @@ set_option cse true
 /-!
 # H2 / Q3, c1' `rows`: sub-skeleton of `frontierH2Q3C_rows`
 
-The stub is true (checked): `H2Q3CRowsAt'` is satisfiable for every owner, with `rw s` one
-representative request per distinct query word among the requests routed to `s`, and `il s` every
-routed request with its row. Word ids (`widTab`) are only equal-iff-equal and unbounded, so rows
+Word ids (`widTab`) are only equal-iff-equal and unbounded, so rows
 cannot be bucketed by id: stage A orders the requests so equal queries are adjacent, then stage B
 inverts the route lists in that order (counting pass, then scatter pass with a per-group
 `(last id, row count)`), so equal queries are consecutive inside every group list.
@@ -3125,8 +3068,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanTabs` -/
 
 section
 
@@ -3324,8 +3265,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanShape` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3392,8 +3331,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanJobs` -/
 
 section
 
@@ -3541,8 +3478,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3659,8 +3594,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanClock` -/
 
 section
 
@@ -3815,8 +3748,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanBound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3866,8 +3797,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanStage` -/
 
 section
 
@@ -4030,8 +3959,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4040,10 +3967,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, c1' `csr`, from the closed parts
-
-`FrontierH2_Q3_Csr` cannot import the closed parts (they import it), so the composition
-`frontierH2Q3_csr_of_parts` is restated here: `frontierH2Q3_csr_of_apanels` takes the A-panels
-stage as its only hypothesis.
 -/
 
 namespace APSPResearch
@@ -4076,24 +3999,11 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillCnt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
-
-/-!
-STATUS (fill helpers, prefix `h2q3k1f_`; all confirmed by bq.sh, no sorry):
-* DONE `h2Q3K1a2_fCrop_done` (FillCropDone; Cnt, NS, Crop), `h2Q3K1a2_fAddr_done` (FillAddrDone; Par,
-  Addr), `h2Q3K1a2_fScan_done` (FillScanDone; Scan, ScanRun, ScanMath).
-* `FillNS`: `IMeets.exact` keeps the live set exactly for store-free procedures (needed because the
-  Addr/Crop specs say `r' = live`; the Sm framework only gives `⊆`).
-* TODO `h2Q3K1a2_fPrep` (needs the `H2Q3KWordsAt` pointer route r₀→rw→r₁→ctx, `PlanStored`,
-  powTable, division of site masks) and `h2Q3K1a2_fTop` (odometer over 12^L; per word scan, three
-  addr, band read, crop). Not started. Helper procs use libs `[proc, callee]` at `A.aN`, `A.aN+1`.
--/
 
 /-!
 # H2 / Q3, bank F1a, `fill`: the counting loop `cnt(rp, L, sp, tg)` (shared by `fCrop`)
@@ -4216,8 +4126,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillCrop` -/
 
 section
 
@@ -4445,8 +4353,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillNS` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4572,8 +4478,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillCropDone` -/
 
 section
 
@@ -4721,8 +4625,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4853,8 +4755,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwRun` -/
 
 section
 
@@ -5119,8 +5019,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwAdSw` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5351,8 +5249,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwClk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5411,8 +5307,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwSpec` -/
 
 section
 
@@ -5551,8 +5445,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bTop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5598,8 +5490,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Sites` -/
 
 section
 
@@ -5697,8 +5587,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Top` -/
 
 section
 
@@ -5871,8 +5759,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Fin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5939,8 +5825,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Part` -/
 
 section
 
@@ -6037,8 +5921,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKCost1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6133,8 +6015,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKCost2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6201,8 +6081,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKCost3` -/
 
 section
 
@@ -6392,8 +6270,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKFcap` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6491,8 +6367,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKPickC` -/
 
 section
 
@@ -6768,8 +6642,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKPickV` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6890,8 +6762,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKPickB` -/
 
 section
 
@@ -7096,8 +6966,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKPick` -/
 
 section
 
@@ -7340,8 +7208,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKRows` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7507,8 +7373,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKShare` -/
 
 section
 
@@ -7817,8 +7681,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKTcount` -/
 
 section
 
@@ -8311,5 +8173,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

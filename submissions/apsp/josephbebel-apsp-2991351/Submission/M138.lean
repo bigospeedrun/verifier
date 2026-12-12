@@ -41,8 +41,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_BKVecRootsStageA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -127,8 +125,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRootsStageB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -179,8 +175,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRootsStageH` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -228,8 +222,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRootsStageMain` -/
 
 section
 
@@ -290,8 +282,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitHeader` -/
 
 section
 
@@ -705,7 +695,7 @@ def l2weh_post.stmt {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p
     L2WEmitted ps l2weW lim x hp hn source plan gh σ'.mem live' c.rH (c.rH+10)) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 set_option maxHeartbeats 4000000 in
 /-- (composition) `frontierL2WE_header` from the parts and the tiles. -/
@@ -766,8 +756,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitHeaderWalk` -/
 
 section
 
@@ -913,8 +901,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitHeaderRound` -/
 
 section
 
@@ -1235,8 +1221,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitHeaderPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1421,8 +1405,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitHeaderDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1450,8 +1432,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitTilesCells` -/
 
 section
 
@@ -1791,8 +1771,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesData` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1964,8 +1942,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitTilesLay` -/
 
 section
 
@@ -2436,8 +2412,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2446,9 +2420,6 @@ set_option cse true
 
 /-!
 # L2 writer, emit tiles: the composition from the proved parts
-
-`frontierL2WE_tiles` from every proved part, with the value bound `l2et_value` as the one
-remaining hypothesis (its proof is `l2et_value_done`, in `FrontierL2_Build_EmitTilesValue*`).
 -/
 
 namespace APSPResearch
@@ -2494,8 +2465,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2518,8 +2487,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsDecMath` -/
 
 section
 
@@ -2647,8 +2614,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsDecWords` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2737,8 +2702,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsDecCore` -/
 
 section
 
@@ -3161,8 +3124,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsDecDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3217,8 +3178,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitHeaderFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3244,8 +3203,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsFinal` -/
 
 section
 
@@ -3273,8 +3230,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WMathCover` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3282,8 +3237,7 @@ set_option lincert true
 set_option cse true
 
 /-! # L2 writer, math part `cover` (2/2): `L2WOut ⇒ L2Cover` (`frontierL2W_cover_done`)
-
-See `FrontierL2_Build_WMathCoverInv.lean` for the slab invariance and entry lemmas. -/
+-/
 
 namespace APSPResearch
 namespace Frontier
@@ -3524,8 +3478,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BankFillFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3539,8 +3491,6 @@ end APSPResearch.Frontier
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillScan` -/
 
 section
 
@@ -3695,8 +3645,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillScanRun` -/
 
 section
 
@@ -3863,8 +3811,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillScanMath` -/
 
 section
 
@@ -4045,8 +3991,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillScanDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4163,8 +4107,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillPar` -/
 
 section
 
@@ -4291,8 +4233,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillAddr` -/
 
 section
 
@@ -4489,8 +4429,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillAddrDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4638,8 +4576,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillPrepCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4718,8 +4654,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillPrepRun` -/
 
 section
 
@@ -4940,8 +4874,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillPrepCtx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5043,8 +4975,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillPrepDone` -/
 
 section
 
@@ -5184,8 +5114,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionarySeedMapInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5280,8 +5208,6 @@ theorem selectorHighDictionarySeedMap_initialized
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighDictionarySeedInitialization` -/
 
 section
 
@@ -5588,8 +5514,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighDictionarySeedBuffers` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5698,8 +5622,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPhysicalRequestFrameInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5743,8 +5665,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightConcreteOperandInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5765,8 +5685,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighDictionarySeedReader` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5783,8 +5701,6 @@ open Light ThreeSumApsp APSP.PriceCertificate
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSdDescW` -/
 
 section
 
@@ -5896,8 +5812,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomD9L` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5947,8 +5861,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomD9M` -/
 
 section
 
@@ -6008,8 +5920,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomD9N` -/
 
 section
 
@@ -6084,8 +5994,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomD9O` -/
 
 section
 
@@ -6225,8 +6133,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomD9P` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6323,8 +6229,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersIncKRows` -/
 
 section
 
@@ -6555,8 +6459,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncKAcc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6665,8 +6567,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncKRLay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6762,8 +6662,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncKRB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6844,8 +6742,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersIncKRSm` -/
 
 section
 
@@ -6991,8 +6887,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncKRProg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7087,8 +6981,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersIncKRUI` -/
 
 section
 
@@ -7262,8 +7154,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersIncKRStep` -/
 
 section
 
@@ -7452,8 +7342,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncKUA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7585,8 +7473,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreL` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7713,8 +7599,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsCapsUnit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7793,11 +7677,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierAsmR_Build` -/
-
 section
-
-/-! Carriers of `FrontierAsmR_Build`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 namespace APSPResearch
 namespace Frontier
@@ -7982,11 +7862,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierAsmR_Prep` -/
-
 section
-
-/-! Carriers of `FrontierAsmR_Prep`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 namespace APSPResearch
 namespace Frontier
@@ -8142,11 +8018,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictGeom` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictGeom`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8155,7 +8027,6 @@ namespace Frontier
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 open APSPResearch.Mix
 noncomputable section
-/-- (proved) The kit from the parts. -/
 theorem h2Q3G_kit (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) : Nonempty (H2Q3GKit C Q ps) := by
   obtain ⟨X0⟩ := h2q3g_p0_div_done
   obtain ⟨cf, ⟨X1⟩⟩ := h2q3g_p1_fcap_done
@@ -8211,11 +8082,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Mix` -/
-
 section
-
-/-! Carriers of `FrontierH2_Mix`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8228,7 +8095,7 @@ noncomputable section
 universe u v
 namespace MixSys
 end MixSys
-/-- (proved) A resolved count never exceeds its shell. -/
+/-- A resolved count never exceeds its shell. -/
 theorem UnitSpec.profileOf_le (U : UnitSpec) (q b : Word U.n) (h : U.Fits q b)
     (d : Fin (U.L+1)) : U.profileOf q b d ≤ U.shellSize d := by
   unfold UnitSpec.profileOf resolvedIn
@@ -8239,7 +8106,7 @@ variable {F : ℕ} (fam : UnitFam F)
 end UnitFam
 namespace UnitFam
 variable {F : ℕ} (fam : UnitFam F)
-/-- (proved) For **any** policy and any samples meeting the correctness spec, the system of
+/-- For **any** policy and any samples meeting the correctness spec, the system of
 one partition has the owner facts for its global incidences. -/
 theorem globalSys_correct (anchor : ℕ) (pol : fam.Policy) (smp : fam.Smp pol)
     (hsmp : fam.SmpCorrect anchor pol smp) :
@@ -8282,7 +8149,7 @@ open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 open scoped BigOperators
 open Classical
 noncomputable section
-/-- (proved) For **any** geometry, any policy (good or not) and any samples meeting the
+/-- For **any** geometry, any policy (good or not) and any samples meeting the
 correctness spec, the owner system has the owner facts for the anchors, and routes respect
 tags. -/
 theorem ownerSys_correct (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
@@ -8314,11 +8181,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_Emit` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_Emit`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8345,5 +8208,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

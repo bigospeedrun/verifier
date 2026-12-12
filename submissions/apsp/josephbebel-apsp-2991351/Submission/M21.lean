@@ -3,8 +3,6 @@ import Submission.M6
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Ent3` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.CertificateReflection
 set_option maxRecDepth 100000
@@ -230,5 +228,3 @@ theorem etab_175_ok : etab_175.ok (fBinary) = true := by
   rw [← K.kBinary_fun, ← K.kEOk_eq]; decide +kernel
 
 end
-
--- ported by pkg/scripts/port.py

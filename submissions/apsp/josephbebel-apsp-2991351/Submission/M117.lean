@@ -13,8 +13,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_SamplesP3Div` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -223,8 +221,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP3bPow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -319,8 +315,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP3bBinom` -/
 
 section
 
@@ -537,8 +531,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP3bBdiv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -736,8 +728,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsDivmodCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -746,9 +736,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, c1' `jobs`: divmod, weakened copies of `bdiv`
-
-Copies of the `div` and `bdiv` procedures' proofs (`FrontierH2_Q3_SamplesP3Div`, `P3bBdiv`) that
-need only `100 ≤ word` (they used `Std lim` for `const_le` alone).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -1107,8 +1094,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsDivmodDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1117,9 +1102,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, c1' `jobs`: the division procedure `frontierH2Q3CJ_divmod`
-
-Library `[bdiv, div]` (the doubling-and-subtract division of the samples, with the weakened word
-hypothesis of `FrontierH2_Q3_CsrJobsDivmodCode`).
 -/
 
 namespace APSPResearch
@@ -1157,8 +1139,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLaySpec` -/
 
 section
 
@@ -1223,27 +1203,11 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
-
-/-!
-# STATUS (layout stage, agent note)
-Proved (files `FrontierH2_Q3_CsrJobsLay*`): `LaySl` (straight-line framework `slIEnds`, calls by oracle),
-`LaySlLoops` (`slFor_iends`), `LayLog` (log loop), `LayPow` (`div := scale^d`), `LayBits`
-(truncated `w-2-lg`), `LayOff` (offset-word loop, `h2q3cjlOff_iends`), `LayA2` (block A2: arena calls,
-20 spec words, list record: `h2q3cjlA2_ok`, `h2q3cjlA2_post`), `LayMath` (arena arithmetic),
-`LayOrc` (call oracle `h2q3cjlO`, `Rd`).
-TODO: A1 post (loads), round composition (A1;Pow;Log;Bits;A2;Off;A3), main-loop invariant over
-`t` (reverse job order, `j = L-1-t`, `P = bank+width+Σ_{i>j} blk`, `req = h2q3cjReq S (j+1)`),
-prologue (chain loads, log n, menu literals `h2q3cjlMenu`, width loop `h2q3cjlWid`, `Pro3`),
-epilogue record, bridge to `H2Q3CJCAt`, clocks (`h2Q3C_cost_done`, `h2q3cj_jobCount_done`; per
-incidence `d(d log R0+1)` vs dense time), `need`, assembly (`H2QStage`, lib = body ++ A.lib ++ O.lib).
--/
 
 /-!
 # H2 / Q3, c1' `jobs`, JC (`layout`): the program
@@ -1374,8 +1338,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayPow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1451,8 +1413,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayLog` -/
 
 section
 
@@ -1572,8 +1532,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1634,8 +1592,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayOidxMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1684,8 +1640,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayArenaRec` -/
 
 section
 
@@ -1858,8 +1812,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayArenaMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1926,8 +1878,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayArenaDefs` -/
 
 section
 
@@ -2058,8 +2008,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayArenaPre` -/
 
 section
 
@@ -2307,8 +2255,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayArenaBr` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2431,8 +2377,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayArenaMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2547,8 +2491,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayOidxRound` -/
 
 section
 
@@ -2714,8 +2656,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayOidxMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2831,8 +2771,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayOidxDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2879,8 +2817,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitFormat` -/
 
 section
 
@@ -2953,7 +2889,7 @@ def H2Q3CJW.At {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (J : H2Q3CJW x hp) (
         selectorBatchDispatchCharge (J.T.jobs j).b.count (J.T.jobs j).fuel)+
         h2QTileTime J.T+h2QDenseTime J.T+J.T.width ≤ gC (foldedScratchOracleTask.pars x))
 
-/-- (proved) `H2Q3CJobsP` is `H2Q3CJW.At` for some objects. -/
+/-- `H2Q3CJobsP` is `H2Q3CJW.At` for some objects. -/
 theorem H2Q3CJobsP.toW {W : ℕ} {R gC : List ℕ → ℕ} {M : H2MMenu} {ps : PlanStage} {lim : Limits}
     {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ}
     {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -3032,8 +2968,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3081,8 +3015,7 @@ find the position `t` of `s` in the sorted route list `rl z` (binary search over
 `aPtr z+2t`, and store `1` at `u·inner^d+k` for each of the `len` slots `k` at `kp`
 (`len = |sk z s| ≤ keys(gs s)` since the slots are distinct and `< keys`). Output `H2Q3CEA`
 (record `[fr, rj, ap]`, the panel table `aP j` at `ap`). Clock
-`O(Σ_j ((rows·inner)^d+R·(log ng+1)))`, inside the dense time (no anchor term). `hR` makes
-`need.cells` polynomial. Templates as for the jobs stages (`FrontierH2_Q3_CsrJobsParts` header). -/
+`O(Σ_j ((rows·inner)^d+R·(log ng+1)))`, inside the dense time (no anchor term). -/
 def frontierH2Q3CE_apanels.stmt (W : ℕ) (R gC : List ℕ → ℕ) (M : H2MMenu) (ps : PlanStage)
     (hR : ∃ s k, ∀ pars, R pars ≤ polyBound s k pars) (_ :
     Nonempty (H2QStage (H2Q3CJobsP W R gC M ps) (H2Q3CEA W R gC M ps))) :
@@ -3150,8 +3083,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3162,8 +3093,7 @@ set_option cse true
 # H2 / Q3, c1' `emit`, math part `h2q3ce_cert`: the formats of its split
 
 `h2q3ce_cert` builds the virtual classic jobs `vjobs` of the compact jobs `J.T.jobs` and proves
-`H2AnchorCert` for them and the fold link `H2FoldLink`. The split (parts in
-`FrontierH2_Q3_CsrEmitCertParts`, composition `h2q3ce_cert_of_parts` in `FrontierH2_Q3_CsrEmitCert`):
+`H2AnchorCert` for them and the fold link `H2FoldLink`.
 
 | part | content | size |
 |---|---|---|
@@ -3239,8 +3169,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3250,9 +3178,9 @@ set_option cse true
 /-!
 # H2 / Q3, c1' `emit`: the parts of the math part `h2q3ce_cert`
 
-See the table in `FrontierH2_Q3_CsrEmitCertFmt`. Every part takes `J.At` for the objects `J`
+Every part takes `J.At` for the objects `J`
 of `H2Q3CJobsP` (the hypothesis of `h2q3ce_cert`); the parts after (1) take the virtual jobs
-through `H2Q3CECVJob`. The composition is `h2q3ce_cert_of_parts` (`FrontierH2_Q3_CsrEmitCert`).
+through `H2Q3CECVJob`. The composition is `h2q3ce_cert_of_parts`.
 -/
 
 namespace APSPResearch
@@ -3425,8 +3353,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCert` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3435,12 +3361,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, c1' `emit`: the composition of `h2q3ce_cert`
-
-`h2q3ce_cert_of_parts : type_of% @h2q3ce_cert` from the parts of
-`FrontierH2_Q3_CsrEmitCertParts`: the certificate's objects are the dictionary's (`I.D`), the
-owner's (`I.O`, with the anchor-based select `h2q3cecSel`), the bank memory `mem` with
-`base t = bank+t·(cols·count)` and `jobIndex = id`, the virtual route memory of `h2q3cec_ready`
-and the schedule of `h2q3cec_sched`.
 -/
 
 namespace APSPResearch
@@ -3450,7 +3370,7 @@ open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 
 noncomputable section
 
-/-- (proved) The incidence vector and the incidence pair equivalence agree. -/
+/-- The incidence vector and the incidence pair equivalence agree. -/
 theorem h2q3cec_vector_get {rows groups : ℕ} (route : Fin rows → Finset (Fin groups))
     (i : Fin (ownerRouteIncidences route).length) :
     ((ownerRouteIncidenceVector route).get i).1 = ((ownerRouteIncidencePairEquiv route) i).1 := by
@@ -3499,8 +3419,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertK1Move` -/
 
 section
 
@@ -3775,8 +3693,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertK1VJobs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3893,8 +3809,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertK2Fold` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3966,8 +3880,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertK3Bank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3988,7 +3900,7 @@ open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 
 noncomputable section
 
-/-- (proved) `H2ADictAt` of the dictionary of `J`. -/
+/-- `H2ADictAt` of the dictionary of `J`. -/
 theorem h2q3cec_dictAt {W : ℕ} {R gC : List ℕ → ℕ} {M : H2MMenu} {ps : PlanStage} {lim : Limits}
     {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ}
     {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -4016,8 +3928,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertK4Select` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4038,7 +3948,7 @@ open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 
 noncomputable section
 
-/-- (proved) The owner facts of `J`. -/
+/-- The owner facts of `J`. -/
 theorem h2q3cec_ownerFacts {W : ℕ} {R gC : List ℕ → ℕ} {M : H2MMenu} {ps : PlanStage}
     {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
     {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -4047,7 +3957,7 @@ theorem h2q3cec_ownerFacts {W : ℕ} {R gC : List ℕ → ℕ} {M : H2MMenu} {ps
     H2MOwnerFacts J.I.hc J.I.O :=
   h.2.2.2.2.1.2.2.2.2.1.2.2.2.2.2.1
 
-/-- (proved) The anchors of a request depend only on its query word. -/
+/-- The anchors of a request depend only on its query word. -/
 theorem h2q3cec_anchors_query {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp)
     (hc : D.AnchorsCapped) {z z' : Fin (h2QReqs x hp)} (hq : D.query z = D.query z') :
     D.anchors hc z = D.anchors hc z' := by
@@ -4094,8 +4004,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertK5Sched` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4123,27 +4031,27 @@ variable {W : ℕ} {R gC : List ℕ → ℕ} {M : H2MMenu} {ps : PlanStage} {lim
   {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
   {mem : ℕ → ℤ} {live : Set ℤ} {r fr : ℕ}
 
-/-- (proved) The rows' table of `J`. -/
+/-- The rows' table of `J`. -/
 theorem h2q3cec_rowsAt (J : H2Q3CJW x hp)
     (h : J.At W R gC M ps lim hn source plan b hb mem live r fr) :
     ∃ rowT' fr', H2Q3CRowsAt' J.I.D J.I.rl J.I.rw J.I.il J.I.wPtr J.I.iPtr mem live rowT' fr' :=
   ⟨_, _, h.2.2.2.2.1.2.2.2.2.2⟩
 
-/-- (proved) The owner tables of `J`. -/
+/-- The owner tables of `J`. -/
 theorem h2q3cec_tabsAt (J : H2Q3CJW x hp)
     (h : J.At W R gC M ps lim hn source plan b hb mem live r fr) :
     ∃ grp rOff aOff fr', H2MTabsAt' J.I.hc J.I.O J.I.gs J.I.slot J.I.valPtr J.I.rl J.I.sk J.I.rPtr
       J.I.aPtr mem live grp rOff aOff fr' :=
   ⟨_, _, _, _, h.2.2.2.2.1.2.2.2.2.1.2.2.2.2.2.2.2⟩
 
-/-- (proved) Membership in the incidences of a job. -/
+/-- Membership in the incidences of a job. -/
 theorem h2q3cec_memL (J : H2Q3CJW x hp) (j : Fin J.T.total) (p : Fin (h2QReqs x hp) × ℕ) :
     p ∈ h2q3cecL J j ↔ p ∈ J.I.il (J.sOf j) ∧
       (p.2/(J.T.jobs j).p.rows^(J.T.jobs j).p.depth = J.rb j ∧
         J.I.D.job p.1/(J.T.jobs j).p.cols^(J.T.jobs j).p.depth = J.cb j) := by
   simp [h2q3cecL, h2Q3CJobList, List.mem_filter]
 
-/-- (proved) Two incidences of one record with the same request are equal (the row of a request
+/-- Two incidences of one record with the same request are equal (the row of a request
 is forced: the representatives' queries are distinct). -/
 theorem h2q3cec_il_req (J : H2Q3CJW x hp)
     (h : J.At W R gC M ps lim hn source plan b hb mem live r fr) (s : Fin J.I.ng)
@@ -4226,8 +4134,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertK6Operands` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4250,7 +4156,7 @@ open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 
 noncomputable section
 
-/-- (proved) Menu tiles have an inner dimension `> 1`. -/
+/-- Menu tiles have an inner dimension `> 1`. -/
 theorem h2q3cec_inner_gt (M : H2MMenu) {e : ℕ} {a : SelectorArenaMenuAction}
     (ha : M.tiles[e]? = some a) : 1 < a.inner := by
   obtain ⟨he, rfl⟩ := List.getElem?_eq_some_iff.1 ha
@@ -4373,8 +4279,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertK6Ready` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4465,8 +4369,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitCertFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4493,8 +4395,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4519,7 +4419,7 @@ noncomputable section
 
 
 
-/-- (proved) Owner consistency from `H2MOwnerQuery`: two requests routed to the same group have
+/-- Owner consistency from `H2MOwnerQuery`: two requests routed to the same group have
 that group's tag as their request tag, so with equal queries their owners agree. -/
 theorem h2q3ce_ownerCons (M : H2MMenu) (ps : PlanStage) : H2Q3COwnerCons M ps := by
   intro lim x _ hp hn source plan b hb mem live rr frr I hI z z' g β hq hg hg'
@@ -4537,8 +4437,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanCode` -/
 
 section
 
@@ -4683,8 +4581,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanEnds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4801,8 +4697,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanRound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4901,8 +4795,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanLoops` -/
 
 section
 
@@ -5113,8 +5005,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanRead` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5205,8 +5095,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanJob` -/
 
 section
 
@@ -5393,8 +5281,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5574,8 +5460,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitBpanRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5681,8 +5565,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitHeaderPre` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5753,8 +5635,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitHeaderLoop1` -/
 
 section
 
@@ -5926,8 +5806,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitHeaderLoop2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6036,8 +5914,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitHeaderRec` -/
 
 section
 
@@ -6154,8 +6030,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitHeaderRun` -/
 
 section
 
@@ -6283,8 +6157,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitHeaderBound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6378,8 +6250,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrCostTiles` -/
 
 section
 
@@ -6560,8 +6430,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrCostMain` -/
 
 section
 
@@ -6867,8 +6735,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitMathCbound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6957,8 +6823,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsSortBody` -/
 
 section
 
@@ -7147,8 +7011,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanSeq` -/
 
 section
 
@@ -7347,8 +7209,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanMem` -/
 
 section
 
@@ -7613,8 +7473,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanCode` -/
 
 section
 
@@ -7888,8 +7746,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanMid` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7988,8 +7844,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanLoop` -/
 
 section
 
@@ -8218,8 +8072,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsScanRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8276,5 +8128,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

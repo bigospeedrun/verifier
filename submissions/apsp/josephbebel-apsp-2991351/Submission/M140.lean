@@ -15,8 +15,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_IPairsDec` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -618,8 +616,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IPairsPair` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1131,8 +1127,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IPairsLoops` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1430,8 +1424,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IBuckets` -/
 
 section
 
@@ -1784,8 +1776,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WPanelWide` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1935,8 +1925,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSdRead` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2026,8 +2014,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSdScat` -/
 
 section
 
@@ -2211,8 +2197,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSdCanon` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2305,8 +2289,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2378,7 +2360,7 @@ def H2Q3KOrdAt {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp) (
     (((ordinaryLeafSites (h2Q3KLeaf D j)).card-2*outer x hp : ℕ) : ℤ))
 
 open Classical in
-/-- (proved) The static tables are the three pieces. -/
+/-- The static tables are the three pieces. -/
 theorem H2Q3KStaticAt_iff {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp)
     (mem : ℕ → ℤ) (live : Set ℤ) (ordT offT powT fr : ℕ) :
     H2Q3KStaticAt D mem live ordT offT powT fr ↔
@@ -2425,8 +2407,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2437,7 +2417,7 @@ set_option cse true
 # H2 / Q3, bank `tabs`: the four stages and the composition
 
 Sizes: `pow` M (reuses `h2q3wc_partB_iends`), `rep` S, `off` M, `ord` M. Math inputs:
-`h2Q3KT_*_done` (FrontierH2_Q3_DictBankLTr), `h2q3km_pow_le_W`, `h2q3kc_count_le/pos`,
+`h2Q3KT_*_done`, `h2q3km_pow_le_W`, `h2q3kc_count_le/pos`,
 `h2q3km_log_le`, `h2Q3K_fillCost_done`.
 -/
 
@@ -2483,5 +2463,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

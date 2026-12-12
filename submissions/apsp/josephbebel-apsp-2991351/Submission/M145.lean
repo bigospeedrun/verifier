@@ -6,8 +6,6 @@ import Submission.M76
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Slot` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -121,8 +119,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Loop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -207,8 +203,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Rec2` -/
 
 section
 
@@ -420,8 +414,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -490,8 +482,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowIter` -/
 
 section
 
@@ -724,8 +714,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -786,8 +774,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Head` -/
 
 section
 
@@ -995,8 +981,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Ctx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1107,8 +1091,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Qloop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1214,8 +1196,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Kl` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1294,8 +1274,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5KlIter` -/
 
 section
 
@@ -1463,8 +1441,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5KlRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1545,8 +1521,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5SlotIter` -/
 
 section
 
@@ -1753,8 +1727,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5SlotRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1836,8 +1808,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Lib` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1891,5 +1861,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

@@ -16,8 +16,6 @@ import Submission.M77
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Mix_CountsRates` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -225,8 +223,6 @@ end APSPResearch.Frontier
 
 
 end
-
-/-! ### merged from `FrontierH2_Mix_CountsJensen` -/
 
 section
 
@@ -530,8 +526,6 @@ end
 end APSPResearch.Frontier
 
 end
-
-/-! ### merged from `FrontierH2_Mix_CountsUnit` -/
 
 section
 
@@ -1135,8 +1129,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_Mix_CountsVol` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1394,7 +1386,7 @@ theorem route_comb (S : A.Sample) (hok : SampleOK A ρ S)
   have hΛ : (0:ℝ) ≤ UnitAct.listFactor U := by positivity
   rcases hp : A.prefixIdx q with _ | p
   · have : (A.unitSys ρ S).route q = ∅ := by
-      unfold APSPResearch.Mix.UnitAct.unitSys; simp only [hp]  -- (pkg/port: merged context adds a DecidablePred instance; restating the match no longer unifies)
+      unfold APSPResearch.Mix.UnitAct.unitSys; simp only [hp]
     rw [this, Finset.card_empty, Nat.cast_zero]; positivity
   · have h1 : (((A.unitSys ρ S).route q).card : ℝ) ≤ A.routeCount ρ S p q := by
       exact_mod_cast UnitAct.unitSys_route_card A ρ S q p hp
@@ -1951,8 +1943,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_Mix_CountsAgg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2239,8 +2229,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_Mix_Counts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2248,7 +2236,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# `h2Mix_classCounts` (proved)
+# `h2Mix_classCounts`
 
 A valid class is the product of its unit systems. Per unit, `unit_keys_rate`, `unit_vol_rate`
 and `unit_route_rate` bound keys, volume and route at the rates of the clamped unit profile
@@ -2537,8 +2525,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_Q3_Owner` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2548,9 +2534,6 @@ set_option cse true
 /-!
 # H2 / Q3, part b2': sub-skeleton of `frontierH2Q3_owner`
 
-`frontierH2Q3_owner_of_parts : type_of% @frontierH2Q3_owner` is proved here from five native
-stages (`H2QStage.seq`) and three math parts.
-
 ## Native stages
 
 Every record repeats the earlier pointers, so each stage reaches everything it reads.
@@ -2559,22 +2542,20 @@ Every record repeats the earlier pointers, so each stage reaches everything it r
 |---|---|---|
 | `frontierH2Q3O_shells` | `H2ADicted' → H2Q3OCat`. For every `(τ,f,t ≤ L)`, the nested catalog `buildNestedMaskCatalog` of the unit (from the unit spec table). For every request: the unit words (partition rows plus query letters), the full path, the shell of every unit site, and the prefix index at every depth. Record `[fr,rd,cat,sh,pre]`. | L |
 | `frontierH2Q3O_policy` | `H2Q3OCat → H2Q3OPol`. Enumerate the valid classes per partition (`ValidCls`: shell-wise counts summing to `anchor`). Write the computable policy (a fixed quota table on a ρ-net, then `chooseAssignment`) and the computable entry rule (a decidable rational domination test with margin `ε`). Record `+[pol]`. | M (native) + L (math) |
-| `frontierH2Q3O_samples` | `H2Q3OPol → H2Q3OSmp`. For every `(τ, valid c, f, prefix)`, the fixed-point sampler `smpFix` (FrontierH2_MixLocal_SampleFix*). It is correct and `SampleOK` on every valid class for every input. The clock needs `h2Q3MargConst C ≤ ε·F`. Record `+[smp]`. Assembled from parts in FrontierH2_Q3_Samples* (`frontierH2Q3O_samples_done`). | L |
+| `frontierH2Q3O_samples` | `H2Q3OPol → H2Q3OSmp`. For every `(τ, valid c, f, prefix)`, the fixed-point sampler `smpFix`. It is correct and `SampleOK` on every valid class for every input. The clock needs `h2Q3MargConst C ≤ ε·F`. Record `+[smp]`.
 | `frontierH2Q3O_owners` | `H2Q3OSmp → H2Q3ORoutes`. For every request: enumerate its route (valid classes × routed sampled words per unit × its tag), number the groups by first appearance, write the group records with their descriptors `[τ,cls,(p_f,ω_f)_f]` and key lists, and the route list. For every anchor (`C(h,a)·4^a` per request): its owner (first eligible sampled word per unit) and key slot. Record `+[ng,grp,rOff,aOff]`. | XL |
 | `frontierH2Q3O_marg` | `H2Q3ORoutes → H2Q3OMarg`. The marginal tables, by pre-aggregation to unit coordinates, padding to the class profile and per-unit Kronecker maps with outputs restricted to fitting keys (see the cost note below), then the copy of every group's keys for every column of the tag. Writes `[tag,entry,keys,valPtr]` records. Record `[fr,rd,ng,grp',rOff,aOff]`. Clock linear in `h2Q3MargWork`. | XL |
 
 ## Math parts
 
-* `h2Mix_owner_dec` (proved here from three parts): `h2Mix_owner` restated with a **per-class
-  entry map** (fix of defect 4; `entryOf : ClassRate → ℕ` is not computable), and with the
-  exports above. Its parts are:
+  Its parts are:
   * `h2Mix_menu_dec` (M), a copy of `h2Mix_menu_done` with ε, U and σ exported;
   * `h2Mix_policy_big` (M), a copy of `h2Mix_policy_done` with `m ≤ F`;
   * `h2Mix_pack_dec` (M), a copy of `h2Mix_pack_done` with `entC`.
 * `h2Q3O_margCost` (L): `h2Q3MargWork ≤ KM·(h2Env+1)` on the regular set (see the cost note).
-  **Proved** as `h2Q3O_margCost_done` (FrontierH2_Q3_MargCost).
+  **Proved** as `h2Q3O_margCost_done`.
 * `h2Q3O_owned` (S/M): from `H2Q3OMarg` to `H2MOwned'`. The owner facts are
-  `h2Mix_owner_correct` (proved). The inventory is `H2MOwnerCost` at the stage's `sel`, `smp`
+  `h2Mix_owner_correct`. The inventory is `H2MOwnerCost` at the stage's `sel`, `smp`
   and `entC`, after raising the menu threshold (`H2MMenu.withN`).
 * Inside the stages: the policy rule is good (`h2Mix_policy`, computable variant); the entry rule
   dominates (`h2Mix_menu`, decidable variant); greedy samples are `SampleOK`
@@ -2583,19 +2564,15 @@ Every record repeats the earlier pointers, so each stage reaches everything it r
 **Cost risk (marg): resolved.** The certificate's `table` count is `R+A` (`mixRates`): the
 marginal-table *volume* (prefix histories × outside words × erased-shell counts, relative to the
 bank), plus replication `A = B(p,w)−C ≥ 0`. It pays neither of the two naive marginals.
-* (a) Brute-force completions per group cost `Σ_g keys·(lost labels)·cols`. That is the table
-  volume times the fiber `∏_{d<j} C(|shell d|,ρ_d)·4^{ρ_d}`, which is `Dm^{Θ(1)}` at the leaves
-  where `table < 0` (FRONTIER_MIX_CHECK: down to `−0.096`).
+* (a) Brute-force completions per group cost `Σ_g keys·(lost labels)·cols`.
 * (b) One marginal per prefix, read off the bank, costs `bank·#prefixes`, that is `Dm^{R+lost}`
   relative to the bank. It overshoots `R+A` by the same lost-label factor.
-The budget pays the paper's construction (docs/balanced_query_masks.md, "Choosing a marginal
-table"):
 * For each `(τ, valid class c)`, pre-aggregate the bank into unit coordinates and pad it to the
   full Cartesian array at the class profile (`h2Q3MargIn`). Bank slices themselves are not
   Cartesian, because caps are per site group.
 * Apply the per-unit zero-one maps `word ↦ (prefix, rawKey)` one unit at a time, in increasing
   order of output/input ratio, with outputs restricted to keys that fit sampled words
-  (`h2Q3MargOut`). By `h2Q3_sorted_prefix_sum_le` (proved), every intermediate
+  (`h2Q3MargOut`). By `h2Q3_sorted_prefix_sum_le`, every intermediate
   volume is at most `max(in, out)`.
 * Each step costs the current volume times `|catalog_f|`, so the whole pass costs
   `(Σ_f|Pre_f|+1)·max(in,out)` per slice (`h2Q3MargWork`).
@@ -2603,8 +2580,7 @@ table"):
 `in ≤ baseCount ≤ D.count` (the bank, paid in a2), and `tags·out ≤ Σ` over the class's groups
 of keys (`MixSys.pi`), which the inventory bounds. The evaluation factor is
 `2^{O(n_f)} = Dm^{O(c/F)}`, so it needs `h2Q3MargConst C ≤ ε·F` and `≤ σ_e·F`.
-`h2Mix_owner_dec` exports both, which is possible because `F` can be raised freely
-(FRONTIER_MIX_CHECK §4). `W ≥ k+1` is not an issue: the menu's `hs`, `hZ` and `hStart` give
+`W ≥ k+1` is not an issue: the menu's `hs`, `hZ` and `hStart` give
 `U+B ≤ startup`. The math is the part `h2Q3O_margCost` (L). The marg stage
 is stated with this clock: `S.K ≤ K₀·(KM+1)`, where `KM` bounds `h2Q3MargWork`.
 -/
@@ -2745,7 +2721,7 @@ def h2Q3Owner (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2
     H2MOwner D :=
   toOwner (ownerSys C G sel smp hreq) (h2Q3EntryFn C G sel smp hreq entC) (fun g => g.2.val)
 
-/-- (proved) Every class system has a key in every group. -/
+/-- Every class system has a key in every group. -/
 theorem h2Q3_classSys_K_nonempty {F : ℕ} (fam : Mix.UnitFam F) (anchor : ℕ) (pol : fam.Policy)
     (smp : fam.Smp pol) (c : fam.Cls) (g : (fam.classSys anchor pol smp c).G) :
     Nonempty ((fam.classSys anchor pol smp c).K g) := by
@@ -2759,7 +2735,7 @@ theorem h2Q3_classSys_K_nonempty {F : ℕ} (fam : Mix.UnitFam F) (anchor : ℕ) 
     · rw [if_neg h]; exact h₂
   exact key _ _ _ (fun _ => ⟨fun _ => none⟩) (fun _ => ⟨()⟩)
 
-/-- (proved) Every group of the explicit owner has a key (`K` is a product of options, or
+/-- Every group of the explicit owner has a key (`K` is a product of options, or
 `Unit` for an invalid class), on every input. -/
 theorem h2Q3Owner_keys_pos (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
     {D : H2ADict x hp} {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G)
@@ -2771,7 +2747,7 @@ theorem h2Q3Owner_keys_pos (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 <
   set g' := (Fintype.equivFin (ownerSys C G sel smp hreq).G).symm g
   exact h2Q3_classSys_K_nonempty _ _ _ _ g'.1.2.1 g'.1.2.2
 
-/-- (proved) The owner of `h2Q3Owner` depends on the request only through its query and tag. -/
+/-- The owner of `h2Q3Owner` depends on the request only through its query and tag. -/
 theorem h2Q3Owner_query (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
     {D : H2ADict x hp} {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G)
     (smp : SmpAll C G sel) (hreq : ∀ z, D.request z < D.tags) (entC : ∀ τ, (G.fam τ).Cls → ℕ) :
@@ -3087,15 +3063,14 @@ def H2MPolExists (C : MixCert) (F Nh : ℕ) (ε : ℝ) : Prop :=
     ∃ sel : fam.Cls → Fin F → PriceTreeReplay.MenuAction C.g C.tree,
       ∀ c, fam.ValidCls anchor c → PolicyGood C fam (sel c) c ε
 
-/-- (proved) The menu's column exponent `menuCap = (1−b)/(2b) − 1/10^11` is rational. -/
+/-- The menu's column exponent `menuCap = (1−b)/(2b) − 1/10^11` is rational. -/
 theorem h2Q3_menuCap_rat : ∃ q : ℚ, menuCap = q :=
   ⟨(1-4460277595135337/10^17)/(2*(4460277595135337/10^17))-1/10^11, by
     unfold menuCap fullFoldWitnessBlockExponent; push_cast; norm_num⟩
 
 
 set_option linter.unusedVariables false in
-/-- (M) `h2Mix_menu_dec` plus robust domination (`H2MMenuDomR`) for the same menu. Proof outline
-(a copy of `h2Mix_menu_dec_done`, FrontierH2_Q3_OwnerDecMenu, with a robust `menu_dominates`):
+/-- (M) `h2Mix_menu_dec` plus robust domination (`H2MMenuDomR`) for the same menu.
 * choose the threshold `Nm` for goodness `ε/2` (`menuKappa_small` at `ε/(2(2+ξ+k_max))`), so
   `menu_class_concrete` gives `route+S2 ≤ Bq+3ε/2`, `table+S1 ≤ Bt+3ε/2`, `S3 ≤ Bk+3ε/2`;
 * take the entry of index `⌈(Z+2ε+κ)N⌉` (instead of `⌈(Z+2ε)N⌉`) with `κ := ε-1/N > 0`
@@ -3110,9 +3085,7 @@ def h2Mix_menu_decR.stmt (C : MixCert) (Cp Cs : ℝ) (hCp : 0 < Cp) (hCs : 0 < C
     Prop := True
 
 set_option linter.unusedVariables false in
-/-- (M) `h2Mix_policy_done` (FrontierH2_Mix_Policy) with `m ≤ F`. It needs a copy of
-`checkDecoded_nearby_assignment` with `minParts := max m (…)`; `F` grows with `minParts`
-(FRONTIER_MIX_CHECK §4). -/
+/-- (M) `h2Mix_policy_done` with `m ≤ F`. -/
 def h2Mix_policy_big.stmt (C : MixCert) (ε : ℝ) (hε : 0 < ε) (m : ℕ) (_ :
     ∃ F : ℕ, m ≤ F ∧ 0 < F ∧ ∃ N0 : ℕ, ∀ (fam : Mix.UnitFam F) (anchor : ℕ),
       (∀ f, N0 ≤ (fam.U f).h) → UnitMatches C fam anchor →
@@ -3121,7 +3094,7 @@ def h2Mix_policy_big.stmt (C : MixCert) (ε : ℝ) (hε : 0 < ε) (m : ℕ) (_ :
     Prop := True
 
 set_option linter.unusedVariables false in
-/-- (M) `h2Mix_pack_done` (FrontierH2_Mix_Pack) for the per-class entry map `entC` (through
+/-- (M) `h2Mix_pack_done` for the per-class entry map `entC` (through
 `h2Q3EntryFn`) in place of `entryOf ∘ classRate`. The proof reads the entry of a group only
 through domination of its valid class. -/
 def h2Mix_pack_dec.stmt (C : MixCert) (Cp Cs ε : ℝ) (hε : 0 < ε) (M : H2MMenu) (F : ℕ) (hF : 0 < F)
@@ -3147,7 +3120,7 @@ def h2Mix_pack_dec.stmt (C : MixCert) (Cp Cs ε : ℝ) (hε : 0 < ε) (M : H2MMe
 /-! ## The native stages -/
 
 set_option linter.unusedVariables false in
-/-- (shells, native L; sub-skeleton in FrontierH2_Q3_OwnerShells*) Catalogs per unit and depth;
+/-- Catalogs per unit and depth;
 shells and prefixes per request. The regular-set clock pays the greedy catalogs
 (`≤ 9(n+2)·8^n` tests per parent, `MaskCatalog.localMaskStepCap`) and, per request and unit, a
 scan of the catalogs (`≤ (L+2)²(n+2)^L·2^n` words): `2^{O(n_f)} = Dm^{O(|c|/F)}`, which must fit
@@ -3159,7 +3132,7 @@ def frontierH2Q3O_shells.stmt (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) (�
     Prop := True
 
 set_option linter.unusedVariables false in
-/-- (policy, native M; math L; sub-skeleton in FrontierH2_Q3_OwnerPolicy*) The computable policy
+/-- The computable policy
 and entry rule: per class, the cell of its normalized profile `c f d / h_f` on a fixed grid, then
 two constant tables (`H2MPolExists` at `ε/2` and `H2MMenuDomR` at a representative of the cell,
 uniform continuity of the budget excesses and of the rates).
@@ -3173,7 +3146,7 @@ def frontierH2Q3O_policy.stmt (C : MixCert) (ps : PlanStage) (M : H2MMenu) (ε :
     Prop := True
 
 set_option linter.unusedVariables false in
-/-- (samples, native L; sub-skeleton in FrontierH2_Q3_Samples*) The fixed-point sampler
+/-- The fixed-point sampler
 `smpFix` for every `(τ, valid c, f, prefix)`. It is correct and `SampleOK` on every valid class
 for every input (`smpFix_ok`, feasibility from `ValidCls`). The clock needs `F` large: the
 sampler enumerates `5^{n_f}` unit words, and `2^{O(n_f)} = Dm^{O(|c|/F)}` must fit
@@ -3218,7 +3191,7 @@ def frontierH2Q3O_marg.stmt (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMe
       ∃ S : H2QStage (H2Q3ORoutes C Q Nb M ε ps) (H2Q3OMarg C Q Nb M ε ps), S.K ≤ K₀*(KM+1)) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -3229,8 +3202,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesSkel` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3238,16 +3209,11 @@ set_option lincert true
 set_option cse true
 
 /-!
-# Samples stage: sub-skeleton (parts, all `sorry`)
-
 Pure layer (this file, generic in the candidate type):
 * `runFix_delta_iff`: the greedy test only reads the terms whose set contains the candidate.
 * `runCnt`: the counter form of `runFix` (per set: hit flag / count of included members and
   count of undecided members), proved equal to `runFix`.
 * `smpFix_correct_all`: `SmpCorrect` for every input (needs `hex`, see report).
-Native layer: the formats and part specifications are in `FrontierH2_Q3_SamplesFmt`, the part
-stubs in `FrontierH2_Q3_SamplesParts`, and the proved assembly in `FrontierH2_Q3_Samples`.
-`samplesParts` below is the earlier plan; the precise list is in `FrontierH2_Q3_SamplesParts`.
 -/
 
 namespace APSPResearch
@@ -3328,8 +3294,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3343,8 +3307,6 @@ The samples stage `H2Q3OPol → H2Q3OSmp` computes the fixed-point sampler `Unit
 every `(τ, valid class c, unit f)` and every prefix `p`. Its sub-skeleton consists of:
 * this file: the memory formats, the specifications of the native procedures, and the linking
   structure `H2Q3SPart`;
-* `FrontierH2_Q3_SamplesParts`: the part stubs;
-* `FrontierH2_Q3_Samples`: the proved assembly (P8).
 
 ## Data flow of one unit `(U, A, ρ)`
 
@@ -3423,7 +3385,7 @@ def h2Q3SRteSet {U : UnitSpec} (A : UnitAct U) (ρ : Fin (U.L+1) → ℕ) (p : A
     (q : Word U.n) : Word U.n → Bool :=
   fun ω => decide (A.RouteOK ρ p q ω)
 
-/-- (proved) The cover list is the cover sets of the cover pairs. -/
+/-- The cover list is the cover sets of the cover pairs. -/
 theorem h2Q3S_coverList_eq {U : UnitSpec} (A : UnitAct U) (ρ : Fin (U.L+1) → ℕ) (p : A.Pre) :
     A.coverList ρ p = (h2Q3SCovPairs A ρ p).map (h2Q3SCovSet A p) := by
   unfold UnitAct.coverList h2Q3SCovPairs
@@ -3435,7 +3397,7 @@ theorem h2Q3S_coverList_eq {U : UnitSpec} (A : UnitAct U) (ρ : Fin (U.L+1) → 
   funext b
   split_ifs <;> rfl
 
-/-- (proved) The cap list is the key caps, then the route caps. -/
+/-- The cap list is the key caps, then the route caps. -/
 theorem h2Q3S_capList_eq {U : UnitSpec} (A : UnitAct U) (ρ : Fin (U.L+1) → ℕ) (p : A.Pre) :
     A.capList ρ p = (allWords U.n).map (fun k => (h2Q3SKeySet A ρ p k, A.tK ρ)) ++
       (h2Q3SRoutes A p).map (fun q => (h2Q3SRteSet A ρ p q, A.tR ρ)) := by
@@ -3484,12 +3446,12 @@ theorem h2Q3SOwnW_pos (C : MixCert) : 1 ≤ h2Q3SOwnW C := by
   unfold h2Q3SOwnW; omega
 
 
-/-- (proved) The number of menu mixtures is below `OwnW`. -/
+/-- The number of menu mixtures is below `OwnW`. -/
 theorem h2Q3SOwnW_menu (C : MixCert) :
     (PriceTreeReplay.decodedMenu C.g C.tree).length < h2Q3SOwnW C := by
   unfold h2Q3SOwnW; omega
 
-/-- (proved) Every owner rate of a menu action has `|num|+den < OwnW`. -/
+/-- Every owner rate of a menu action has `|num|+den < OwnW`. -/
 theorem h2Q3SOwnW_bound (C : MixCert) (b : PriceTreeReplay.MenuAction C.g C.tree) (u : ℚ)
     (hu : u ∈ b.action.owners) : u.num.natAbs+u.den < h2Q3SOwnW C := by
   unfold h2Q3SOwnW
@@ -3503,7 +3465,7 @@ theorem h2Q3SOwnW_bound (C : MixCert) (b : PriceTreeReplay.MenuAction C.g C.tree
       (Finset.mem_univ b)
   omega
 
-/-- (proved) The actions of every menu mixture number fewer than `OwnW`. -/
+/-- The actions of every menu mixture number fewer than `OwnW`. -/
 theorem h2Q3SOwnW_idx (C : MixCert) (b : PriceTreeReplay.MenuAction C.g C.tree) :
     ((PriceTreeReplay.decodedMenu C.g C.tree).get b.1).length < h2Q3SOwnW C := by
   unfold h2Q3SOwnW
@@ -3892,8 +3854,8 @@ def H2Q3SUnitRunSpec (c : ℕ) (A : H2Q3SAddr) (P : Program) : Prop :=
 2. for every `τ` and class code `< NC`, `valid`; for a valid code and every unit, `ctx` and
    `unitRun`, and the base pointer is written into `smpTab`; for an invalid code, `0`;
 3. the record `[fr',rd,cat,sh,pre,pol,smpT]` at `r'`, above all tables.
-Cells below `fr` are unchanged. The inherited facts move to the new record (`H2ADictedAt'` and the
-catalog/shell/policy formats only read cells below `r`: `FrontierH2_Q3_DictFrames`). Time
+Cells below `fr` are unchanged.
+Time
 `c·(h2Q3SmpWork+1)`. -/
 def H2Q3SDriverSpec (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) (c : ℕ) (A : H2Q3SAddr)
     (P : Program) : Prop :=
@@ -3929,8 +3891,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3940,8 +3900,7 @@ set_option cse true
 /-!
 # H2 / Q3, b2' `marg`: formats and procedure specifications of `fill`
 
-The fill stage (`frontierH2Q3M_fill`, `H2Q3ORoutes → H2Q3MVals`) is one linked library of
-relocatable parts (`H2Q3MPart`, the pattern of the samples kit). The procedures and their
+The procedures and their
 callees:
 
 | part | procedure(s) | calls | size |
@@ -3960,7 +3919,7 @@ callees:
 | M10 | `run(...)`: one class run of records | `bases, bidx, keyTab, umap, agg, kron, copy` | L |
 | M11 | `driver`: the stage body (globals, class odometer, runs, record) | `glob, valid, ctx, run` | M |
 
-Math parts (in `FrontierH2_Q3_MargParts`): the value lemma `h2Q3M_value` (Kronecker sums are
+Math parts: the value lemma `h2Q3M_value` (Kronecker sums are
 the owner values), the regular-set cost `h2Q3M_cost`, the every-input caps `h2Q3M_caps`.
 
 The unit-level procedures are generic in `(U, A, ρ, S)` and read the samples unit context
@@ -4236,7 +4195,7 @@ structure H2Q3MPart (m : ℕ) (own : H2Q3MAddr → Fin m → ℕ)
   spec : ∀ (A : H2Q3MAddr) (P : Program) (base : ℕ), (∀ i, own A i = base+ent i) →
     Installed P base (lib A) → Need A P → Give A P
 
-/-- (proved) A samples part as a fill part, at the samples addresses `A.toS`. -/
+/-- A samples part as a fill part, at the samples addresses `A.toS`. -/
 def H2Q3SPart.toM {m : ℕ} {own : H2Q3SAddr → Fin m → ℕ} {Need Give : H2Q3SAddr → Program → Prop}
     (X : H2Q3SPart m own Need Give) : H2Q3MPart m (fun A => own A.toS) (fun A => Need A.toS)
       (fun A => Give A.toS) where
@@ -4573,8 +4532,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4583,9 +4540,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `bidx` (M3): the ranking mathematics
-
-STATUS: math file done: `h2q3m3N`, `h2q3m3rk`, `h2q3m3_idxOf`, `h2q3m3prof_length`.
-Plan: machine part decodes top-down with a `5^j` table and sums the rank in the `N` table.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -4760,8 +4714,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Dec` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4770,60 +4722,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `bidx` (M3): the greedy top-down decoder and its rank
-
-STATUS (session 5, FINAL): ALL DONE. `h2Q3M_m3_bidx_done` builds in FrontierH2_Q3_MargM3Done (axioms: propext, Classical.choice, Quot.sound only), constant c = 1000.
-Files Fam/Hyp/Val/Fin/Done link the spec to MAIN (`m3fam_hyp`, `m3row_val`, `m3bidx_imeets`, part `h2q3m3Part` with callees at base+1..8). The REMAINING list below is obsolete.
-STATUS (session 5, earlier): spec fix applied by coordinator (cost has `F*(L+1)`). DONE and building (all in lakefile, no sorry): PB (`PbDef/PbIter/PbMath/PbMeets`:
-`m3pb_for_iends`), PA (`PaDef/PaMem/PaIter/PaStep/PaOk/PaLoop`: `m3pa_for_iends`, invariant `M3PaInv` incl. `m3paLive`), `Main` (`h2q3m3Main`, `m3main_chain`),
-`Glue` (`PaP.pb`, `m3pb_ctx`: the `M3PbCtx` of PB from PA's memory + PINIT), `Aux` (`m3a`, `m3DS`), `Run` (states `m3S1..m3S6`, `m3S3_μ`, `m3S6_μ`),
-`Facts` (`M3MainHyp`, `M3Progs`, `m3s0`, `m3S2_inv`, `m3S3_facts`), `Ends` (`m3main_mid`: the PINIT call is ok).
-ALSO DONE: `Ends2` (`pb_num`, `m3main_forB`, `m3main_S5`, `m3main_post`), `Ends3` (`m3main_ends`), `Cost`..`Cost4`: `m3main_ends_cost` = IEnds of `h2q3m3Main` from `m3s0`
-with cost `1000*((cnt+1)*(m3S nf F+1)+m3Q nf F+F*(L+1))` and post = final `smRun` state of S5 (memory = `m3convMem ((R.pb ..).mem T (F*a)) T cnt`, via `m3S6_μ`).
-ALSO DONE: `Imeets` (`m3main_imeets`: IMeets of MAIN, post `μ' = m3convMem (Q.mem T (F*a)) T cnt ∧ r0⊆r' ∧ cells⊆r'`), `Link` (`m3unit_Df/val/rank`), `Tv` (`PbP.tv_closed`),
-`Rd` (`m3unit_rd`), `Br` (`m3rd_*`), `Fam` (`m3R`, `m3fam_ctx`), `Hyp` (`m3fam_hyp`: `M3MainHyp` from the spec's hypotheses, B = lim.word.toNat).
-REMAINING (was: IMeets wrapper done):
-bridge `H2Q3MUnits` -> `M3PaCtx` (cells u+0,1,2,11+d, h<=n, rho<=n), `PaP.Df = (h2Q3MProf).length` (`h2q3m3_prof_link`,`prof_length`),
-final value = `h2Q3MBIdx` (tv closed form, `rk<Din`, mixed radix = `h2Q3MRad`), frames (SameOn, H2Q3SIn), cost bound, `H2Q3MPart` assembly, `h2Q3M_m3_bidx_done`.
-STATUS (session 4, resolved): STOPPED, SPEC FALSE. `H2Q3MBidxSpec` cost `c*((count+1)*(Σ(n_f+2)+1)+Σ(n_f+2)^2)` has no `L` term, but RHO must
-scan the `L+1` cells `ρ` of each unit context (Σρ is not stored anywhere else; L is not bounded by n: `sizes` may be constant).
-Counterexample: F=1, n=h=1, L huge, count=1, ρ ∈ {0,1}^{L+1}: m=h-Σρ changes with any unread ρ_d, so Ω(L) reads vs bound 17c.
-Minimal fix in MargFmt: cost `c*((count+1)*(Σ(n_f+2)+1)+Σ(n_f+2)^2+F*(fam.L+1))`. Everything else in the design stands (RHO cost 30(L+1)+70
-takes `Tc` from env constant Lc = fam.L, all units share L by `fam.hL`).
-STATUS (session 3): machine side DONE with IMeets (no sorry, all in lakefile): Lib (`m3proc3_imeets` wrapper: pre;for;post
-over `Sm` blocks, `m3init`, `m3cells`), Pow (`h2q3m3Pow_imeets`: ptab[j]=5^j), Zero (`h2q3m3Zero_imeets`, `m3zeroMem`),
-Ntab (+NtabMath/NtabIter: `h2q3m3Ntab_imeets` calls Zero via env `m3EZ`; `m3ntFinal_get` : table cell r*(n+2)+c = `m3Nq r c`
-= if c=0 then 0 else N r (c-1), cells `m3ntSize n = (n+1)(n+2)+1`), Rho (`h2q3m3Rho_imeets`: returns `m3rhoVal n h Σρ`
-= h-Σρ or n+1, ctx cells u+0..2, u+11+d via `M3RhoCtx`), Dec (DecSeg/DecBnd/DecIter/DecOk/DecBody/DecMeets:
-`h2q3m3Dec_imeets`, ctx `M3DecCtx`, returns `m3decVal n m code`; `m3decVal_word`: = if cnt w = m then rk w+1 else 0).
-Pattern per proc: body/pre/post `List Sm`, invariant lemma on `smIter`, `m3proc3_imeets` + bullets for ok/hhi/final.
-Also DONE: PASS (`h2q3m3Pass_imeets`, MargM3Pass/PassIter/PassMeets; env `m3EDec pd` for the DEC call; result memory `m3passMem`;
-hyps `M3PassCtx`, `m3val`, bounds old<=stride, val<=Din, Din*stride<=B, Din<=B), PINIT (`h2q3m3Init_imeets`, MargM3Init, `m3initMem`),
-CONV (`h2q3m3Conv_imeets`, MargM3Conv, `m3convMem` = T[r]-1 in Z).
-TODO: PB (units loop f<F: wsf pointer += (n+2)^2+4(n+L+4)+16, calls PASS(bw,F,f,count,bi,n,m,ntab,ptab,stride), stride*=Din_f),
-PA (units loop: NTAB at wsf, POW at wsf+(n+2)^2, RHO(u), Din_f=ntab[n*(n+2)+m+1] if m<=n else 0, meta cells after ptab;
-returns prod Din), MAIN (straight line via m3proc3 with `for _ (k 0) skip`: PA; allpos:=cset(0<P); PINIT(bi,count,allpos); PB; CONV),
-math glue to `h2Q3MBIdx` (prof_link + idxOf=rk + m3decVal_word + mixed radix sum), SameOn/H2Q3SIn frames, cost c*(..),
-assembly into `H2Q3MPart` (lib list of bodies, ent=![0], Installed, `h2Q3M_m3_bidx_done`). Callee addresses = base+k.
-OLD STATUS (end of session 1): this file and `MargM3Math` are DONE (no sorry). Math side of M3 is
-complete: `h2q3m3_prof_link` (profile list = none-count list), `h2q3m3_idxOf` (idxOf = `h2q3m3rk`),
-`h2q3m3st_word` (the greedy top-down state after `n` steps is `(0, cnt w, rk w)`),
-`h2q3m3prof_length` (length = `h2q3m3N n m`). SESSION 2 (machine side, in progress): built `MargM3Sm` (blocks `Sm` = set/ld/st/stm1/cset/call
-with call effects `SmEnv` {O,Mf,Rf,Tc}; `smIEnds`, live set is only a lower bound) and `MargM3SmLoops`
-(`smFor_iends`, `smProc3_iends` = pre;for;post). WIP (NOT in lakefile, has errors): `MargM3Pow`
-(power table proc; `m3pow_iter` invariant needs fixing: zero case simp, `intro` on let).
-Design decided: procs (callee address = base+k, lib = several bodies, ent = ![0]):
-DEC(code,n,m,ntab,ptab) pure -> 0 or rank+1 (loop of n steps, digits by 4 csets, tables: ordc-1 by csets,
-N' table shifted by one column, width W=n+2: N'(t,qq)=N(t,qq-1), qq=0 -> 0, flat recurrence
-cell[i+W]=cell[i-1]+4cell[i] for i>=1); POW; NTAB (zero, seed, flat loop); RHO (m = h - sum rho with
-sticky bad flag; returns m or n+1); PA (units loop: setup, Din=N'(n,m+1) or 0, allpos);
-PINIT (T[r]:=allpos); PB (units loop, bound F*allpos, stride; calls PASS rows loop calling DEC;
-T:=T+(res-1)*stride, 0 sticky); CONV (bi[r]:=T-1 via stm1). MAIN = calls of PA,PINIT,PB,CONV.
-Bounds: acc_t <= 5^t-1 (N<=5^t, ctr<=4*5^t). Old plan text: the machine program and its IEnds
-proofs (planned: per-unit scratch = N table `(n+1)^2` + `5^j` table + meta cells; phase A builds
-tables, Din = N n m, allpos flag; stride loop only if allpos; row loop decodes with `h2q3m3st`
-steps; write -1 if any `q ≠ m`).
-`h2q3m3dig`/`ordc`/`ctr`/`st`: `h2q3m3st` is the machine's per-step state `(rest, q, acc)`; theorem `h2q3m3st_word`
-says that after `n` steps from the code of `w` it is `(0, cnt w, rk w)`.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -4978,8 +4876,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Sm` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4989,7 +4885,7 @@ set_option cse true
 /-!
 # H2 / Q3, marg `bidx` (M3): straight-line blocks with conditional sets and calls with effects
 
-A variant of the `Sl` blocks (`FrontierH2_Q3_CsrJobsLaySl`): registers are naturals; extra steps
+A variant of the `Sl` blocks: registers are naturals; extra steps
 `cset c x e` (`if c then x := e`) and `stm1 a e` (`mem[a] := e - 1` in `ℤ`); a call has a
 result, a new memory and a new live set given by functions of its arguments and the memory.
 The model's live set `r` is only a lower bound of the actual one.
@@ -5221,8 +5117,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3SmLoops` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5353,8 +5247,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Lib` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5437,8 +5329,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Zero` -/
 
 section
 
@@ -5549,8 +5439,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_Catalog` -/
 
 section
 
@@ -6017,8 +5905,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocGoodLib` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6121,8 +6007,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocGoodCat` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6209,8 +6093,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatMath` -/
 
 section
 
@@ -6327,8 +6209,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatPc` -/
 
 section
 
@@ -6567,8 +6447,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatScanDef` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6644,8 +6522,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatScanMem` -/
 
 section
 
@@ -6724,8 +6600,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatScanIter` -/
 
 section
 
@@ -6917,8 +6791,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatFin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6974,8 +6846,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatTopDef` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7021,8 +6891,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatTop` -/
 
 section
 
@@ -7130,8 +6998,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatRun` -/
 
 section
 
@@ -7256,8 +7122,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatImeets` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7357,8 +7221,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandCatPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7440,8 +7302,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRaw` -/
 
 section
 
@@ -7703,8 +7563,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBands` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7720,7 +7578,6 @@ The band source of the cell does not depend on the good block `Q`, only on its s
 `(j, col) = (r / side, r % side)`, the middle code is `WI h.2 + 2^M·WI h.1 = (t - slab·s)·p + z`,
 and the 0/1 source compares `z` with the residue table `R` (`rt+1+…`).
 
-Parts (all `sorry`, to be filled by `FrontierL2_Build_BKVecRawBands*`):
 * **src** (native L) `[lay, rt, B, w, bL, bR, slab, g] ↦ st`: the `B·4^k·4^M` 0/1 words
   `l2wbvSrcVal` at `st+1+l2wbvBandIdx ρ nb a h` (`L2WBVSrcTabAt`).
 * **fwht** (native L) `[lay, st, B, g] ↦ st` (in place over the `a` axis, stride `4^M`, `k` butterfly
@@ -7830,8 +7687,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsFwhtMath` -/
 
 section
 
@@ -8074,8 +7929,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8180,5 +8033,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

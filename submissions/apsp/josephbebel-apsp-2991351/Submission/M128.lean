@@ -13,8 +13,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_IPairsBase` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -224,8 +222,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IPairsProcs` -/
 
 section
 
@@ -1126,8 +1122,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IPairsPre` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1558,8 +1552,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesValueRoot` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1633,8 +1625,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitTilesValueRaw` -/
 
 section
 
@@ -1793,8 +1783,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRes` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1804,7 +1792,7 @@ set_option cse true
 /-!
 # L2 writer, B2 vector: the residue procedure `L2WBVRes`
 
-The program and its generic run are in `FrontierL2_Build_BKVecResCode`. Here the run is
+Here the run is
 instantiated from `L2LaidAt`. The pass context at `stop = mem (lay+10)` gives `n, U, bc, ac, p`.
 The input matrices lie below `fr₀ ≤ stop < e` and agree with `source` (`InputFacts.kept`).
 
@@ -1991,8 +1979,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRootsMathPf` -/
 
 section
 
@@ -2246,8 +2232,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRootsMathPf2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2374,8 +2358,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecSortLoops` -/
 
 section
 
@@ -2697,8 +2679,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecSortScan` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2922,8 +2902,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecSortTail` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3130,8 +3108,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecSortBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3336,8 +3312,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecSort` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3486,8 +3460,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BankScatter` -/
 
 section
 
@@ -4151,8 +4123,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BankSrc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4681,8 +4651,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_Cover` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4767,8 +4735,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsMath` -/
 
 section
 
@@ -4980,8 +4946,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitGeo` -/
 
 section
 
@@ -5413,8 +5377,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsJob` -/
 
 section
 
@@ -6184,8 +6146,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLists` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6369,9 +6329,7 @@ def L2welInv {M k : ℕ} (c : L2welCfg M k) (w : ℕ) (μ0 : ℕ → ℤ) (live0
     oracleLightDenseSpan r (c.offPtr j) (l2weCnt c.D[j]) ∧
     ∀ e < l2weCnt c.D[j], σ.mem (c.reqPtr j+e) = req j e ∧ σ.mem (c.offPtr j+e) = off j e
 
-/- (walk, to state and prove) `l2welRound_iends`: one round of the walk, under the facts of the plan and the prefix table at `μ0`
-(stated by the walk agent: plan rows, groups and `src` rows live and below `fr`; the prefix
-table `pre[c] = Σ_{i<c} lengths[i]` at `fr`; the word bounds; the bits `w-2-log₂ div ≥ 0`).
+/- (walk, to state and prove)
 The values are `req j e = l2wej`'s request of entry `e` of job `j` and `off j e =
 ob_j+spreadA (e/nc)+spreadB (e%nc)` with `ob_j = l2weSt w width D j D[j]+l2weRel depth`. -/
 
@@ -6381,8 +6339,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsGeo` -/
 
 section
 
@@ -6605,8 +6561,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsPreLoops` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6761,8 +6715,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsPre` -/
 
 section
 
@@ -7129,8 +7081,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsWalk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7344,8 +7294,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsGlue` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7354,9 +7302,6 @@ set_option cse true
 
 /-!
 # L2 writer, emit lists: the stage glue (sub-skeleton)
-
-`frontierL2WE_lists_of` proves `type_of% @frontierL2WE_lists` from the parts below (the body
-`l2welBody_iends` of `FrontierL2_Build_EmitListsWalk.lean` and the four glue parts).
 
 ## Need
 
@@ -7468,7 +7413,7 @@ set_option linter.unusedVariables false in
 def l2welNeed_poly.stmt (_ : PolyNeedN l2welNeed) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 theorem l2welBodyTime_le {Mm k : ℕ} (c : L2welCfg Mm k) (K : ℕ) :
     l2welBodyTime c K ≤ 12*Mm+10*K+60*c.copies+60*c.t+1200+l2welDTime c.D := by
@@ -7558,8 +7503,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsWalkFacts` -/
 
 section
 
@@ -7745,8 +7688,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesMeta` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7855,8 +7796,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesOk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7958,8 +7897,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WMathSigned` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7972,7 +7909,7 @@ set_option cse true
 `l2wWLow` only depends on `n`, while the ragged values are only bounded by
 `12^{M+k}·2^{M+k}·2^k·2^{2M}`. The docstring's proof uses `(s·p)^4 ≤ n`, the guard
 `oracleLightPhysicalTrialFits 4 n s p` of `InputFacts` (available in `l2wEmitted_densed` as
-`hLaid.1.1.guard.2`). The stub now carries that guard; `frontierL2W_signed_done` proves it. -/
+`hLaid.1.1.guard.2`). -/
 
 namespace APSPResearch
 namespace Frontier
@@ -8075,8 +8012,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesValueSum` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8149,5 +8084,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

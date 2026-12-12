@@ -17,8 +17,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.BinaryPrefixes` -/
-
 section
 
 /-!
@@ -149,8 +147,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem21b.NegativeTriangle` -/
-
 section
 
 /-!
@@ -265,8 +261,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.NegativeTriangle.Passes` -/
 
 section
 
@@ -544,8 +538,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.NegativeTriangle.Host` -/
 
 section
 
@@ -1188,8 +1180,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem17.Instances` -/
-
 section
 
 /-!
@@ -1603,8 +1593,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem17.Witnesses` -/
-
 section
 
 /-!
@@ -1867,8 +1855,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.FailedScans` -/
-
 section
 
 /-!
@@ -1984,8 +1970,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Data` -/
 
 section
 
@@ -2107,8 +2091,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Instances.WriteMatrices` -/
 
 section
 
@@ -2726,8 +2708,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.Loop` -/
 
 section
 
@@ -3370,8 +3350,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Loop` -/
-
 section
 
 /-!
@@ -3781,8 +3759,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.InstanceCount` -/
-
 section
 
 /-!
@@ -3825,8 +3801,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.RingOps` -/
 
 section
 
@@ -4149,8 +4123,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.StrassenFacts` -/
-
 section
 
 /-!
@@ -4448,8 +4420,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.Strassen` -/
 
 section
 
@@ -5153,8 +5123,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.StrassenTime` -/
-
 section
 
 /-!
@@ -5210,8 +5178,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Parameters.Primes` -/
 
 section
 
@@ -5466,8 +5432,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Instances.Classes` -/
 
 section
 
@@ -5975,8 +5939,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Instances.Chunks` -/
-
 section
 
 /-!
@@ -6339,8 +6301,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Corollary15_16.CountAndDetect` -/
-
 section
 
 /-!
@@ -6545,8 +6505,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Corollary15_16` -/
-
 section
 
 /-!
@@ -6697,8 +6655,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.TimeClaims.Sec3.Arithmetic` -/
-
 section
 
 /-!
@@ -6829,8 +6785,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Corollary15_16.Split` -/
 
 section
 
@@ -7334,8 +7288,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.TimeClaims.Sec3.Corollary15_16` -/
-
 section
 
 /-!
@@ -7491,8 +7443,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem19.Choice` -/
 
 section
 
@@ -7770,8 +7720,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem19` -/
-
 section
 
 /-!
@@ -7954,8 +7902,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.LogU` -/
-
 section
 
 /-!
@@ -8064,8 +8010,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem21b.BitSearch` -/
-
 section
 
 /-!
@@ -8167,5 +8111,3 @@ end ThreeSumApsp.Spec
 
 end
 end
-
--- ported by pkg/scripts/port.py

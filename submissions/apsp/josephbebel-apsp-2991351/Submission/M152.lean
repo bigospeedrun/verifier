@@ -17,8 +17,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -118,8 +116,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunRegs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -214,8 +210,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunEnv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -297,8 +291,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunInv` -/
 
 section
 
@@ -408,8 +400,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunLay` -/
 
 section
 
@@ -575,8 +565,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -669,8 +657,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunCells` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -755,8 +741,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunFwht` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -799,8 +783,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunSrc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -842,8 +824,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunGate` -/
 
 section
 
@@ -920,8 +900,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunGateT` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -963,8 +941,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunCat` -/
 
 section
 
@@ -1016,8 +992,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunOk` -/
 
 section
 
@@ -1134,8 +1108,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunPow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1177,8 +1149,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunRd` -/
 
 section
 
@@ -1299,8 +1269,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1354,8 +1322,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunTime` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1405,8 +1371,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1416,8 +1380,7 @@ set_option cse true
 /-!
 # H2 / Q3, bank F1a band: the driver `bTop` (the word bounds of the key, and the assembly)
 
-`h2q3k1at_run_done : type_of% @h2q3k1at_run` is proved here. It depends on the (unproved) glue
-of `BandTopGlue` only through `h2q3k1atr_tailCells`.
+`h2q3k1at_run_done : type_of% @h2q3k1at_run` is proved here.
 -/
 
 namespace APSPResearch
@@ -1473,8 +1436,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqIter` -/
 
 section
 
@@ -1571,8 +1532,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqLoop` -/
 
 section
 
@@ -1778,8 +1737,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqCore` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1862,8 +1819,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqRowSem` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1910,8 +1865,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqRun` -/
 
 section
 
@@ -1978,8 +1931,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqMkH` -/
 
 section
 
@@ -2058,8 +2009,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqArith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2104,8 +2053,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqMkU` -/
 
 section
 
@@ -2167,8 +2114,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqMkR` -/
 
 section
 
@@ -2260,8 +2205,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqMk` -/
 
 section
 
@@ -2390,8 +2333,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2491,8 +2432,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2501,8 +2440,6 @@ set_option cse true
 
 /-!
 # shells X5, `req`: the leaf `osx5_req`
-
-Status: proved, no sorry.
 -/
 
 set_option linter.unusedVariables false
@@ -2542,8 +2479,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2552,8 +2487,6 @@ set_option cse true
 
 /-!
 # shells X5: `h2q3os_x5_sreq`
-
-Status: every leaf is proved (`osx5_{row,sub,eq,dec,fill,find,scan,sha,pre,unit,req}_done`).
 -/
 
 namespace APSPResearch
@@ -2568,8 +2501,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Facts` -/
 
 section
 
@@ -2710,8 +2641,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Zero` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2799,8 +2728,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Cnt` -/
 
 section
 
@@ -3050,8 +2977,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6UDef` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3176,8 +3101,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6UStep` -/
 
 section
 
@@ -3379,8 +3302,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6ULoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3550,8 +3471,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6RLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3629,8 +3548,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6RMain` -/
 
 section
 
@@ -3758,8 +3675,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Fin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3834,8 +3749,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Post` -/
 
 section
 
@@ -3924,8 +3837,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Rd` -/
 
 section
 
@@ -4056,8 +3967,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6PhA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4173,8 +4082,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Brg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4249,8 +4156,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6PhB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4307,8 +4212,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6PhB2` -/
 
 section
 
@@ -4445,8 +4348,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Lay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4498,8 +4399,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Lay2` -/
 
 section
 
@@ -4584,8 +4483,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6PhC` -/
 
 section
 
@@ -4676,8 +4573,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6PhC2` -/
 
 section
 
@@ -4778,8 +4673,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Time` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4840,8 +4733,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6TS` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4898,8 +4789,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Drv` -/
 
 section
 
@@ -4960,8 +4849,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Run` -/
 
 section
 
@@ -5088,8 +4975,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX6Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5098,13 +4983,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, shells X6: the driver part
-
-STATUS: DONE. `h2q3os_x6_driver_done : type_of% @h2q3os_x6_driver` is proved (axioms: propext,
-Classical.choice, Quot.sound), with `c = c4+c5+2000`. Library: `osx6Lib A` (7 procedures at
-`A.driver+0..6`: driver, pow, zero, count step, count, units, requests). Modules
-FrontierH2_Q3_OwnerShellsX6{Facts,Zero,Cnt,UDef,UStep,ULoop,RLoop,RMain,Fin,Post,Rd,PhA,Brg,PhB,
-PhB2,Lay,Lay2,PhC,PhC2,Time,TS,Drv,Run,Done}, all in lakefile.toml. Fmt/Parts unchanged; the spec
-was true (used `0 < T`, `0 < F` from `h2q3osx_atoms` for the time bound).
 -/
 
 namespace APSPResearch
@@ -5127,11 +5005,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aBandTopRunCells` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aBandTopRunCells`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5287,11 +5161,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aBandTopRunFwht` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aBandTopRunFwht`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5385,11 +5255,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aBandTopRunSrc` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aBandTopRunSrc`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5490,11 +5356,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aBandTopRunGateT` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aBandTopRunGateT`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5608,11 +5470,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aBandTopRunCat` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aBandTopRunCat`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5729,11 +5587,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aBandTopRunPow` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aBandTopRunPow`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5901,11 +5755,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aBandTopRunMain` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aBandTopRunMain`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -6053,11 +5903,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aBandTopRunDone` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aBandTopRunDone`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -6109,11 +5955,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aBandTopParts` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aBandTopParts`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -6144,11 +5986,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierAsmAliases` -/
-
 section
-
-/-! Carriers of `FrontierAsmAliases`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 namespace APSPResearch
 namespace Frontier
@@ -6158,11 +5996,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierP_Cover_Locators` -/
-
 section
-
-/-! Carriers of `FrontierP_Cover_Locators`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -6190,5 +6024,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

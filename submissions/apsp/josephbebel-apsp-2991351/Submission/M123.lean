@@ -20,8 +20,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_SamplesP5Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -410,8 +408,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP5Code` -/
 
 section
 
@@ -847,8 +843,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP5PairAB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1060,8 +1054,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP5CapAB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1182,8 +1174,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP5CapRounds` -/
 
 section
 
@@ -1399,8 +1389,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP5CRounds` -/
 
 section
 
@@ -1648,8 +1636,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP5Loops` -/
 
 section
 
@@ -1960,8 +1946,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP5Step` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2183,8 +2167,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP5Outer` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2288,8 +2270,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP5Pre` -/
 
 section
 
@@ -2455,8 +2435,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP5Body` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2553,8 +2531,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP5Bounds` -/
 
 section
 
@@ -2673,8 +2649,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP5Part` -/
 
 section
 
@@ -2917,8 +2891,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7bMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2987,8 +2959,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_Samples` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2998,8 +2968,6 @@ set_option cse true
 /-!
 # H2 / Q3, b2' `samples`: the assembly (P8, proved)
 
-`frontierH2Q3O_samples_done : type_of% @frontierH2Q3O_samples`, from the parts of
-`FrontierH2_Q3_SamplesParts`:
 * the eleven native libraries are placed one after another (`H2Q3SKit.lib`), and the address
   record is filled from their entry offsets (`H2Q3SKit.addr`);
 * the driver specification gives the run, the record and `H2Q3OSmpAt` for `h2Q3Smp`;
@@ -3019,7 +2987,7 @@ noncomputable section
 
 /-! ## The samples are good for every input -/
 
-/-- (proved) The fixed-point samples are correct and meet the full spec on every valid class, for
+/-- The fixed-point samples are correct and meet the full spec on every valid class, for
 every input. -/
 theorem h2Q3Smp_good (C : MixCert) (Nb : ℕ) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
     {D : H2ADict x hp} {hc : D.AnchorsCapped} {F T : ℕ} (G : H2MGeom D hc F T) (sel : Sel C G) :
@@ -3034,7 +3002,7 @@ theorem h2Q3Smp_good (C : MixCert) (Nb : ℕ) {x : OracleInst} [NeZero x.p] {hp 
 
 /-! ## Linking -/
 
-/-- (proved) Splitting an installed library. -/
+/-- Splitting an installed library. -/
 theorem h2Q3S_installed_append {P : Program} {base : ℕ} {l₁ l₂ : Program}
     (h : Installed P base (l₁ ++ l₂)) : Installed P base l₁ ∧ Installed P (base+l₁.length) l₂ := by
   constructor
@@ -3127,7 +3095,7 @@ def lib (base : ℕ) : Program :=
     (K.X5.lib (K.addr base) ++ (K.X6.lib (K.addr base) ++ (K.X7a.lib (K.addr base) ++
     (K.X7b.lib (K.addr base) ++ K.X7c.lib (K.addr base))))))))))
 
-/-- (proved) The linked library meets the driver specification. -/
+/-- The linked library meets the driver specification. -/
 theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base)) :
     H2Q3SDriverSpec C Q ps K.c7c (K.addr base) P := by
   set A := K.addr base with hA
@@ -3183,7 +3151,7 @@ theorem h2Q3S_polyBound_ge (s k : ℕ) (pars : List ℕ) : 2^s ≤ polyBound s k
 theorem h2Q3S_polyBound_le (s k : ℕ) (pars : List ℕ) : polyBound s k pars ≤ polyBound (s+7) k pars :=
   polyBound_mono (by omega) le_rfl pars
 
-/-- (proved) The caps with the owner-rate constant: `OwnW ≤ 2^OwnW`, so the word bound holds at
+/-- The caps with the owner-rate constant: `OwnW ≤ 2^OwnW`, so the word bound holds at
 `s+OwnW`. -/
 theorem h2Q3S_caps_own (C : MixCert) (s k : ℕ)
     (hcap : ∀ {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
@@ -3214,7 +3182,6 @@ theorem h2Q3S_caps_own (C : MixCert) (s k : ℕ)
   exact Nat.mul_le_mul (Nat.lt_two_pow_self).le (h3 hT)
 
 set_option maxHeartbeats 4000000 in
-/-- (proved) The samples stage from the kit, the regular-set cost and the caps. -/
 def h2Q3SStage (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage)
     (F : ℕ) (hQF : Q.F = F) (K : H2Q3SKit C Q ps) (KS N₀ s k : ℕ)
     (hcost : ∀ {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp)
@@ -3328,8 +3295,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankFill` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3339,9 +3304,6 @@ set_option cse true
 /-!
 # H2 / Q3, a2' `bank`: the fill stage and the composition
 
-* `frontierH2Q3K_fill` (`H2Q3KTabs → H2Q3KFilled`) is **proved** from three things: the fill kit
-  (the specs in `FrontierH2_Q3_DictBankFmt`, the stubs in `FrontierH2_Q3_DictBankParts`), the
-  regular-set cost `h2Q3K_fillCost`, and the caps `h2Q3K_caps`.
 * `frontierH2Q3D_bank_of_parts : type_of% @frontierH2Q3D_bank` is `tabs ; fill ; pack`.
 -/
 
@@ -3405,7 +3367,7 @@ def lib (base : ℕ) : Program :=
     (K.X2.lib (K.addr base) ++ (K.X3.lib (K.addr base) ++ (K.X4.lib (K.addr base) ++
     K.X5.lib (K.addr base))))))
 
-/-- (proved) The linked library meets the driver specification. -/
+/-- The linked library meets the driver specification. -/
 theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base)) :
     H2Q3KDriverSpec Q ps K.c5 (K.addr base) P := by
   set A := K.addr base with hA
@@ -3437,7 +3399,6 @@ end H2Q3KKit
 /-! ## The fill stage -/
 
 set_option maxHeartbeats 4000000 in
-/-- (proved) The fill stage from the kit, the regular-set cost and the caps. -/
 def h2Q3KStage (Q : H2MDictReq) (ps : PlanStage) (K : H2Q3KKit Q ps) (K₁ N s k : ℕ)
     (hcost : ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
       (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
@@ -3506,7 +3467,7 @@ def h2Q3KStage (Q : H2MDictReq) (ps : PlanStage) (K : H2Q3KKit Q ps) (K₁ N s k
         omega
 
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -3516,8 +3477,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aRdLoop` -/
 
 section
 
@@ -3703,8 +3662,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aRd` -/
 
 section
 
@@ -3948,8 +3905,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillIdx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4007,8 +3962,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRootsStageG` -/
 
 section
 
@@ -4298,8 +4251,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4362,8 +4313,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafTools` -/
 
 section
 
@@ -4502,8 +4451,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighDictionaryRecordInitialization` -/
 
 section
 
@@ -4808,8 +4755,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighDictionaryPlanInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4896,8 +4841,6 @@ theorem oracleLightHighDictionaryPlanRow_initialized
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighDictionaryClassifyInitialization` -/
 
 section
 
@@ -5129,8 +5072,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighDictionaryPlanSweepInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5261,8 +5202,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighCappedDictionaryPlanInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5385,8 +5324,6 @@ theorem oracleLightHighCappedDictionaryPlanRow_initialized {G : Type} {n : ℕ} 
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighCappedDictionarySweepInitialization` -/
 
 section
 
@@ -5599,8 +5536,6 @@ theorem oracleLightHighCappedDictionaryPlanSweep_initialized {G : Type} {n : ℕ
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighDictionaryGuardedInitialization` -/
 
 section
 
@@ -5935,8 +5870,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighDictionaryPackedInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6067,8 +6000,6 @@ theorem oracleLightHighDictionaryGuardedPackedLayer_initialized
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighDictionaryPlannedLayerInitialization` -/
 
 section
 
@@ -6271,8 +6202,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighDictionaryPlannedFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6367,8 +6296,6 @@ theorem selectorHighCappedDictionaryPlan_readerFacts {G : Type*} {n : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighCappedDictionaryLayerInitialization` -/
 
 section
 
@@ -6573,8 +6500,6 @@ theorem oracleLightHighCappedDictionaryPlannedLayer_initialized {G : Type} {n : 
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryLimitInitialization` -/
 
 section
 
@@ -6822,8 +6747,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighDictionaryScheduleInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7021,8 +6944,6 @@ theorem oracleLightHighPreparedDictionarySchedule_initialized
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighCappedDictionaryScheduleInitialization` -/
 
 section
 
@@ -7490,8 +7411,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighPreparedCappedDictionaryScheduleInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7758,8 +7677,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighSeededCappedDictionaryInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7775,8 +7692,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwLib` -/
 
 section
 
@@ -7879,8 +7794,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwPow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7967,8 +7880,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwHalf` -/
 
 section
 
@@ -8099,8 +8010,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwNum` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8203,8 +8112,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_MixUMFixQ3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8229,5 +8136,3 @@ theorem umfix_c_cast (q : ℚ) (hq : q = 10107/1000) : ((q : ℚ) : ℝ) = (1010
 end APSPResearch.Frontier
 
 end
-
--- ported by pkg/scripts/port.py

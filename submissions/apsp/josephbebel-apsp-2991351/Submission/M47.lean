@@ -11,8 +11,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.SharedP` -/
-
 section
 
 /-!
@@ -156,8 +154,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Memory` -/
 
 section
 
@@ -446,8 +442,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Time` -/
-
 section
 
 /-!
@@ -690,8 +684,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.TimeOfBlock` -/
 
 section
 
@@ -1012,8 +1004,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Offline` -/
-
 section
 
 /-!
@@ -1235,8 +1225,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.OfflineLayout` -/
-
 section
 
 /-!
@@ -1355,8 +1343,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.NineFirst` -/
 
 section
 
@@ -1505,8 +1491,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.NineNext` -/
 
 section
 
@@ -1760,16 +1744,14 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21b.PathsAndWalks` -/
-
 section
 
 /-!
 # Paths of the end statement and walks with weights in `WithTop ℤ`
 
 The end statement speaks of a directed graph as a function into `Option ℤ` and of
-`EndStatement.Path`, an inductive predicate.  The definitions for APSP in `PaperStatements.lean`
-speak of weights in `WithTop ℤ`, of walks as lists of vertices, and of `IsDistanceMatrix`.  This
+`EndStatement.Path`, an inductive predicate.
+This
 file shows that the two agree.
 
 * A missing edge is the weight `⊤` (`toTop`).
@@ -1894,5 +1876,3 @@ end ThreeSumApsp
 
 end
 end
-
--- ported by pkg/scripts/port.py

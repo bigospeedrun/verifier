@@ -12,8 +12,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopWordDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -112,8 +110,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -156,8 +152,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvB` -/
 
 section
 
@@ -250,8 +244,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvC` -/
 
 section
 
@@ -364,8 +356,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvD` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -453,8 +443,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvE` -/
 
 section
 
@@ -562,8 +550,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvF` -/
 
 section
 
@@ -698,8 +684,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvG` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -767,8 +751,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvH` -/
 
 section
 
@@ -906,8 +888,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvI` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -994,8 +974,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvJ` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1076,8 +1054,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvK` -/
 
 section
 
@@ -1163,8 +1139,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvL` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1245,8 +1219,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1319,8 +1291,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvN` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1389,8 +1359,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvO` -/
 
 section
 
@@ -1461,8 +1429,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvP` -/
 
 section
 
@@ -1537,8 +1503,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvQ` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1601,8 +1565,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvR` -/
 
 section
 
@@ -1781,8 +1743,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvS` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1870,8 +1830,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopDrvT` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1921,11 +1879,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecRootsGlue` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecRootsGlue`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2267,5 +2221,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

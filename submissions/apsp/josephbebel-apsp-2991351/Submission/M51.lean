@@ -19,8 +19,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Lemma11` -/
-
 section
 
 /-!
@@ -321,8 +319,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Theorem5.Equation6` -/
-
 section
 
 /-!
@@ -444,8 +440,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Theorem5.WordSize` -/
 
 section
 
@@ -683,8 +677,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Theorem5` -/
-
 section
 
 /-!
@@ -873,8 +865,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Wanted.SortedFacts` -/
 
 section
 
@@ -1256,8 +1246,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Instance` -/
-
 section
 
 /-!
@@ -1432,8 +1420,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.AllInstances.BruteForce` -/
 
 section
 
@@ -1677,8 +1663,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.AllInstances.RegimeTest` -/
 
 section
 
@@ -2034,8 +2018,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.WordSize` -/
-
 section
 
 /-!
@@ -2244,8 +2226,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Encode.AllBands` -/
 
 section
 
@@ -2535,8 +2515,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.SharedStage` -/
 
 section
 
@@ -3182,8 +3160,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.AllTiles` -/
-
 section
 
 /-!
@@ -3497,8 +3473,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec4.Theorem30.PartialSums` -/
-
 section
 
 /-!
@@ -3618,8 +3592,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.FillList` -/
 
 section
 
@@ -4118,8 +4090,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Horner` -/
-
 section
 
 /-!
@@ -4212,8 +4182,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Insert` -/
 
 section
 
@@ -4630,8 +4598,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Lookup` -/
-
 section
 
 /-!
@@ -4742,8 +4708,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.OutDigits` -/
 
 section
 
@@ -4982,8 +4946,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.QuerySum` -/
 
 section
 
@@ -5430,8 +5392,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Scatter` -/
-
 section
 
 /-!
@@ -5642,8 +5602,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.StarFirst` -/
-
 section
 
 /-!
@@ -5828,8 +5786,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.SumTen` -/
-
 section
 
 /-!
@@ -5995,8 +5951,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Tile` -/
 
 section
 
@@ -6212,8 +6166,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.PrunedEnc.AllBands` -/
-
 section
 
 /-!
@@ -6392,8 +6344,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.PrunedEnc.SharedStage` -/
 
 section
 
@@ -6681,8 +6631,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.PrunedEnc.Recursion` -/
 
 section
 
@@ -7090,8 +7038,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Table2.LogBounds` -/
-
 section
 
 /-!
@@ -7394,8 +7340,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Table2` -/
-
 section
 
 /-!
@@ -7603,8 +7547,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Machine.Realized` -/
-
 section
 
 /-!
@@ -7644,8 +7586,6 @@ end ThreeSumApsp.WordRam
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.FromClaims.Bounds` -/
 
 section
 
@@ -7793,8 +7733,6 @@ end ThreeSumApsp.FromClaims
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.MatrixLanguage` -/
 
 section
 
@@ -8127,8 +8065,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.LogExponent` -/
-
 section
 
 /-!
@@ -8197,5 +8133,3 @@ end ThreeSumApsp
 
 end
 end
-
--- ported by pkg/scripts/port.py

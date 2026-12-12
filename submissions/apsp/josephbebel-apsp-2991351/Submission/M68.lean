@@ -11,8 +11,6 @@ import Submission.M66
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `OracleLightSelectorLowReadoutTablesInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -520,8 +518,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPhysicalProductCatalog` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -846,5 +842,3 @@ def oracleLightBalancedCatalogMaskBody (pRead pDescriptors pAssemble : ℕ) : St
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

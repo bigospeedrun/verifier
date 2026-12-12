@@ -10,8 +10,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_C2L_Scatter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -337,8 +335,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesCount` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -610,8 +606,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesWords` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -714,8 +708,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BankAllocDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -726,7 +718,7 @@ set_option cse true
 # L2 writer, B2: the allocation part `L2WBAlloc`
 
 Library `[l2wbAllocBody (base+1) c, fillBody]` with `c = l2wAction.inner*l2wAction.cols`; the run
-is `l2wbAlloc_iends` (FrontierL2_Build_BankAlloc).
+is `l2wbAlloc_iends`.
 -/
 
 namespace APSPResearch
@@ -841,5 +833,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

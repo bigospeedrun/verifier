@@ -18,8 +18,6 @@ import Submission.M82
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2aInit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -186,8 +184,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2aP1` -/
 
 section
 
@@ -445,8 +441,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2aRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -581,8 +575,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2aTime` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -640,8 +632,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2aBody` -/
 
 section
 
@@ -792,8 +782,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2aPart` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -839,8 +827,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7cOdo` -/
 
 section
 
@@ -1037,8 +1023,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7cCodeR` -/
 
 section
 
@@ -1310,8 +1294,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7cTauR` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1495,8 +1477,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7cMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1616,8 +1596,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7cCount` -/
 
 section
 
@@ -1888,8 +1866,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7cBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2075,8 +2051,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7cCost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2220,8 +2194,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7cDrv` -/
 
 section
 
@@ -2383,8 +2355,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7cPart` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2431,8 +2401,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_IColsEmit` -/
 
 section
 
@@ -2892,8 +2860,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IColsTables` -/
 
 section
 
@@ -3655,8 +3621,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabA1St` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3772,8 +3736,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabA1Scratch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3850,8 +3812,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IColsClasses` -/
 
 section
 
@@ -4164,8 +4124,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IColsClock` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4189,7 +4147,7 @@ open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 
 noncomputable section
 
-/-! ## Size facts (as in `FrontierL2_Build_BankSize`) -/
+/-! ## Size facts -/
 
 theorem l2wc_mid_eq (x : OracleInst) (hp : 0 < x.p) : mid x hp = Nat.clog 4 (x.s*x.p) := rfl
 
@@ -4377,8 +4335,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_ICols` -/
 
 section
 
@@ -4990,8 +4946,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecPreFits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5074,8 +5028,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFill` -/
 
 section
 
@@ -5184,9 +5136,6 @@ def l2wbvLeafF (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (plan : Plan x hp)
       else 0
     else 0
   else 0
-
-/-! F1 (math) is proved in `FrontierL2_Build_BKVecRawFillMath.lean`: `l2wbvFillRaw_eq_leafF_done`,
-`l2wbvRawIdx_rawOf_done`, `l2wbvRawOf_rawIdx_done`. -/
 
 /-! ## Formats -/
 
@@ -5355,8 +5304,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawFillMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5476,8 +5423,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLoop` -/
 
 section
 
@@ -5793,8 +5738,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFillMain` -/
 
 section
 
@@ -6293,8 +6236,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6367,8 +6308,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafARound` -/
 
 section
 
@@ -6581,8 +6520,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafB` -/
 
 section
 
@@ -6923,8 +6860,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7018,8 +6953,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafDMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7075,8 +7008,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafD` -/
 
 section
 
@@ -7196,8 +7127,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafDBlock` -/
 
 section
 
@@ -7384,8 +7313,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafE` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7435,8 +7362,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafF` -/
 
 section
 
@@ -7756,8 +7681,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafQ` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7904,8 +7827,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafGMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7975,8 +7896,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawFillLeafG` -/
 
 section
 
@@ -8181,8 +8100,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyDoneC2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8215,5 +8132,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

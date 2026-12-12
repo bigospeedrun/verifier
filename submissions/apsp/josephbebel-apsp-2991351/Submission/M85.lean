@@ -3,8 +3,6 @@ import Submission.M29
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Data` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.PriceTreeReplay
 open APSP.PriceCertificate.ActionReplay APSP.PriceCertificate.CertificateReflection
@@ -2560,5 +2558,3 @@ noncomputable def polygon_root111 : List (List ℚ) := [[(10000000000/1043824222
 noncomputable def polygon_root1110 : List (List ℚ) := [[(10000000000/10438242227), (438242227/10438242227), 0], [(10000000000/10786407481), (786407481/10786407481), 0], [(70313321690000000000/90018380955338140441), (5167048575338140441/90018380955338140441), (14538010690000000000/90018380955338140441)], [(59537608690000000000/74118914282085517283), (3524947442085517283/74118914282085517283), (11056358150000000000/74118914282085517283)]]
 
 end
-
--- ported by pkg/scripts/port.py

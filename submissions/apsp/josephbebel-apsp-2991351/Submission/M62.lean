@@ -15,8 +15,6 @@ import Submission.M60
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorLowGroupedSelectorPadPack` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -30,8 +28,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedSelectorBuildPack` -/
 
 section
 
@@ -53,8 +49,6 @@ def selectorLowGroupedSelectorBuildPackBody (pBuild pPadPack : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileProduct` -/
 
 section
 
@@ -136,8 +130,6 @@ theorem selectorLowGroupedPaddedTile_coeff {w N O : ℕ} {rows inner cols : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowRegionalTileAuth` -/
 
 section
 
@@ -315,8 +307,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowRegionalStoredProducer` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -333,8 +323,6 @@ open Light Polynomial
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowRegionalCropRAM` -/
 
 section
 
@@ -395,8 +383,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLowRowAggregationInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -427,8 +413,6 @@ private def oracleLightLowRowExpr (j : ℕ) : Expr :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightRegionalInitialization` -/
 
 section
 
@@ -524,8 +508,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightRegionalCropInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -549,8 +531,6 @@ private def oracleLightRegionalCapsRound (pCap : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCartesianWordsInitialization` -/
 
 section
 
@@ -584,8 +564,6 @@ private def oracleLightRadixUnpackRound (pDiv : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCartesianPhaseSetupInitialization` -/
 
 section
 
@@ -1107,8 +1085,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightConfiguredPackedPhaseInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1145,8 +1121,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackedPhaseConfigWriterInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1170,8 +1144,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowMatchedScalarBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1187,8 +1159,6 @@ namespace APSPResearch
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowChannelWordBound` -/
 
 section
 
@@ -1486,8 +1456,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowFoldedReadoutBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1534,8 +1502,6 @@ def selectorLowWitnessReadoutTime (copies q width : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshRedistributionLCM` -/
 
 section
 
@@ -1853,8 +1819,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightNormalizeInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1880,8 +1844,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightRequestTableInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1902,8 +1864,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepLaunchInitialization` -/
 
 section
 
@@ -1927,8 +1887,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseBandInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1951,7 +1909,19 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseBandConcreteInitialization` -/
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light Light.Filter2
+
+
+end APSPResearch
+
+end
 
 section
 
@@ -1967,8 +1937,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseRankedConcreteInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1982,24 +1950,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepConcreteLaunchInitialization` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-open Light Light.Filter2
-
-
-end APSPResearch
-
-end
-
-/-! ### merged from `OracleLightDenseSweepPhysicalLaunchInitialization` -/
 
 section
 
@@ -2016,8 +1966,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepSemanticInitialization` -/
 
 section
 
@@ -2075,8 +2023,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepInvariant` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2122,8 +2068,6 @@ structure OracleLightDenseMetadataPlaced (l : OracleLightDenseMetadataLayout)
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepCanonicalInitialization` -/
 
 section
 
@@ -2194,8 +2138,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepCanonicalRankSemantic` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2236,8 +2178,6 @@ structure OracleLightPhysicalTrialLimits (lim : Limits) (g : OracleLightDenseTri
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepJobInitialization` -/
 
 section
 
@@ -2300,8 +2240,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepPhysicalJobInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2317,8 +2255,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepRawTrialConcreteInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2332,8 +2268,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepNativeProgram` -/
 
 section
 
@@ -2388,8 +2322,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepRecordCall` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2432,8 +2364,6 @@ def oracleLightDenseSweepRecordWords (x : OracleInst) (hp : 0 < x.p) {k : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepRecordWrite` -/
 
 section
 
@@ -2490,8 +2420,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightNormalizeCompiled` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2528,8 +2456,6 @@ def oracleLightDenseSweepNormalizeProcedures : Program :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepRecordPhase` -/
 
 section
 
@@ -2583,8 +2509,6 @@ def OracleLightDenseSweepRecordPhaseResult
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepPlanner` -/
 
 section
 
@@ -2710,8 +2634,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepPackedPlanner` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2749,8 +2671,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackedRequestProgram` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2775,8 +2695,6 @@ def oracleLightPackedRequestProcedures : Program :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightDenseSweepPlannerRate` -/
 
 section
 
@@ -2863,8 +2781,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackedDenseRequestSetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2901,8 +2817,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightRedistributedNormalizeInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2930,8 +2844,6 @@ def oracleLightRedistributedNormalizeProcedures : Program :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshNormalizeLCM` -/
 
 section
 
@@ -3065,8 +2977,6 @@ theorem oracleLightWalshLCM_initialized {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshLCMAccumulatorBounds` -/
 
 section
 
@@ -3228,8 +3138,6 @@ theorem walshWitnessLCMNormalizeFuel_le :
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshRedistributionWeights` -/
 
 section
 
@@ -3580,8 +3488,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighProductGlobalBits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3613,8 +3519,6 @@ theorem selectorScheduledRowCount_le {w total incidences columns : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighProductSquaredBits` -/
 
 section
 
@@ -3714,8 +3618,6 @@ theorem selectorScheduledSquaredReadFuel_saved (degree : ℕ) (C : ℝ) (hC : 0 
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshCappedRedistributionLCM` -/
 
 section
 
@@ -4017,8 +3919,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerProtectSome` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4032,5 +3932,3 @@ open Light.Compiler ThreeSumApsp.WordRam
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

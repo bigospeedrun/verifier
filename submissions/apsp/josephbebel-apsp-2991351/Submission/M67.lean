@@ -14,8 +14,6 @@ import Submission.M68
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `OracleLightHighSlabAccumulate` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2044,8 +2042,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPhysicalCollapsedEntry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3712,8 +3708,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPhysicalWorkspaceProgram` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3890,8 +3884,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightSelectorLowRankedReadout` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4061,8 +4053,6 @@ theorem oracleLightSelectorLowGlobalReadout_readOnly_initialized
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightSelectorLowMatchedScalarInitialization` -/
 
 section
 
@@ -4316,8 +4306,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowFullFoldBankReadout` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4392,8 +4380,6 @@ theorem selectorLowFullFoldBank_scalarBatch_meets
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightFullFoldScalarReadout` -/
 
 section
 
@@ -4834,8 +4820,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightFullFoldLowPipeline` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5069,8 +5053,6 @@ theorem oracleLightFullFoldLowReadout_ends
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightLowRaggedReadout` -/
 
 section
 
@@ -5313,8 +5295,6 @@ theorem oracleLightRaggedToLowReadout_ends
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightLowWorkspaceReadout` -/
 
 section
 
@@ -5778,8 +5758,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGoodCatalogRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6012,8 +5990,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorArenaFixedMenuInstall` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6034,5 +6010,3 @@ def selectorArenaMenuInstallActionBody (pLookup pCopy : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

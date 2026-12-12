@@ -55,8 +55,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4ScMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -220,8 +218,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4ScCost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -295,8 +291,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -361,8 +355,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11MatchB` -/
 
 section
 
@@ -494,8 +486,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11MatchC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -574,8 +564,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11MatchD` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -643,8 +631,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11MatchE` -/
 
 section
 
@@ -841,8 +827,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11MatchG` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -917,8 +901,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11MatchH` -/
 
 section
 
@@ -1039,8 +1021,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11MatchI` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1116,8 +1096,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11MatchJ` -/
 
 section
 
@@ -1211,8 +1189,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11MatchK` -/
 
 section
 
@@ -1376,8 +1352,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11StepA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1473,8 +1447,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11StepB` -/
 
 section
 
@@ -1610,8 +1582,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11StepC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1717,8 +1687,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11StepD` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1819,11 +1787,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankK1a2Parts` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankK1a2Parts`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -1867,11 +1831,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1aTopParts` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1aTopParts`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -1881,7 +1841,6 @@ namespace APSPResearch
 namespace Frontier
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 noncomputable section
-/-- (F1a-t, proved from the two leaf stubs) -/
 theorem h2Q3K1a_top_done : stub_pi% @h2Q3K1a_top.stmt := by
   intro Q ps hpc cl cb cf cr
   obtain ⟨ct, ⟨sT⟩⟩ := h2q3k1atp_tabs_done Q ps
@@ -1893,11 +1852,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankK1aParts` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankK1aParts`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -1920,11 +1875,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankL1bTop` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankL1bTop`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2044,11 +1995,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankK1bParts` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankK1bParts`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2069,11 +2016,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankTabsParts` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankTabsParts`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2081,7 +2024,7 @@ namespace APSPResearch
 namespace Frontier
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 noncomputable section
-/-- (proved) `tabs` from the four stages. -/
+/-- `tabs` from the four stages. -/
 theorem frontierH2Q3K_tabs_of_parts : stub_pi% @frontierH2Q3K_tabs.stmt := fun Q ps hη hηM => by
   obtain ⟨S₁⟩ := frontierH2Q3KT_pow_done Q ps hη hηM
   obtain ⟨S₂⟩ := frontierH2Q3KT_rep_done Q ps hη hηM
@@ -2094,11 +2037,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_DictBankFill` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_DictBankFill`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2106,7 +2045,6 @@ namespace APSPResearch
 namespace Frontier
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 noncomputable section
-/-- (proved) The kit from the parts. -/
 theorem h2Q3K_kit (Q : H2MDictReq) (ps : PlanStage) (hpc : ps.pairC ≤ planPairC) : Nonempty (H2Q3KKit Q ps) := by
   obtain ⟨ca, ⟨Xa⟩⟩ := h2Q3K_k1a_octx_of_parts Q ps hpc
   obtain ⟨cb, ⟨Xb⟩⟩ := h2Q3K_k1b_dict_of_parts Q ps
@@ -2146,11 +2084,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_Dict` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_Dict`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2176,11 +2110,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargM11Loops` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargM11Loops`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2276,11 +2206,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargM11Parts` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargM11Parts`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2396,11 +2322,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunPreV` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunPreV`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2436,11 +2358,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunPreAe` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunPreAe`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2501,11 +2419,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunPreAf` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunPreAf`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2592,11 +2506,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunPreAh` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunPreAh`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2644,11 +2554,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunParts` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunParts`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2787,11 +2693,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_Marg` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_Marg`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2800,7 +2702,6 @@ namespace Frontier
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 open APSPResearch.Mix
 noncomputable section
-/-- (proved) The kit from the parts. -/
 theorem h2Q3M_kit (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage) :
     Nonempty (H2Q3MKit C Q Nb M ε ps) := by
   obtain ⟨c3b, ⟨X3b⟩⟩ := h2Q3S_p3b_consts_done
@@ -2854,11 +2755,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_OwnerOwned` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_OwnerOwned`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2901,11 +2798,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_OwnerShellsParts` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_OwnerShellsParts`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2914,7 +2807,6 @@ namespace Frontier
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 open APSPResearch.Mix
 noncomputable section
-/-- (proved) The kit from the parts. -/
 theorem h2q3os_kit (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) :
     Nonempty (H2Q3OSKit C Q ps) := by
   obtain ⟨c1, ⟨X1⟩⟩ := h2q3os_x1_ssub_done
@@ -2940,11 +2832,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_OwnersInc` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_OwnersInc`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2953,7 +2841,6 @@ namespace Frontier
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 open APSPResearch.Mix
 noncomputable section
-/-- (proved) The kit from the parts. -/
 theorem h2q3ninc_kit (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
     (ps : PlanStage) : Nonempty (H2Q3NIKit C Q Nb M ε ps) := by
   obtain ⟨c3b, ⟨X3b⟩⟩ := h2Q3S_p3b_consts_done
@@ -2984,11 +2871,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_OwnersKey` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_OwnersKey`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -2997,7 +2880,6 @@ namespace Frontier
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 open APSPResearch.Mix
 noncomputable section
-/-- (proved) The kit from the parts. -/
 theorem h2q3nkey_kit (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
     (ps : PlanStage) : Nonempty (H2Q3NKKit C Q Nb M ε ps) := by
   obtain ⟨c3b, ⟨X3b⟩⟩ := h2Q3S_p3b_consts_done
@@ -3027,11 +2909,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_OwnersMRouteMain` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_OwnersMRouteMain`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -3283,11 +3161,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_OwnersPackPost` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_OwnersPackPost`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -3341,11 +3215,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_OwnersPack` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_OwnersPack`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -3422,11 +3292,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_OwnersSel` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_OwnersSel`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -3435,7 +3301,6 @@ namespace Frontier
 open Light Light.Filter2 Filter APSP.PriceCertificate ThreeSumApsp.WordRam
 open APSPResearch.Mix
 noncomputable section
-/-- (proved) The kit from the parts. -/
 theorem h2q3nsel_kit (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ)
     (ps : PlanStage) : Nonempty (H2Q3NSKit C Q Nb M ε ps) := by
   obtain ⟨c3b, ⟨X3b⟩⟩ := h2Q3S_p3b_consts_done
@@ -3466,11 +3331,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_Owners` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_Owners`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -3497,11 +3358,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_Owner` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_Owner`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -3573,11 +3430,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierAsmR_Q3` -/
-
 section
-
-/-! Carriers of `FrontierAsmR_Q3`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 namespace APSPResearch
 namespace Frontier
@@ -3605,11 +3458,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKDir` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKDir`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -3790,11 +3639,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecOuter` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecOuter`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -4134,11 +3979,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecRootsStageA` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecRootsStageA`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -4370,11 +4211,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecRootsStageB` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecRootsStageB`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -4560,11 +4397,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecRootsStageH` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecRootsStageH`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -4700,11 +4533,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecRootsStageMain` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecRootsStageMain`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -4848,11 +4677,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecRoots` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecRoots`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -4868,11 +4693,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecCell` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecCell`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -4889,11 +4710,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecCells` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecCells`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5192,11 +5009,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVec` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVec`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5418,16 +5231,11 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BankFillFinal` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BankFillFinal`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
 namespace APSPResearch.Frontier
-/-- Closes the L2 bank fill stub: bank directory, vectors and sources are done; scatter is done. -/
 theorem frontierL2WB_fill_final : stub_pi% @frontierL2WB_fill.stmt := fun ps =>
   frontierL2WB_fill_of ps (frontierL2WBF_bank_of ps (frontierL2WBK_dir_done ps) (frontierL2WBK_vec_done ps)
     frontierL2WBK_src_done) frontierL2WBF_scatter_done
@@ -5435,11 +5243,7 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_Bank` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_Bank`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5457,11 +5261,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_Write` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_Write`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5518,11 +5318,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_Dense` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_Dense`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5556,11 +5352,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5587,11 +5379,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Prep` -/
-
 section
-
-/-! Carriers of `FrontierL2_Prep`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -5650,11 +5438,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierAssembly` -/
-
 section
-
-/-! Carriers of `FrontierAssembly`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 open Lean Elab Command
 namespace APSPResearch
@@ -5671,13 +5455,9 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierAssemblyQ3` -/
-
 section
 
-/-! Top-level wiring of the Q3 route: `apsp_target_q3`. The Q3 plan stage comes from the R-chain
-(`FrontierAsmR_*`, no `H2AnchorBridge`); every remaining stub that has a closed type-equal
-`_final/_done/_of_parts` companion is replaced transitively by `subst_auto`. -/
+/-! Top-level wiring of the Q3 route: `apsp_target_q3`. -/
 
 namespace APSPResearch
 namespace Frontier
@@ -5727,5 +5507,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

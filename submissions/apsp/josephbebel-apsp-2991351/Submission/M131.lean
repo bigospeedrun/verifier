@@ -12,8 +12,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_MargM9Code` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -169,8 +167,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM9Zero` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -258,8 +254,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM9Round` -/
 
 section
 
@@ -438,8 +432,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM9Inner` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -559,8 +551,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM9Key` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -569,10 +559,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `copy` (M9): one key
-
-STATUS (M9 copy): DONE. `h2Q3M_m9_copy_done` in MargM9Part (c = 400). Chain: Code -> Zero -> Round -> Inner -> Key -> Cong
-(congruence) -> Loop (`M9In_cong`) -> Outer (`m9_outer`) -> Link (`h2q3m9_link`) -> Done (`m9_Z`) -> Meets
-(`m9_meets`) -> Part.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -692,8 +678,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM9Cong` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -780,8 +764,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM9Loop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -847,8 +829,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM9Outer` -/
 
 section
 
@@ -993,8 +973,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM9Link` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1113,8 +1091,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM9Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1166,8 +1142,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargAggCode` -/
 
 section
 
@@ -1254,8 +1228,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargAggLoop` -/
 
 section
 
@@ -1405,8 +1377,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargAgg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1509,8 +1479,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM9Meets` -/
 
 section
 
@@ -1719,8 +1687,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM9Part` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1767,8 +1733,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunSCopy` -/
 
 section
 
@@ -1971,8 +1935,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersLibSortCopy` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2061,8 +2023,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersLibSortCmp` -/
 
 section
 
@@ -2249,8 +2209,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncKZero` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2348,8 +2306,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncKFor` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2427,8 +2383,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersIncKMask` -/
 
 section
 
@@ -2541,8 +2495,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncKProc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2610,8 +2562,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersIncKMaskRun` -/
 
 section
 
@@ -2733,8 +2683,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2815,7 +2763,7 @@ def Rec (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage) (l
 
 end H2Q3NGObj
 
-/-- (proved) `H2Q3NGrp` is `Rec` for some objects. -/
+/-- `H2Q3NGrp` is `Rec` for some objects. -/
 theorem h2q3nkey_grp_iff {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
     {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
     {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -2931,7 +2879,7 @@ structure H2Q3NKPart (m : ℕ) (own : H2Q3NKAddr → Fin m → ℕ)
   spec : ∀ (A : H2Q3NKAddr) (P : Program) (base : ℕ), (∀ i, own A i = base+ent i) →
     Installed P base (lib A) → Need A P → Give A P
 
-/-- (proved) A samples part as a keys part. -/
+/-- A samples part as a keys part. -/
 def H2Q3SPart.toNK {m : ℕ} {own : H2Q3SAddr → Fin m → ℕ} {Need Give : H2Q3SAddr → Program → Prop}
     (X : H2Q3SPart m own Need Give) : H2Q3NKPart m (fun A => own A.toS) (fun A => Need A.toS)
       (fun A => Give A.toS) where
@@ -2941,7 +2889,7 @@ def H2Q3SPart.toNK {m : ℕ} {own : H2Q3SAddr → Fin m → ℕ} {Need Give : H2
   ent := X.ent
   spec A P base h hI hN := X.spec A.toS P base h hI hN
 
-/-- (proved) A shared leaf as a keys part. -/
+/-- A shared leaf as a keys part. -/
 def H2Q3NLeaf.toNK {Give : ℕ → Program → Prop} (X : H2Q3NLeaf Give) (sel : H2Q3NKAddr → ℕ) :
     H2Q3NKPart 1 (fun A _ => sel A) (fun _ _ => True) (fun A P => Give (sel A) P) where
   lib _ := X.lib
@@ -3028,8 +2976,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3037,12 +2983,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `owners` / `keys`: the parts (stubs)
-
-One theorem per procedure of the keys kit (`FrontierH2_Q3_OwnersKeyFmt`), and the math parts.
-The assembly `FrontierH2_Q3_OwnersKey` (proved) links them with the samples parts
-`h2Q3S_p3b_consts`, `h2Q3S_p7a_class` and the shared leaves `oglob`, `cdig`, `prod`.
-
 | part | size | notes |
 |---|---|---|
 | `h2q3nkey_k1_kunit` | M | decode `ω` against `5^i`; the resolved sites; `[-1,0]` then the `Σw`-combinations (odometer); key word `code κ.1` by Horner in base 5, erased word `Σ_{d<j} ρ_d (n+1)^d` |
@@ -3129,8 +3069,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKey` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3138,9 +3076,8 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `owners` / `keys`: the kit, the stage and the composition (proved)
+# H2 / Q3, b2' `owners` / `keys`: the kit, the stage and the composition
 
-* `h2q3nkey_kit`: the parts of `FrontierH2_Q3_OwnersKeyParts` with their constants;
 * `H2Q3NKKit.driver_spec`: the linked library meets the driver specification;
 * `h2q3nkeyStage`: the stage `H2Q3NGrp → H2Q3NKeys`;
 * `frontierH2Q3N_keys_done : type_of% @frontierH2Q3N_keys`.
@@ -3214,7 +3151,7 @@ def lib (base : ℕ) : Program :=
     (K.Xc.lib (K.addr base) ++ (K.Xp.lib (K.addr base) ++ (K.X1.lib (K.addr base) ++
     (K.X2.lib (K.addr base) ++ K.X3.lib (K.addr base)))))))
 
-/-- (proved) The linked library meets the driver specification. -/
+/-- The linked library meets the driver specification. -/
 theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base)) :
     H2Q3NKDriverSpec C Q Nb M ε ps K.c3 (K.addr base) P := by
   set A := K.addr base with hA
@@ -3253,7 +3190,6 @@ end H2Q3NKKit
 /-! ## The keys stage -/
 
 set_option maxHeartbeats 4000000 in
-/-- (proved) The keys stage from the kit, the regular-set cost and the caps. -/
 def h2q3nkeyStage (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage)
     (K : H2Q3NKKit C Q Nb M ε ps) (K₁ N s k : ℕ)
     (hcost : ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
@@ -3333,8 +3269,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKBase` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3343,45 +3277,6 @@ set_option cse true
 
 /-!
 # Owners keys kit: the key count of a record is the key count of its routed group
-
-Status note (agent `h2q3nkk_`). Proved (std axioms only, built via bq.sh):
-* `h2q3nkey_caps_done` (`…OwnersKeyKCaps`; support `KNum`, `KAtoms`).
-* `h2q3nkey_cost_done` (`…OwnersKeyKCost`; support `KFacts`, `KLink`, `KBase`).
-  `h2q3nkk_link`: records inject into the groups of the explicit owner with
-  `h2Q3NKCnt = keys` and `1 ≤ rows`; `h2q3nkk_kcnt`/`_kcnt_le`: `KCnt` = card of the key type
-  `≤ Π_f (2^{n_f}+1)`; `h2q3nkk_sdata`: per-record routed data.
-**`h2q3nkey_k1_kunit_done` PROVED** (`…OwnersKeyKUDone`, bq-built, std axioms): c = 101000, lib = [main, scan]
-(`h2q3nkuLib`, scan at `A.kunit+1`). Chain: UMath, UScan (defs), UStepA/B (round), UDig (scan invariant),
-UOk, UScanRun, UFin, UScanIM (scan `IMeets`), UMem, ULoop, UOut, UBody, ULoopRun (outer loop), UProg, UFor,
-UPre1-4 (prelude), UMain (chain), UCtx, UNum, USpec, UDone.
-**Spec change (approved by main):** `h2Q3NKRecW` (OwnersKeyFmt) gained `+ h2Q3NKUnitW o` (the `kunit` scan clocks, sup over partitions of
-`Σ_f (2^{n_f}+1)(n_f+1)(L+2)`), since `kunit` scans all `2^n` masks regardless of `KCnt`. Re-proved: `h2q3nkk_unit_le` (`≤ ScanW`, KCost),
-caps (`hctx2`, KCaps) and `h2q3nkk_work_num` (hCtx now `≤ 2·(n+2)W^8`).
-**`h2q3nkey_k2_krec_done` PROVED** (`…OwnersKeyKRDone`, c = 1000*(cd+c7a+c1+cp+1), lib = [`h2q3nkrBodyAll`] in `KRRun`; std axioms
-bq-built, std axioms). Chain: KR{Math,Prog,Call,Sem,Inv,It1,It2,Loop,Copy,Dat,Facts,Hyp,Stat,Head,Mid,PM,Prod,Tail,Front,Back1,Back2,Run,Time,Done}
-(Front = head+unit loop, Back1 = copy+prod, Back2 = record stores + `KRPost` = spec post, Time = `h2q3nkr_total`).
-**`h2q3nkey_k3_driver_done` PROVED** (`…OwnersKeyKD17`, c = cg+c2+600, lib = `h2q3nkdLib` = [driver body, `h2q3m3Init`]; chain KD1..KD17, std axioms).
-The text below is the original design for kunit.
-* `…OwnersKeyKUMath` (builds): the pure model of `kunit`. `h2q3nkuList n c m E` = `[-1,0]` then,
-  for every mask `M < 2^n` that is `h2q3nkuValid` (bits only on resolved digits of `c`, `Σ bits = m`),
-  `[kept, E]` with `kept = Σ_i (bit_i ? 0 : dig_i c)·5^i`. Proved: `h2q3nku_nodup`,
-  `h2q3nku_length` (`≤ 1+2^n`), and `h2q3nku_mem`: membership iff `H2Q3NOptW A ρ p ω kw`
-  (for `c = code ω`, `m = Σ w`, `E = Σ_{d<j} ρ_d (n+1)^d`, `ω` none on the erased mask, `H2Q3SBnd`).
-* `…OwnersKeyKUScan` (compiles, ~6 min): the per-mask scan body `h2q3nkuScanBody` (Sm list, top digit
-  first with `Z = 5^{j+1}(c % 5^{n-j})`, `Y = 2^{j+1}(M % 2^{n-j})`, no division, `Expr` has only
-  `+ - *`) and `h2q3nku_step_run` (one round: new `Z, Y, bad, cnt, C`). Still to write: the loop
-  invariant (`smProc3_iends` with `pre/post`; scan returns `kept` if valid else `5^n`), the scan
-  procedure at `A.kunit+1` (call target is `A.kunit+1` inside `lib A`), the outer loop over
-  `M < 2^n` (`Stmt` level: `smStmt [call scan] ;; ite (res < W5) (stores) skip`, since `Sm` has no
-  conditional store and `SameOutside` forbids writing past `2·len`), the prelude (`W5 = 5^n`,
-  `W2 = 2^n`, `m = Σ w_d`, `E`; ctx layout `u+0=n, u+2=L, u+3=j, ρ_d at u+11+d, w_d at u+12+L+d`)
-  and the spec assembly with `h2q3nku_mem/nodup/length`. Time: `2^n·O(n)`, within
-  `c·(2^n+1)(n+1)(L+2)`. Scratch is registers only (`SameOutside` leaves no free cells).
-* krec product-leaf word check (`H2Q3NProdL` needs `(∏ items)(2F+1)+F ≤ word`): it FOLLOWS from
-  krec's hypotheses, no spec change needed. `∏ |items f|` is the key count `KCnt ≤ 2^(2S)`
-  (`h2q3nkk_kcnt_le2`, and `|items f| ≤ 1+2^{n_f}`), `F ≤ S`, so the product is
-  `≤ 2^(2S)(3S+1) ≤ 2^(14S+10) ≤ OwnW·UnitWord(S,L)` (`OwnW ≥ 1`, `UnitWord = (S+2)^(L+8)·2^(14S+10)`).
-  It also needs `∏ = KCnt` (injective option lists), which krec's own proof provides.
 -/
 
 namespace APSPResearch
@@ -3502,8 +3397,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKLink` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3611,8 +3504,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKAtoms` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3654,7 +3545,6 @@ theorem h2q3nkk_kcnt_le2 {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu}
   have := hcap.1
   omega
 
-/-- The atomic bounds of a keys-kit record. -/
 theorem h2q3nkk_atoms {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
     {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
     {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -3713,8 +3603,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUMath` -/
 
 section
 
@@ -3948,8 +3836,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUMem` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4065,8 +3951,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKULoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4152,8 +4036,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUOut` -/
 
 section
 
@@ -4269,8 +4151,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUScan` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4330,8 +4210,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUStepA` -/
 
 section
 
@@ -4435,8 +4313,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUStepB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4539,8 +4415,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUDig` -/
 
 section
 
@@ -4671,8 +4545,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUOk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4775,8 +4647,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUScanRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4848,8 +4718,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUFin` -/
 
 section
 
@@ -4930,8 +4798,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUScanIM` -/
 
 section
 
@@ -5039,8 +4905,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUBody` -/
 
 section
 
@@ -5163,8 +5027,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKULoopRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5234,8 +5096,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUProg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5287,8 +5147,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUFor` -/
 
 section
 
@@ -5351,8 +5209,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUPre1` -/
 
 section
 
@@ -5422,8 +5278,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUPre2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5489,8 +5343,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUPre3` -/
 
 section
 
@@ -5641,8 +5493,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUPre4` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5691,8 +5541,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUMain` -/
 
 section
 
@@ -5860,8 +5708,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUCtx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5922,8 +5768,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUNum` -/
 
 section
 
@@ -5995,8 +5839,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUSpec` -/
 
 section
 
@@ -6106,8 +5948,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKUDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6135,8 +5975,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRMath` -/
 
 section
 
@@ -6266,8 +6104,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRProg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6388,8 +6224,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRCall` -/
 
 section
 
@@ -6513,8 +6347,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMselCharUnit` -/
 
 section
 
@@ -6657,8 +6489,6 @@ end APSPResearch.Mix
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersLibK2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6667,10 +6497,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, owners library `prod` (h2q3nlk_): the list math of the product rows
-
-Status: list math only (proved, builds). The `prod` program and its IEnds proof (h2q3nlib_prod) are NOT
-written. Plan: zero-check and product loops, a header loop, then one flattened column-major
-Sm loop (columns descending so `inner` grows by multiplication; digit counters a, b, kk).
 
 `h2Q3NProd hdr ls` is `hdr`-prefixed rows; row `k` of `ls` (all rows) is
 `h2q3nlkRow ls k`, whose cell `f·iw+w` is word `w` of item `(k / Rs(ls.drop (f+1))) % len` of unit `f`.
@@ -6829,8 +6655,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK2Inner` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6951,8 +6775,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK2Pow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7046,8 +6868,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK2Out` -/
 
 section
 
@@ -7190,8 +7010,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK2` -/
 
 section
 
@@ -7371,8 +7189,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK3Scan` -/
 
 section
 
@@ -7599,8 +7415,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK3Tail` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7712,8 +7526,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK3Run` -/
 
 section
 
@@ -8061,8 +7873,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Cnt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8191,8 +8001,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Acc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8316,5 +8124,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

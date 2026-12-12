@@ -11,8 +11,6 @@ import Submission.M6
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorPointwiseRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -304,8 +302,6 @@ theorem selectorPointwiseFromDescriptor_continue {w : ℕ} (before after : List 
 end APSPResearch
 
 end
-
-/-! ### merged from `WordDot` -/
 
 section
 
@@ -1409,8 +1405,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `UpstreamBlockMajorHandoff` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1620,8 +1614,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `UpstreamFoldedNormalize` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1761,8 +1753,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `UpstreamFoldedPrepare` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1869,8 +1859,6 @@ def prepareFoldedNormalizeTime (len s : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorMachineRates` -/
 
 section
 
@@ -2083,8 +2071,6 @@ def selectorPointwiseTime (len : ℕ) : ℕ := 24*len+6
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTileRAM` -/
 
 section
 
@@ -2715,8 +2701,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTileLayoutSafety` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2997,8 +2981,6 @@ theorem selectorRectangularTileCore_layout_continue {w i k j r : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTileArena` -/
 
 section
 
@@ -3808,8 +3790,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTileDispatchRelay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4107,8 +4087,6 @@ theorem selectorTileDispatchRelay_continue_highFrame {w : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTileBatchRead` -/
 
 section
 
@@ -4474,8 +4452,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTileBatchLayout` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4780,8 +4756,6 @@ theorem SelectorTileArena.runBatchFixed {w : ℕ} (p : SelectorTileArena) (h : p
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTileAddressRAM` -/
 
 section
 
@@ -5521,8 +5495,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTileBatchSetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5810,8 +5782,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTileLaunchRelay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6051,8 +6021,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTileRuntimeScatter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6266,8 +6234,6 @@ theorem SelectorTileArena.runtimeBatchScatterFuel_logRate {w inner : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTileBatchDispatch` -/
 
 section
 
@@ -6881,8 +6847,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTileScheduledDispatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7257,8 +7221,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `UpstreamSelectorInterpreter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7329,8 +7291,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `UpstreamSelectorNormalize` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7365,8 +7325,6 @@ def selectorNormalizeTime (len s traceLength : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `UpstreamFullFoldArithmetic` -/
 
 section
 
@@ -7497,8 +7455,6 @@ end FullFoldWalshRequest
 end APSPResearch
 
 end
-
-/-! ### merged from `OraclePackedRequests` -/
 
 section
 
@@ -7762,8 +7718,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleRequestKernel` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7793,8 +7747,6 @@ def oracleRequestKernelTime (raw : ℤ) (prime side bits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleRequestTable` -/
 
 section
 
@@ -7838,8 +7790,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OraclePackedInput` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7882,8 +7832,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleOperandResidues` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7925,8 +7873,6 @@ def oracleNativeOperandResiduesTime (n U : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleDirectTriangle` -/
 
 section
 
@@ -8138,5 +8084,3 @@ theorem oracleDirectBlock_meets {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

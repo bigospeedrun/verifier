@@ -16,8 +16,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Limits` -/
-
 section
 
 /-!
@@ -329,8 +327,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Costs` -/
-
 section
 
 /-!
@@ -599,8 +595,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.OfflineStatement` -/
-
 section
 
 /-!
@@ -735,8 +729,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.OfflineStatement` -/
-
 section
 
 /-!
@@ -803,8 +795,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Statement` -/
 
 section
 
@@ -910,8 +900,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Layout` -/
 
 section
 
@@ -1189,8 +1177,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.PrunedEnc.Entry` -/
-
 section
 
 /-!
@@ -1360,8 +1346,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Program` -/
-
 section
 
 /-!
@@ -1452,8 +1436,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Program` -/
 
 section
 
@@ -1597,8 +1579,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Corollary26` -/
 
 section
 
@@ -2126,8 +2106,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Corollary26.Regime` -/
-
 section
 
 /-!
@@ -2273,8 +2251,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Corollary26.AllInstances` -/
 
 section
 
@@ -2658,8 +2634,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Corollary26.Program` -/
-
 section
 
 /-!
@@ -2810,8 +2784,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Corollary26.Claim` -/
-
 section
 
 /-!
@@ -2875,8 +2847,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.TopProcedure` -/
 
 section
 
@@ -3237,8 +3207,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Corollary15_16.Layout` -/
 
 section
 
@@ -3796,8 +3764,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Machine.PolylogIsLittleO` -/
-
 section
 
 /-!
@@ -3851,8 +3817,6 @@ end ThreeSumApsp.WordRam
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Theorem19.Layout` -/
 
 section
 
@@ -3959,8 +3923,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Theorem22.ApspLayout` -/
 
 section
 
@@ -4090,8 +4052,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Theorem22.ThreeSumLayout` -/
-
 section
 
 /-!
@@ -4171,5 +4131,3 @@ end Light.Sec3
 
 end
 end
-
--- ported by pkg/scripts/port.py

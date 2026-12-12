@@ -15,8 +15,6 @@ import Submission.M75
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_LayCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -204,8 +202,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRoots` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -214,9 +210,6 @@ set_option cse true
 
 /-!
 # L2 writer, B2 roots: sub-skeleton of `frontierL2WBV_roots`
-
-`frontierL2WBV_roots_of` proves `type_of% @frontierL2WBV_roots` from two procedures and the
-math of `FrontierL2_Build_BKVecRootsMath`.
 
 * **copy** `[src, out, N, D] ↦ ·` (native S). It writes stage `0`: `out+j` gets `mem (src+j/D)` if
   `j % D = 0`, else `0`, for `j < N·D`. Time `C·(N·D+1)`.
@@ -338,8 +331,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_IBucketsLoops` -/
 
 section
 
@@ -715,8 +706,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IBucketsRound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -990,8 +979,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IBucketsPre` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1132,8 +1119,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IBucketsFacts` -/
 
 section
 
@@ -1351,8 +1336,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IColsCode` -/
 
 section
 
@@ -1596,8 +1579,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IColsMath` -/
 
 section
 
@@ -1886,7 +1867,7 @@ theorem l2wc_codeOf_eq (side : Bool) {j t u : ℕ} (hj : j < selectorLowFullFold
   have hrem : ∀ side, l2wRemOf x hp plan side ((l2wcPre (2*M) j+t)*T+u) =
       M/2-selectorLowChannelAxisUsed side (selectorLowCyclicChannelAxis side ch) ch := by
     intro side; unfold l2wRemOf; rw [dif_pos hc,hopp]
-  clear hsymm  -- (pkg/port: omega exhausts memory in the merged context unless the unused hypotheses are cleared)
+  clear hsymm
   clear hch' hmem hl hr hmono haS hcnt hL hR hRc hRank
   unfold l2wcCodeOf l2wKappa l2wcCode
   rw [hopp,hrem]
@@ -1957,8 +1938,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BankSize` -/
 
 section
 
@@ -2127,8 +2106,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WriteBank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2150,8 +2127,7 @@ With `k ≥ (c-1)M`, `4^M ≥ sp` and `γ := log₄12+(c-1)·log₄(3/4) < 0`, t
 `R(b) = 3.98·10⁻⁵`. Term B has the same gap at `φ = b`.
 
 **Yates term.** Through `frontierL2P_levelStartup_done` it is at most `n^{3+φ/2-3b/2+(b+φ)ψ}`.
-The gap is `(b-φ)/2+(b+φ)(reads-ψ) ≥ 9·10⁻¹⁰` with the provable `reads ≥ 0.40305471`. The
-exact finite count has gap `≈ 0.023·log₂n` bits (scratch `l2w/bankfits_finite.py`).
+The gap is `(b-φ)/2+(b+φ)(reads-ψ) ≥ 9·10⁻¹⁰` with the provable `reads ≥ 0.40305471`.
 
 This file proves the exponent facts: `l2w_logb_two_three_le`, `l2w_gamma_le` and
 `l2w_root_gap`.
@@ -2205,8 +2181,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Prep_Startup` -/
 
 section
 
@@ -2404,8 +2378,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_WriteBankFits` -/
 
 section
 
@@ -2882,8 +2854,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WritePanel` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3050,8 +3020,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BankCells` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3062,9 +3030,9 @@ set_option cse true
 # L2 writer, B2: the cells part `L2WBCells`
 
 `9·|D|+Σ l2wbSize ≤ polyBound` for good plans, from
-* `l2w_entries_le` and `l2w_panel_crude` (FrontierL2_Build_WritePanel), with `|D| ≤ entries` and
+* `l2w_entries_le` and `l2w_panel_crude`, with `|D| ≤ entries` and
   `l2wbSize ≤ l2wPanelWork`;
-* `l2wb_sizePoly_done` (FrontierL2_Build_BankSize): `k·l2Packed` and `Q^{W+1}` are polynomial.
+* `l2wb_sizePoly_done`: `k·l2Packed` and `Q^{W+1}` are polynomial.
 -/
 
 namespace APSPResearch
@@ -3106,8 +3074,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_WPanelBasic` -/
 
 section
 
@@ -3356,8 +3322,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_WPanelGrid` -/
 
 section
 
@@ -3828,8 +3792,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKDirMath` -/
 
 section
 
@@ -4302,8 +4264,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_Assemble` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4588,8 +4548,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocPass_RowMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4739,8 +4697,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_LocPass_Gather` -/
 
 section
 
@@ -5261,8 +5217,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocPass_Arith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5565,8 +5519,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocPass_Term` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5796,8 +5748,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocPass_Score` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6025,8 +5975,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_LocPass_Round` -/
 
 section
 
@@ -6434,8 +6382,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocPass_Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6628,8 +6574,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_LocPass_Cnt` -/
 
 section
 
@@ -6958,8 +6902,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocPass_Rank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7082,8 +7024,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_LocPass_Row` -/
 
 section
 
@@ -7329,8 +7269,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocPass_Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7356,8 +7294,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierP_Cover_TablesProcs` -/
 
 section
 
@@ -7497,8 +7433,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_TablesMain` -/
 
 section
 
@@ -7868,8 +7802,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_Greedy` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7997,8 +7929,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_LayArith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8084,8 +8014,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_MixFormat_Proofs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8154,8 +8082,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankLRestrict` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8182,5 +8108,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

@@ -17,8 +17,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_BKDirCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -741,8 +739,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bTail` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -891,8 +887,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -909,7 +903,7 @@ parts (`H2Q3GPart`, the pattern of `H2Q3KPart`).
 
 * `h2q3gPlan C F₀ n S` is the tuple `(F, T, L, nmax)`. The candidate is `F = max 1 (min (min F₀ (Fcap n)) S)`
   with `Fcap n = log₂ log₂ n`, the family `balFam F (finRange S)` of `T` partitions
-  (`FrontierH2_Mix_Balance`), `L = |sizes|-1` and `nmax = max_f propShare S F f`. The candidate is
+ , `L = |sizes|-1` and `nmax = max_f propShare S F f`. The candidate is
   used iff the cap `T·(nmax+1)^(F(L+1)) ≤ n+S+1` holds (**for every input**, `H2MGeoCap`); otherwise
   the fallback `(F,T,L,nmax) = (1,1,0,S)`: one unit holding every site, one all-zero partition row.
 * `h2q3gRow F S τ i`: the unit of site `i` in partition `τ` (the `τ`-th member of `balFam`).
@@ -935,7 +929,7 @@ scratch (dead afterwards).
 
 | part | procedure | calls | size |
 |---|---|---|---|
-| G0 | `div`: the shift-subtract division, relocated (`h2q3sDivBody`) | – | S (proved) |
+| G0 | `div`: the shift-subtract division, relocated (`h2q3sDivBody`) | – | S |
 | G1 | `fcap(n)`: `⌊log₂ log₂ n⌋` by two counting loops | – | S |
 | G2 | `share(X,F,f)`: `propShare X F f` (recursive halving, `div`) | `div` | M |
 | G3 | `tcount(S,F,B)`: `min B |balFam F (finRange S)|`, saturating, by `T(n,F) = max 1 n·T(w,F/2)·T(n-w,F-F/2)`, `w = n⌊F/2⌋/F` | `div` | M |
@@ -945,10 +939,6 @@ scratch (dead afterwards).
 | G7 | `pick(S,F,T,part,wp,w)`: first balanced partition of one word | `share` | M |
 | G8 | `units(m,F,L,T,out)`: the `T·F` unit blocks | `share, div` | M |
 | G9 | `driver` | `plan, rows, pick, units` | M |
-
-Math stubs (in `FrontierH2_Q3_DictGeomParts`): `h2Q3G_geom_ex` (L: `G` from the tables, `anch`,
-`H2MGeoCap`), `h2Q3G_regular` (M: the regular-set facts), `h2Q3G_caps` (M: every-input caps),
-`h2Q3G_cost` (M: regular-set clock), `h2Q3G_sites_pos` (S: `0 < sites`).
 -/
 
 namespace APSPResearch
@@ -1102,7 +1092,7 @@ def Rec (Q : H2MDictReq) (ps : PlanStage) (lim : Limits) (hn : 0 < x.n) (source 
 
 end H2Q3GObj
 
-/-- (proved) `H2Q3DBanked` is `Rec` for some objects. -/
+/-- `H2Q3DBanked` is `Rec` for some objects. -/
 theorem h2Q3G_banked_iff {Q : H2MDictReq} {ps : PlanStage} {lim : Limits} {x : OracleInst}
     [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ}
     {hb : b < plan.shiftsL.length*plan.shiftsR.length} {mem : ℕ → ℤ} {live : Set ℤ} {r fr : ℕ} :
@@ -1200,8 +1190,7 @@ def H2Q3GShareSpec (c : ℕ) (A : H2Q3GAddr) (P : Program) : Prop :=
 
 /-- (G3) `tcount(S,F,B) = min B |balFam F (finRange S)|` by the saturating recursion
 `T(n,F) = max 1 n·T(⌊n⌊F/2⌋/F⌋,F/2)·T(n-⌊n⌊F/2⌋/F⌋,F-F/2)` (`T(·,0)=0`, `T(·,1)=1`; every
-factor is capped at `B` first, so words stay `≤ (B+1)^3`). Needs the length formula (a math
-fact of the stub). -/
+factor is capped at `B` first, so words stay `≤ (B+1)^3`). -/
 def H2Q3GTcountSpec (c : ℕ) (A : H2Q3GAddr) (P : Program) : Prop :=
   ∀ (lim : Limits) (d S F B : ℕ) (μ : ℕ → ℤ) (live : Set ℤ), Std lim → d+4+F ≤ lim.depth →
     (((B+1)^3+8*(S+1)*(F+1) : ℕ) : ℤ) ≤ lim.word →
@@ -1327,8 +1316,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1336,14 +1323,9 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, a2' `geom`: the parts (stubs)
-
-One theorem per procedure of the kit (`FrontierH2_Q3_DictGeomFmt`: reference definitions, layout,
-call graph, specs), plus the math parts. The assembly in `FrontierH2_Q3_DictGeom` is proved.
-
 | part | size | notes |
 |---|---|---|
-| `h2q3g_p0_div` | S (proved) | `[h2q3sDivBody]` |
+| `h2q3g_p0_div` | S | `[h2q3sDivBody]` |
 | `h2q3g_p1_fcap` | S | two counting loops |
 | `h2q3g_p2_share` | M | `propShare` recursion |
 | `h2q3g_p3_tcount` | M | saturating `|balFam|`; needs the length formula |
@@ -1527,8 +1509,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeom` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1539,10 +1519,9 @@ set_option cse true
 # H2 / Q3, a2' `geom`: the kit, the stage and the composition
 
 * `H2Q3GKit`: the ten parts with their clock constants, linked into one library. `driver_spec`
-  (proved) gives the driver contract for the linked library.
+  gives the driver contract for the linked library.
 * `h2Q3G_post` (proved from `h2Q3G_geom_ex`, `h2Q3G_regular`): the driver output `H2Q3GRes` gives
   `H2ADicted'`.
-* `h2Q3GStage` (proved): the stage from the kit, the regular-set cost and the caps.
 * `frontierH2Q3D_geom_of_parts : type_of% @frontierH2Q3D_geom`.
 -/
 
@@ -1620,7 +1599,7 @@ def lib (base : ℕ) : Program :=
     (K.X6.lib (K.addr base) ++ (K.X7.lib (K.addr base) ++ (K.X8.lib (K.addr base) ++
     K.X9.lib (K.addr base)))))))))
 
-/-- (proved) The linked library meets the driver specification. -/
+/-- The linked library meets the driver specification. -/
 theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base)) :
     H2Q3GDriverSpec C Q ps K.cd (K.addr base) P := by
   set A := K.addr base with hA
@@ -1674,7 +1653,6 @@ theorem h2q3g_depth_le (F₀ s k : ℕ) (pars : List ℕ) :
   omega
 
 set_option maxHeartbeats 4000000 in
-/-- (proved) The stage from the kit, the regular-set cost, the caps and the output conversion. -/
 def h2Q3GStage (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) (K : H2Q3GKit C Q ps)
     (K₁ N s k : ℕ)
     (hcost : ∀ (x : OracleInst) [NeZero x.p] (hp : 0 < x.p),
@@ -1751,7 +1729,7 @@ def h2Q3GStage (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) (K : H2Q3GKit C Q
         have h3 := Nat.le_add_left (K.cd*(polyBound s k pars+1)) (K.cd*(K₁+1)*(h2Env pars+1))
         omega
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -1761,8 +1739,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Facts` -/
 
 section
 
@@ -1864,8 +1840,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Code` -/
 
 section
 
@@ -2070,8 +2044,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Cost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2163,8 +2135,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Math` -/
 
 section
 
@@ -2263,8 +2233,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Ph1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2361,8 +2329,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Blk1` -/
 
 section
 
@@ -2528,8 +2494,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Ph2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2631,8 +2595,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Blk2` -/
 
 section
 
@@ -2796,8 +2758,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Ph3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2869,8 +2829,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Ph4` -/
 
 section
 
@@ -2975,8 +2933,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Time` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3058,8 +3014,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKUnitMath` -/
 
 section
 
@@ -3169,8 +3123,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKPickZ` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3255,8 +3207,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKShareRound` -/
 
 section
 
@@ -3402,8 +3352,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKShareMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3492,8 +3440,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKUnitPre` -/
 
 section
 
@@ -3600,8 +3546,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Run` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3654,8 +3598,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Chain` -/
 
 section
 
@@ -3767,8 +3709,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Eq` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3828,8 +3768,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Words` -/
 
 section
 
@@ -3891,8 +3829,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK4Part` -/
 
 section
 
@@ -4017,8 +3953,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKSitesPos` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4050,8 +3984,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKCapsArith` -/
 
 section
 
@@ -4137,8 +4069,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKCaps` -/
 
 section
 
@@ -4262,8 +4192,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4376,8 +4304,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM5` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4450,8 +4376,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGcP` -/
 
 section
 
@@ -4604,8 +4528,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4682,8 +4604,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKRlistB` -/
 
 section
 
@@ -4784,8 +4704,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKRlistD` -/
 
 section
 
@@ -4926,8 +4844,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGcM1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5058,8 +4974,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGcT` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5162,8 +5076,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGcI` -/
 
 section
 
@@ -5298,8 +5210,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGcZ` -/
 
 section
 
@@ -5454,8 +5364,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKRlistA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5560,8 +5468,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKRlistC` -/
 
 section
 
@@ -5702,8 +5608,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKRlistE` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5803,8 +5707,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5812,12 +5714,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `owners` / `groups`: the parts (stubs)
-
-One theorem per procedure of the groups kit (`FrontierH2_Q3_OwnersGrpFmt`), and the math parts.
-The assembly `FrontierH2_Q3_OwnersGrp` (proved) links them; the shared sort `h2q3nlib_sort`
-enters through `H2Q3NLeaf.toNG`.
-
 | part | size | notes |
 |---|---|---|
 | `h2q3ngrp_g1_gcopy` | S | two nested loops over `incOff`, copy `3+2F` words and append `z` |
@@ -5903,8 +5799,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKRlist` -/
 
 section
 
@@ -6087,8 +5981,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGcM2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6138,8 +6030,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGcopy` -/
 
 section
 
@@ -6313,8 +6203,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGnC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6386,8 +6274,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKTcountMath` -/
 
 section
 
@@ -6550,8 +6436,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Math` -/
 
 section
 
@@ -6792,8 +6676,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Memo` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6973,8 +6855,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Tcm1` -/
 
 section
 
@@ -7161,8 +7041,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Tcm2` -/
 
 section
 
@@ -7459,8 +7337,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Walk1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7526,8 +7402,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Walk2` -/
 
 section
 
@@ -7702,8 +7576,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Walk3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7796,8 +7668,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Walk4` -/
 
 section
 
@@ -8011,8 +7881,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Walk5` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8163,8 +8031,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomK5Site` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8261,8 +8127,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKDiv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8295,11 +8159,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierP_Cover_Locators_Pass` -/
-
 section
-
-/-! Carriers of `FrontierP_Cover_Locators_Pass`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8316,5 +8176,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

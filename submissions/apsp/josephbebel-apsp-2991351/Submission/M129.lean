@@ -14,8 +14,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_DictWordsDecCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -100,8 +98,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsDecSide` -/
 
 section
 
@@ -267,8 +263,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsDecLoop` -/
 
 section
 
@@ -514,8 +508,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsPosCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -655,8 +647,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsPosNext` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -748,8 +738,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsPosLoop` -/
 
 section
 
@@ -976,8 +964,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsPosRun1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1093,8 +1079,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsPosRun2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1209,8 +1193,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsPosRun3` -/
 
 section
 
@@ -1353,8 +1335,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsPosStage` -/
 
 section
 
@@ -1595,8 +1575,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsDecRun1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1779,8 +1757,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsDecRun2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1934,8 +1910,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsDecStage` -/
 
 section
 
@@ -2216,8 +2190,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2324,8 +2296,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNBits` -/
 
 section
 
@@ -2455,8 +2425,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNSign` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2574,8 +2542,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNSite` -/
 
 section
 
@@ -2803,8 +2769,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNHalf` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2980,8 +2944,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNLoop` -/
 
 section
 
@@ -3213,8 +3175,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNRun1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3390,8 +3350,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNRun2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3526,8 +3484,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3615,8 +3571,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNTime` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3667,8 +3621,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsLetNStage` -/
 
 section
 
@@ -3945,8 +3897,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsX1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3955,8 +3905,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, a2' words: `frontierH2Q3W_words_done` (h2q3wx_)
-
-Status: composed from `frontierH2Q3WW_dec_done` and `frontierH2Q3WW_letters_done`.
 -/
 
 namespace APSPResearch
@@ -3976,8 +3924,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZCode` -/
 
 section
 
@@ -4126,8 +4072,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZEnv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4275,8 +4219,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZPow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4366,8 +4308,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZScan` -/
 
 section
 
@@ -4499,8 +4439,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZCalls` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4569,8 +4507,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZSetup` -/
 
 section
 
@@ -4684,8 +4620,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZMark` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4757,8 +4691,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZMarkIter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4829,8 +4761,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZMarkOk` -/
 
 section
 
@@ -4907,8 +4837,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZMarkMeets` -/
 
 section
 
@@ -5016,8 +4944,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZFin` -/
 
 section
 
@@ -5178,8 +5104,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZFinOk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5282,8 +5206,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZFinMeets` -/
 
 section
 
@@ -5402,8 +5324,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZMain1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5495,8 +5415,6 @@ end
 end Frontier
 end APSPResearch
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZOk` -/
 
 section
 
@@ -5677,8 +5595,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZMain2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5764,8 +5680,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZMain3` -/
 
 section
 
@@ -5858,8 +5772,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZMain4` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5939,8 +5851,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZCtx` -/
 
 section
 
@@ -6099,8 +6009,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZMain5` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6203,8 +6111,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZMain6` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6270,8 +6176,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZPre` -/
 
 section
 
@@ -6342,8 +6246,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZVals` -/
 
 section
 
@@ -6420,8 +6322,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsYVol` -/
 
 section
 
@@ -6611,8 +6511,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZSize` -/
 
 section
 
@@ -6831,8 +6729,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZCost1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6938,8 +6834,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZRun` -/
 
 section
 
@@ -7106,8 +7000,6 @@ end Frontier
 end APSPResearch
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZEnds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7251,8 +7143,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZSize2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7350,8 +7240,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZMath1` -/
 
 section
 
@@ -7489,8 +7377,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZMath2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7605,8 +7491,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZSzX` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7657,8 +7541,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZPost` -/
 
 section
 
@@ -7719,8 +7601,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZPre2` -/
 
 section
 
@@ -7831,8 +7711,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZPre3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7930,8 +7808,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZClk` -/
 
 section
 
@@ -8032,8 +7908,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsYFacts` -/
 
 section
 
@@ -8245,8 +8119,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsVCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8329,5 +8201,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

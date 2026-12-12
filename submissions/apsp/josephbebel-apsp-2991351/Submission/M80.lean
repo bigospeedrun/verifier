@@ -6,8 +6,6 @@ import Submission.M76
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_BKVecRawMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -16,9 +14,6 @@ set_option cse true
 
 /-!
 # L2 writer, raw table: the composition `frontierL2WBV_raw_of`
-
-`frontierL2WBV_raw_done : type_of% @frontierL2WBV_raw` from the parts of
-`FrontierL2_Build_BKVecRaw.lean`.
 -/
 
 namespace APSPResearch
@@ -589,5 +584,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

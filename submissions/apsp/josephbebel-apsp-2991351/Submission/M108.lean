@@ -19,8 +19,6 @@ import Submission.M99
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Cov2` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.PriceTreeReplay
 open APSP.PriceCertificate.ActionReplay APSP.PriceCertificate.CertificateReflection
@@ -229,5 +227,3 @@ theorem check_root110 : checkDecodedAt geometry node_root110 polygon_root110 = t
     (by decide +kernel)
 
 end
-
--- ported by pkg/scripts/port.py

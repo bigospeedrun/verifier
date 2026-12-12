@@ -12,8 +12,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_DictWordsCat` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -102,7 +100,7 @@ def h2q3wc_rankR.stmt (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (source : ℕ
     Prop := True
 
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -111,8 +109,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsFrame` -/
 
 section
 
@@ -187,8 +183,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsWords` -/
 
 section
 
@@ -302,7 +296,7 @@ def h2q3ww_letter.stmt (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (source : �
       h2q3wLetterAt x hp source hn z a.val) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -311,8 +305,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecPreMain` -/
 
 section
 
@@ -469,8 +461,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_ISetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -484,9 +474,9 @@ set_option cse true
 
 The entry body (frame `[0, lay, fr]`) loads `stop = mem (lay+10)`, calls the main procedure on the
 cover frame `coverArgVals fr₀ fr` read from the pass context (`ptr = fr`), stores `lay` into word 3
-of the returned record and returns it. The main procedure (`FrontierL2_Build_ISetupMain`) runs
+of the returned record and returns it. The main procedure runs
 the layout prelude, the proved locator and catalog phases, and sorts the catalog masks by a
-presence table (`FrontierL2_Build_ISetupSort`). `Γ.2` is used in place: `xi = matBase+M·W`.
+presence table. `Γ.2` is used in place: `xi = matBase+M·W`.
 Clock: `cheapTime` of the prelude and the phases plus `O(2^W+B+W) ≤ O(n²)`, inside `h2Clock`
 through `l2LayEnv_le 2`.
 -/
@@ -751,8 +741,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecPreCode` -/
 
 section
 
@@ -1106,8 +1094,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecPreStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1117,7 +1103,7 @@ set_option cse true
 /-!
 # L2 writer, B2 vector: the prelude `frontierL2WBV_prelude`
 
-`frontierL2WBV_prelude_done : type_of% @frontierL2WBV_prelude`. The entry (`FrontierL2_Build_BKVecPreCode`)
+`frontierL2WBV_prelude_done : type_of% @frontierL2WBV_prelude`. The entry
 runs the setup main procedure (locator and catalog phases, sorted catalog) and rewrites its record
 into the header `[f, g1, g2, sc]`. Clock `C·(l2wbvPreWork + n²(log n+1)² + 1)`: the reused
 procedures cost `O(n²(log n+1)²)`. Memory above `f` is not framed, scratch of the phases lies there.
@@ -1223,8 +1209,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsCatSetup` -/
 
 section
 
@@ -2104,8 +2088,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsCatMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2144,8 +2126,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsCatRank` -/
 
 section
 
@@ -2889,8 +2869,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsCatDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2916,8 +2894,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsLetIdx` -/
 
 section
 
@@ -3007,8 +2983,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsLetMath` -/
 
 section
 
@@ -3159,8 +3133,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsIdsMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3223,8 +3195,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsTags` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3233,14 +3203,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, a2' words: sub-skeleton of `frontierH2Q3W_tags`
-
-**STATUS (stage `frontierH2Q3WT_tags`): DONE.** `frontierH2Q3WT_tags_done : type_of% @frontierH2Q3WT_tags`
-(file `DictWordsZStage`, prefix `h2q3wz_`, files `DictWordsZ*`; axioms: propext, Classical.choice, Quot.sound).
-`frontierH2Q3W_tags_done : type_of% @frontierH2Q3W_tags` is in `DictWordsZWire` (the composition below, with the
-`_done` stages and math parts `h2q3wt_req_lt_done`, `h2q3wt_obs_col_done`, `h2q3wt_volume_done`,
-`h2q3w_tags_facts_done`). Pieces: ZCode/ZEnv/.. (procedures), ZRun (`h2q3wz_main_run`), ZEnds (`h2q3wz_main_iends`),
-ZMath1/2 (rank/req/job/tags equal the math defs), ZSize/ZSize2/ZSzX/ZPre2/ZPre3/ZClk (sizes, bounds, clock),
-ZPost (`H2Q3WTagsX` from the final memory), ZStage (assembly, `Need` = `polyBound (a+b+60) (a+10)`, cells `polyBound 24 5`, depth 6).
 
 `frontierH2Q3W_tags_of_parts : type_of% @frontierH2Q3W_tags` from two native stages and two math
 parts. For `U = a/b` (`a = q.num.toNat`, `b = q.den`) the stage writes the explicit tables of
@@ -3431,7 +3393,7 @@ def h2q3wt_volume.stmt (a b : ℕ) (hb : 0 < b) (hU : ((a : ℝ)/b) ≤ h2MUCap)
       polyBound h2Q3ValK h2Q3ValK [x.n]) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -3440,8 +3402,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsIdsMath2` -/
 
 section
 
@@ -3524,8 +3484,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsIdsLoop` -/
 
 section
 
@@ -3771,8 +3729,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsIdsCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3898,8 +3854,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsIdsRun` -/
 
 section
 
@@ -4077,8 +4031,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsIdsStage` -/
 
 section
 
@@ -4307,8 +4259,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsTagsReq` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4394,30 +4344,11 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsYObs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
-
-/-!
-# STATUS of the `h2q3wy_` work (dictionary words, tags and desc)
-
-Proved and built (no sorry/axiom): `h2q3wt_obs_col_done` (YObs), `h2q3wt_volume_done` (YVol),
-`h2q3w_tags_facts_done` (YPos, YFacts; `Cp = 2`, `N₀ = 2^K` with `K = 10^14` kept opaque so that
-the elaborator never evaluates `2^(10^14)`).
-
-NOT done: `frontierH2Q3WT_tags` (native tags stage) and `frontierH2Q3W_desc` (native desc stage).
-Plan for tags, following `DictWordsIds*` (about 900 lines): (1) zero a `bands^2` presence table;
-(2) for `q < len` mark `pl[q]/W*bands + pr[q]/W` (`W`, `bands` from the catalog record `rc`);
-(3) prefix ranks (`h2q3wPairRank`); (4) `cols = 2^floor(2*mid*a/b)` by a loop; `chunks` by
-`(J*runs+cols-1)/cols`; `tags = rank(bands^2)*chunks`; (5) per request `z`: `s = (z/runs/n^2)*runs+z%runs`,
-`req = rank[pair(z/runs)]*chunks+s/cols`, `job = s%cols`. All the postcondition arithmetic is in
-`h2q3wyBandG`-free form in `YPos`/`YObs`; `h2q3wy_seed_lt`, `h2q3wy_chunk_lt`, `h2q3wy_rank_le`,
-`h2q3wy_bands_le` give the size facts.
--/
 
 /-!
 # H2 / Q3, a2' words, tags: `h2q3wt_obs_col_done`
@@ -4631,8 +4562,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsYPos` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4778,8 +4707,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsDesc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4821,8 +4748,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsDescCap` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4851,8 +4776,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsVOut` -/
 
 section
 
@@ -4923,8 +4846,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsVNat` -/
 
 section
 
@@ -5049,8 +4970,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsVPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5165,8 +5084,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Pos` -/
 
 section
 
@@ -5314,8 +5231,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Code` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5421,8 +5336,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Link` -/
 
 section
 
@@ -5576,8 +5489,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Step` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5689,8 +5600,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Step2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5786,8 +5695,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Search` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5854,8 +5761,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Next` -/
 
 section
 
@@ -6089,8 +5994,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Gen` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6172,8 +6075,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2PosScan` -/
 
 section
 
@@ -6365,8 +6266,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2CodeScan` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6542,8 +6441,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Bridge` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6638,8 +6535,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2RowScan` -/
 
 section
 
@@ -6803,8 +6698,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Tick` -/
 
 section
 
@@ -7054,8 +6947,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Good` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7170,8 +7061,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2CntScan` -/
 
 section
 
@@ -7302,8 +7191,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2ValScan` -/
 
 section
 
@@ -7485,8 +7372,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Fill` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7569,8 +7454,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Env` -/
 
 section
 
@@ -7664,8 +7547,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Calls` -/
 
 section
 
@@ -7841,8 +7722,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2MainDef` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7926,8 +7805,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2MainA` -/
 
 section
 
@@ -8020,8 +7897,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2MainPre` -/
 
 section
 
@@ -8123,8 +7998,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2MainMem` -/
 
 section
 
@@ -8240,8 +8113,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankWGuard` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8270,5 +8141,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

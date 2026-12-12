@@ -44,8 +44,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Logic` -/
-
 section
 
 /-!
@@ -324,8 +322,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Seg` -/
-
 section
 
 /-!
@@ -550,8 +546,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Rules` -/
 
 section
 
@@ -913,8 +907,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.ArrayAt` -/
-
 section
 
 /-!
@@ -1053,8 +1045,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Assigns` -/
-
 section
 
 /-!
@@ -1119,8 +1109,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Frames` -/
 
 section
 
@@ -1508,8 +1496,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Calls` -/
-
 section
 
 /-!
@@ -1635,8 +1621,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Tactics` -/
 
 section
 
@@ -1809,8 +1793,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Ceil` -/
-
 section
 
 /-!
@@ -1911,8 +1893,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.Dominated` -/
 
 section
 
@@ -2207,8 +2187,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Instances` -/
-
 section
 
 /-!
@@ -2258,8 +2236,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.PowTable` -/
 
 section
 
@@ -2370,8 +2346,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.CountingSort` -/
 
 section
 
@@ -2497,8 +2471,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.CountSort` -/
 
 section
 
@@ -2995,8 +2967,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Emod` -/
-
 section
 
 /-!
@@ -3257,8 +3227,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Sieve` -/
 
 section
 
@@ -3677,8 +3645,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Logs` -/
-
 section
 
 /-!
@@ -3944,8 +3910,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Chunks` -/
 
 section
 
@@ -4227,8 +4191,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.NextPair` -/
-
 section
 
 /-!
@@ -4298,8 +4260,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.ZOrderFacts` -/
-
 section
 
 /-!
@@ -4347,8 +4307,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.SizeTable` -/
 
 section
 
@@ -4458,8 +4416,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Sqrt` -/
-
 section
 
 /-!
@@ -4535,8 +4491,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.ClassStarts` -/
-
 section
 
 /-!
@@ -4581,8 +4535,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Renumber` -/
 
 section
 
@@ -4657,8 +4609,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec4.Theorem30.NineStrings` -/
 
 section
 
@@ -5078,8 +5028,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.StablePass` -/
-
 section
 
 /-!
@@ -5176,8 +5124,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec4.Theorem30.NineScan` -/
 
 section
 
@@ -5394,8 +5340,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.Logarithms` -/
-
 section
 
 /-!
@@ -5481,8 +5425,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Average` -/
-
 section
 
 /-!
@@ -5542,8 +5484,6 @@ end Finset
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.PrimeCounting` -/
 
 section
 
@@ -5611,8 +5551,6 @@ end Nat
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Lib.Merge` -/
 
 section
 
@@ -5807,5 +5745,3 @@ end Light
 
 end
 end
-
--- ported by pkg/scripts/port.py

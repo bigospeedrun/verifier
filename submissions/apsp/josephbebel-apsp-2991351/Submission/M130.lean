@@ -12,10 +12,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
--- STATUS: complete. `frontierH2Q3W_desc_done` compiles, no sorry; axioms: propext, Classical.choice, Quot.sound.
-
-/-! ### merged from `FrontierH2_Q3_DictWordsZStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -317,8 +313,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsZWire` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -389,8 +383,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsVSites` -/
 
 section
 
@@ -468,8 +460,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsVPre` -/
 
 section
 
@@ -636,8 +626,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsVRec` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -759,8 +747,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsVHdr` -/
 
 section
 
@@ -931,8 +917,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsVRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1007,8 +991,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsVStage` -/
 
 section
 
@@ -1239,8 +1221,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2MainRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1297,8 +1277,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2MainStep` -/
 
 section
 
@@ -1795,8 +1773,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2MainLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1925,8 +1901,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Seq` -/
 
 section
 
@@ -2066,8 +2040,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Vbr` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2143,8 +2115,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Horner` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2214,8 +2184,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Core` -/
 
 section
 
@@ -2346,8 +2314,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Dec` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2432,8 +2398,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Asm` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2478,8 +2442,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Spec` -/
 
 section
 
@@ -2653,8 +2615,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2663,12 +2623,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `bases` (M2): the part and `h2Q3M_m2_bases_done`
-
-STATUS UPDATE 5 (assembly DONE; `h2Q3M_m2_bases_done` in FrontierH2_Q3_MargM2Done.lean): files `Seq` (`m2Seq` = letter array of the
-base of rank r from `h2q3m2_next_spec`/`_init`; `tk_final_ridx`), `Vbr` (machine validity = `h2q3m2Val`), `Horner`
-(`RwIt` = base-5 Horner sum), `Core` (`m2_core`: abstract IMeets with rows `RwIt part (m2Seq r) n n f`, cost 2000*((count+1)*(n+1)^2)),
-`Dec` (unpack `H2ADictNat`/`H2MGeomAt`), `Asm` (`m2_code_eq`), `Spec` (`m2_bases_meets`: decode env -> `M2Hdr`/`M2Cfg`,
-B = lim.word.toNat, count <= 5^n gives 2*count+1 <= word), `Done` (`h2q3m2Part`, constant 2000).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -2711,8 +2665,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5DecIn` -/
 
 section
 
@@ -2798,8 +2750,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5DecRound` -/
 
 section
 
@@ -2957,8 +2907,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5Dec` -/
 
 section
 
@@ -3178,8 +3126,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Cnt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3292,8 +3238,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Map` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3387,8 +3331,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Gam` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3450,8 +3392,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4Math` -/
 
 section
 
@@ -3597,8 +3537,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5List` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3669,8 +3607,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4Cnt` -/
 
 section
 
@@ -3812,8 +3748,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Ht` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3929,8 +3863,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5Pw` -/
 
 section
 
@@ -4069,8 +4001,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Dot` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4196,8 +4126,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5Env` -/
 
 section
 
@@ -4370,8 +4298,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Code` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4477,8 +4403,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Cfg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4570,8 +4494,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5Stp` -/
 
 section
 
@@ -4719,8 +4641,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5Shell` -/
 
 section
 
@@ -5021,8 +4941,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Core` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5113,8 +5031,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5ShLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5201,8 +5117,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5ShLoop2` -/
 
 section
 
@@ -5325,8 +5239,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5ShLoop3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5417,8 +5329,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5Post` -/
 
 section
 
@@ -5621,8 +5531,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Store` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5790,8 +5698,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5PBody` -/
 
 section
 
@@ -5986,8 +5892,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5PLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6123,8 +6027,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Pass` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6197,8 +6099,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5W1` -/
 
 section
 
@@ -6386,8 +6286,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Rank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6573,8 +6471,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5RLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6654,8 +6550,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5Setup` -/
 
 section
 
@@ -6977,8 +6871,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Cfg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7119,23 +7011,11 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Step` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
-
-/-!
-STATUS (M4 `h2Q3M_m4_keyTab`, spec fixed with `U.L` factor): built, no sorry: Cfg, Setup, Math, Cnt, Step,
-Mk, Inv, MBody, MStep, MLoop, SPre, SBody, SLoop, PPre, PBody, PLoop (marks), Fill (`m4_fill`),
-Sum (`m4_sumloop`), Rd/Rk/RBody/RLoop (rank walk: `m4_router`, invariant `M4RkInv`, hypotheses `M4RkH`).
-TODO: (1) main HT for `m4Main` chaining `m5Setup`, `set 31/34`, `m4_sumloop`, `m4_fill`, `m4_ploop`,
-`m4_router` and the final `set 0 (v 34)`; (2) instantiate `M4RkH` with tb = `m4mk`, row = `m5row allWords (m4pp)`,
-off = `m4off` (injectivity of `m4Cd` via `h2q3m5_rank_code`, `h2q3m5_code_inj`, `nodup_allWords`);
-(3) `M4Sem` from `H2Q3SCtxAt`/`H2Q3MSmpAt`; (4) cost arithmetic and `h2Q3M_m4_keyTab_done`.
--/
 
 /-!
 # H2 / Q3, marg `keyTab` (M4): the program, and one-call block rules
@@ -7242,8 +7122,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Mk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7345,8 +7223,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Inv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7417,8 +7293,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4MBody` -/
 
 section
 
@@ -7650,8 +7524,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4SPre` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7874,8 +7746,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4MStep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8032,8 +7902,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4MLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8075,7 +7943,6 @@ def m4tbj (n W p x : ℕ) (tb : ℕ → ℕ → Prop) (j : ℕ) : ℕ → ℕ �
   tb q cc ∨ (q = p ∧ ∃ m' < j, m4nnX n x - ∑ k ∈ Finset.range n,
     h2q3m5Dg m' 2 k * m4nzf (h2q3m5Dg x 5 k) = W ∧ cc = m4codeX n x m')
 
-/-- The invariant of the mask loop (register file `R`, marks `tb`). -/
 def M4MInv (R : ℕ → ℕ) (r0 : Set ℤ) (μ0 : ℕ → ℤ) (x p W : ℕ) (tb : ℕ → ℕ → Prop) (j : ℕ)
     (s : SlSt) : Prop :=
   M4St c mem0 live0 s ∧ (∀ y, y ≠ 22 → y ≠ 27 → y ≠ 32 → y ≠ 33 → s.ρ y = R y) ∧
@@ -8164,8 +8031,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4SBody` -/
 
 section
 
@@ -8292,8 +8157,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionarySeedDecoderSetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8307,5 +8170,3 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

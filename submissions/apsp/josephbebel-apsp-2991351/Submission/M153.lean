@@ -14,8 +14,6 @@ import Submission.M79
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Q` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -121,8 +119,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Row` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -219,8 +215,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Rows` -/
 
 section
 
@@ -347,8 +341,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Key` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -455,8 +447,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Copy` -/
 
 section
 
@@ -577,8 +567,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Tail` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -689,8 +677,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Mprep` -/
 
 section
 
@@ -818,8 +804,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Ld` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -895,8 +879,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Match` -/
 
 section
 
@@ -1057,8 +1039,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Rd` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1144,8 +1124,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Post` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1228,8 +1206,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Cls` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1292,8 +1268,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Wd` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1333,8 +1307,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Mbr` -/
 
 section
 
@@ -1469,8 +1441,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Dbr` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1562,8 +1532,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Time` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1595,8 +1563,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Run` -/
 
 section
 
@@ -1751,8 +1717,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1813,8 +1777,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitLabelsWrapRun` -/
 
 section
 
@@ -2157,8 +2119,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsClock` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2311,8 +2271,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2383,8 +2341,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitLabelsDone` -/
 
 section
 
@@ -2513,28 +2469,10 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabels` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
 
-/-!
-# L2 emit, labels (native M): STATUS NOTE
-
-`frontierL2WE_labels_done : type_of% @frontierL2WE_labels` is proved in `EmitLabelsDone`.
-
-Structure: the wrapper `l2wlWrapBody` (`EmitLabelsWrapCode`, `EmitLabelsWrapRun`) runs the proved
-prelude `L2WBVPre` (recomputes `srt`, `xi`), copies the plan header and job table above its scratch
-(`copy_imeets`; the new plan record has first word the new record), writes the record
-`[fr1, srt, xi, lay, B, pr', bt]`, runs the label entry `l2wl_entry_iends` (the IPairs library with a
-label pair body: `EmitLabelsCode`, `Math`, `Tail`, `Pair`, `Loops`, `Emit`, `Room`, `Entry`), and
-sets the header word. `EmitLabelsClock` is the clock, `EmitLabelsStage` the need and the
-monotonicity of the panels.
--/
-
 end
-
--- ported by pkg/scripts/port.py

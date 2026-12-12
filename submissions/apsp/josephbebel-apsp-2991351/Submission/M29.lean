@@ -42,8 +42,6 @@ import Submission.M6
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `CertificateReflectionMirror` -/
-
 section
 
 /-!
@@ -531,8 +529,6 @@ end APSP.PriceCertificate.CertificateReflection
 end
 end
 
-/-! ### merged from `CertificateReflection` -/
-
 section
 
 /-!
@@ -659,8 +655,6 @@ end APSP.PriceCertificate.CertificateReflection
 
 end
 end
-
-/-! ### merged from `CertificateReflectionKLook` -/
 
 section
 
@@ -842,8 +836,6 @@ end APSP.PriceCertificate.CertificateReflection.K
 end
 end
 
-/-! ### merged from `CertificateReflectionKMirror` -/
-
 section
 
 /-!
@@ -965,8 +957,6 @@ end APSP.PriceCertificate.CertificateReflection.K
 
 end
 end
-
-/-! ### merged from `CertificateReflectionKThr` -/
 
 section
 
@@ -1151,21 +1141,11 @@ end APSP.PriceCertificate.CertificateReflection.K
 end
 end
 
-/-! ### merged from `CertificateReflectionKLeaf` -/
-
 section
 
 /-!
 Kernel-friendly leaf check `kLeaf`, equal to `fastLeaf`. Shards state
 `kLeaf … = true` and are consumed through `kLeaf_vertices`.
-
-Status (2026-12-10): modules `CertificateReflectionK{Arith,Int,F,Log,Look,Mirror,Thr,Leaf}`.
-Every `k*` function is proved equal to its original, so the generated
-shards, tables and `Main` keep the same downstream statements. Measured
-sequentially (one `lean` process): Shard00 182 s -> 47 s, Main 124 s -> 48 s,
-Tan0 47 s / 35 MB -> 7 s / 3.0 MB, Ent0 40 s / 24 MB -> 6 s / 2.5 MB,
-Data 75 s / 159 MB -> 59 s / 15 MB. Still on the `Rat` side: `allEq` in
-`kPrep`, `referenceAt` and `Main`'s `checkedClip` theorems.
 -/
 
 noncomputable section
@@ -1313,8 +1293,6 @@ end APSP.PriceCertificate.CertificateReflection.K
 
 end
 end
-
-/-! ### merged from `FoldedTrial` -/
 
 section
 
@@ -6918,8 +6896,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `CyclicWalshOperands` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6975,8 +6951,6 @@ def fullFoldWalshRightOperand {J K H L : Type} (block : Finset K)
 end APSPResearch
 
 end
-
-/-! ### merged from `MaskCatalog` -/
 
 section
 
@@ -7633,8 +7607,6 @@ end APSP.PriceCertificate
 
 end
 
-/-! ### merged from `FrontierH2_MixLocal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7646,9 +7618,7 @@ set_option cse true
 
 A *unit* is one small block of sites `Fin n` inside one geometric part. Every request query
 has exactly `h` private sites in it (`UnitSpec`). This file fixes the combinatorial objects
-that realize one menu action on one unit for one numerical profile. They are the paper's
-nested catalog, marginal table, per-shell ("biased") owner and sampled cover
-(docs/balanced_query_masks.md, docs/dual_price_masks.md).
+that realize one menu action on one unit for one numerical profile.
 
 * **Nested catalog.** `UnitSpec.catalog t` is the proved greedy catalog
   `buildNestedMaskCatalog` of `MaskCatalog`, with full histories. A query takes the first
@@ -7667,8 +7637,7 @@ nested catalog, marginal table, per-shell ("biased") owner and sampled cover
 
 `unitSys` packages this as a `MixSys`.
 
-Brute force (scratch `mix/local.py`, `local2.py`, 2-letter alphabet, `n ≤ 6`): with any
-covering sample, all three owner facts hold (`unitSys_correct`). The key bound of
+The key bound of
 `unitSys_keys_le` holds. The eligible, copy and route counts are exactly the products of
 binomials used in `unitSample_exists`.
 
@@ -7925,8 +7894,7 @@ set_option linter.unusedVariables false in
 for the local incidences of profile `ρ`. Content: the key determines incidence and owner
 (`KeyInc`, `firstOwner` read only the key and the query); the erased shells of the prefix are
 the query's first `j` shells (`histTrunc` of a nested history, `buildNestedMaskCatalog_spec`);
-an eligible owner fits the key (private sites of a descendant lie in the shells). Checked by
-brute force (`mix/local.py`). -/
+an eligible owner fits the key (private sites of a descendant lie in the shells). -/
 def unitSys_correct.stmt (ρ : Fin (U.L+1) → ℕ) (S : A.Sample)
     (hcov : A.Covers ρ S) (hshape : A.Shaped ρ S) (_ :
     (A.unitSys ρ S).Correct (U.Inc ρ)) :
@@ -7945,7 +7913,7 @@ set_option linter.unusedVariables false in
 /-- (M) Table volume by double counting: summed over all groups, keys are at most
 `2 · |prefixes| · (outside words) · (copies per key) + 1`. Outside words have `pout` private
 sites among the `n - sizes j` unerased sites and a letter elsewhere, and the `+1` is the junk
-group. Proved as `unitSys_volume_le_fixed` (FrontierH2_MixLocal_Proofs2). The earlier statement
+group. Proved as `unitSys_volume_le_fixed`. The earlier statement
 had no `hρ` and no `+1`, and was false (`unitSys_volume_le_false`). -/
 def unitSys_volume_le.stmt (ρ : Fin (U.L+1) → ℕ) (S : A.Sample) (hshape : A.Shaped ρ S)
     (hρ : ∀ d, ρ d ≤ U.shellSize d) (Cmax : ℕ) (hcopy : ∀ p κ, A.copyCount ρ S p κ ≤ Cmax) (_ :
@@ -7955,7 +7923,7 @@ def unitSys_volume_le.stmt (ρ : Fin (U.L+1) → ℕ) (S : A.Sample) (hshape : A
     Prop := True
 
 
-/-- (proved) The route of a query is the routed sample of its prefix. -/
+/-- The route of a query is the routed sample of its prefix. -/
 theorem unitSys_route_card (ρ : Fin (U.L+1) → ℕ) (S : A.Sample) (q : Word U.n) (p : A.Pre)
     (hp : A.prefixIdx q = some p) :
     ((A.unitSys ρ S).route q).card ≤ A.routeCount ρ S p q := by
@@ -7973,8 +7941,6 @@ end APSPResearch.Mix
 
 
 end
-
-/-! ### merged from `TensorAlgebraicDescent` -/
 
 section
 
@@ -8054,8 +8020,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsIdsSize` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8099,5 +8063,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

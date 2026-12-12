@@ -3,8 +3,6 @@ import Lean
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `CSE` -/
-
 section
 /-!
 # `cse%`: depth-sharing compression of proof terms
@@ -613,8 +611,6 @@ elab "cse% " t:term : term <= expectedType => do
   synthesizeSyntheticMVarsNoPostponing
   let e ← instantiateMVars e
   if e.hasMVar then return e
-  -- a proof with `sorry` is a stub: leave it untouched, so that `sorryAx` stays a direct dependency
-  -- (`subst_auto` finds stubs by their direct use of `sorryAx`; an aux theorem would hide it)
   if e.hasSorry then return e
   let some declName ← getDeclName? | return e
   let e0 := e
@@ -736,5 +732,3 @@ def elabCseDecl : CommandElab := fun stx => do
 end CSE
 
 end
-
--- ported by pkg/scripts/port.py

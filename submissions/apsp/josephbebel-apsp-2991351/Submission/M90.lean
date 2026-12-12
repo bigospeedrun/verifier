@@ -3,8 +3,6 @@ import Submission.M85
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Shard00` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.PriceTreeReplay
 open APSP.PriceCertificate.ActionReplay APSP.PriceCertificate.CertificateReflection
@@ -50,5 +48,3 @@ theorem part_root10110000001_0 : K.kLeaf geometry leaf_root10110000001 grp_root1
 theorem part_root11100_0 : K.kLeaf geometry leaf_root11100 grp_root11100_0 thr_root11100_0 = true := by decide +kernel
 
 end
-
--- ported by pkg/scripts/port.py

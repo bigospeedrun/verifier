@@ -15,8 +15,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Bits` -/
-
 section
 
 /-!
@@ -467,8 +465,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Program` -/
-
 section
 
 /-!
@@ -613,8 +609,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.RunningTimes.Sec3.Theorem22.ThreeSumPolylog` -/
-
 section
 
 /-!
@@ -710,5 +704,3 @@ end Light.Sec3
 
 end
 end
-
--- ported by pkg/scripts/port.py

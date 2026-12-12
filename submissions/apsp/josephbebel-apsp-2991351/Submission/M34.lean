@@ -30,8 +30,6 @@ Parameter and numerical refinements (c) 2026 Joshua Wharton, QFEX.
 Author of modifications: Joshua Wharton <joshua@qfex.com>
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Tasks` -/
-
 section
 
 /-!
@@ -265,8 +263,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Problems` -/
-
 section
 
 /-!
@@ -401,8 +397,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Flag` -/
-
 section
 
 /-!
@@ -446,8 +440,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Tasks` -/
 
 section
 
@@ -815,8 +807,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Parameters` -/
-
 section
 
 /-!
@@ -905,8 +895,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.PowPolylog` -/
 
 section
 
@@ -1246,8 +1234,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.PowLittleO` -/
-
 section
 
 /-!
@@ -1385,8 +1371,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.UpperBounds` -/
 
 section
 
@@ -1551,8 +1535,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.TimeClaims.Sec3.Definitions` -/
 
 section
 
@@ -1956,8 +1938,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.LightModel` -/
-
 section
 
 /-!
@@ -1996,8 +1976,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Witnesses.Scan` -/
 
 section
 
@@ -2161,8 +2139,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Witnesses.BruteForce` -/
 
 section
 
@@ -2371,8 +2347,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.Task` -/
 
 section
 
@@ -2688,8 +2662,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Filter2.Defs` -/
-
 section
 
 /-!
@@ -2827,8 +2799,6 @@ end Light.Filter2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Filter2.Mass` -/
 
 section
 
@@ -3048,8 +3018,6 @@ end Light.Filter2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Filter2.HostMath` -/
 
 section
 
@@ -3437,8 +3405,6 @@ end Light.Filter2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21` -/
-
 section
 
 /-!
@@ -3546,8 +3512,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21b.MinPlus.Tasks` -/
 
 section
 
@@ -3670,8 +3634,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.SoftOSqrtPow` -/
-
 section
 
 /-!
@@ -3784,8 +3746,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.PolyBounded` -/
 
 section
 
@@ -3928,8 +3888,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Witnesses.ScanPairs` -/
 
 section
 
@@ -4164,8 +4122,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.AllEdges.ScanPairs` -/
 
 section
 
@@ -4586,8 +4542,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.InstanceData` -/
-
 section
 
 /-!
@@ -4708,8 +4662,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Parameters` -/
 
 section
 
@@ -4949,8 +4901,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Host.InstanceFacts` -/
 
 section
 
@@ -5419,8 +5369,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Chunks` -/
-
 section
 
 /-!
@@ -5508,8 +5456,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Classes` -/
-
 section
 
 /-!
@@ -5561,8 +5507,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.Sum` -/
 
 section
 
@@ -5629,8 +5573,6 @@ theorem geom_sum_Ico_lt_of_lt_one {K : Type*} [Field K] [LinearOrder K] [IsStric
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Strassen` -/
 
 section
 
@@ -5853,8 +5795,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.Count` -/
 
 section
 
@@ -6080,8 +6020,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Hashing.ZOrder` -/
 
 section
 
@@ -6620,8 +6558,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Choice` -/
-
 section
 
 /-!
@@ -6769,8 +6705,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Parameters.Sizes` -/
 
 section
 
@@ -7244,8 +7178,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem17.Claim` -/
-
 section
 
 /-!
@@ -7306,8 +7238,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem19.ChooseBySize` -/
 
 section
 
@@ -7423,8 +7353,6 @@ end Light.Sec3
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.ChoosingParameters` -/
 
 section
 
@@ -7763,8 +7691,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Recursion` -/
-
 section
 
 /-!
@@ -7835,8 +7761,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.RowMajor` -/
 
 section
 
@@ -7936,8 +7860,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.ThinLayout` -/
 
 section
 
@@ -8085,8 +8007,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.SubsetTable` -/
 
 section
 
@@ -8265,5 +8185,3 @@ end ThreeSumApsp.Spec.Subsets
 
 end
 end
-
--- ported by pkg/scripts/port.py

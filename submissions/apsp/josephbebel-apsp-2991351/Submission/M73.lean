@@ -16,8 +16,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_DictBankFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -27,8 +25,7 @@ set_option cse true
 /-!
 # H2 / Q3, a2' `bank`: the fill kit (formats and procedure specifications)
 
-The fill stage `frontierH2Q3K_fill` (`H2Q3KTabs → H2Q3KFilled`) is one linked library of
-relocatable parts (`H2Q3KPart`, the pattern of the marg kit `H2Q3MPart`). The procedures:
+The procedures:
 
 | part | procedure | calls | size |
 |---|---|---|---|
@@ -39,10 +36,6 @@ relocatable parts (`H2Q3KPart`, the pattern of the marg kit `H2Q3MPart`). The pr
 | F3 | `szeta` (13-word ABI of `oracleLightLCMSeedZetaBody`): LCM seed + capped zeta passes | – | M |
 | F4 | `store` (`selectorHighZetaColumnStoreBody`): one column into the bank | – | S |
 | F5 | `driver`: the stage body | `obs, links, szeta, store` | M |
-
-Math stubs (in `FrontierH2_Q3_DictBankParts`): `h2Q3K_words` (value bounds, M),
-`h2Q3K_queryCounts` (S), `h2Q3K_caps` (cells and work caps on every input, M), and from
-`FrontierH2_Q3_DictBank`: `h2Q3K_guard`, `h2Q3K_obsZeta`, `h2Q3K_fillCost`.
 
 **Algorithm of the driver** (record `[fr,rw,repT,ordT,offT,powT,count,mid,cut]` at `r₀`,
 frontier `fr₀`). Layout from `ra = fr₀`: header `[fra,ctx,bank,tags,cols,count]` at `ra`, bank
@@ -107,7 +100,7 @@ def Rec (Q : H2MDictReq) (ps : PlanStage) (lim : Limits) (hn : 0 < x.n) (source 
 
 end H2Q3KObj
 
-/-- (proved) `H2Q3KTabs` is `Rec` for some objects. -/
+/-- `H2Q3KTabs` is `Rec` for some objects. -/
 theorem h2Q3K_tabs_iff {Q : H2MDictReq} {ps : PlanStage} {lim : Limits} {x : OracleInst}
     [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ}
     {hb : b < plan.shiftsL.length*plan.shiftsR.length} {mem : ℕ → ℤ} {live : Set ℤ} {r fr : ℕ} :
@@ -157,7 +150,7 @@ def h2Q3KDictVal {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp)
   if right then highWalshRightDictionary operand (w ∘ D.position)
   else highWalshLeftDictionary operand (w ∘ D.position)
 
-/-- (proved) The observation is the product of the two dictionary values. -/
+/-- The observation is the product of the two dictionary values. -/
 theorem h2Q3K_obs_eq {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp)
     (hn : 0 < x.n) (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
     (hb : b < plan.shiftsL.length*plan.shiftsR.length) (z : Fin (h2QReqs x hp))
@@ -240,7 +233,7 @@ structure H2Q3KPart (m : ℕ) (own : H2Q3KAddr → Fin m → ℕ)
     Installed P base (lib A) → Need A P → Give A P
 
 /-- The word bound every fill procedure may assume (`polyBound h2Q3ValK h2Q3ValK [n]`, below
-the stage's word need). The value facts below it are the math stub `h2Q3K_words`. -/
+the stage's word need). -/
 abbrev h2Q3KW (x : OracleInst) : ℕ := polyBound h2Q3ValK h2Q3ValK [x.n]
 
 /-! ## Specifications of the procedures -/
@@ -252,13 +245,12 @@ for the operand `h2Q3KOp z right`, with `top = oc+h2Q3KColWs D` and fuel `c·(si
 
 Algorithm/templates. `(q, ρ)` of `z` by the division procedure (`h2q3sDivBody`, spec
 `h2q3bDiv_imeets`, `O(log)` once); the positions `ℓ(q), r(q)` from the reduced target as in the
-words stage (`FrontierH2_Q3_DictWordsPos*`); `run = ρ − (mid+outer)`; the band numbers
+words stage; `run = ρ − (mid+outer)`; the band numbers
 `ℓ/width`, `r/width` (division procedure); the good catalog, the locator matrices, the shifts and
 the region tables (`plan`) as the read context of the old reader chain
 (`selectorHighDictionarySeedRegionalReader_meets` → `selectorHighDictionarySeedLoadedReader_meets`
 → `walshLocatorPhysicalContextBody`; context words `walshLocatorPhysicalArgs`, frames as in
-`OracleLightPhysicalRequestFrameInitialization`). Band cells come from `red` (0/1 comparisons
-mod `p` are reads of `red`, as in `FrontierL2_Build_BKVecRawBandsSrc*`); **no `emod`**.
+`OracleLightPhysicalRequestFrameInitialization`).
 **Cost risk:** the context must be built in `c·(count+1)·(sites+1)^4`; a band must not be
 materialised at its full width `selectorPhysicalBandWidth` unless that is `≤ count·poly(sites)`
 (else read the band lazily in the reader, within the fuel). -/
@@ -333,16 +325,7 @@ def H2Q3KObsSpec (Q : H2MDictReq) (ps : PlanStage) (c : ℕ) (A : H2Q3KAddr) (P 
 
 /-- (F2) `links(r₀, lk, dst, zc, w)`: the capped zeta link table `H2Q3KLinksAt D lk dst zc`
 (`5·count·sites` cells at `lk`). Workspace `[w, w+h2Q3KColWs D)`.
-
-Algorithm/templates: `oracleLightHighCappedZetaLinkSchedule_produces`
-(OracleLightHighLinkedObservedZeta.lean:265; every index is already a parameter, install its
-~22 procedures, `emodBody` and `exactQuotientBody` included, in the part's library) on
-`Fin sites` with the site/cap tables of the descriptor; the block offsets are `offT`; the
-place tables `2^i`, `4^i` (`i < sites`) and the search powers `2^i` (`i < levels`,
-`2^sites+1 < 2^levels`) by doubling. Transport to `D.I` through `e` (`StrictMono e`).
-The arena and the zero cell lie below the workspace (`dst+count·(sites+1) ≤ w`, `zc < w`): the
-generator runs under limits restricted to `w+h2Q3KColWs D`, and its address words must fit them
-(sub-skeleton `FrontierH2_Q3_DictBankK2Fmt`). -/
+-/
 def H2Q3KLinksSpec (Q : H2MDictReq) (ps : PlanStage) (c : ℕ) (A : H2Q3KAddr) (P : Program) :
     Prop :=
   ∀ (lim : Limits) (d : ℕ) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (hn : 0 < x.n)
@@ -475,8 +458,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankKSub` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -486,19 +467,16 @@ set_option cse true
 /-!
 # H2 / Q3, a2' `bank` fill: shared tools of the part sub-skeletons
 
-The sub-skeletons of the fill parts F1a, F1b, F2 and F3 (`FrontierH2_Q3_DictBankK{1a,1b,2,3}Fmt`)
-share three things.
-
 * **Sub-parts** (`H2Q3KSub`): a part's private library is linked from relocatable sub-parts over
-  the part's own address record `α`, in the same way as `H2Q3KPart` over `H2Q3KAddr`. A part's
-  `_of_parts` links them into one `H2Q3KPart`. That part's library at `A` is installed at
+  the part's own address record `α`, in the same way as `H2Q3KPart` over `H2Q3KAddr`.
+  That part's library at `A` is installed at
   `base = own A 0 - ent 0`, so the sub-addresses are computed from that base.
 * **The transported dictionary** (`h2Q3KTSites`, `h2Q3KTCount`, `h2Q3KTLeaf`, `H2Q3KTLinksAt`).
   The legacy procedures (the link schedule, the seeded dictionary) are proved over
   `Fin ((M+k)+(M+k)) = Fin (h2QSites x hp)`, but the descriptor's dictionary is over `D.I`. The
   descriptor (`H2ADictNat`) gives `e : D.I ≃ Fin sites` with `StrictMono e`. The objects over
   `Fin sites` use the pushed sites `g ↦ (D.sites g).map e`. The transport lemmas
-  (`FrontierH2_Q3_DictBankKSubParts`) follow from the rank formula `h2q3m2_rank_formula`.
+  follow from the rank formula `h2q3m2_rank_formula`.
 * **Restricted limits** (`h2Q3KLim`). Legacy postconditions only frame the cells below their
   frontier `fr`, and their scratch is everything at or above `fr`. A part runs the legacy
   procedure under `⟨lim.word, top, lim.depth⟩` with `top` the end of its workspace. The tool
@@ -524,7 +502,7 @@ structure H2Q3KSub (α : Type) (m : ℕ) (own : α → Fin m → ℕ) (Need Give
   spec : ∀ (A : α) (P : Program) (base : ℕ), (∀ i, own A i = base+ent i) →
     Installed P base (lib A) → Need A P → Give A P
 
-/-- (proved) An installed concatenation installs both halves (as `h2Q3S_installed_append`). -/
+/-- An installed concatenation installs both halves (as `h2Q3S_installed_append`). -/
 theorem h2Q3K_installed_append {P : Program} {base : ℕ} {l₁ l₂ : Program}
     (h : Installed P base (l₁ ++ l₂)) : Installed P base l₁ ∧ Installed P (base+l₁.length) l₂ := by
   constructor
@@ -536,7 +514,7 @@ theorem h2Q3K_installed_append {P : Program} {base : ℕ} {l₁ l₂ : Program}
     rw [this, List.getElem?_append_right (by omega)]
     simp
 
-/-- (proved) An installed list gives the code of each of its slots. -/
+/-- An installed list gives the code of each of its slots. -/
 theorem h2Q3K_installed_get {P : Program} {base : ℕ} {l : Program} (h : Installed P base l)
     (i : ℕ) (hi : i < l.length) : P[base+i]? = some l[i] := by
   rw [h i hi]
@@ -602,8 +580,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1aFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -618,8 +594,7 @@ set_option cse true
 `octx` materializes the **whole operand table** of side `right` of request `z`:
 `tab + idx u ↦ h2Q3KOp z right u` for all `12^L` operand words `u` (`L = mid+outer`). The reader
 `oper` then only computes the mixed-radix index `idx u` from the two digit words and does one
-read, in `O(L)` steps. The sizes, with `12^L ≤ count` (`selectorHighDictionaryRawRows_le_cappedCount`,
-the stub `h2Q3K1a_twelve_le`):
+read, in `O(L)` steps.
 
 * operand table: `12^L ≤ count` cells;
 * gated band table: `2^L·4^k·4^k·4^M = 8^L ≤ count` cells (block by its mask code `< 2^L`,
@@ -740,7 +715,7 @@ def h2q3k1aBandNo (hn : 0 < x.n) (source : ℕ → ℤ) (z : Fin (h2QReqs x hp))
   let pos := layout.positions source hn
   if right then (finProdFinEquiv pos.2).val/width else (finProdFinEquiv pos.1).val/width
 
-/-- (proved) The operand from the gated band. -/
+/-- The operand from the gated band. -/
 theorem h2q3k1a_op_eq (hn : 0 < x.n) (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ)
     (hb : b < plan.shiftsL.length*plan.shiftsR.length) (z : Fin (h2QReqs x hp)) (right : Bool) :
     h2Q3KOp hn source plan b hb z right =
@@ -904,8 +879,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_Locators_Round` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -915,8 +888,7 @@ set_option cse true
 /-!
 # Round-level spec of the generic locator pass
 
-The native pass `locPassMatrix d W F S act` (see `FrontierP_Cover_Locators.lean`) is a sweep over
-the columns `j < W`. This file gives the per-round characterization the native proof needs.
+This file gives the per-round characterization the native proof needs.
 
 * `locCandidate d a`: the candidate of rank `a < 2^d`. It is big-endian, so coordinate `t` is
   bit `d-1-t` of `a`. This is the order of `binaryColumnCandidates`
@@ -1195,8 +1167,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_Locators_Pass` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1210,9 +1180,6 @@ set_option cse true
 writes `locPassMatrix d W F S' A` row-major at `dst`, where `S' i = S i` or `(S i)ᶜ`
 (flag `comp`). The active rows are all rows (`useAct = false`) or the rows flagged in `act`.
 
-The left and right sub-phases of `FrontierP_Cover_Locators.lean` are two calls of this pass,
-after the shared layout prelude `pcLayoutPre` (`FrontierP_Cover_Layout.lean`):
-
 * left: `[M, W, cap, locTab, locAct, 0, 0, pcMatBase, locScr]`; the result is `Γ.1` by
   `pcΓ_fst_eq_pass`;
 * right: `[k, W, cap, locTab, locAct, 1, 1, pcMatBase+M·W, locScr]`; the result is `Γ.2` by
@@ -1220,8 +1187,7 @@ after the shared layout prelude `pcLayoutPre` (`FrontierP_Cover_Layout.lean`):
 
 The native proof of the pass should be a column sweep. Round `j` scans the ranks `a < 2^d`
 for the first maximizer of `locRoundScore … B j (locCandidate d a)` and writes the winner into
-column `j` of `dst`. Correctness is `locPassMatrix_col_eq` (proved in
-`FrontierP_Cover_Locators_Round.lean`), with `B` the partially written matrix at `dst`.
+column `j` of `dst`.
 
 Time shape: `W` rounds × `2^d` candidates × `F` rows × `O(W^3)` (gather, elimination,
 shifted bignum add of a cached numerator) gives `K·(W+1)^6·2^d·(F+1)`.
@@ -1306,8 +1272,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocPass` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1319,8 +1283,7 @@ set_option cse true
 
 This file fixes the native program `locPassLib` and its per-procedure specifications
 (`Lp*Spec`, all with initialized runs, `IMeets`). The assembly `frontierPC_locPass_of_main`
-turns the top-level specification into `LocPassProgram`. The specifications are discharged in
-`FrontierP_Cover_LocPass_*.lean`; see `FRONTIER_LOCPASS.md` for the status.
+turns the top-level specification into `LocPassProgram`.
 
 ## The program (offsets from the library base `b`)
 
@@ -1740,8 +1703,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_Locators_Clock` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1912,8 +1873,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierP_Cover_LocLR` -/
 
 section
 
@@ -2402,8 +2361,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocVisit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2417,8 +2374,7 @@ The `M`-subsets of `Fin W` are visited in the order of `selectorSubsetSequence` 
 `selectorGoodLocatorRank`) by the existing in-place subset visitor. The visit procedure
 `locVisitBody` writes the flag row of the current subset at the row cursor `ctx+1` and, when the
 flag `ctx+6` is set, the restriction-determinant bit of the matrix at `ctx+3` to the act cursor
-`ctx+2`. The table phase (`FrontierP_Cover_LocTable.lean`) runs it with the flag cleared; the act
-phase (`FrontierP_Cover_LocAct.lean`) runs it with the flag set.
+`ctx+2`.
 
 Context cells: `ctx = [W, rowCursor, actCursor, mat, work, scr, flag]`, followed by the `M`
 coordinates at `sites = ctx+7`, the restriction work `work = sites+M` (`M·M` cells) and the
@@ -2751,8 +2707,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_CatalogMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2953,8 +2907,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_LocScan` -/
 
 section
 
@@ -3468,8 +3420,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3479,8 +3429,7 @@ set_option cse true
 /-!
 # The main procedure of the locator table and act phases
 
-ABI `[M, W, start, len, tab, mat, act, ctx, flag]`. It fills `[start, start+len)` with zeros,
-writes the scan context at `ctx` and runs the subset scan (`FrontierP_Cover_LocScan.lean`).
+ABI `[M, W, start, len, tab, mat, act, ctx, flag]`.
 -/
 
 namespace APSPResearch
@@ -3753,8 +3702,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1a2Fmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3764,12 +3711,11 @@ set_option cse true
 /-!
 # H2 / Q3, bank F1a: the second-level sub-skeleton of `loc`, `band`, `fill` (formats, specs)
 
-The three large stubs of `FrontierH2_Q3_DictBankK1aParts` (`h2Q3K1a_loc`, `h2Q3K1a_band`,
-`h2Q3K1a_fill`) are each split into at most four helper sub-parts and a driver ("top"). The
+The
 helpers live at `a1 … a4` of the address record `H2Q3K1a2Addr`, the driver at `top`. The driver
-needs the helper specs. `h2q3k1a2Comp` (proved here) links them, and the `_of_parts` theorems of
-`FrontierH2_Q3_DictBankK1a2Parts` turn the result into the K1a stubs. Every helper is at most
-~400 lines of Lean. Templates and sizes are in `DICTBANK_PLAN.md`.
+needs the helper specs.
+Every helper is at most
+~400 lines of Lean.
 
 ## Cost check (every input)
 
@@ -3838,11 +3784,11 @@ structure H2Q3K1a2Addr where
 abbrev H2Q3K1a2Help (own : H2Q3K1a2Addr → ℕ) (N : H2Q3K1a2Addr → Program → Prop) : Type :=
   H2Q3KSub H2Q3K1a2Addr 1 (fun A _ => own A) (fun _ _ => True) N
 
-/-- (proved) The empty helper. -/
+/-- The empty helper. -/
 def h2q3k1a2Nil (own : H2Q3K1a2Addr → ℕ) : H2Q3K1a2Help own (fun _ _ => True) :=
   ⟨fun _ => [], 0, fun _ => rfl, ![0], fun _ _ _ _ _ _ => trivial⟩
 
-/-- (proved) Four helpers and a driver, linked as one sub-part entered at the driver. The helper
+/-- Four helpers and a driver, linked as one sub-part entered at the driver. The helper
 addresses are computed from the entry `e`. -/
 def h2q3k1a2Comp {N1 N2 N3 N4 G : H2Q3K1a2Addr → Program → Prop}
     (s1 : H2Q3K1a2Help (·.a1) N1) (s2 : H2Q3K1a2Help (·.a2) N2) (s3 : H2Q3K1a2Help (·.a3) N3)
@@ -3877,7 +3823,7 @@ def h2q3k1a2Comp {N1 N2 N3 N4 G : H2Q3K1a2Addr → Program → Prop}
         (fun i => by fin_cases i; simp [B, he, n]; omega) h5 ⟨g1, g2, g3, g4⟩
       exact ⟨B e, rfl, gT⟩ }
 
-/-- (proved) A linked split as a K1a sub-part at `sel A`. -/
+/-- A linked split as a K1a sub-part at `sel A`. -/
 def h2q3k1a2Sub {Gn : ℕ → Program → Prop} {Give : H2Q3K1aAddr → Program → Prop}
     (sel : H2Q3K1aAddr → ℕ) (S : H2Q3KSub ℕ 1 (fun e _ => e) (fun _ _ => True) Gn)
     (h : ∀ A P, Gn (sel A) P → Give A P) :
@@ -3900,7 +3846,7 @@ def H2Q3K1a2Pre (Q : H2MDictReq) (ps : PlanStage) (lim : Limits) {x : OracleInst
   oc+h2Q3KColWs o.D ≤ lim.space ∧ ((h2Q3KW x : ℕ) : ℤ) ≤ lim.word ∧
   (∀ y < oc, mem y = mem₀ y) ∧ live₀ ⊆ live
 
-/-- (proved) `H2Q3K1aPre` gives `H2Q3K1a2Pre` and the depth. -/
+/-- `H2Q3K1aPre` gives `H2Q3K1a2Pre` and the depth. -/
 theorem h2q3k1a2_pre {Q : H2MDictReq} {ps : PlanStage} {lim : Limits} {d : ℕ} {x : OracleInst}
     [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ}
     {hb : b < plan.shiftsL.length*plan.shiftsR.length} {mem₀ mem : ℕ → ℤ} {live₀ live : Set ℤ}
@@ -4037,8 +3983,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1a2FmtB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4048,7 +3992,7 @@ set_option cse true
 /-!
 # H2 / Q3, bank F1a, second level: the band and locator helper specs
 
-The continuation of `FrontierH2_Q3_DictBankK1a2Fmt` (linking, shared formats, fill specs). The
+The
 cost table and layout notes are in that module doc.
 -/
 
@@ -4273,8 +4217,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankKSubParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4282,13 +4224,9 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, a2' `bank` fill: the shared tool stubs
-
-| stub | size | notes |
 |---|---|---|
 | `h2Q3K_iexec_restrict` | S | induction on `OracleNativeInitializedExec`. A store is `Addr`-checked under the small limits, so it is below `top`. `Expr.Safe`/`Cond.Safe` only grow with the space. |
-| `h2Q3KT_twelve_le` | S | `selectorHighDictionaryRawRows_le_cappedCount` (SelectorHighDictionaryPreparedBudget.lean:10, unconditional) plus `h2Q3KT_count` |
-| `h2Q3KT_count` | M | template `h2q3m2_rank_formula` (FrontierH2_Q3_MargM2Rank). Use `h2q3m2_maskCode_val`/`h2q3m2_ordered_eq`: the mask codes and block sizes agree under the order isomorphism `e`. |
+| `h2Q3KT_count` | M | template `h2q3m2_rank_formula`. Use `h2q3m2_maskCode_val`/`h2q3m2_ordered_eq`: the mask codes and block sizes agree under the order isomorphism `e`. |
 | `h2Q3KT_offsets` | S | from the block sizes agreeing code by code (same proof as `h2Q3KT_count`) |
 | `h2Q3KT_leaf` | M | the rank formula on both sides: the rank of `β` over `D.I` is the rank of `β ∘ e.symm` |
 | `h2Q3KT_links` | M | from `h2Q3KT_leaf`, the lookup (rank) transport, and `schedule[k] = e (scheduleI[k])` (`StrictMono e`) |
@@ -4361,7 +4299,7 @@ theorem h2Q3K_iexec_restrict {lim : Limits} {top : ℕ} (htop : top ≤ lim.spac
   | call hsf hr hp hd _ ih =>
     exact ⟨.call (fun e he => h2q3kl_safe hw hs _ _ (hsf e he)) hr hp hd ih.1, ih.2⟩
 
-/-- (proved) `IMeets` under the restricted limits gives `IMeets` under `lim` with the upper
+/-- `IMeets` under the restricted limits gives `IMeets` under `lim` with the upper
 frame. -/
 theorem h2Q3K_imeets_restrict {lim : Limits} {top : ℕ} (htop : top ≤ lim.space) {P : Program}
     {p d : ℕ} {vals : List ℤ} {μ : ℕ → ℤ} {r : Set ℤ} {T : ℕ}
@@ -4422,8 +4360,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4431,12 +4367,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, a2' `bank` fill: the parts (stubs)
-
-There is one theorem per procedure of the fill kit (`FrontierH2_Q3_DictBankFmt`, which has the
-specifications, the call graph and the driver algorithm), plus the every-input caps. The
-assembly in `FrontierH2_Q3_DictBankFill` is proved and links them.
-
 | part | size | notes |
 |---|---|---|
 | `h2Q3K_k1a_octx` | L | two entries: `octx` and the operand reader `oper` (`H2Q3KOperOK`); see the cost risk in `H2Q3KOctxSpec` |
@@ -4445,7 +4375,6 @@ assembly in `FrontierH2_Q3_DictBankFill` is proved and links them.
 | `h2Q3K_k2_links` | M | `oracleLightHighCappedZetaLinkSchedule_produces` installed |
 | `h2Q3K_k3_szeta` | M | `oracleLightLCMCappedSeedZeta_meets`/`_initialized` re-proved with index parameters |
 | `h2Q3K_k4_store` | S | `selectorHighZetaColumnStore_meets`/`_initialized` |
-| `h2Q3K_k5_driver` | M | the driver of the module doc of `FrontierH2_Q3_DictBankFmt` |
 | `h2Q3K_caps` | M | math: work, cells and `h2Q3KW` are `polyBound s k pars` on every input |
 
 The driver's proof also needs these, which its prover states and proves:
@@ -4543,8 +4472,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1aParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4552,14 +4479,10 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, bank fill F1a `octx`/`oper`: the stubs and the composition
-
-| stub | size | template | notes |
 |---|---|---|---|
-| `h2Q3K1a_reader` | S | the loop pattern of `h2q3k1cLoop_iends` (FrontierH2_Q3_DictBankK1cLoop) | straight-line plus one `for` loop. Index bound `idx u < 12^L` (digits `< 4`, `< 3`). No writes outside the locals, so the frame holds on both sides of `[fr, fr+ReadWs)`. |
-| `h2Q3K1a_loc` | L | FrontierP_Cover_Loc* (native locator computation), `deterministicBinaryLocatorMatrices` (GoodLocators.lean:2452), `selectorPhysicalGoodCatalog` (SelectorPhysicalBands.lean:29) | the greedy over the `C(L,M)` subsets in `2^{1.1L}·poly`, then the good table by mask code. Split `Γ` (`singleBinaryLocatorMatrix`) from `Ξ` (survivors) if it runs long. |
-| `h2Q3K1a_band` | L | `oracleUnitPackedLayout.physicalWalshBand`, FrontierL2_Build_BKVecRawBandsSrc* (source cells from `red`), FrontierH2_Q3_DictWordsPos* (positions) | three passes: source cells, an in-place FWT over the frequency bits (`walshTransformBand`, `8^L·k`), then translation (`walshMiddleShift`) and the gate (`walshRegionalSourceGatedBand`) per cell. The shifts and regions come from `PlanStored` (FrontierSkeleton.lean:149), reached through the words record. Split into `src`, `fwt` and `gate` sub-parts if it is too long. |
-| `h2Q3K1a_fill` | M | `walshGlobalOperand`/`walshGlobalRead` (WalshGlobalOperands.lean:29-64), `walshRegionalCrop` (LowRunFactors.lean:1222), `h2q3k1a_op_eq` (proved) | one loop over the `12^L` words: rare/private sets, the locator address from `Γ, Ξ` at `lc`, the good-table test, one band read, the run test, `2^rare`, the crop test over `PlanStored` regions. |
+| `h2Q3K1a_reader` | S | the loop pattern of `h2q3k1cLoop_iends` | straight-line plus one `for` loop. Index bound `idx u < 12^L` (digits `< 4`, `< 3`). No writes outside the locals, so the frame holds on both sides of `[fr, fr+ReadWs)`. |
+Split `Γ` (`singleBinaryLocatorMatrix`) from `Ξ` (survivors) if it runs long. |
+Split into `src`, `fwt` and `gate` sub-parts if it is too long. |
 | `h2Q3K1a_top` | M | `h2q3sDivBody`/`h2q3bDiv_imeets` (the request split `z ↦ (q, ρ)`), `powTable_meets`, the K1c composition pattern | writes `[oc+2, ρ-L]`, the reader record and the place tables, then calls `loc`, `band`, `fill`. The reader contract comes from `H2Q3K1aReaderSpec` at `top = oc+ColWs`, with the fuel raised by `IMeets.mono`. The table sizes come from `h2Q3KT_twelve_le`. |
 
 `h2Q3K_k1a_octx_of_parts : type_of% @h2Q3K_k1a_octx` is proved here.
@@ -4609,9 +4532,9 @@ def h2Q3K1a_top.stmt (Q : H2MDictReq) (ps : PlanStage) (hpc : ps.pairC ≤ planP
       (H2Q3K1aTopSpec Q ps c))) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
-/-- (proved) The F1a part from the sub-parts. -/
+/-- The F1a part from the sub-parts. -/
 def h2q3k1aPart (Q : H2MDictReq) (ps : PlanStage) (cl cb cf cr c : ℕ)
     (sL : H2Q3KSub H2Q3K1aAddr 1 (fun A _ => A.loc) (fun _ _ => True) (H2Q3K1aLocSpec Q ps cl))
     (sB : H2Q3KSub H2Q3K1aAddr 1 (fun A _ => A.band) (fun _ _ => True) (H2Q3K1aBandSpec Q ps cb))
@@ -4659,8 +4582,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1a2Parts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4668,28 +4589,20 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, bank F1a: second-level stubs of `loc`, `band`, `fill`, and their compositions
-
-Each K1a stub is a driver (`…Top`) over at most four helpers, linked by `h2q3k1a2Comp`. The
-`_of_parts` theorems at the end (proved) give `h2Q3K1a_loc`, `h2Q3K1a_band`, `h2Q3K1a_fill`.
-Sizes are lines of Lean for the proof (S ≤ 150, M ≤ 300, L ≤ 400).
-
-| stub | size | template |
 |---|---|---|
 | `h2Q3K1a2_fScan` | M | one `for` over `L` digits. The private card and mask come from the digit `0`/`1` tests, the rare counts from digit `3`/`2`. For `nbits`, `binaryLocatorIndex … (.inr j)` lists the complement of the private set in reverse order (`retainedIndices`), so the scan runs from `L-1` down and adds `pw[j]` for the `j`-th outer site with digit `1`. Math: `binaryLocatorIndex` (GoodLocators). |
 | `h2Q3K1a2_fAddr` | S | two nested `for` loops. The row parity is reduced mod 2 by a `while ≥ 2` subtract, or by `h2q3sDivBody`. Then `ret += pw[i]·bit`. |
-| `h2Q3K1a2_fCrop` | S | two nested `for` loops with counters. Compare as `walshRegionalCrop` (LowRunFactors.lean:1222). |
-| `h2Q3K1a2_fPrep` | M | follow `r₀+1 = rw → r₁ → ctx`, then `ctx+12 → freeBase` (`PlanStored`, FrontierSkeleton.lean:149). `powTable_meets` writes the powers. Each region row is unpacked from `siteMask` by long division (`h2q3sDivBody`) on `pw`. `nR ≤ pairC` comes from `PlanGood`. `outer = (10107·M+999)/1000 − M` by `pcCeil`. |
-| `h2Q3K1a2_fTop` | M | the odometer over `c < 12^L`, with `L` digits base 4 and then `L` digits base 3 (`h2q3k1al_idx_word`/`_injective`, FrontierH2_Q3_DictBankL1aFillIdx). Per word: scan, good-table test, three `addr` calls, one band read at `h2q3k1aCell`, the run test, `2^rareN = pw[rareN]`, then `crop`. Math: `h2q3k1a_op_eq`. |
+| `h2Q3K1a2_fCrop` | S | two nested `for` loops with counters.
+`powTable_meets` writes the powers. Each region row is unpacked from `siteMask` by long division (`h2q3sDivBody`) on `pw`. `nR ≤ pairC` comes from `PlanGood`. `outer = (10107·M+999)/1000 − M` by `pcCeil`. |
+Per word: scan, good-table test, three `addr` calls, one band read at `h2q3k1aCell`, the run test, `2^rareN = pw[rareN]`, then `crop`. Math: `h2q3k1a_op_eq`. |
 | `h2Q3K1a2_bCat` | S | a scan `m < 2^L` with a counter. `sorted[ρ] = m` and `rank[m] = ρ` for good `m`, `-1` otherwise. The popcount test uses `pw`. Math: `Finset.sort` equals the increasing filter. |
-| `h2Q3K1a2_bSrc` | L | a shim writes the fake layout `lay` for `l2wbv_src_run` (FrontierL2_Build_BKVecRawBandsSrcRun): `lay+10 → stop`, with `n, s, p` at `stop, stop+5, stop+6`, read from the pass context (`ctx` = `slabArgVals ++ [stop]`). The residues come from `red+n²` (check `h2Q3Mat`: `bc = 1`, `ac = 2`). Math: `l2wbv_bandSrc_eq`, `l2wbvSrcVal_eq_leaf`, `l2bk_physicalWalshBand_congr`. |
-| `h2Q3K1a2_bFwht` | S | `l2wbv_fwht_loop` (FrontierL2_Build_BKVecRawBandsFwht*) with the stride, plus `frontierL2WBV_bandFwht_done`. |
-| `h2Q3K1a2_bGate` | M | `l2gOuter_imeets`, `l2gTab_imeets`, `l2gGate_imeets`, `l2gTable_math` (FrontierL2_Build_Gates*): the gate by sorted rank and the xor-shift route. The rows and caps come from `PlanStored`. |
+| `h2Q3K1a2_bSrc` | L | a shim writes the fake layout `lay` for `l2wbv_src_run`: `lay+10 → stop`, with `n, s, p` at `stop, stop+5, stop+6`, read from the pass context (`ctx` = `slabArgVals ++ [stop]`). The residues come from `red+n²` (check `h2Q3Mat`: `bc = 1`, `ac = 2`). Math: `l2wbv_bandSrc_eq`, `l2wbvSrcVal_eq_leaf`, `l2bk_physicalWalshBand_congr`. |
+| `h2Q3K1a2_bFwht` | S | `l2wbv_fwht_loop` with the stride, plus `frontierL2WBV_bandFwht_done`. |
+| `h2Q3K1a2_bGate` | M | `l2gOuter_imeets`, `l2gTab_imeets`, `l2gGate_imeets`, `l2gTable_math`: the gate by sorted rank and the xor-shift route. The rows and caps come from `PlanStored`. |
 | `h2Q3K1a2_bTop` | L | reads the key at `oc+5`. Splits `b ↦ (b / #R, b % #R)` by `h2q3sDivBody` (`O(M)`). The pointers are `cat` in the work area, `src` at `g`, then `fwht` and `gate`. Then a loop over the `8^L` cells `(m, nb, a, h)`: zero unless `rank[m] ≥ 0`. Otherwise read `g+3+RIdx(rank, nb, a, h ⊕ shifts)` (the translation `walshTranslatedBand`, xor by digit) and the gate at `rank·2^M + h_side`. Math: `walshRegionalSourceGatedBand` unfolds to mask ∘ translate ∘ transform. |
-| `h2Q3K1a2_lTab` | M | relocate `locProcs` (FrontierP_Cover_LocMain), with `locMain_meets` and `locMain_initialized`. |
-| `h2Q3K1a2_lPass` | S | relocate `locPassLib`, then apply `lpMain_spec` (FrontierP_Cover_LocPass, proved). |
-| `h2Q3K1a2_lGood` | M | `pcCatalogMain_meets` (FrontierP_Cover_CatalogProcs), or the direct test of `selectorPhysicalGoodCatalog` per `M`-set, scattered into a zeroed `2^L` table at `lc+L·L`. |
-| `h2Q3K1a2_lTop` | M | `M` comes from `r₀+7` and `k` from `pcCeil`. Layout in the work area. `lTab(flag=false)` then `lPass(d=M)` gives `Γ` at `lc`. `lTab(flag=true, mat=Γ)` then `lPass(d=k, comp, useAct)` gives `Ξ` at `lc+M·L`. Then `lGood`. Math: `pcΓ_fst_eq_pass`, `pcΓ_snd_eq_pass` (FrontierP_Cover_Locators). |
+| `h2Q3K1a2_lTab` | M | relocate `locProcs`, with `locMain_meets` and `locMain_initialized`. |
+| `h2Q3K1a2_lGood` | M | `pcCatalogMain_meets`, or the direct test of `selectorPhysicalGoodCatalog` per `M`-set, scattered into a zeroed `2^L` table at `lc+L·L`. |
+| `h2Q3K1a2_lTop` | M | `M` comes from `r₀+7` and `k` from `pcCeil`. Layout in the work area. `lTab(flag=false)` then `lPass(d=M)` gives `Γ` at `lc`. `lTab(flag=true, mat=Γ)` then `lPass(d=k, comp, useAct)` gives `Ξ` at `lc+M·L`. Then `lGood`. Math: `pcΓ_fst_eq_pass`, `pcΓ_snd_eq_pass`. |
 -/
 
 namespace APSPResearch
@@ -4792,7 +4705,7 @@ def h2Q3K1a2_lTop.stmt (Q : H2MDictReq) (ps : PlanStage) (c1 c2 c3 : ℕ) (_ : �
       (H2Q3K1a2LocGive Q ps c))) :
     Prop := True
 
-/-! ## Compositions (proved) -/
+/-! ## Compositions -/
 
 
 
@@ -4803,8 +4716,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH1` -/
 
 section
 
@@ -5386,8 +5297,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5P_Write` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5652,8 +5561,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5B_Finish` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5814,8 +5721,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5825,8 +5730,7 @@ set_option cse true
 /-!
 # L2-bank builder: sub-skeleton of `frontierL2P_build`
 
-`frontierL2P_build_of_parts : type_of% @frontierL2P_build` is proved here from the named parts
-below. The generic H2 pieces are reused as they are: the staging step
+The generic H2 pieces are reused as they are: the staging step
 `H2QS.frontierH2Q2_stage_done` (format E2 → C), the tile stage `frontierH2C5Q_tiles_done`
 (format C → D), the image writer `frontierH2C5P_write_done` and the zero fill
 `frontierH2C5B_finish_done`.
@@ -5860,8 +5764,7 @@ layout record `lay`), which no register carries. `L2Stage.seq` is proved.
   (`oracleLightLowWorkspaceHeader_ends`) at `hdr`, the lengths array `l2Active`, zero-fills the ragged
   region, picks a layout satisfying `L2BLayout`, and writes the record. Clock: `jobs+packed` work,
   inside `h2Clock` by `frontierL2Bd_widthEnv`.
-* `frontierL2Bd_dense` (B2+B3 code and math, XL; sub-skeleton in `FrontierL2_Build_Dense.lean`):
-  `L2DPre ps → L2Densed ps B` for some budget `B`. It decides the tile jobs `T`, writes format E2
+  It decides the tile jobs `T`, writes format E2
   (`H2QDenseIn2`: dense `A`/`B` panels, requests and offsets, spec words), and proves `L2Facts`
   (contributions sum to `l2RaggedValue`, layout, word bounds, budget).
 * `frontierL2Bd_widthEnv` (B4 math, S/M): `l2WidthMax ≤ C·(h2Env+1)` on `h2Regular` parameters.
@@ -6153,7 +6056,7 @@ def frontierL2Bd_lay.stmt (ps : PlanStage) (_ : Nonempty (L2Stage (l2Start ps) (
     Prop := True
 
 set_option linter.unusedVariables false in
-/-- (B2+B3, XL) The jobs and format E2. Sub-skeleton: `FrontierL2_Build_Dense.lean`. -/
+/-- (B2+B3, XL) The jobs and format E2. -/
 def frontierL2Bd_dense.stmt (ps : PlanStage) (_ :
     ∃ B : H2QBudget, Nonempty (L2Stage (L2DPre ps) (L2Densed ps B))) :
     Prop := True
@@ -6916,8 +6819,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_Dense` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6964,7 +6865,6 @@ internal split is:
    (target `stage + selectorLowRaggedTarget`), and the job decision. This step writes E2 and
    proves `L2Cover` from `frontierL2D_split` and `frontierL2D_pieceTile`.
 3. Cost math: `frontierL2P_levelStartup`, `frontierH2C5B_prodClock`, `frontierL2Bd_widthEnv`.
-   The open risk 1 of FRONTIER_L2.md (cost from `PlanGood` alone) lives here.
 
 Degenerate case: if `outer = 0` (that is, `mid = 0`) there are no cyclic starts, and the requests
 (`cutoff 0 = 1`) must be served by jobs that are not split.
@@ -7210,8 +7110,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WriteFam` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7220,9 +7118,6 @@ set_option cse true
 
 /-!
 # L2 writer, pure part: the menu and the job family (definitions only)
-
-Design notes: `FRONTIER_L2_WRITE.md`. This file has no native code and no `sorry`. Everything
-in it is a definition, apart from the proved menu lemma `frontierL2W_action_exists`.
 
 ## The job family
 
@@ -7251,13 +7146,13 @@ open scoped Matrix Polynomial
 
 noncomputable section
 
-/-! ## 1. The menu (proved) -/
+/-! ## 1. The menu -/
 
 /-- The tensor-loss allowance of the low action. The read slot's margin is
 `(b+phase)·7.7·10⁻⁸`, and `I^{ε} = (4^M)^{ε/5}` uses `ε/5 = 2·10⁻¹²` of it. -/
 def l2wEps : ℝ := 1/10^11
 
-/-- (proved) The fixed low action of shape `(11/10,1,11)` with rank
+/-- The fixed low action of shape `(11/10,1,11)` with rank
 `≤ inner^{121/10+ε}`, from `lowIntegerSelector_exists`. -/
 theorem frontierL2W_action_exists : ∃ (t : ℕ) (a : SelectorArenaMenuAction), 0 < t ∧
     a.rows = (2^11)^t ∧ a.inner = (2^10)^t ∧ a.cols = (2^110)^t ∧
@@ -7597,8 +7492,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IndexSlab` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7706,8 +7599,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_Write` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7716,10 +7607,6 @@ set_option cse true
 
 /-!
 # L2 writer: sub-skeleton of `frontierL2D_write`
-
-`frontierL2D_write_of_parts : type_of% @frontierL2D_write` is proved here from the parts below.
-Design and cost analysis: `FRONTIER_L2_WRITE.md`. The family and the menu (pure definitions)
-are in `FrontierL2_Build_WriteFam.lean`.
 
 ## Native stages (code), in order
 
@@ -7943,7 +7830,7 @@ def frontierL2W_panelFits.stmt (pairC : ℕ) (_ : L2WPanelFits pairC) :
     Prop := True
 
 set_option linter.unusedVariables false in
-/-- (cost, L) The clocks of `L2DFacts`/`L2DDensed`. Proof plan:
+/-- (cost, L) The clocks of `L2DFacts`/`L2DDensed`.
 * dispatch: `frontierH2C5B_prodClock_done` with `qBits ≤ degree·log²`, rows = entries
   `= k·#requests ≤ k·l2WidthMax` at local rate `ψ < reads`;
 * core fuel per job: `rank^d·poly(d) ≤ (inner_d)^{121/10+ε}`. Chunking gives
@@ -8023,7 +7910,7 @@ def frontierL2W_emit.stmt (ps : PlanStage) (hPanel : L2WPanelFits ps.pairC) (_ :
     ∃ W : ℕ, Nonempty (L2Stage (L2WBanked ps) (L2WEmitted ps W))) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 /-- The budget from the cost and cells constants. -/
 def l2wBudget (KB NB : ℕ) (gB : List ℕ → ℕ) (W s k : ℕ) (R : List ℕ → ℕ)
@@ -8039,8 +7926,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierOmegaLite` -/
 
 section
 
@@ -8138,5 +8023,3 @@ macro "nl_lite" " [" ts:term,* "]" : tactic =>
 end OmegaLite
 
 end
-
--- ported by pkg/scripts/port.py

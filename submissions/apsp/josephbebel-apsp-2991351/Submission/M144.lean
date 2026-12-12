@@ -21,8 +21,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_DictBankPackCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -99,8 +97,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankPackPost` -/
 
 section
 
@@ -203,8 +199,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankPack` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -213,10 +207,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank `pack`: the stage `frontierH2Q3K_pack_done`
-
-Status: proved (no sub-skeleton needed). Code `FrontierH2_Q3_DictBankPackCode`, the cell cap
-and descriptor frame `FrontierH2_Q3_DictBankPackPost` (`h2Q3K_guard` is
-`h2Q3K_guard_done`, `h2Q3K_cellCap` is `h2Q3K_cellCap_done`).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -292,8 +282,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Fr` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -358,8 +346,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5U` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -421,8 +407,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5SlotInst` -/
 
 section
 
@@ -596,8 +580,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5KlInst` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -689,8 +671,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Pkg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -774,8 +754,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RecPure` -/
 
 section
 
@@ -904,8 +882,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5CtxInst` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -962,8 +938,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5CtxInst2` -/
 
 section
 
@@ -1058,8 +1032,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RecDef` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1119,8 +1091,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RecA` -/
 
 section
 
@@ -1222,8 +1192,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RecB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1269,8 +1237,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RecB2` -/
 
 section
 
@@ -1449,8 +1415,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RecInst` -/
 
 section
 
@@ -1648,8 +1612,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1733,8 +1695,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowB` -/
 
 section
 
@@ -1831,8 +1791,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowCost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1905,8 +1863,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowC1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1961,8 +1917,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowC2` -/
 
 section
 
@@ -2020,8 +1974,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowC3` -/
 
 section
 
@@ -2100,8 +2052,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowC4` -/
 
 section
 
@@ -2248,8 +2198,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowD1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2344,8 +2292,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowD2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2438,8 +2384,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowE1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2506,8 +2450,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowF1` -/
 
 section
 
@@ -2643,8 +2585,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5RowF2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2779,8 +2719,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2832,8 +2770,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunSRecsMath` -/
 
 section
 
@@ -2923,8 +2859,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunSRecsZ` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3008,8 +2942,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunSRecsI` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3065,8 +2997,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunSRecsStep` -/
 
 section
 
@@ -3208,8 +3138,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunSRecsRound` -/
 
 section
 
@@ -3439,8 +3367,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunSRecs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3542,8 +3468,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersPackCode` -/
 
 section
 
@@ -3651,8 +3575,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersPackPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3729,8 +3651,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersPack` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3739,10 +3659,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, owners `pack`: the stage `frontierH2Q3N_pack_done`
-
-Status: proved. The record `[fr+11, rd, cat, sh, pre, pol, smpT, ng, grp, rOff, aOff]` is written
-at the frontier (`FrontierH2_Q3_OwnersPackCode`); the postcondition is `h2Q3N_routesAt_done`
-(`FrontierH2_Q3_OwnersMRouteMain`) framed to the new record (`FrontierH2_Q3_OwnersPackPost`).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -3765,8 +3681,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyFmt` -/
 
 section
 
@@ -3902,7 +3816,7 @@ def ent {F₀ L₀ : ℕ} (R : H2Q3OPRule C F₀ L₀) : ∀ τ, (o.G.fam τ).Cl
 
 end H2Q3OPObj
 
-/-- (proved) `H2Q3OCat` is `H2Q3OPObj.Rec` for some objects. -/
+/-- `H2Q3OCat` is `H2Q3OPObj.Rec` for some objects. -/
 theorem h2q3op_pre_iff {C : MixCert} {Q : H2MDictReq} {ps : PlanStage} {lim : Limits}
     {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ}
     {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -3929,7 +3843,7 @@ def H2Q3OPPost (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) {F₀ L₀ : ℕ}
       o.sh o.pre r' ∧
     H2Q3OPolAt C o.G (o.sel R) (o.ent R) mem live o.NC pol r'
 
-/-- (proved) The native part and the cost facts give `H2Q3OPol`. -/
+/-- The native part and the cost facts give `H2Q3OPol`. -/
 theorem h2q3op_post {C : MixCert} {Q : H2MDictReq} {ps : PlanStage} {Nb : ℕ} {M : H2MMenu}
     {ε : ℝ} {F₀ L₀ : ℕ} {R : H2Q3OPRule C F₀ L₀} {lim : Limits} {x : OracleInst} [NeZero x.p]
     {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ}
@@ -4048,8 +3962,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4057,9 +3969,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `policy`: part stubs, the kit, the stage and the composition
-
-Part stubs (sizes from OWNER_SHELLS_POLICY_PLAN.md):
 * native: Y1 `h2q3op_y1_lits` (S, ~120), Y2 `h2q3op_y2_pcls` (S/M, ~300), Y3 `h2q3op_y3_driver`
   (M, ~350);
 * math: `h2q3op_cont` (M, ~250), `h2q3op_rule` (M, ~300, includes the `meanProf`/`classRate`
@@ -4105,12 +4014,6 @@ def h2Q3OPRate (C : MixCert) {F₀ L₀ : ℕ} (sel : Fin F₀ → PriceTreeRepl
     Mix.mixAvg Finset.univ lam z (fun a => ((r a).W : ℝ))⟩
 
 set_option linter.unusedVariables false in
-/-- (M) **Uniform continuity on the cube.** The excesses and `Z`, `table`, `route` are continuous
-in `p` (`continuous_actionBudgetExcess`, private in PriceTreeReplay, `open private` as in
-FrontierH2_Q3_OwnerDecPolicy; `table`, `route`, `group` are affine in the three `mixCosts` with
-the action's rational `W, k, a`, `k ≥ 1`; `max 0`, finite sums), hence uniformly continuous on
-`[0,1]^{F₀×(L₀+1)}` (`IsCompact.uniformContinuousOn_of_continuous`), uniformly over the finitely
-many policies. -/
 def h2q3op_cont.stmt (C : MixCert) (F₀ L₀ : ℕ) (η : ℝ) (hη : 0 < η) (_ : ∃ δ : ℝ, 0 < δ ∧
     ∀ (sel : Fin F₀ → PriceTreeReplay.MenuAction C.g C.tree) (p p' : Fin F₀ → Fin (L₀+1) → ℝ),
       (∀ f d, 0 ≤ p f d ∧ p f d ≤ 1) → (∀ f d, 0 ≤ p' f d ∧ p' f d ≤ 1) →
@@ -4166,7 +4069,7 @@ def h2q3op_caps.stmt (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) {F₀ L₀ 
       h2Q3OPWord R x hp ≤ polyBound s k (foldedScratchOracleTask.pars x)) :
     Prop := True
 
-/-- (proved) **The regular-set facts** of the rule's policy and entries: regularity at `Nb ≥ Q.N`
+/-- **The regular-set facts** of the rule's policy and entries: regularity at `Nb ≥ Q.N`
 gives the a2 facts (`F = Q.F = F₀`, unit sizes, `UnitMatches`), and the rule property applies. -/
 theorem h2q3op_good {C : MixCert} {Q : H2MDictReq} {ps : PlanStage} {M : H2MMenu} {ε : ℝ}
     {Nb F₀ L₀ Nh : ℕ} {R : H2Q3OPRule C F₀ L₀} (hR : H2Q3OPRuleGood C M ε Nh R) (hQF : Q.F = F₀)
@@ -4207,7 +4110,7 @@ def h2q3op_y3_driver.stmt (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) {F₀ 
       (H2Q3OPDriverSpec C Q ps R c))) :
     Prop := True
 
-/-! ## The kit (proved) -/
+/-! ## The kit -/
 
 /-- All policy parts with their constants. -/
 structure H2Q3OPKit (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) {F₀ L₀ : ℕ}
@@ -4240,7 +4143,7 @@ def addr (base : ℕ) : H2Q3OPAddr where
 def lib (base : ℕ) : Program :=
   K.X1.lib (K.addr base) ++ (K.X2.lib (K.addr base) ++ K.X3.lib (K.addr base))
 
-/-- (proved) The linked library meets the driver specification. -/
+/-- The linked library meets the driver specification. -/
 theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base)) :
     H2Q3OPDriverSpec C Q ps R K.c3 (K.addr base) P := by
   set A := K.addr base with hA
@@ -4257,10 +4160,9 @@ theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base
 
 end H2Q3OPKit
 
-/-! ## The stage (proved) -/
+/-! ## The stage -/
 
 set_option maxHeartbeats 4000000 in
-/-- (proved) The policy stage from the kit, the regular-set cost, the caps and the rule facts. -/
 def h2q3opStage (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage)
     {F₀ L₀ : ℕ} (R : H2Q3OPRule C F₀ L₀) (K : H2Q3OPKit C Q ps R) (K₁ N s k : ℕ)
     (hcost : ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
@@ -4344,8 +4246,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4401,8 +4301,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyCost` -/
 
 section
 
@@ -4495,8 +4393,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyCaps` -/
 
 section
 
@@ -4628,8 +4524,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6A` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4759,8 +4653,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6B` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4833,8 +4725,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6D` -/
 
 section
 
@@ -4915,8 +4805,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6E` -/
 
 section
 
@@ -5014,8 +4902,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F1` -/
 
 section
 
@@ -5189,8 +5075,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5303,8 +5187,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F3` -/
 
 section
 
@@ -5460,8 +5342,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F4` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5566,8 +5446,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F5` -/
 
 section
 
@@ -5755,8 +5633,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F6` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5894,8 +5770,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F7` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6023,8 +5897,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F8` -/
 
 section
 
@@ -6157,8 +6029,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F9` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6277,8 +6147,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F10` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6378,8 +6246,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6F11` -/
 
 section
 
@@ -6491,8 +6357,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6565,8 +6429,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G2` -/
 
 section
 
@@ -6702,8 +6564,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6803,8 +6663,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G4` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6865,8 +6723,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G5` -/
 
 section
 
@@ -6938,8 +6794,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6C` -/
 
 section
 
@@ -7033,8 +6887,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G6` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7127,8 +6979,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G7` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7212,8 +7062,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G8` -/
 
 section
 
@@ -7385,8 +7233,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G9` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7504,8 +7350,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G10` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7586,8 +7430,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G11` -/
 
 section
 
@@ -7702,8 +7544,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G12` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7790,8 +7630,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G13` -/
 
 section
 
@@ -7917,8 +7755,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G14` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8032,8 +7868,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G15` -/
 
 section
 
@@ -8179,8 +8013,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G16` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8319,8 +8151,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopXorCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8377,5 +8207,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

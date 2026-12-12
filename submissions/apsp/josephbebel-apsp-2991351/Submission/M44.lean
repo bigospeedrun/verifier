@@ -14,8 +14,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.Scale` -/
-
 section
 
 /-!
@@ -322,5 +320,3 @@ end ThreeSumApsp
 
 end
 end
-
--- ported by pkg/scripts/port.py

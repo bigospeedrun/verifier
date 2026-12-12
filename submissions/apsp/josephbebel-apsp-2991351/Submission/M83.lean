@@ -15,8 +15,6 @@ import Submission.M77
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_LayLoops` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -256,8 +254,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_ISetupSort` -/
 
 section
 
@@ -529,8 +525,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_ISetupTail` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -763,8 +757,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_LayPre` -/
 
 section
 
@@ -1244,8 +1236,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_LayPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1512,8 +1502,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_Lay` -/
 
 section
 
@@ -1946,8 +1934,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1bFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1965,9 +1951,7 @@ The top body `h2q3k1bBody` is fixed here.
 
 | sub-part | ABI | spec | legacy |
 |---|---|---|---|
-| K1b-a `seed` | `[r₀, oc, side, w]` | `H2Q3K1bSeedSpec` | `selectorHighDictionarySeedPhysicalPipeline_meets` (`selectorHighDictionarySeedPoweredBody`), its `_initialized` chain (OracleLightHighDictionarySeedBuffers.lean:265) |
 | K1b-b `sweep` | `[r₀, side, w]` | `H2Q3K1bSweepSpec` | `selectorHighPreparedDictionarySchedule_meets`, `oracleLightHighSeededCappedDictionary_initialized` (its sweep half) |
-| K1b-c `top` | `[r₀, oc, side, dst, w]` | `H2Q3KDictSpec` | `selectorHighDictionaryPhysicalRankedOutput` and the transport stubs |
 
 **Workspace** `[w, w+h2Q3KColWs D)`. The header `[w, h2q3k1bArena w S)` (`16·(S+8)²` cells) holds
 the sub-parts' small tables: place tables, powers, tapes, keys, the limit tables (`2·S²`) and
@@ -2090,8 +2074,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1bParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2099,13 +2081,9 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, bank fill F1b `dict`: the stubs and the composition
-
-| stub | size | template | notes |
 |---|---|---|---|
-| `h2Q3K1b_seed` | L | SelectorHighDictionarySeedPhysicalPipeline.lean, SelectorHighDictionarySeedBacking.lean, OracleLightHighDictionarySeedBuffers.lean:265 (initialized), `selectorHighDictionaryRawDescriptor_digits` | adapter body (read `S`, `count`, `[ctx, run]`; header layout; one call). Split it: (a1) reader-free legacy procedures by `IMeets.of_meets`; (a2) the scatter/read loop in `IEnds` form with `H2Q3KOperOK`. Use `backing = [(0, w)]` for the lower frame. |
-| `h2Q3K1b_sweep` | M | SelectorHighPreparedDictionarySchedule.lean:22, OracleLightHighSeededCappedDictionaryInitialization.lean (sweep half), `powTable_meets` | adapter body: `p2`, `p4`, `powers` tables, the limit-table space and the context pair `[rows, marks]` in the header; `cut = L`, `firstNormal = !right`, so `normal = selectorHighDictionaryHalfNormal L (!right)`; `offsets = offT`; `V = 4^S`; run under `h2Q3KLim lim (w+ColWs)` and apply `h2Q3K_imeets_restrict`. |
-| `h2Q3K1b_top` | M | `h2q3k1c*` (FrontierH2_Q3_DictBankK1cMain), `selectorHighDictionaryPhysicalRankedOutput` | two calls and one copy loop. Values: `h2q3k1b_dictVal` (proved below), `h2Q3KT_count`, `h2Q3KT_leaf`. Clock: `12^L ≤ count`. |
+Split it: (a1) reader-free legacy procedures by `IMeets.of_meets`; (a2) the scatter/read loop in `IEnds` form with `H2Q3KOperOK`. Use `backing = [(0, w)]` for the lower frame. |
+| `h2Q3K1b_top` | M | `h2q3k1c*`, `selectorHighDictionaryPhysicalRankedOutput` | two calls and one copy loop. Values: `h2q3k1b_dictVal` (proved below), `h2Q3KT_count`, `h2Q3KT_leaf`. Clock: `12^L ≤ count`. |
 
 `h2Q3K_k1b_dict_of_parts : type_of% @h2Q3K_k1b_dict` is proved here.
 -/
@@ -2141,7 +2119,7 @@ def h2Q3K1b_top.stmt (Q : H2MDictReq) (ps : PlanStage) (cs cw : ℕ) (_ : ∃ c 
 
 /-! ## Proved pieces -/
 
-/-- (proved) The dictionary value at a leaf over `D.I` is the value over `Fin sites`
+/-- The dictionary value at a leaf over `D.I` is the value over `Fin sites`
 (`e ∘ position = finSumFinEquiv`). -/
 theorem h2q3k1b_dictVal {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x hp)
     (e : D.I ≃ Fin (h2QSites x hp)) (hpos : ∀ i, e (D.position i) = finSumFinEquiv i)
@@ -2154,7 +2132,6 @@ theorem h2q3k1b_dictVal {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADic
   rw [h]
   cases right <;> rfl
 
-/-- (proved) The F1b part from the three stubs. -/
 def h2q3k1bPart (Q : H2MDictReq) (ps : PlanStage) (cs cw c : ℕ)
     (sS : H2Q3KSub H2Q3K1bAddr 1 (fun A _ => A.seed) (fun _ _ => True) (H2Q3K1bSeedSpec Q ps cs))
     (sW : H2Q3KSub H2Q3K1bAddr 1 (fun A _ => A.sweep) (fun _ _ => True)
@@ -2190,8 +2167,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecSortMath` -/
 
 section
 
@@ -2408,8 +2383,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictFrames` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2421,7 +2394,7 @@ set_option cse true
 
 `H2Q3RedAt`, `H2ADictNat`, `H2MGeomAt` and `H2ADictAt` only read cells below their `fr` and only
 grow with `live`, so they carry across any step that keeps the cells below `fr` and grows the live
-set. (The stubs were named only in the docstring of `FrontierH2_Q3_Dict`; they are stated here.)
+set.
 -/
 
 namespace APSPResearch
@@ -2574,8 +2547,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK1cFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2646,7 +2617,7 @@ theorem h2q3k1c_static_frame {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H
   · rw [hSame _ (by have := j.2; omega)]; exact a3 j
   · rw [hSame _ (by omega)]; exact b3 m hm
 
-/-- (proved) The tabs record only reads cells below `fr₀` and only grows with `live`. -/
+/-- The tabs record only reads cells below `fr₀` and only grows with `live`. -/
 theorem h2q3k1c_rec_frame {Q : H2MDictReq} {ps : PlanStage} {lim : Limits} {x : OracleInst}
     [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ}
     {hb : b < plan.shiftsL.length*plan.shiftsR.length} {mem mem' : ℕ → ℤ} {live live' : Set ℤ}
@@ -2664,8 +2635,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWords` -/
 
 section
 
@@ -2688,7 +2657,7 @@ Every stage record is flat, `[fr, r₁, t₁, …]`, where `r₁` is the `H2Q3DR
 | part | stage / statement | size |
 |---|---|---|
 | `frontierH2Q3W_pos` | `H2Q3DRed → W1`. The request positions `ℓ(q), r(q)` of the `len` blocks from the reduced target (`cyclicRequestPosition`). | S/M |
-| `frontierH2Q3W_cat` | `W1 → W2`. The good catalog: the locator matrices of `deterministicBinaryLocatorMatrices`, the sorted good masks, their count; the ranks `ℓ%width`, `r%width` per request. Uses the greedy pass of `FrontierP_Cover_Locators`. | XL |
+| `frontierH2Q3W_cat` | `W1 → W2`. The good catalog: the locator matrices of `deterministicBinaryLocatorMatrices`, the sorted good masks, their count; the ranks `ℓ%width`, `r%width` per request.
 | `frontierH2Q3W_words` | `W2 → W3`. Decode ranks to suffixes (`selectorPhysicalSortedSuffixRank_decode`), the query word letters `h2QLetter` of every request. | L |
 | `frontierH2Q3W_tags` | `W3 → W4`. Word ids (equal ids iff equal words), tags (band pair, column chunk) and jobs, `cols = 2^⌊2·mid·a/b⌋`. | M/L |
 | `frontierH2Q3W_desc` | `W4 → H2Q3DWords`. Anchor, site and cap tables, the descriptor `H2ADictNat`, `AnchorsCapped`. | L |
@@ -2963,7 +2932,7 @@ def frontierH2Q3W_desc.stmt (aNum aDen N₁ : ℕ) (ps : PlanStage) (Q : H2MDict
     Nonempty (H2QStage (H2Q3WTags Q ps) (H2Q3DWords Q ps))) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -2973,8 +2942,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsMathAnch` -/
 
 section
 
@@ -3094,8 +3061,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankWQuery` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3132,8 +3097,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmodFrame` -/
 
 section
 
@@ -3244,8 +3207,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecResCode` -/
 
 section
 
@@ -3583,8 +3544,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictReduceCode` -/
 
 section
 
@@ -3924,8 +3883,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictReduce` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3935,7 +3892,7 @@ set_option cse true
 /-!
 # H2 / Q3, a2': `frontierH2Q3D_reduce`
 
-The stage `h2QStart → H2Q3DRed`. The program and its run are in `FrontierH2_Q3_DictReduceCode`.
+The stage `h2QStart → H2Q3DRed`.
 It emods each of the `3n²` entries of `ab, bc, ac` once (`emod_imeets_frame`) into the table
 `red = fr+3`, below the record `[fr', ctx, red]` at `fr`; the `emod` scratch `[fr+3+3n², fr')`
 closes the segment. Cells below `fr` are unchanged.
@@ -4193,8 +4150,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsPoly` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4289,8 +4244,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsOrderMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4343,8 +4296,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_WArena` -/
 
 section
 
@@ -4452,8 +4403,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRootsStageMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4522,8 +4471,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKLog` -/
 
 section
 
@@ -4648,8 +4595,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IPairsCode` -/
 
 section
 
@@ -5113,8 +5058,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_Split` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5173,8 +5116,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_WMathCoverInv` -/
 
 section
 
@@ -5428,7 +5369,7 @@ theorem l2wm_B_eq [NeZero (outer x hp)] (hW : l2Win x hp ≤ outer x hp) {w : �
   unfold l2wBEntry selectorLowGroupedPaddedMatrix selectorLowPrefixLive
   generalize finFunctionFinEquiv c = C
   generalize finFunctionFinEquiv v = V
-  by_cases h1 : C.val < l2wInner x hp hW Jb.grp <;> by_cases h2 : V.val < Jb.cols.length <;> simp [h1,h2]  -- (pkg/port: the simp only proof term made the v4.33.1 kernel exhaust memory)
+  by_cases h1 : C.val < l2wInner x hp hW Jb.grp <;> by_cases h2 : V.val < Jb.cols.length <;> simp [h1,h2]
 
 end Entry
 
@@ -5438,8 +5379,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IPairsMath` -/
 
 section
 
@@ -5765,8 +5704,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsMathFit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5833,8 +5770,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP3CapMath` -/
 
 section
 
@@ -5956,8 +5891,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_WPanelInv` -/
 
 section
 
@@ -6306,8 +6239,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6642,8 +6573,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterKey` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6908,8 +6837,6 @@ end Frontier
 end APSPResearch
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterLink` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7155,8 +7082,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_Emit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7165,8 +7090,6 @@ set_option cse true
 
 /-!
 # L2 writer, emit stage: sub-skeleton of `frontierL2W_emit`
-
-`frontierL2W_emit_of_parts : type_of% @frontierL2W_emit` is proved here from the parts below.
 
 ## Design
 
@@ -7481,7 +7404,7 @@ def frontierL2WE_header.stmt (ps : PlanStage) (hPanel : L2WPanelFits ps.pairC) (
     Nonempty (L2Stage (L2WELists ps) (L2WEmitted ps l2weW))) :
     Prop := True
 
-/-! ## 4. Composition (proved) -/
+/-! ## 4. Composition -/
 
 
 end
@@ -7491,8 +7414,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitTilesJob` -/
 
 section
 
@@ -7917,8 +7838,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTiles` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7928,12 +7847,7 @@ set_option cse true
 /-!
 # L2 writer, emit stage: sub-skeleton of `frontierL2WE_tiles`
 
-`frontierL2WE_tiles_of_parts : type_of% @frontierL2WE_tiles` is proved here from the parts below.
-
-The tiles `l2etTiles` place job `j` by `l2etJob` (FrontierL2_Build_EmitTilesJob) with the explicit
-addresses of `FrontierL2_Build_Emit` (requests `l2weR`, stage `l2weStage`, the offsets bank of
-the job's start, ids `l2weP`, `bits = l2weBits`), the padded panels `l2wAEntry`/`l2wBEntry` and
-the targets `l2etTgt`. A job whose hypotheses `L2ETOk` fail (never, for `j < total`) and every
+A job whose hypotheses `L2ETOk` fail (never, for `j < total`) and every
 `j ≥ total` is a fixed junk job.
 
 ## Parts
@@ -8119,7 +8033,7 @@ def l2et_words.stmt {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {plan : Plan x 
         (T.jobs j).offset i = l2weOff x hp w (l2Packed x hp plan) D j D[j] i) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 /-- The junk job (every `j ≥ total`). -/
 def l2etJunk {w : ℕ} (h : L2ETOk w 0 0 0 0 128 128 128 128 0 0 0 (fun _ => 0)) :
@@ -8141,8 +8055,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `SelectorHighDictionarySeedPhysicalPipeline` -/
 
 section
 
@@ -8199,5 +8111,3 @@ theorem selectorHighDictionaryRawRows_fromPowered_meets
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

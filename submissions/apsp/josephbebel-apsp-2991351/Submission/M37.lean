@@ -12,8 +12,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorArenaMetadataRuntime` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -376,8 +374,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorArenaJobPreparation` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -671,8 +667,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorArenaCoefficientCatalog` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -708,8 +702,6 @@ def selectorArenaPrepareCatalogJobBody (pFormula pRow pScatter : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorArenaFixedMenu` -/
 
 section
 
@@ -783,8 +775,6 @@ def selectorArenaMenuLookupBody : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorCurveFormula` -/
 
 section
 
@@ -1241,8 +1231,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_MixShape` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1262,10 +1250,6 @@ has exactly the mixture's costs (`mixShape_costs`, proved). A single tile of sha
 and exponent `W*` exists if `W* ≥ Ω(a*,1,k*)`. This follows from `W_j ≥ Ω(a_j,1,k_j)` and
 the convexity of `Ω` on `0 < a ≤ 1 ≤ k` (`matrixCurve_convexOn`, Jensen in
 `mixShape_curve_le`). No tensor product of tiles is needed.
-
-Numerical check: exact-rational midpoint convexity on random pairs (scratch `mix/shape2.py`
-on the witness menu box, `mix/shape3.py` on `a ∈ (0,1], k ∈ [1,500]`) found worst defect
-`0` (no violation).
 
 Parts: `mixOmega_eq_matrixCurve` (S), `matrixCurve_convexOn` (M), `mixShape_curve_le` (S),
 `mixShape_mesh` (S). Proved: `mixShape_costs`, `mixTile_exists`.
@@ -1315,7 +1299,7 @@ def mixShape_curve_le.stmt {ι : Type*} (s : Finset ι) (lam z a k W : ι → �
     Prop := True
 
 
-/-- (proved) A rational common shape above the curve is realised by one installed tile. -/
+/-- A rational common shape above the curve is realised by one installed tile. -/
 theorem mixTile_exists (a k : ℚ) (ha : 0 < a) (hk : 0 < k) (W : ℝ)
     (hW : matrixCurve a 1 k ≤ W) (ε : ℝ) (hε : 0 < ε) :
     let s := SelectorCurveShape.ofRational a k W
@@ -1330,8 +1314,6 @@ end APSPResearch.Mix
 
 
 end
-
-/-! ### merged from `OracleWalshDenseSweepContext` -/
 
 section
 
@@ -1365,8 +1347,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshDenseSweepSetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1393,8 +1373,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshDenseSweepPowers` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1418,8 +1396,6 @@ def walshDenseSweepPowersTime (bits encBits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleRawFrame` -/
 
 section
 
@@ -1485,8 +1461,6 @@ def oracleBorrowedCells : List ℤ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshTrialNormalize` -/
 
 section
 
@@ -1627,8 +1601,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleProtectedSelectorSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1644,8 +1616,6 @@ open Light.Compiler EndStatement
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleCompiledContinuation` -/
 
 section
 
@@ -1664,8 +1634,6 @@ open Light Light.Compiler ThreeSumApsp.WordRam
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleBoundedRawHeap` -/
 
 section
 
@@ -1695,8 +1663,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshScheduledNormalize` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1718,8 +1684,6 @@ def WalshScheduleEffect {w : ℕ} (jobs : ℕ → SelectorTileScheduledJob w) (t
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshAccumulatorBounds` -/
 
 section
 
@@ -1746,8 +1710,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshDenseSweepLoaded` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1773,8 +1735,6 @@ noncomputable def OraclePackedLayout.physicalWalshCoefficientTable {x : OracleIn
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTensorMapRates` -/
 
 section
 
@@ -1984,8 +1944,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighProductFuel` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2150,8 +2108,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLightJobPipeline` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2212,8 +2168,6 @@ def SelectorTileScheduledJob.LightPreparedCell {w : ℕ} (J : SelectorTileSchedu
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighProductLedger` -/
 
 section
 
@@ -2277,8 +2231,6 @@ theorem savedHighProductReadExponent_le (phase rate δ : ℝ)
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighProductTrialShape` -/
 
 section
 
@@ -2478,8 +2430,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorWitnessDescendantVolume` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2536,8 +2486,6 @@ theorem selectorWitnessTrialDescendants_le (δ : ℝ) (hδ : 0 < δ) :
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorWitnessPhysicalInventory` -/
 
 section
 
@@ -2617,8 +2565,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshDenseSweepBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2638,8 +2584,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshNativeDenseSweepBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2663,8 +2607,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshConcreteDenseSweepBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2679,8 +2621,6 @@ open Light.Filter2 Filter APSP.PriceCertificate
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshDenseSweepTrial` -/
 
 section
 
@@ -2709,8 +2649,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshDenseSweepTrialPrepared` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2725,8 +2663,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshDenseSweepArena` -/
 
 section
 
@@ -2786,8 +2722,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshDenseSweepJob` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2818,8 +2752,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshDenseSweepCoordinateJob` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2835,8 +2767,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshDenseSweepPhysicalJob` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2850,8 +2780,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshDenseSweepPhysicalLoaded` -/
 
 section
 
@@ -2872,8 +2800,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshDenseSweepConcreteTrial` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2889,8 +2815,6 @@ open Light Light.Filter2 Filter APSP.PriceCertificate
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshDenseSweepRawTrial` -/
 
 section
 
@@ -2917,8 +2841,6 @@ def walshDenseSweepRawTrialTime (n U trial : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshPhysicalLookupPrepare` -/
 
 section
 
@@ -2948,8 +2870,6 @@ def walshPhysicalLookupPrepareBody : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshPhysicalRouteLaunch` -/
 
 section
 
@@ -2989,8 +2909,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshRawPhysicalLookup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3006,8 +2924,6 @@ open Light APSP.PriceCertificate
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshPhysicalRouteBudget` -/
 
 section
 
@@ -3026,8 +2942,6 @@ open Filter Light.Filter2 APSP.PriceCertificate
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshPreparedPhysicalLookup` -/
 
 section
 
@@ -3054,8 +2968,6 @@ def walshPreparedPhysicalLookupTime (rawTime : ℕ) : ℕ := rawTime+158
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshPhysicalRouteDescriptor` -/
 
 section
 
@@ -3099,8 +3011,6 @@ def walshPhysicalRouteDescriptorFromShiftsTime : ℕ := walshPhysicalRouteDescri
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshPhysicalLookupRelay` -/
 
 section
 
@@ -3194,8 +3104,6 @@ def walshRankedPhysicalLookupBody (pRoute pRelay : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshNormalRankRAM` -/
 
 section
 
@@ -3381,8 +3289,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshPhysicalWeightedOperand` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3417,8 +3323,6 @@ def walshPhysicalOperandRelayTime (fuel : ℕ) : ℕ := fuel+160
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshWeightedReadBatch` -/
 
 section
 
@@ -3457,8 +3361,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPrivateInputRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3484,8 +3386,6 @@ def selectorLowPrivateInputTime (dim fuel : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPrivateScatterRoutes` -/
 
 section
 
@@ -3542,8 +3442,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPrivateRouteDriver` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3582,8 +3480,6 @@ private def RouteLoaded (stride j base : ℕ) (mem : ℕ → ℤ) : Prop :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPrivateChannelRAM` -/
 
 section
 
@@ -3628,8 +3524,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowOuterBlocksRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3673,8 +3567,6 @@ def selectorLowOuterBlockArgs (μ : ℕ → ℤ) (context j target : ℕ) : List
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCoordinateFields` -/
 
 section
 
@@ -3728,8 +3620,6 @@ def selectorLowCoordinateAxisTime (count : ℕ) : ℕ := 190*count+20
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowWindowPack` -/
 
 section
 
@@ -3790,8 +3680,6 @@ def selectorLowWindowJobDegree {M degree : ℕ} (right : Bool)
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowLoadedWindow` -/
 
 section
 
@@ -3977,8 +3865,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowOuterSupport` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4002,8 +3888,6 @@ private def selectorLowSupportPiEquiv {I : Type*} {A : I → Type*} (S : (i : I)
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowRootWindowRAM` -/
 
 section
 
@@ -4117,8 +4001,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowOuterContextRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4166,8 +4048,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighWeightedInputs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4204,8 +4084,6 @@ def selectorHighWeightedInputTime (a b depth fuel : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighWeightedDescriptorRAM` -/
 
 section
 
@@ -4280,8 +4158,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshRawSelectorEmit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4310,8 +4186,6 @@ def walshRawSelectorEmitTime : ℕ := 49
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshRawSelectorSweep` -/
 
 section
 
@@ -4348,8 +4222,6 @@ def walshRawSelectorJobTime : ℕ := walshRawSelectorEmitTime+68
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighScatterReadout` -/
 
 section
 
@@ -4398,5 +4270,3 @@ theorem selectorHighScatter_sum {w total : ℕ} (jobs : ℕ → SelectorTileSche
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

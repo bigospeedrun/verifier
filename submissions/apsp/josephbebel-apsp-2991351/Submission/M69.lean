@@ -18,8 +18,6 @@ import Submission.M68
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorGoodBinaryRowRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -273,8 +271,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGoodBinarySwapRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -440,8 +436,6 @@ theorem selectorGoodBinaryMatrixSwap_meets
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorGoodBinaryEliminateRAM` -/
 
 section
 
@@ -613,8 +607,6 @@ theorem selectorGoodBinaryEliminate_earlier {n : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorGoodBinaryStageRAM` -/
 
 section
 
@@ -866,8 +858,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGoodBinaryDeterminantRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -982,8 +972,6 @@ theorem selectorGoodBinaryDeterminantTime_le (n : ℕ) :
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorGoodRestrictionRAM` -/
 
 section
 
@@ -1215,8 +1203,6 @@ theorem selectorGoodLocator_determinants_iff {m k : ℕ} (M : APSP.PriceCertific
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPhysicalRegionalCoverBudget` -/
 
 section
 
@@ -4963,8 +4949,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPhysicalRegionalCoverInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4979,8 +4963,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPhysicalCommonLCM` -/
 
 section
 
@@ -5051,8 +5033,6 @@ def oracleLightPhysicalStoredWeightBody (pWeight : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C1` -/
 
 section
 
@@ -5468,8 +5448,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGoodComplementRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5778,8 +5756,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGoodCandidateTestRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5899,8 +5875,6 @@ theorem selectorGoodCandidateTest_meets
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorGoodCandidateConcreteRAM` -/
 
 section
 
@@ -6072,8 +6046,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGoodCatalogVisitorRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6231,8 +6203,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGoodCatalogConcreteRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6378,8 +6348,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGoodCatalogOrdering` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6432,8 +6400,6 @@ theorem selectorGoodCatalog_mem {m k : ℕ} (M : BinaryLocatorMatrixPair m k) (t
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorGoodCatalogRadixRAM` -/
 
 section
 
@@ -6564,8 +6530,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorGoodCatalogSortedRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6604,8 +6568,6 @@ def selectorGoodCatalogCollectSortedBody (pCollect pSort : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorGoodCatalogReaderKey` -/
 
 section
 
@@ -6647,8 +6609,6 @@ def selectorGoodCatalogReaderKeysTime (count bits : ℕ) :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorGoodReaderCatalogPublish` -/
 
 section
 
@@ -6723,8 +6683,6 @@ def selectorGoodReaderCatalogWithContextBody (pCatalog pContext : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightGoodCatalogRadixInitialization` -/
 
 section
 
@@ -7002,8 +6960,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackedCoordinateInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7024,8 +6980,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackedSourceSweepInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7038,8 +6992,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCanonicalPackedKeyBatchSetup` -/
 
 section
 
@@ -7066,8 +7018,6 @@ def selectorLowCanonicalPackedKeyBatchSetupTime {k count : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPackedKeyInitialization` -/
 
 section
 
@@ -7098,8 +7048,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightGoodCatalogDigitsInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7126,8 +7074,6 @@ private def readerRekeyArgs : List Expr := [M (v 0 +' v 7),v 2,v 3,v 4,v 5]
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightGoodCatalogAppendInitialization` -/
 
 section
 
@@ -7283,8 +7229,6 @@ theorem oracleLightGoodCatalogVisitor_initialized
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightGoodBinaryInitialization` -/
 
 section
 
@@ -7720,8 +7664,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorPrefixRank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7895,8 +7837,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLocatorPrefixRankRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8011,8 +7951,6 @@ end
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLocatorScoreCompareRAM` -/
 
 section
 
@@ -8153,8 +8091,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowWindowStartupInventory` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8174,5 +8110,3 @@ open Light.Filter2
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

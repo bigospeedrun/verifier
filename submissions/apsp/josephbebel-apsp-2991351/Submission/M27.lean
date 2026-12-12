@@ -3,8 +3,6 @@ import Submission.M6
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Bin0` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.CertificateReflection
 set_option maxRecDepth 100000
@@ -38,5 +36,3 @@ theorem btab_4_ok : btab_4.ok (fBin binC binV) = true := by
   rw [← K.kBin_fun, ← K.kEOk_eq]; decide +kernel
 
 end
-
--- ported by pkg/scripts/port.py

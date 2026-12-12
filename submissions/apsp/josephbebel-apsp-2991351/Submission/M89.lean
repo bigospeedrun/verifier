@@ -3,8 +3,6 @@ import Submission.M85
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.Clip3` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.PriceTreeReplay
 open APSP.PriceCertificate.ActionReplay APSP.PriceCertificate.CertificateReflection
@@ -113,5 +111,3 @@ theorem clip_root11 : checkedClip polygon_root1 [786407481, -10000000000, -24930
 theorem clip_root1 : checkedClip polygon_root [3253907537, -10000000000, 368231109] (1) = .ok polygon_root1 := by decide +kernel
 
 end
-
--- ported by pkg/scripts/port.py

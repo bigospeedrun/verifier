@@ -27,8 +27,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G17` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -129,8 +127,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G18` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -186,8 +182,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G19` -/
 
 section
 
@@ -279,8 +273,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G20` -/
 
 section
 
@@ -460,8 +452,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G21` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -560,8 +550,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G22` -/
 
 section
 
@@ -744,8 +732,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G23` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -879,8 +865,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G24` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -955,8 +939,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G25` -/
 
 section
 
@@ -1042,8 +1024,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G26` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1104,8 +1084,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G27` -/
 
 section
 
@@ -1217,8 +1195,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G28` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1285,8 +1261,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK6G29` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1336,8 +1310,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQCpDefs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1346,8 +1318,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `run`, inline blocks `copys`, `tagblk`, `blocks`: the copy hypotheses
-
-(Status note of the whole `MargRunQ*` series: see the top of `FrontierH2_Q3_MargRunQCopys`.)
 
 The hypotheses of `h2Q3MR_copyD`, split into the part that is the same for every record of a block
 (`MRQCpG`: slot-table descriptors `ktp`, output dims `dp`, output array `ya`), the part of one
@@ -1547,8 +1517,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQCpRound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1618,30 +1586,14 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQCopys` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
 
-/- STATUS (Q-series): DONE+bq-verified: mrq_copys (QCopys), mrq_col (QCol), mrq_cols (QCols),
-   mrq_tagblk (QTag; shapes in header of QTagblk), mrq_blocks (QBlocks; pre/post in its header;
-   support files QBlocks{Loop,Ctx,Inv,Step}).
-   Spec fix S1 DONE: H2Q3MKronSpec now only needs the 0/1 count bound for i < din f (M8 K.cnt,
-   m8_wordbd adapted; h2Q3M_m8_kron_done axioms: propext, Classical.choice, Quot.sound);
-   MRQKronSpec is now an abbrev for H2Q3MKronSpec.
-   MRQBlk changes for blocks: fields v0 (start of the whole value range, v0 <= vp s), hv0, hslV;
-   bank_lt/hgrp/hdk bound by v0; KB uses v0; KBw (vp s) is the post-condition of cols/tagblk. -/
 /-!
 # H2 / Q3, marg `run`, inline block `copys` (`h2q3mrCopys`)
-
-STATUS of the `MargRunQ*` series (blocks `copys`, `tagblk`, `blocks` of `h2Q3MR_pre`):
-* `MargRunQCpDefs`: `MRQCpG/R/ApG/ApR` (the hypotheses of `h2Q3MR_copyD`, split), `MRQFrozen`,
-  transfer lemmas to a memory that differs only in the value range `[vlo, vend)`.
-* `MargRunQCpRound`: `mrq_copys_round` (one record), `IEnds.mrqCallThen`.
-* `MargRunQCopys` (this file): `mrq_copys` (the whole loop). Uses the stub `h2Q3MR_copyD`.
 
 Pre of `mrq_copys` (state `σ`, live set `r ⊇ live`; value pointers `vp s' = vp s + Σ_{s ≤ i < s'}
 keys i * cols`): registers `16 F, 17 grp, 29 sm, 12 cols, 56 s, 59 e, 57 = vp s, 61 cc, 63 ya`;
@@ -1693,8 +1645,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunQTagDefs` -/
 
 section
 
@@ -1893,8 +1843,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQBridge` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1981,8 +1929,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunQReset` -/
 
 section
 
@@ -2073,8 +2019,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunQAgg` -/
 
 section
 
@@ -2178,8 +2122,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQKronSpec` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2214,8 +2156,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunQKron` -/
 
 section
 
@@ -2338,8 +2278,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQCol` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2393,8 +2331,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunQCols` -/
 
 section
 
@@ -2489,8 +2425,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQTagblk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2499,11 +2433,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `run`, inline block `tagblk` (`h2q3mrTagblk`): the whole tag block
-
-STATUS: `mrq_tagblk` proved from `mrq_cols` (columns: `agg`, reset `dp := dz`, `kron`, `copys`),
-`mrq_col`, `mrq_copys`; uses the stubs `h2Q3MR_copyD` (through `mrq_copys_round`), and the
-hypotheses `H2Q3MAggSpec c6`, `MRQKronSpec c8` (= `H2Q3MKronSpec` with the `0/1` bound of the
-count matrices only on the box; see the report), and `P[A.run+1]? = some h2q3m9Body`.
 
 Pre (all about `M0`, the memory after SETUP, in `MRQBlk`): the unit tables (`MRQTabs`: `dz = din`
 at `sm+2F`, `dq = dout` at `sm+F`, `tp` at `sm+3F`, `ktp` at `sm+6F`, maps `um f ≥ sm+8F`,
@@ -2639,8 +2568,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQTag` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2678,8 +2605,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunQBlocksLoop` -/
 
 section
 
@@ -2882,8 +2807,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQBlocksCtx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2980,8 +2903,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQBlocksInv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3069,8 +2990,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQBlocksStep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3131,8 +3050,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunQBlocks` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3141,10 +3058,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `run`, inline block `blocks` (`h2q3mrBlocks`)
-
-STATUS: `mrq_blocks` proved (files `MargRunQBlocks{Loop,Ctx,Inv,Step}`, this file), modulo the stubs
-used by `mrq_tagblk`; hypotheses `H2Q3MAggSpec c6`, `MRQKronSpec c8` (= `H2Q3MKronSpec c8`),
-`P[A.run+1]? = some h2q3m9Body`, and `d+4 ≤ lim.depth`.
 
 Pre (for the chain author). `M0` is the memory at the start of BLOCKS (e.g. `M0 := σ0.mem`; only the
 cells outside `dp = [sm, sm+F)` and the buffers `[a1, a2+V)` have to agree, `hμ0`). Data: `A : MRQAll lim M0 live`
@@ -3188,8 +3101,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Pow` -/
 
 section
 
@@ -3257,8 +3168,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Defs` -/
 
 section
 
@@ -3388,8 +3297,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Geo` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3462,8 +3369,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Rd` -/
 
 section
 
@@ -3561,8 +3466,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Lay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3655,8 +3558,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Fin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3734,8 +3635,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Post` -/
 
 section
 
@@ -3845,8 +3744,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Word` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3906,8 +3803,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Prow` -/
 
 section
 
@@ -4035,8 +3930,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Pre` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4102,8 +3995,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Pre2` -/
 
 section
 
@@ -4271,8 +4162,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Tail` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4385,8 +4274,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Rest` -/
 
 section
 
@@ -4503,8 +4390,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY3Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4588,8 +4473,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsCode` -/
 
 section
 
@@ -4706,8 +4589,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsArith` -/
 
 section
 
@@ -4875,8 +4756,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsInv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4977,8 +4856,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsFor` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5042,8 +4919,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsR4` -/
 
 section
 
@@ -5250,8 +5125,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsR3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5409,8 +5282,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsR2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5542,8 +5413,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsR1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5645,8 +5514,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsR0` -/
 
 section
 
@@ -5762,8 +5629,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsM` -/
 
 section
 
@@ -5885,8 +5750,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5964,8 +5827,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsTime` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5999,8 +5860,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsRun` -/
 
 section
 
@@ -6059,8 +5918,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsRunC` -/
 
 section
 
@@ -6134,8 +5991,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCellsRunB` -/
 
 section
 
@@ -6325,8 +6180,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopCells` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6335,9 +6188,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank F1a band: `h2q3k1at_cellsLoop` (done)
-
-STATUS: `h2q3k1at_cellsLoop_done` proved. Files `…BandTopCells{Code,Arith,Inv,For,R4,R3,R2,R1,R0,M,
-Post,Time,Run,RunC,RunB}` and this one.
 
 The procedure builds `X1[h] = h ^^^ s` and `X2[h] = h ^^^ t` by two calls to the installed `xor`
 (at `scr` and `scr+2^M+3M`), then runs four nested loops `(m, c, h1, h2)` writing the cells in flat
@@ -6380,8 +6230,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdMath` -/
 
 section
 
@@ -6465,8 +6313,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdPop` -/
 
 section
 
@@ -6570,8 +6416,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdLoopsAB` -/
 
 section
 
@@ -6690,8 +6534,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdLoopsC` -/
 
 section
 
@@ -6888,8 +6730,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRoom` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6970,8 +6810,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Math` -/
 
 section
 
@@ -7068,8 +6906,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY2Lits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7162,8 +6998,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Nest` -/
 
 section
 
@@ -7295,11 +7129,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunQCpRound` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunQCpRound`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -7392,11 +7222,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunQCopys` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunQCopys`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -7552,11 +7378,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunQCol` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunQCol`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -7722,11 +7544,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunQCols` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunQCols`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -7810,11 +7628,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunQTag` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunQTag`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -7891,11 +7705,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunQBlocksStep` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunQBlocksStep`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8053,11 +7863,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_Q3_MargRunQBlocks` -/
-
 section
-
-/-! Carriers of `FrontierH2_Q3_MargRunQBlocks`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8180,11 +7986,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BankKeys` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BankKeys`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8375,5 +8177,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

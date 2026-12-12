@@ -10,8 +10,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -20,14 +18,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, c1' `emit`, EA (`A` panels): code and generic step rules
-
-Status: DONE, `frontierH2Q3CE_apanels_done` (Stage) builds, axioms propext/choice/Quot.sound only.
-Machine layer: Pow, Fill, Search, Real, Row, Rows, Read, Job, Loop, Pre, Shape. Run: `h2q3cea_run_iends`
-(program lemma; `;;` is right-nested). Tabs: `h2cea_real` (one real row -> `H2cRealData`), `h2cea_rl_le`.
-Jobs: `h2cea_jobok` (`H2cJobOK` per job; `D.cols = 0` is vacuous since `D.job z < D.cols`). Post:
-`h2cea_post` (panel value = `J.A`, `H2Q3CEA`). Clock: `h2cea_clock` (K = 500*KB+120*W+400,
-g = 710*gC+320*gC*(R+1)*(wmax+1)+40*wmax+400). Bound: `h2cea_w_le_pb`. Stage: `h2ceaStage`,
-need cells = Pd^2+3Pd+10 with Pd = polyBound (s+W+64) (k+32).
 
 Registers (frame `[b, r, fr]`): `3 rr`, `4 jp`, `5 spc`, `6 total`, `7 w`, `8 ro`, `9 rowT`,
 `10 rOff`, `11 aOff`, `12 tb` (power table `2^i`, `w` words after the `ap` table), `13` scratch,
@@ -111,8 +101,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanPow` -/
 
 section
 
@@ -208,8 +196,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanRead` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -301,8 +287,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanPre` -/
 
 section
 
@@ -474,8 +458,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanFill` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -619,8 +601,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanSearch` -/
 
 section
 
@@ -814,8 +794,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanReal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -963,8 +941,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanRow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1062,8 +1038,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanRows` -/
 
 section
 
@@ -1225,8 +1199,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanJob` -/
 
 section
 
@@ -1422,8 +1394,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanLoop` -/
 
 section
 
@@ -1654,8 +1624,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrEmitApanRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1826,8 +1794,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwAd` -/
 
 section
 
@@ -2016,8 +1982,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwAdOk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2126,8 +2090,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bSwAdRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2230,8 +2192,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTab` -/
 
 section
 
@@ -2344,8 +2304,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabDefs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2354,11 +2312,6 @@ set_option cse true
 
 /-!
 # L2 writer, outer tables: the explicit values of the native parts
-
-Everything here is pure `ℕ`/`ℤ` and computable (except `wbJof`/`wbChCo`, which read the subset
-visitor `selectorSubsetSequence`). The native parts of `FrontierL2_Build_BKVecOuterTabParts` are
-specified with these functions. The math parts of `FrontierL2_Build_BKVecOuterTabMath` connect them
-to `l2wbvoVal`.
 
 ## Sites
 
@@ -2587,8 +2540,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2598,8 +2549,6 @@ set_option cse true
 /-!
 # L2 writer, outer tables: the native parts of `frontierL2WBVO_tables`
 
-The tables procedure (`frontierL2WBVO_tables_of_parts`, file `…OuterTabGlue`) is the entry
-`[lay, rb, w, rank₀, e] ↦ e`:
 ```
 v5 := call pre [lay, rb, w, rank₀, e] ; v6 := call all [v5] ; return v4
 ```
@@ -2985,8 +2934,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3037,7 +2984,7 @@ def wbm_params.stmt (x : OracleInst) (hp : 0 < x.p) (hk : 0 < outer x hp) (_ :
 theorem wbm_ball_eq (W cap : ℕ) : wbBall W cap = binaryBallVolume W cap := by
   rw [binaryBallVolume_eq_sum_choose]; rfl
 
-/-- (proved) The Yates line in the naturals. -/
+/-- The Yates line in the naturals. -/
 theorem wbm_line (x : OracleInst) (hp : 0 < x.p) :
     wbLine (mid x hp) (outer x hp) (l2Win x hp) (selectorLowFullFoldCutoff (mid x hp)) =
       l2wbvYatesLine x hp := by
@@ -3050,7 +2997,7 @@ def wbm_line_ge.stmt {M k W cut : ℕ} (hk : 1 ≤ k) (hW : W ≤ k) (hc : 1 ≤
     (k+1)^3+l2wcPre (2*M) cut ≤ 2*wbLine M k W cut) :
     Prop := True
 
-/-- (proved) The budget of a channel of size `nA`. -/
+/-- The budget of a channel of size `nA`. -/
 theorem wbm_rem_le (M nA : ℕ) (co : ℕ → ℕ) : wbChRem M nA co ≤ (M-nA)/2 := by
   unfold wbChRem wbRemOf
   have : wbCntN M nA co ≤ nA := by
@@ -3060,7 +3007,7 @@ theorem wbm_rem_le (M nA : ℕ) (co : ℕ → ℕ) : wbChRem M nA co ≤ (M-nA)/
   have h' := Nat.le_max_right (wbCntN M nA co) (nA-wbCntN M nA co)
   omega
 
-/-- (proved) A rare-set number below the ball is `pre W j+q`. -/
+/-- A rare-set number below the ball is `pre W j+q`. -/
 theorem wbm_decompC {W cap c : ℕ} (hc : c < wbBall W cap) :
     ∃ j ≤ cap, ∃ q < W.choose j, c = l2wcPre W j+q := by
   unfold wbBall at hc
@@ -3214,8 +3161,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabVals` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3255,8 +3200,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabGlue` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3266,9 +3209,7 @@ set_option cse true
 /-!
 # L2 writer, outer tables: the composition
 
-`frontierL2WBVO_tables_of_parts` proves `Nonempty (L2WBVOTables ps sR kR)` (the statement of
-`frontierL2WBVO_tables`) from the parts of `FrontierL2_Build_BKVecOuterTabParts` and the math of
-`FrontierL2_Build_BKVecOuterTabMath`. The entry body (frame `[lay, rb, w, rank₀, e]`):
+The entry body (frame `[lay, rb, w, rank₀, e]`):
 ```
 v5 := call pre [lay, rb, w, rank₀, e] ; v6 := call all [v5] ; return e
 ```
@@ -3347,8 +3288,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabValue` -/
 
 section
 
@@ -3470,8 +3409,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM1` -/
 
 section
 
@@ -3641,8 +3578,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabYatesMath` -/
 
 section
 
@@ -3872,8 +3807,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM2` -/
 
 section
 
@@ -4139,8 +4072,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM4` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4231,8 +4162,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM3` -/
 
 section
 
@@ -4456,8 +4385,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM5` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4616,8 +4543,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM6` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4757,8 +4682,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM7` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4870,8 +4793,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM8` -/
 
 section
 
@@ -5083,8 +5004,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM9` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5195,8 +5114,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM10` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5266,8 +5183,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM11` -/
 
 section
 
@@ -5370,8 +5285,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM12` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5463,8 +5376,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabM13` -/
 
 section
 
@@ -5565,8 +5476,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD0Math` -/
 
 section
 
@@ -5698,8 +5607,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD0Body` -/
 
 section
 
@@ -6433,8 +6340,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD0Top` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6482,8 +6387,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD3Math` -/
 
 section
 
@@ -6597,8 +6500,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6703,8 +6604,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD3Prod` -/
 
 section
 
@@ -6957,8 +6856,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD3Acc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7181,8 +7078,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD3Carry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7387,8 +7282,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD3Body` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7530,8 +7423,6 @@ end Frontier
 end APSPResearch
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD3Outer` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7659,8 +7550,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD3Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7743,8 +7632,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Code` -/
 
 section
 
@@ -7832,8 +7719,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Lsum` -/
 
 section
 
@@ -7977,8 +7862,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Tot` -/
 
 section
 
@@ -8124,8 +8007,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD3Top` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8177,8 +8058,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabDjMath` -/
 
 section
 
@@ -8243,8 +8122,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabA1Loop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8278,5 +8155,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

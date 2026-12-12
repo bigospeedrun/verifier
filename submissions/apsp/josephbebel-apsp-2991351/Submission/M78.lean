@@ -25,8 +25,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_IBucketsBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -465,8 +463,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRootsGlue` -/
 
 section
 
@@ -1010,8 +1006,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsSrcWords` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1119,8 +1113,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecSortCode` -/
 
 section
 
@@ -1393,8 +1385,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1616,8 +1606,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesBits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1759,8 +1747,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesOk` -/
 
 section
 
@@ -1961,8 +1947,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesImg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2159,8 +2143,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesSub` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2262,8 +2244,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesXor` -/
 
 section
 
@@ -2469,8 +2449,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesTab` -/
 
 section
 
@@ -2858,8 +2836,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesGate` -/
 
 section
 
@@ -3315,8 +3291,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesOuter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3596,8 +3570,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesPw` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3688,8 +3660,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesTop` -/
 
 section
 
@@ -4157,8 +4127,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesLay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4277,8 +4245,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesMath` -/
 
 section
 
@@ -4644,8 +4610,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesAux` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4698,8 +4662,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRawGatesClock` -/
 
 section
 
@@ -4810,8 +4772,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK5Lay` -/
 
 section
 
@@ -4945,8 +4905,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankMObs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4991,8 +4949,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecRootsStageWr` -/
 
 section
 
@@ -5078,8 +5034,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLowRaggedReadoutBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5161,8 +5115,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5172,8 +5124,7 @@ set_option cse true
 /-!
 # L3: word-size side conditions of the low readout
 
-The stub as stated omits `0 < x.s`; without it `mid = Nat.clog 4 (s*p) = 0` and the first
-conjunct `0 < M` fails. Corrected statement: `frontier_lowReadoutWords_fixed`.
+Corrected statement: `frontier_lowReadoutWords_fixed`.
 -/
 
 namespace APSPResearch
@@ -5362,8 +5313,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5373,14 +5322,10 @@ set_option cse true
 /-!
 # H2 / C2: raw run of the tile dispatcher with its initialization trace
 
-`frontierH2_C2_dispatchTrace_done` proves the C2 stub of `FrontierH2.lean` from
-
 * `selectorTileScheduledDispatch_fromCells` (turned into an exact `Steps` run ending at pc 1083),
 * the static facts that every literal operand of `h2Raw` lies in `[0,128)` (inside
   `h2Footprint`) and that `h2Raw` contains no verdict instruction,
-* the residual sub-stub `frontierH2_C2L_loads`: along that run, the pointer of every executed
-  `load` lies in the footprint or in a cell written earlier in the run
-  (`OracleWordLoadsCovered`). This is the only dynamic read obligation: all other reads of
+  This is the only dynamic read obligation: all other reads of
   `h2Raw` are literal cells.
 
 `h2Footprint` is unchanged.
@@ -5769,8 +5714,6 @@ theorem h2Raw_run {w : ℕ} (hw : 0 < w)
   subst hm
   exact ⟨mem,hSteps.cast_pos (le_antisymm hLe hGe),hTracked⟩
 
-/-! ## C2L: the load footprint (residual sub-stub) -/
-
 set_option linter.unusedVariables false in
 /-- (C2L) Every `load` executed by the run of `h2Raw` reads a cell of `h2Footprint` or a cell
 written earlier in the run. This is the whole dynamic read obligation of C2: all other raw
@@ -5791,7 +5734,6 @@ def frontierH2_C2L_loads.stmt {w : ℕ} (hw : 0 < w)
 
 /-! ## C2 -/
 
-/-- C2 from the load sub-stub C2L. -/
 theorem frontierH2_C2_of_loads (hC2L : stub_pi% @frontierH2_C2L_loads.stmt) :
     stub_pi% @frontierH2_C2_dispatchTrace.stmt := by
   intro w hw jobs base total tracked init layout m hb hc hPrep hInit
@@ -5810,8 +5752,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C2L` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5821,8 +5761,7 @@ set_option cse true
 /-!
 # H2 / C2L sub-skeleton: load footprint of the tile dispatcher `h2Raw`
 
-`frontierH2_C2L_loads` (FrontierH2_C2.lean) asks that every `load` executed by the run of
-`h2Raw` read a cell of `h2Footprint`. All other raw reads are literal cells in `[0,128)`.
+All other raw reads are literal cells in `[0,128)`.
 
 The obligation is split along the existing raw proofs. Each **coverage statement** `H2C2L*`
 below copies the hypotheses of one existing continuation lemma. It concludes `OracleWordLoadsIn`
@@ -5841,16 +5780,13 @@ for that lemma's code segment, fuel and a stated read region, for every `before`
 | `H2C2LKernel`      | `selectorTileRuntimeBatchScatter` (`SelectorTileScheduledJob.runRelayed`)    |
 | `H2C2LDispatch`    | all of `h2Raw` (`selectorTileScheduledDispatch_fromCells`)                   |
 
-Phase theorems (each `sorry`, each to be proved in its own file `FrontierH2_C2L_<phase>.lean`):
 * leaves: `frontierH2_C2L_relay`, `_gather`, `_eval`, `_pointwise`, `_batchRead`, `_scatter`;
 * glue: `frontierH2_C2L_transform` (Eval → Transform), `_core` (Transform, Pointwise → Core),
   `_kernel` (Relay, Gather, Core, BatchRead, Scatter → Kernel), `_dispatch` (Kernel → Dispatch).
 
 `frontierH2_C2L_loads_done` and `frontierH2_C2_dispatchTrace_final` are proved from these.
 
-Tools (FrontierH2_C2.lean): `steps_of_segment` turns any of the existing continuation lemmas
-into an *exact* run `Steps (before ++ seg) F ⟨before.length,m⟩ ⟨before.length+seg.length,next⟩`
-with the lemma's postcondition on `next`. `steps_append` moves it into a larger program.
+`steps_append` moves it into a larger program.
 `OracleWordLoadsIn.trans/.mono/.append/.of_append` compose coverage. Glue proofs replay the
 existing composition proofs on exact runs, using these.
 -/
@@ -6104,8 +6040,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5B_Width` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6223,8 +6157,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsMath` -/
 
 section
 
@@ -6502,8 +6434,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrCostEnv` -/
 
 section
 
@@ -6928,8 +6858,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_RowKeyArea` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6991,8 +6919,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcostArith` -/
 
 section
 
@@ -7134,8 +7060,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_Csr` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7145,8 +7069,7 @@ set_option cse true
 /-!
 # H2 / Q3, part c1': sub-skeleton of `frontierH2Q3_csr`
 
-`frontierH2Q3_csr_of_parts : type_of% @frontierH2Q3_csr` is proved here from three native stages
-(`H2QStage.seq`) and one math part, the cost. The glue `h2Q3C_densed` is also proved here.
+The glue `h2Q3C_densed` is also proved here.
 
 c1 no longer visits anchors, ranks bases or computes marginals: b2 tabulates all of that
 (`H2MTabsAt'`). c1 reads only the owner tables, the descriptor (`job`, word ids) and the menu
@@ -7439,7 +7362,7 @@ def h2Q3C_cost.stmt (M : H2MMenu) (W : ℕ) (_ : ∃ KB : ℕ,
       T.width ≤ KB*(h2Env (foldedScratchOracleTask.pars x)+1)) :
     Prop := True
 
-/-! ## Glue and composition (proved) -/
+/-! ## Glue and composition -/
 
 /-- The budget of c1'. -/
 def h2Q3CBudget (M : H2MMenu) (KB W s k : ℕ) (R gC : List ℕ → ℕ)
@@ -7503,8 +7426,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsFormat` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7524,10 +7445,6 @@ Everything the `jobs` stages compute is an explicit, choice-free function of the
   stream position `k` gets the compact cell `h2q3cjCell k` (stable counting sort by request), the
   fold table is the sorted stream (`h2q3cjZl`), so it is nondecreasing. Row `i` of job `j` is the
   `i`-th incidence of its record in its block (`h2q3cjIdx`).
-* **Raw layout** (as the L2 writer, `FrontierL2_Build_Emit`): `lo = 128`; the batch arrays in job
-  order (`h2q3cjReq`); the staging window `[stage, stage+width)`; the descriptor table at `base`;
-  the common offsets bank `[bank, bank+width)` (cell `bank+cell`); the job blocks in reverse job
-  order (`h2q3cjP`), each `[ids (c), scatter words (6), division table (bits), arena]`; `hi`.
 -/
 
 namespace APSPResearch
@@ -7801,8 +7718,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7821,7 +7736,6 @@ set_option cse true
 
 | math part | content | size |
 |---|---|---|
-| `h2q3cj_tiles` | the ghost tiles, JC → `H2Q3CJobsP`: split in `FrontierH2_Q3_CsrTilesParts` (composition `h2q3cj_tiles_of_parts` proved in `FrontierH2_Q3_CsrTiles`) | — |
 | `h2q3cj_jobCount` | on the regular set the plan's jobs and depths are `≤ K·(h2Env+1)` (used by the clocks of JA–JC) | M |
 
 Satisfiability notes: the off-regular clock `gC` of `H2Q3CJobsP` must bound the jobs' dense time
@@ -7864,19 +7778,7 @@ to the menu, the menu shapes as program literals), `d = log_inner keys+1` by rep
 multiplication, `R = rows^d`, `C = cols^d`), then the record `[fr, rr, total, jp, gt]`. Two passes
 over the records (count, then fill); `⌈|rw s|/R⌉`, `⌈cols/C⌉` by `Dv`. Clock: `O(ng+Σ d+jobs)`,
 `≤ K·(h2Env+1)` on the regular set by `h2q3cj_jobCount`; off it, `g` from the caps of `H2MTabsAt'`.
-
-Common to the stages below (`H2QStage`, `FrontierH2_C5P_Plan`): the body runs from the frame
-`[b, r, fr]`; it allocates its tables and its record in `[fr, fr+need.cells)`, returns the record
-address `r' ≥ fr` with `mem r' = fr'`, keeps every cell below `fr`, and its clock is
-`h2Clock K N g = K·(h2Env+1)` on the regular set plus `g pars` off it. Every read is of a live
-cell (`OracleNativeInitializedExec`); address arithmetic stays below `lim.space ≤ lim.word`.
-Templates: the stage proofs `FrontierH2_Q3_CsrRowsFlatStage`, `FrontierH2_Q3_CsrRowsSortStage`
-(reading `H2Q3CRows` and building tables), the loop pattern of `FrontierH2_C3.lean` (`rb_loop`)
-and `FrontierH2_C3FoldParts` (`h2c3f_step`: one round by the `OracleNativeInitializedExec`
-constructors), procedures by `H2QS.IMeets` (`FrontierH2_C5Q_Stage_IEnds`, e.g.
-`FrontierH2_Q3_CsrRowsRadix`). The objects of the rows input are bundled in `H2Q3CIn` (`I.At`
-is the body of `H2Q3CRows`); all plan quantities are the explicit functions `h2q3cj*` of
-`FrontierH2_Q3_CsrJobsFormat`, so each stage's postcondition is proved by computing them. -/
+-/
 def frontierH2Q3CJ_plan_of.stmt (M : H2MMenu) (ps : PlanStage) (Dv : H2Q3CJDivmod) (_ :
     Nonempty (H2QStage (H2Q3CRows M ps) (H2Q3CJA M ps))) :
     Prop := True
@@ -7890,19 +7792,7 @@ the request-major cursors (`cur z = Σ_{z'<z} cnt z'`). Pass 2: each incidence g
 (`qp`), pair list `[row mod R, D.job z mod C]` (`rp`). The fold table at `zt` is the sorted stream
 (`cnt z` copies of `z`, `= h2q3cjZl`). Writes `H2Q3CJBAt` tables and the record `[fr, ra, ct, zt]`
 (JA's record kept at `ra`). Clock `O(stream+jobs+h2QReqs)`.
-
-Common to the stages below (`H2QStage`, `FrontierH2_C5P_Plan`): the body runs from the frame
-`[b, r, fr]`; it allocates its tables and its record in `[fr, fr+need.cells)`, returns the record
-address `r' ≥ fr` with `mem r' = fr'`, keeps every cell below `fr`, and its clock is
-`h2Clock K N g = K·(h2Env+1)` on the regular set plus `g pars` off it. Every read is of a live
-cell (`OracleNativeInitializedExec`); address arithmetic stays below `lim.space ≤ lim.word`.
-Templates: the stage proofs `FrontierH2_Q3_CsrRowsFlatStage`, `FrontierH2_Q3_CsrRowsSortStage`
-(reading `H2Q3CRows` and building tables), the loop pattern of `FrontierH2_C3.lean` (`rb_loop`)
-and `FrontierH2_C3FoldParts` (`h2c3f_step`: one round by the `OracleNativeInitializedExec`
-constructors), procedures by `H2QS.IMeets` (`FrontierH2_C5Q_Stage_IEnds`, e.g.
-`FrontierH2_Q3_CsrRowsRadix`). The objects of the rows input are bundled in `H2Q3CIn` (`I.At`
-is the body of `H2Q3CRows`); all plan quantities are the explicit functions `h2q3cj*` of
-`FrontierH2_Q3_CsrJobsFormat`, so each stage's postcondition is proved by computing them. -/
+-/
 def frontierH2Q3CJ_scatter_of.stmt (M : H2MMenu) (ps : PlanStage) (Dv : H2Q3CJDivmod) (_ :
     Nonempty (H2QStage (H2Q3CJA M ps) (H2Q3CJB M ps))) :
     Prop := True
@@ -7915,19 +7805,7 @@ Writes per job: the 20 spec words `h2q3cjSpecWords` at `spc+20j`; `[qp, op]` at 
 `qp` is JB's cell list (reused) and `op` a new list of offset words `h2q3cjOffW` (row digits by
 `O(d)` divmods of `row mod R` and `job mod C`); the record `[fr, rr, jp, lt, zt, spc]`.
 Suggested split: layout table (M) + spec words and offset lists (M).
-
-Common to the stages below (`H2QStage`, `FrontierH2_C5P_Plan`): the body runs from the frame
-`[b, r, fr]`; it allocates its tables and its record in `[fr, fr+need.cells)`, returns the record
-address `r' ≥ fr` with `mem r' = fr'`, keeps every cell below `fr`, and its clock is
-`h2Clock K N g = K·(h2Env+1)` on the regular set plus `g pars` off it. Every read is of a live
-cell (`OracleNativeInitializedExec`); address arithmetic stays below `lim.space ≤ lim.word`.
-Templates: the stage proofs `FrontierH2_Q3_CsrRowsFlatStage`, `FrontierH2_Q3_CsrRowsSortStage`
-(reading `H2Q3CRows` and building tables), the loop pattern of `FrontierH2_C3.lean` (`rb_loop`)
-and `FrontierH2_C3FoldParts` (`h2c3f_step`: one round by the `OracleNativeInitializedExec`
-constructors), procedures by `H2QS.IMeets` (`FrontierH2_C5Q_Stage_IEnds`, e.g.
-`FrontierH2_Q3_CsrRowsRadix`). The objects of the rows input are bundled in `H2Q3CIn` (`I.At`
-is the body of `H2Q3CRows`); all plan quantities are the explicit functions `h2q3cj*` of
-`FrontierH2_Q3_CsrJobsFormat`, so each stage's postcondition is proved by computing them. -/
+-/
 def frontierH2Q3CJ_layout.stmt (W : ℕ) (M : H2MMenu) (ps : PlanStage) (_ :
     Nonempty (H2QStage (H2Q3CJB M ps) (H2Q3CJC W M ps))) :
     Prop := True
@@ -7961,8 +7839,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesFormat` -/
 
 section
 
@@ -8166,8 +8042,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCyclicComponentRootBank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8201,5 +8075,3 @@ def selectorLowCyclicMaskedRaw {M k : ℕ} (keep : LowRunOuterLetters k → Prop
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

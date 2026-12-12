@@ -16,8 +16,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_MargM7Meets` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -164,8 +162,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Part` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -174,15 +170,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `kpass` (M7): the part
-
-STATUS: DONE. `h2Q3M_m7_kpass_done` (constant 400). Chain: Math, Rad, Dec, Fin, Code, Step, Inv,
-Loops, Loops2 (scatter), Scan (`m7_Z` flag scan), Prod (`m7_U` products), Zero (`m7_zero`), Surj
-(`m7_rad_surj`), WB (`m7_hB`: spec word bound to the scatter's), Main (`m7_main`), Post, Nz, Nz2,
-Nz3 (`m7_nz`), Meets (`h2q3m7Body2`: the dims store is LAST so the scatter reads original cells,
-`m7_meets`), this file. The spec's input hypothesis is `oracleLightDenseSpan live a (∏ dims) ∧
-a+∏ dims ≤ lim.space` (not `H2Q3SIn .. top`: the input may sit above the output, for kron's ping-pong),
-with `top ≤ a'` and the disjointness `a'+∏' ≤ a ∨ a+∏ ≤ a'`; the proof used it only for cell liveness and
-the `< space`, `∏dims ≤ space` facts. The code of M7Code (`h2q3m7Body`) is superseded by `h2q3m7Body2`.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -222,8 +209,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8Inv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -232,10 +217,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `kron` (M8): the context and the invariant of a pass
-
-STATUS (M8 kron): `M8Ctx` (the spec's hypotheses on the initial memory), `M8I` (after processing
-the units of `S`: buffer `cur` holds `Kr S x` with dims `dims_S`), and `m8_step_sem` (one `kpass`
-call keeps `M8I`; needs `∏ dims_{S ∪ {f}} ≤ V`).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -336,8 +317,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8Step` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -346,8 +325,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `kron` (M8): one `kpass` call keeps the invariant
-
-STATUS (M8 kron): `m8_step_sem` (semantic, no code).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -451,8 +428,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8Code` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -461,11 +436,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `kron` (M8): the code and the cell reads
-
-STATUS (M8 kron): code `h2q3m8Body pk` (`pk = A.kpass`). Frame `[F, dp, tp, a₁, a₂, V, cur, oth,
-g, tmp, ret, z]`. Zero scan (`z := 1` if some `dout = 0`, then return `a₁`); else pass 1 (units
-with `dout ≤ din`) and pass 2 (units with `din < dout`), each unit by `kpass`, swapping buffers.
-The test of both passes is `dims[g] < dout[g]` read from `dp+g` and `tp+3g+2`.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -566,8 +536,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8StepE` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -645,8 +613,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM8Round` -/
 
 section
 
@@ -756,8 +722,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8Pass` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -860,8 +824,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM8Loop` -/
 
 section
 
@@ -1051,8 +1013,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8Zero` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1146,8 +1106,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8Fin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1229,8 +1187,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1299,8 +1255,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM8Meets` -/
 
 section
 
@@ -1421,8 +1375,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8Part` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1431,15 +1383,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `kron` (M8): the part
-
-STATUS: DONE (once built). `h2Q3M_m8_kron_done` (constant `4*c7+400`). No sorting: pass 1
-processes in index order the units with `dout ≤ din` (volume only decreases from `∏din ≤ V`),
-pass 2 those with `din < dout` (volume only grows to `∏dout ≤ V`); the only comparison is
-`dims[g] < dout[g]`, so no product exceeds a word. If some `dout = 0` the output is empty and
-`a₁` is returned. Chain: Math (`Kr` step, word bound), Inv (`M8Ctx`, `M8I`, init), Step
-(`m8_step_sem`: one `kpass`), Code (`h2q3m8Body`, cell reads), StepE (call + swap), Round, Pass
-(`m8Sj`, volume), Loop (`m8_pass`), Zero (zero scan), Fin (sets, budget), Main (`M8Post`), Meets
-(`m8_meets`), this file. Uses the revised `H2Q3MKpassSpec` (input only live and in range).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -1485,8 +1428,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargGlobCode` -/
 
 section
 
@@ -1654,8 +1595,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargPackCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1742,8 +1681,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargPackFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1798,8 +1735,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargPackPost` -/
 
 section
 
@@ -1922,8 +1857,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargGlobCnt` -/
 
 section
 
@@ -2063,8 +1996,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargGlobTau` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2194,8 +2125,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargGlobRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2287,8 +2216,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargGlob` -/
 
 section
 
@@ -2440,8 +2367,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargPack` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2522,8 +2447,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2532,8 +2455,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `run` (M10): fixed program and formats of the sub-skeleton
-
-Plan and stub list: `MARG_RUN_PLAN.md`. Stubs: `FrontierH2_Q3_MargRunParts`.
 
 **Library** at `b = A.run`: `b` MAIN, `b+1` COPY' (`h2q3m9Body`, the proved M9 body, with a
 disjointness spec instead of `top ≤ vp`), `b+2` RHO, `b+3` NTAB, `b+4` ZERO (the M3 leaves).
@@ -2822,8 +2743,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2831,17 +2750,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg `run` (M10): stubs and the proved composition
-
-`h2Q3M_m10_run_of_parts : type_of% @h2Q3M_m10_run` is proved here from the stubs below (plan:
-`MARG_RUN_PLAN.md`). The program is fixed (`FrontierH2_Q3_MargRunFmt`).
-
-STATUS: composition proved; the stubs `env_frame`, `recs`, `copyD`, `value`, `value_zero` and `pre`
-are open. The spec gaps are fixed: G1+G2 (`H2Q3ODescOK` slot-fit conjunct, `H2Q3ORoutesAt'` order
-`(τ, code, tag)`) give `h2Q3MR_gap_owner`, proved below; G3 (the clock of `H2Q3MRunSpec` and
-`h2Q3MFillWork` carry `Σ_f h2Q3SUW`, resp. `h2Q3SmpWork`) is in `h2q3mrBudget`, so `pre`'s clock is
-`c·budget` and `pre` itself shows `keyTab`'s list term `h2q3mrKT ≤ 3·Σ_f h2Q3SUW`; G4 (the unit word
-bound) is a hypothesis of `H2Q3MRunSpec`, passed on to `pre`.
+The program is fixed.
 -/
 
 namespace APSPResearch
@@ -3026,8 +2935,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunSCopyDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3053,8 +2960,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunSEnv` -/
 
 section
 
@@ -3182,8 +3087,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunSDec` -/
 
 section
 
@@ -3338,8 +3241,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunSValA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3416,8 +3317,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargMathRad` -/
 
 section
 
@@ -3506,8 +3405,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersLibSortRows` -/
 
 section
 
@@ -3623,8 +3520,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersLibSortStep` -/
 
 section
 
@@ -3743,8 +3638,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersLibSortPhase` -/
 
 section
 
@@ -4196,8 +4089,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersLibSortPass` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4383,8 +4274,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersLibSortDrv` -/
 
 section
 
@@ -4611,8 +4500,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersLibSort` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4663,8 +4550,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKCostA` -/
 
 section
 
@@ -4736,8 +4621,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKCostB` -/
 
 section
 
@@ -4850,8 +4733,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4866,7 +4747,7 @@ The incid stage (`H2Q3OSmp → H2Q3NInc`) writes, per request `z`, its route des
 
 | part | procedure | calls | size |
 |---|---|---|---|
-| leaf | `oglob`, `cdig`, `qunit`, `prod` (`FrontierH2_Q3_OwnersLib`) | – | (lib) |
+| leaf | `oglob`, `cdig`, `qunit`, `prod` | – | (lib) |
 | samples | `consts`, `valid`/`ctx` (`H2Q3SClassSpec`) | – | (samples P3b, P7a) |
 | I1 | `iroute(u, qa, sl, len, p, ws, out)`: the routed sampled words of one unit, duplicate-free, as items `[p, code ω]` | – | M |
 | I2 | `ireq(r₀, g, z, ws, out)`: the route descriptors of request `z` | `cdig, valid, ctx, qunit, iroute, prod` | L |
@@ -4898,7 +4779,7 @@ open APSPResearch.Mix
 
 noncomputable section
 
-/-- (proved) `H2Q3OSmp` is `H2Q3NObj.Rec` for some objects. -/
+/-- `H2Q3OSmp` is `H2Q3NObj.Rec` for some objects. -/
 theorem h2q3ninc_smp_iff {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
     {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
     {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -5001,7 +4882,7 @@ structure H2Q3NIPart (m : ℕ) (own : H2Q3NIAddr → Fin m → ℕ)
   spec : ∀ (A : H2Q3NIAddr) (P : Program) (base : ℕ), (∀ i, own A i = base+ent i) →
     Installed P base (lib A) → Need A P → Give A P
 
-/-- (proved) A samples part as an incid part. -/
+/-- A samples part as an incid part. -/
 def H2Q3SPart.toNI {m : ℕ} {own : H2Q3SAddr → Fin m → ℕ} {Need Give : H2Q3SAddr → Program → Prop}
     (X : H2Q3SPart m own Need Give) : H2Q3NIPart m (fun A => own A.toS) (fun A => Need A.toS)
       (fun A => Give A.toS) where
@@ -5011,7 +4892,7 @@ def H2Q3SPart.toNI {m : ℕ} {own : H2Q3SAddr → Fin m → ℕ} {Need Give : H2
   ent := X.ent
   spec A P base h hI hN := X.spec A.toS P base h hI hN
 
-/-- (proved) A shared leaf as an incid part. -/
+/-- A shared leaf as an incid part. -/
 def H2Q3NLeaf.toNI {Give : ℕ → Program → Prop} (X : H2Q3NLeaf Give) (sel : H2Q3NIAddr → ℕ) :
     H2Q3NIPart 1 (fun A _ => sel A) (fun _ _ => True) (fun A P => Give (sel A) P) where
   lib _ := X.lib
@@ -5094,8 +4975,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersIncParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5103,12 +4982,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `owners` / `incid`: the parts (stubs)
-
-One theorem per procedure of the incid kit (`FrontierH2_Q3_OwnersIncFmt`), and the math parts.
-The assembly `FrontierH2_Q3_OwnersInc` (proved) links them with the samples parts
-`h2Q3S_p3b_consts`, `h2Q3S_p7a_class` and the shared leaves `oglob`, `cdig`, `qunit`, `prod`.
-
 | part | size | notes |
 |---|---|---|
 | `h2q3ninc_i1_iroute` | M | clear the mark table; per sampled word: decode (comparison with `5^i`), `RouteOK` (erased mask = query shells `< j`, `pshell_eq`; descent; counts per visible shell), skip if marked, else mark and emit |
@@ -5156,7 +5029,7 @@ set_option linter.unusedVariables false in
 the requests through the read slack of the envelope; no route or anchor per request and no
 `0 < cols` is needed.
 * Requests: `reqs·n^{δ} ≤ C·(h2Env+1)` for every `δ < h2EnvSlack = 2.5·10^{-13}` (fixed), by the
-  proof of `h2Width_main` (`FrontierH2_C5B_Width`): `reqs ≤ 2·n^{3-blockExp}·25(log n+1)`,
+  proof of `h2Width_main`: `reqs ≤ 2·n^{3-blockExp}·25(log n+1)`,
   `3-blockExp ≤` the read exponent (`savedHighSparseRowsExponent_le_read`), and
   `h2Env ≥ n^{read+h2EnvSlack}`; that proof spends only `n^{10^{-14}}` on the log factor.
 * Per request: `h2Q3NIReqW o z ≤ C·NC·F·(Λ+5^{n_f}+1)·(sites+1)^c + RCnt z·(2F+3)`. On the regular
@@ -5201,8 +5074,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersInc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5210,9 +5081,8 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `owners` / `incid`: the kit, the stage and the composition (proved)
+# H2 / Q3, b2' `owners` / `incid`: the kit, the stage and the composition
 
-* `h2q3ninc_kit`: the parts of `FrontierH2_Q3_OwnersIncParts` with their constants;
 * `H2Q3NIKit.driver_spec`: the linked library meets the driver specification;
 * `h2q3nincStage`: the stage `H2Q3OSmp → H2Q3NInc`;
 * `frontierH2Q3N_incid_done : type_of% @frontierH2Q3N_incid`.
@@ -5291,7 +5161,7 @@ def lib (base : ℕ) : Program :=
     (K.Xc.lib (K.addr base) ++ (K.Xq.lib (K.addr base) ++ (K.Xp.lib (K.addr base) ++
     (K.X1.lib (K.addr base) ++ (K.X2.lib (K.addr base) ++ K.X3.lib (K.addr base))))))))
 
-/-- (proved) The linked library meets the driver specification. -/
+/-- The linked library meets the driver specification. -/
 theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base)) :
     H2Q3NIDriverSpec C Q Nb M ε ps K.c3 (K.addr base) P := by
   set A := K.addr base with hA
@@ -5335,7 +5205,6 @@ end H2Q3NIKit
 /-! ## The incid stage -/
 
 set_option maxHeartbeats 4000000 in
-/-- (proved) The incid stage from the kit, the regular-set cost and the caps. -/
 def h2q3nincStage (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage)
     (K : H2Q3NIKit C Q Nb M ε ps) (K₁ N s k : ℕ)
     (hcost : ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
@@ -5414,8 +5283,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2aBits` -/
 
 section
 
@@ -5574,8 +5441,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2aMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5675,8 +5540,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP4Base` -/
 
 section
 
@@ -5779,8 +5642,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2aCat` -/
 
 section
 
@@ -5915,8 +5776,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2aCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6011,8 +5870,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2aSub` -/
 
 section
 
@@ -6306,8 +6163,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2aFind` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6492,8 +6347,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2aShell` -/
 
 section
 
@@ -6692,8 +6545,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2aPref` -/
 
 section
 
@@ -6952,8 +6803,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2aHas` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7145,8 +6994,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2aSem` -/
 
 section
 
@@ -7387,8 +7234,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2aEntry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7556,8 +7401,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2aLoop` -/
 
 section
 
@@ -7750,8 +7593,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersIncKWord` -/
 
 section
 
@@ -7983,8 +7824,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2bRoute` -/
 
 section
 
@@ -8284,8 +8123,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawGates` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8294,11 +8131,6 @@ set_option cse true
 
 /-!
 # L2 writer, raw gates
-
-The gate-table procedure `top` (`l2gTopBody`, library `l2gLib`) is proved in the
-`FrontierL2_Build_BKVecRawGates*` files; the composition is `frontierL2WBV_rawGates_done`.
 -/
 
 end
-
--- ported by pkg/scripts/port.py

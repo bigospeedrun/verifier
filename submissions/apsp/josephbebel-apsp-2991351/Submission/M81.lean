@@ -14,8 +14,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsSrcSetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -707,8 +705,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsSrcRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1217,8 +1213,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsSrc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1406,8 +1400,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandSrcMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1544,8 +1536,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandSrcFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1657,8 +1647,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandSrcRun` -/
 
 section
 
@@ -1802,8 +1790,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandSrc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1817,8 +1803,6 @@ Shim over the L2 band source driver `l2wbvSrcDriver` (`l2wbv_src_run`). Locals
 `0 r₀, 1 side, 2 slab, 3 bandNo, 4 B, 5 g`. It follows `r₀+1 → rw → r₁ → (ctx, red)`, reads `n` from
 `ctx`, stores `ctx` at `g+10` (the fake layout `lay = g`, `mem (lay+10) = stop = ctx`), and calls the
 driver with `rt = red+n²-1` (the residues of `bc, ac` are at `rt+1`).
-
-STATUS: `h2q3k1ab_bSrc_done` (see the end of this file).
 -/
 
 namespace APSPResearch
@@ -1853,8 +1837,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandSrcDone` -/
 
 section
 
@@ -2047,8 +2029,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2186,8 +2166,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateCore` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2197,7 +2175,7 @@ set_option cse true
 /-!
 # H2 / Q3, bank F1a band: `h2Q3K1a2_bGate`, the L2 top driver on a given layout record
 
-A copy of `l2gCore` (FrontierL2_Build_BKVecRawGatesSpec) taking the layout facts `L2GLay` directly
+A copy of `l2gCore` taking the layout facts `L2GLay` directly
 instead of an `L2LaidAt`.
 -/
 
@@ -2370,8 +2348,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2449,8 +2425,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateCopy` -/
 
 section
 
@@ -2532,8 +2506,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateLay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2601,8 +2573,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGatePartA` -/
 
 section
 
@@ -2728,8 +2698,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGatePartC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2808,8 +2776,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateNums` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2870,8 +2836,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateMid` -/
 
 section
 
@@ -2956,8 +2920,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateArith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3022,8 +2984,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateRun` -/
 
 section
 
@@ -3180,8 +3140,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandGateDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3190,10 +3148,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank F1a band: `h2Q3K1a2_bGate`, `_done`
-
-STATUS: `h2q3k1ab_bGate_done` proved (see the end of this file). Files: `…BandGateFacts` (plan
-cells), `Core` (copy of `l2gCore` over an `L2GLay`), `Code` (driver, lib), `Copy`, `Lay` (fake
-layout record), `PartA`, `PartC`, `Nums`, `Mid`, `Arith`, `Run` (the shim proof).
 -/
 
 namespace APSPResearch
@@ -3220,15 +3174,10 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierAsmAliases` -/
-
 section
 
 /-!
 # Assembly aliases
-
-Proofs of stubs whose names do not follow the `<stub>_done` convention, restated under it so
-that `subst_auto` (FrontierAsmSubst) finds them.
 -/
 
 namespace APSPResearch
@@ -3248,8 +3197,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Rho` -/
 
 section
 
@@ -3417,8 +3364,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Pow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3562,8 +3507,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3NtabIter` -/
 
 section
 
@@ -3722,8 +3665,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Ntab` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3848,8 +3789,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3PaDef` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3929,8 +3868,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PaMem` -/
 
 section
 
@@ -4026,8 +3963,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PaIter` -/
 
 section
 
@@ -4166,8 +4101,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3PaStep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4244,8 +4177,6 @@ end
 end Frontier
 end APSPResearch
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PaOk` -/
 
 section
 
@@ -4403,8 +4334,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3PaLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4480,8 +4409,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Init` -/
 
 section
 
@@ -4592,8 +4519,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Conv` -/
 
 section
 
@@ -4715,8 +4640,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4810,8 +4733,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Glue` -/
 
 section
 
@@ -4975,8 +4896,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Aux` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5028,8 +4947,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Run` -/
 
 section
 
@@ -5095,8 +5012,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Facts` -/
 
 section
 
@@ -5208,8 +5123,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Ends` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5271,8 +5184,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Ends2` -/
 
 section
 
@@ -5419,8 +5330,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Ends3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5455,8 +5364,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Cost` -/
 
 section
 
@@ -5500,8 +5407,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Cost2` -/
 
 section
 
@@ -5574,8 +5479,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Cost3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5640,8 +5543,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Cost4` -/
 
 section
 
@@ -5760,8 +5661,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Imeets` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5818,8 +5717,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Link` -/
 
 section
 
@@ -5896,8 +5793,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Tv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5942,8 +5837,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Rd` -/
 
 section
 
@@ -6009,8 +5902,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Br` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6070,8 +5961,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Fam` -/
 
 section
 
@@ -6163,8 +6052,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Hyp` -/
 
 section
 
@@ -6267,8 +6154,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3Val` -/
 
 section
 
@@ -6380,8 +6265,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Fin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6476,8 +6359,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6540,8 +6421,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargCost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6558,7 +6437,7 @@ set_option cse true
    overhead `h2Q3MargW = (sites+2)·Σ_f 5^{n_f}` (`h2Q3_margW_le`: `W = 26(m+1)·F·2^{3(|c|+2)}·
    Dm^{3|c|/F}`). Here `Ψ` bounds the prefix
    counts and `NC` the class counts. It uses `h2Q3MargIn ≤ baseCount ≤ count` and
-   `tags·Σ out ≤ Σ keys` (FrontierH2_Q3_MargCostCount).
+   `tags·Σ out ≤ Σ keys`.
 2. `Ψ = F·(22(m+1))^ℓ·2^{|c|+2}·Dm^{|c|/F}` with `m = mid` (`catalog_length_le_done`,
    `UnitMatches`, `Sized`). `T ≤ (24(m+1))^F` and `NC ≤ (23(m+1))^{ℓF}`. For large `m` these
    give `T·NC·(Ψ+2)·W ≤ Dm^{ε/8}` and `(Ψ+1)·W+F+1 ≤ Dm^{σ_e}`, by `hFε` and `hFσ`
@@ -6931,7 +6810,7 @@ theorem h2Q3_margW_le (C : MixCert) {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
         mul_le_mul hsites hsum hs0 (by positivity)
     _ = _ := by ring
 
-/-- (proved) `h2Q3O_margCost`. -/
+/-- `h2Q3O_margCost`. -/
 theorem h2Q3O_margCost_done : stub_pi% @h2Q3O_margCost.stmt := by
   intro C Cp Cs M F Nh ε hCost hε hε1 hFε hFσ
   unfold h2Q3MargConst at hFε hFσ
@@ -7180,8 +7059,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcostFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7252,8 +7129,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcostNum` -/
 
 section
 
@@ -7381,8 +7256,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcostCoef` -/
 
 section
 
@@ -7546,8 +7419,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargMathFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7629,8 +7500,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargMathArith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7706,8 +7575,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankMFill` -/
 
 section
 
@@ -8026,8 +7893,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcostAbsorb` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8222,8 +8087,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesMathCostA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8297,8 +8160,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerOwned` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8307,8 +8168,6 @@ set_option cse true
 
 /-!
 # `h2Q3O_owned`, proved (`h2Q3O_owned_proof`)
-
-Same statement as `h2Q3O_owned` (FrontierH2_Q3_Owner), which is a plain `sorry` there.
 -/
 
 namespace APSPResearch
@@ -8322,5 +8181,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

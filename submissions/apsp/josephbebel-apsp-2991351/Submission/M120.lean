@@ -12,8 +12,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterBridge` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -184,8 +182,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersLibSortList` -/
 
 section
 
@@ -453,8 +449,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGnP` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -712,8 +706,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGnD` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -816,8 +808,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKSemA` -/
 
 section
 
@@ -943,8 +933,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKSemB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1014,8 +1002,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKSemC` -/
 
 section
 
@@ -1162,8 +1148,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7bCode` -/
 
 section
 
@@ -1342,8 +1326,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7bCopy` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1420,8 +1402,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7bRound` -/
 
 section
 
@@ -1662,8 +1642,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7bLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1734,8 +1712,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7bBody` -/
 
 section
 
@@ -1926,8 +1902,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7bBounds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2010,8 +1984,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7bPart` -/
 
 section
 
@@ -2135,8 +2107,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7aMenu` -/
 
 section
 
@@ -2347,8 +2317,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7aW` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2451,8 +2419,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7aMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2507,8 +2473,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7aValid` -/
 
 section
 
@@ -2767,8 +2731,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7aValidBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2999,8 +2961,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7aCls` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3121,8 +3081,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7aCtxCode` -/
 
 section
 
@@ -3313,8 +3271,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7aCtxLoad` -/
 
 section
 
@@ -3557,8 +3513,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7aCtxHead` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3706,8 +3660,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7aCtxCell` -/
 
 section
 
@@ -4050,8 +4002,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7aCtxBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4126,8 +4076,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7aSpecA` -/
 
 section
 
@@ -4233,8 +4181,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7aSpecV` -/
 
 section
 
@@ -4406,8 +4352,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7aSpecC1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4496,8 +4440,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7aSpecC2` -/
 
 section
 
@@ -4850,8 +4792,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7aPart` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4909,8 +4849,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesMathCls` -/
 
 section
 
@@ -5002,8 +4940,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7cCode` -/
 
 section
 
@@ -5175,8 +5111,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7cLoad` -/
 
 section
 
@@ -5428,8 +5362,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP7cFrames` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5608,8 +5540,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKRecFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5677,8 +5607,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictWordsMathCount` -/
 
 section
 
@@ -5808,8 +5736,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_Marg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5819,12 +5745,8 @@ set_option cse true
 /-!
 # H2 / Q3, b2' `marg`: sub-skeleton of `frontierH2Q3O_marg`
 
-`frontierH2Q3O_marg_of_parts : type_of% @frontierH2Q3O_marg` is proved here from two native
-stages (`H2QStage.seq`):
-
 | part | stage | size |
 |---|---|---|
-| `frontierH2Q3M_fill` | `H2Q3ORoutes → H2Q3MVals`, **proved** here from the fill kit (`FrontierH2_Q3_MargFmt` specs, `FrontierH2_Q3_MargParts` stubs), the regular-set cost `h2Q3M_cost` and the caps `h2Q3M_caps` | (parts) |
 | `frontierH2Q3M_pack` | `H2Q3MVals → H2Q3OMarg`. The record `[fr,rd,ng,grp',rOff,aOff]`; `H2MTabsAt` from the new records and the route and anchor lists of `H2Q3ORoutesAt'` (`0 < keys` by `h2Q3Owner_keys_pos`). | S |
 -/
 
@@ -5920,7 +5842,7 @@ def lib (base : ℕ) : Program :=
     (K.X8.lib (K.addr base) ++ (K.X9.lib (K.addr base) ++ (K.X10.lib (K.addr base) ++
     K.X11.lib (K.addr base))))))))))))
 
-/-- (proved) The linked library meets the driver specification. -/
+/-- The linked library meets the driver specification. -/
 theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base)) :
     H2Q3MDriverSpec C Q Nb M ε ps K.c11 (K.addr base) P := by
   set A := K.addr base with hA
@@ -5974,7 +5896,6 @@ end H2Q3MKit
 /-! ## The fill stage -/
 
 set_option maxHeartbeats 4000000 in
-/-- (proved) The fill stage from the kit, the regular-set cost and the caps. -/
 def h2Q3MStage (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMenu) (ε : ℝ) (ps : PlanStage)
     (K : H2Q3MKit C Q Nb M ε ps) (K₁ N s k : ℕ)
     (hcost : ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
@@ -6068,7 +5989,7 @@ def frontierH2Q3M_pack.stmt (C : MixCert) (Q : H2MDictReq) (Nb : ℕ) (M : H2MMe
     (ps : PlanStage) (_ : Nonempty (H2QStage (H2Q3MVals C Q Nb M ε ps) (H2Q3OMarg C Q Nb M ε ps))) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
 
 end
@@ -6079,8 +6000,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6089,17 +6008,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `kpass` (M7): the reindexing of the input cells
-
-STATUS (M7 kpass, IN PROGRESS; not yet `h2Q3M_m7_kpass_done`). Design: (1) flag scan `h2q3m7Z`
-(m = 0 or another dim 0 => only store `dp+f := m`, no products, so no overflow); (2) `h2q3m7U`
-products lo/hi/din; store dim; `Pn = lo*m*hi`; zero-fill; (3) scatter `h2q3m7S` = four nested loops
-(h<hi, i<din, l<lo, p<cat) accumulating `x[l+lo*(i+din*h)]` into `a'+l+lo*(j+m*h)` (j = map entry,
-skipped if < 0). Files: M7Math (reindex n <-> (l,i,h)), M7Rad (mixed radix split), M7Dec (`m7_rad_dec`,
-`m7_prod_split`), M7Fin (`m7_final`: scattered sum = `∑ cnt*z`, PROVED), M7Code (code), M7Step
-(`m7_pstep`: one p-step, PROVED), M7Inv (`M7I` invariant, `m7_inv_step`, PROVED), M7Loops
-(`m7_partial` word bound, `M7Ctx`). TODO: p/l/i/h loops over `M7I`, surjectivity of `rad` onto
-`range ∏new` (to turn the spec's word bound into `m7B` bounds), flag/unit scans, zero fill,
-assembly + Part (`H2Q3MPart 1 (fun A _ => A.kpass)`, lib [h2q3m7Body]).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -6174,8 +6082,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Rad` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6231,8 +6137,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM7Dec` -/
 
 section
 
@@ -6337,8 +6241,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM7Fin` -/
 
 section
 
@@ -6493,8 +6395,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Code` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6556,8 +6456,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM7Step` -/
 
 section
 
@@ -6694,8 +6592,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Inv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6799,8 +6695,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM7Loops` -/
 
 section
 
@@ -6996,8 +6890,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Loops2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7167,8 +7059,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Zero` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7249,8 +7139,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM7Prod` -/
 
 section
 
@@ -7427,8 +7315,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7559,8 +7445,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Surj` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7633,8 +7517,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7WB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7697,8 +7579,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM7Post` -/
 
 section
 
@@ -7770,8 +7650,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM7Nz` -/
 
 section
 
@@ -7852,8 +7730,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Nz2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7915,8 +7791,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM7Nz3` -/
 
 section
 
@@ -8022,8 +7896,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM7Scan` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8032,14 +7904,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `kpass` (M7): the flag scan and the zero fill
-
-STATUS (M7 kpass, continued from the status note in M7Math): this file is NOT in lakefile.toml (it has
-unfinished goals: `m7_Z`, the flag scan, fails in its two `IEnds.set` branches and the final loop).
-Proved and registered: M7Math, Rad, Dec, Fin, Code, Step, Inv, Loops, Loops2 (`m7_hloop` = whole
-scatter, cost `hi*(din*(lo*(cat*160+20)+30)+20)+10`). Still to do: flag scan (this file), product
-scan (lo/hi/din from `m7Dn`, products bounded by `∏ new ≤ space` once other dims >= 1), zero fill,
-surjectivity of `h2Q3MRad` onto `range ∏ new` (to get `M7Ctx.hB` from the spec's word bound via
-`m7_final` with `x := |a-cells|`), assembly into `IMeets` and the `H2Q3MPart`.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -8166,8 +8030,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM8Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8176,12 +8038,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `kron` (M8): the partial Kronecker products
-
-STATUS (M8 kron): this file is the pure math: `m8_dims_insert`, `m8_Kr_empty`, `m8_Kr_step`
-(one unit more), `m8_wordbd` (the word bound `kpass` asks for, from `∑|x| ≤ word` and 0/1 counts).
-Design (coordinator): no sort. Pass 1 processes, in index order, the units with `dout ≤ din`
-(volume only decreases from `∏din ≤ V`); pass 2 the units with `din < dout` (volume only grows, up
-to `∏dout ≤ V`). The only comparison is `din < dout`: no products, so no word overflow.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -8292,5 +8148,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

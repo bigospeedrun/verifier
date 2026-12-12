@@ -3,8 +3,6 @@ import Submission.M110
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `GeneratedReflection.MixShapeCheck` -/
-
 section
 open APSP.PriceCertificate APSP.PriceCertificate.PriceTreeReplay
 open private leafActions validAction ReplayTree.leaves leafMenu leafActions_guards
@@ -79,5 +77,3 @@ end APSP.PriceCertificate.MixShapeCheck
 #print axioms APSP.PriceCertificate.MixShapeCheck.concrete_hvalid
 
 end
-
--- ported by pkg/scripts/port.py

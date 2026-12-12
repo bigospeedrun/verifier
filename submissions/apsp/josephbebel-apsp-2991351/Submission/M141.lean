@@ -19,8 +19,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_IPairs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -32,11 +30,11 @@ set_option cse true
 
 `frontierL2WI_pairs_done : type_of% @frontierL2WI_pairs`.
 
-The entry (`FrontierL2_Build_IPairsEntry`) reads the setup record `[fr, srt, xi, lay, B]` and the
+The entry reads the setup record `[fr, srt, xi, lay, B]` and the
 pass context at `stop = mem (lay+10)`, computes the layout (`M`, `W`, `k`, `side`, `4^k`,
 `width`, `l2Win`, `LP`), writes the powers table at `fr`, runs the pair procedure for every
 `q = i·n+j < n²` and writes the record `[E, srt, xi, lay, B, pt]`. The pair procedure
-(`FrontierL2_Build_IPairsDec`) reduces `μ(ab+q)` mod `p` (`emod`, charged to `h2EnvU`), splits the
+ reduces `μ(ab+q)` mod `p` (`emod`, charged to `h2EnvU`), splits the
 residue into the two positions, decodes both sides (bands, sorted rank → mask, label bits,
 complement columns), computes the GF(2) signs and the `4k` key codes by Horner's rule. The
 model `L2wpGeo` is the specification by `l2wp_rowMath`.
@@ -146,8 +144,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_IJobs` -/
 
 section
 
@@ -515,8 +511,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WCostBits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -769,8 +763,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_WCostYates` -/
 
 section
 
@@ -1169,8 +1161,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WCostFuel` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1205,7 +1195,7 @@ set_option linter.unusedSectionVars false
 
 /-- The fuel coefficient is affine in the depth. -/
 theorem l2wc_coef_le (d : ℕ) : l2wFuelCoef d ≤ l2wFuelCoef 1*(d+1) := by
-  have key : ∀ b : ℕ, SelectorGeneratorConfig.machineCoefficient b d ≤ SelectorGeneratorConfig.machineCoefficient b 1*(d+1) := by  -- (pkg/port: generalize + nlinarith time out in the merged context)
+  have key : ∀ b : ℕ, SelectorGeneratorConfig.machineCoefficient b d ≤ SelectorGeneratorConfig.machineCoefficient b 1*(d+1) := by
     intro b
     unfold SelectorGeneratorConfig.machineCoefficient
     have h0 := Nat.zero_le (b*d)
@@ -1494,8 +1484,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WCostFuelFits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1680,8 +1668,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1690,8 +1676,6 @@ set_option cse true
 
 /-!
 # L2 emit, labels: the code (clone of the IPairs entry with a label pair body)
-
-Status note: see `FrontierL2_Build_EmitLabels.lean`.
 
 The library is `l2wipLib b ++ [l2wlEntry b, l2wlPairBody b]` (entry at `b+14`, pair at `b+15`).
 The pair body is `l2wpPairBody` up to the signs; then, instead of the `4k` keys, it stores the two
@@ -1802,8 +1786,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1911,8 +1893,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitLabelsTail` -/
 
 section
 
@@ -2368,8 +2348,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsPair` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2607,8 +2585,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsLoops` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2749,8 +2725,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsEmit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2848,8 +2822,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsRoom` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2912,8 +2884,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitLabelsEntry` -/
 
 section
 
@@ -3131,8 +3101,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsWrapCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3208,8 +3176,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitLabelsWrap` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3249,8 +3215,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsDfs` -/
 
 section
 
@@ -3541,8 +3505,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsEntry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3824,8 +3786,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsRow` -/
 
 section
 
@@ -4276,8 +4236,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsRowRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4506,8 +4464,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobDefs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4627,8 +4583,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsClkRow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4684,8 +4638,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobOk` -/
 
 section
 
@@ -4821,8 +4773,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsSetup` -/
 
 section
 
@@ -5013,8 +4963,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsPre` -/
 
 section
 
@@ -5215,8 +5163,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsPow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5319,8 +5265,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsCap` -/
 
 section
 
@@ -5438,8 +5382,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsCapTab` -/
 
 section
 
@@ -5579,8 +5521,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobInv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5676,8 +5616,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsMid` -/
 
 section
 
@@ -5790,8 +5728,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5890,8 +5826,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobsOf` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5953,8 +5887,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsSetupPfPlan` -/
 
 section
 
@@ -6051,8 +5983,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsSetupPfPtr` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6140,11 +6070,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2_C2L` -/
-
 section
-
-/-! Carriers of `FrontierH2_C2L`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -6166,11 +6092,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Bank` -/
-
 section
-
-/-! Carriers of `FrontierL2_Bank`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -6453,11 +6375,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecRootsStageMath` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecRootsStageMath`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -6516,11 +6434,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_WritePanel` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_WritePanel`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -6583,11 +6497,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_WriteCost` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_WriteCost`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -6829,11 +6739,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierH2` -/
-
 section
-
-/-! Carriers of `FrontierH2`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -7121,7 +7027,7 @@ theorem h2_spec {ps : PlanStage} (prep : H2Prep ps) :
     change out₃.mem (hi+q.val*runs x hp+r.val) = _
     rw [Nat.add_assoc,hBackVal _ hc,hSlabVal _ hc,hSumVal _ hc,h2Target_cell]
     simp [pairTerm,hb]
-/-- (glue) The pass from the sub-stubs. -/
+/-- (glue) -/
 theorem frontierH2_pass {ps : PlanStage} (prep : H2Prep ps) : Nonempty (PairPass ps) :=
   ⟨{ lib := h2Lib prep
      entry := 0
@@ -7135,5 +7041,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

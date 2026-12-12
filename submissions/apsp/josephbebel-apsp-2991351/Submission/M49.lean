@@ -14,8 +14,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.ToMachine` -/
-
 section
 
 /-!
@@ -401,8 +399,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.WordSize` -/
-
 section
 
 /-!
@@ -624,5 +620,3 @@ end Light.Sec4
 
 end
 end
-
--- ported by pkg/scripts/port.py

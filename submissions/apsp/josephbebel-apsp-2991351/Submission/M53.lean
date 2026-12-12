@@ -10,8 +10,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Query` -/
-
 section
 
 /-!
@@ -487,8 +485,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Routines` -/
-
 section
 
 /-!
@@ -590,5 +586,3 @@ end Light.Sec4
 
 end
 end
-
--- ported by pkg/scripts/port.py

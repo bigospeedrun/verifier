@@ -47,8 +47,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.PaperStatements` -/
-
 section
 
 /-!
@@ -61,10 +59,6 @@ the notions which this file and `EndStatement.lean` both define agree. The file 
 `EndStatement.lean` and Mathlib. It proves none of the statements: the proofs are in the library,
 the folder `ThreeSumApsp/`. The five claims do not depend on this file: it is for a reader who wants
 to believe a further lemma, equation, table or theorem of the paper.
-
-`Challenge/PaperStatements.lean` states that the propositions hold: `PaperStatements.lemma_6` says
-that `PaperStatements.Lemma_6` holds, and `ThreeSumApsp.wordRam_theorem_5` that the running-time
-sentence `ThreeSumApsp.WordRam.Items.Theorem_5` holds.
 
 The parts, in this order:
 
@@ -614,8 +608,6 @@ assert something of their own.
   two remarks of its caption, that "the bound |U|α_d grows with d up to d ≈ 0.9m" and that the proof
   splits at a point "which is not necessarily where the two bounds cross", are not stated.
 
-`docs/INDEX.md` says for each item of the paper what is stated and what is not.
-
 A hypothesis that is not in the printed text is marked NOTE in the docstring. A hypothesis of the
 printed text that is not needed (such as m ≥ 1, Section 2.3.3) is left out without a mark.
 -/
@@ -818,8 +810,7 @@ Conventions used throughout.
   numbers, and `log` is the natural logarithm `Real.log` unless a base is written.
 * `x ≡ y (mod p)` is `Int.ModEq`, written `x ≡ y [ZMOD p]`.  A residue or label in `ℤ_p` is an
   element of `Fin p`.
-* No definition of this part mentions time.  For the sentences of the paper about running time see
-  `docs/REMARKS.md`, "Section 3: running times". -/
+* No definition of this part mentions time. -/
 
 section Sec3Definitions
 
@@ -1229,8 +1220,7 @@ running times, for 3SUM on three sets and Convolution-3SUM on three arrays.
 
 This part defines such a reduction, as a function from inputs to lists of instances.  What is proved
 about it is stated by `Theorem_21a_threeSum_to_convolution` and `Theorem_21a_threeSum_to_exact`.
-The construction follows the proof of Theorem 5.1.  Where it differs from [CH20], and what it adds,
-is listed in `docs/REMARKS.md`, "Section 3: cited results".
+The construction follows the proof of Theorem 5.1.
 
 ### Why all these definitions are trusted
 
@@ -1511,11 +1501,7 @@ Not stated here:
 * The other sentences inside proofs, and unnumbered claims, are lemmas of the library or are not
   formalized.
 
-`docs/INDEX.md` says for each item of the paper what is stated and what is not. `docs/REMARKS.md`,
-"Section 3: running times" and "Section 3: cited results", has the details.
-
-Hypotheses that are added or changed are marked NOTE and listed in `docs/REMARKS.md`, "Section 3:
-differences".  Lower bounds that only exclude empty or degenerate cases (`1 ≤ N`, `1 ≤ U`, `0 ≤ U`,
+Lower bounds that only exclude empty or degenerate cases (`1 ≤ N`, `1 ≤ U`, `0 ≤ U`,
 `2 ≤ n`, `0 ≤ κ`, `0 ≤ τ` in the statements for Theorem 21) carry no NOTE.
 -/
 
@@ -1576,7 +1562,7 @@ report that there is none.  The last clause bounds the number of scans times the
 upper bound on the number of triples that the scans look at; this count is behind the term
 `O(ν n³ log n/g)` of the additional time (`κ` is the paper's ν).  Its constant `C` depends on
 nothing. Arithmetic behind the other two terms is in `theorem_17_hashing_sum_sq_le` and
-`theorem_17_write_cost`.  For the time itself see `docs/REMARKS.md`, "Section 3: running times".
+`theorem_17_write_cost`.
 
 NOTE.  The paper does not say that `D` is an integer; here it is a natural number, as in every use
 of the theorem, and the bound on the number of chunks uses this (see the library's lemma
@@ -1781,9 +1767,7 @@ we define, not a running time that we derive. It is at most `ChanHe.workBound κ
 NOTE.
 * `κ` is a natural number.
 * Theorem 5.1 of [CH20] is a statement about running times, for 3SUM on three sets and
-  Convolution-3SUM on three arrays.  The reduction stated here, with its count of instances, their
-  length and the Õ(n^{3/2}), follows the proof of that theorem, and passes to `n` numbers and to one
-  array by elementary devices; see `docs/REMARKS.md`, "Section 3: cited results". -/
+  Convolution-3SUM on three arrays. -/
 def Theorem_21a_threeSum_to_convolution : Prop :=
   ∀ (κ : ℕ),
     IsPowPolylog (fun n => (ChanHe.numBound κ n : ℝ)) 0 ∧
@@ -2134,11 +2118,6 @@ end Sec4Definitions
 /-!
 ## Section 4: statements
 
-The claims of Section 4 of the paper, "The matrix theorem in general: a data structure", that are
-mathematics and not sentences about a machine. `docs/INDEX.md` says for each item of the paper what
-is stated and what is not. The places where the Lean text differs from the wording of the paper are
-collected in `docs/REMARKS.md`, "Section 4: differences".
-
 The order is the paper's, with these exceptions. Figure 10 and `Lemma_28_boxes` come after Lemma 28.
 `Eq_10`, from the proof of Corollary 31, stands with equation (10). `Sec4_epsStar_numeric` (Section
 4.1) and `Sec4_Rc_lt_epsStar` (Table 1) stand with the clauses of Corollary 31 on ε*. The statements
@@ -2272,8 +2251,7 @@ def Lemma_29_count : Prop :=
 /-- **Lemma 29**, second sentence, correctness: "Given the two encodings of a tile, we can compute
 the values of all these boxes". The recurrence of the dynamic program of the proof (`dpValue`), run
 on the two encodings, returns `val(π)` for every box `π` with `e` stars. That the ten strings π[ℓ ←
-λ] are boxes with `e - 1` stars, so that their values can be looked up, is `lemma_29_split`. (For
-the time and space bound see `docs/REMARKS.md`, "Section 4: running times".) -/
+λ] are boxes with `e - 1` stars, so that their values can be looked up, is `lemma_29_split`. -/
 def Lemma_29_values : Prop :=
   ∀ (L m t e : ℕ) (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (π : Cube L),
   π ∈ boxesWithStars L m t e →
@@ -2852,12 +2830,6 @@ end Sec5Definitions
 /-!
 ## Section 5: statements
 
-The pieces of Sections 5.1 and 5.2 that the paper itself argues and that are mathematics:
-correctness of the constructions, counts, and the arithmetic of the exponents, with the paper's
-constants. `docs/INDEX.md` says for each item of the paper what is stated and what is not. Where a
-statement differs from the printed sentence, `docs/REMARKS.md`, "Section 5 and the introduction:
-differences", says why.
-
 * The sentences of the form "can be solved in O(...) time" are not stated here. Those of Corollaries
   39 and 40 are stated about programs of the word RAM (`Items.Corollary_39_zero` to
   `Items.Corollary_40_fail`), and nothing else of Sections 5.3 and 5.4 is stated. Those of Theorem
@@ -2867,10 +2839,8 @@ differences", says why.
   of the library (the files that hold the proofs), `conditional_theorem_34`,
   `conditional_corollary_38` and `conditional_theorem_35`, say how each follows from the results
   that its proof uses, which are taken as hypotheses. The running time of Lemma 37 and Lemma 36 as a
-  whole occur only as hypotheses of these lemmas. The list is in `docs/REMARKS.md`, "Section 5 and
-  the introduction: running times".
-* The theorems of other papers that Section 5 uses as black boxes are not stated (`docs/REMARKS.md`,
-  "Section 5: cited results"). In particular the randomized reductions behind Lemma 36 are cited.
+  whole occur only as hypotheses of these lemmas.
+  In particular the randomized reductions behind Lemma 36 are cited.
   Nothing of Theorem 33 and of its proof is stated.
 * Of Lemma 36, the size O(n²/d) of the pair set of part (b) is not stated;
   `Theorem_35_three_sum_count` puts n²/d in its place. The last sentence of the lemma, on the
@@ -3235,9 +3205,7 @@ end Sec5Statements
 First comes what it means that a program of the machine of `EndStatement.lean` solves a problem
 within a time bound.  Then come the problems: which number lies in which cell at the start, and
 what a right answer is.  No sentence of the paper is stated here; the sentences are the item
-statements `Items.Theorem_5`, …, in the terms that are defined here.  `docs/MACHINE.md`, Part 1,
-goes through the definitions at length and compares the machine with the standard word RAM point by
-point.
+statements `Items.Theorem_5`, …, in the terms that are defined here.
 
 **What a reader of the statements about programs can skip.**  Of the definitions of Sections 2 to 5
 the statements `wordRam_theorem_5`, … use only these 28:
@@ -4229,8 +4197,6 @@ end WordRamItems
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.WordSize` -/
-
 section
 
 /-!
@@ -4341,8 +4307,6 @@ end Light
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21b.NegativeTriangle` -/
 
 section
 
@@ -4560,8 +4524,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem17.Hashing` -/
 
 section
 
@@ -4991,8 +4953,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Cyclic` -/
-
 section
 
 /-!
@@ -5132,8 +5092,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.Hashing` -/
-
 section
 
 /-!
@@ -5260,8 +5218,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.Counting` -/
 
 section
 
@@ -5429,8 +5385,6 @@ end Finset
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Levels` -/
 
 section
 
@@ -5776,8 +5730,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Tiling.Definitions` -/
-
 section
 
 /-!
@@ -5910,8 +5862,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Places` -/
 
 section
 
@@ -6126,8 +6076,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Lemma6` -/
 
 section
 
@@ -6361,8 +6309,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Lemma7_8` -/
-
 section
 
 /-!
@@ -6560,8 +6506,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Lemma9` -/
 
 section
 
@@ -6783,8 +6727,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Tiling` -/
 
 section
 
@@ -7024,8 +6966,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.Digits` -/
 
 section
 
@@ -7365,8 +7305,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.Alphabets` -/
-
 section
 
 /-!
@@ -7646,8 +7584,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.Arrays` -/
-
 section
 
 /-!
@@ -7741,8 +7677,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.Subsets` -/
 
 section
 
@@ -7958,8 +7892,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Weave` -/
-
 section
 
 /-!
@@ -8032,8 +7964,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.Choose` -/
 
 section
 
@@ -8152,5 +8082,3 @@ end Nat
 
 end
 end
-
--- ported by pkg/scripts/port.py

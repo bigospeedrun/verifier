@@ -11,8 +11,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorTensorMapGenerate` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -606,8 +604,6 @@ theorem selectorGenerateAndPackTensorOperand_meets {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `WalshGlobalOperands` -/
 
 section
 
@@ -1633,8 +1629,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `WalshButterfly` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2034,8 +2028,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshSignTable` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2082,8 +2074,6 @@ def walshSignTableTime (k : ℕ) : ℕ := 30*2^k+80*k+40
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshButterflyRAM` -/
 
 section
 
@@ -2260,8 +2250,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshButterflyLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2290,8 +2278,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshButterflyInit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2315,8 +2301,6 @@ def walshButterflyInitTime (bits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshStageBounds` -/
 
 section
 
@@ -2367,8 +2351,6 @@ theorem walshStageLastBlocks {bits stage : ℕ} (hs : stage+1 = bits) :
 end APSPResearch
 
 end
-
-/-! ### merged from `WalshContiguousButterfly` -/
 
 section
 
@@ -2475,8 +2457,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshStageSemantics` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2502,8 +2482,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshTransformRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2519,8 +2497,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `HighRunDictionary` -/
 
 section
 
@@ -2888,8 +2864,6 @@ theorem highWalshDictionary_cutoff_reindex {I R : Type} [Fintype I] [DecidableEq
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorCoefficientBatch` -/
 
 section
 
@@ -3831,8 +3805,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `LowWindowSelector` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4334,8 +4306,6 @@ theorem lowWindowRestrictedMixedMatrix_group {N O Q J R : Type*}
 end APSPResearch
 
 end
-
-/-! ### merged from `LowRunFactors` -/
 
 section
 
@@ -5864,8 +5834,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowDotRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5910,8 +5878,6 @@ theorem selectorLowDotJob_card_le (M degree : ℕ) :
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCoefficientBatch` -/
 
 section
 
@@ -5963,8 +5929,6 @@ theorem selectorLowCoefficientBatchTime_le (M cutoff : ℕ) (len : ℕ → ℕ)
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorSubsetMaskRoute` -/
 
 section
 
@@ -6041,8 +6005,6 @@ noncomputable def selectorOwnerEditRoute {I : Type*} [Fintype I] [DecidableEq I]
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorMaskEditsRAM` -/
 
 section
 
@@ -6256,8 +6218,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshScaleLowRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6281,8 +6241,6 @@ def walshScaleLowTime (len : ℕ) : ℕ := 30*len+20
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshDenseBand` -/
 
 section
 
@@ -6309,8 +6267,6 @@ def walshDenseBandTime (k indicatorTime : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorDescendantGainMonotone` -/
 
 section
 
@@ -6407,8 +6363,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorOccupiedGroupBounds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6446,8 +6400,6 @@ open scoped BigOperators
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorSubsetPairProducer` -/
 
 section
 
@@ -6670,8 +6622,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorRoutedTensorOffsets` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6730,8 +6680,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorBucketTensorRoute` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6762,8 +6710,6 @@ def selectorBucketTensorContext (mem : ℕ → ℤ) (ctx rows cols stride invers
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorGroupRankColumns` -/
 
 section
 
@@ -6799,8 +6745,6 @@ def selectorPackedGroupRanksTime (requests levels : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorPackedRankRoute` -/
 
 section
 
@@ -6879,8 +6823,6 @@ def selectorPackedRankRouteTime (requests buckets levelsL levelsR : ℕ) : ℕ :
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorSharedTensorInverse` -/
 
 section
 
@@ -6983,8 +6925,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorDenseGroupKeys` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7039,8 +6979,6 @@ def selectorOccupiedGroupRouteBody (pRank pRoute : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighIncidencePacking` -/
 
 section
 
@@ -7102,8 +7040,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighIncidenceEmit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7138,8 +7074,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighIncidenceRoute` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7162,8 +7096,6 @@ def selectorHighIncidenceRouteBody (pPack pOccupied : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighIncidenceCSR` -/
 
 section
 
@@ -7209,8 +7141,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCSR` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7246,8 +7176,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCSRRoute` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7269,8 +7197,6 @@ def selectorHighOwnerCSRRouteBody (pOwnerCSR pCSRRoute : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorSparseTagSort` -/
 
 section
 
@@ -7306,8 +7232,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorSparseTagAuthentication` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7330,8 +7254,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighSparseTagRoute` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7353,8 +7275,6 @@ def selectorHighSparseTagRouteBody (pTagSort pCSRRoute : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPrivateTransform` -/
 
 section
 
@@ -7400,8 +7320,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPrivateTransformRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7440,8 +7358,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPrivateLayerRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7474,8 +7390,6 @@ def selectorLowPrivateLayersFuel (M : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPrivateDriver` -/
 
 section
 
@@ -7513,8 +7427,6 @@ def selectorLowPrivateDriverTime (dim : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPrivateMixedRadix` -/
 
 section
 
@@ -7597,8 +7509,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPrivateFullRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7625,5 +7535,3 @@ def selectorLowPrivateInitTime (dim : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

@@ -22,8 +22,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.Layout` -/
-
 section
 
 /-!
@@ -415,8 +413,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Lemma10` -/
 
 section
 
@@ -1006,8 +1002,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.SortedSets` -/
-
 section
 
 /-!
@@ -1292,8 +1286,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.PrunedList` -/
-
 section
 
 /-!
@@ -1574,8 +1566,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Contracts` -/
 
 section
 
@@ -2139,8 +2129,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec2.Orders` -/
-
 section
 
 /-!
@@ -2449,8 +2437,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Boxes` -/
 
 section
 
@@ -2861,8 +2847,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Lemma27_28` -/
 
 section
 
@@ -3419,8 +3403,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.BoxesFromLeaves` -/
-
 section
 
 /-!
@@ -3522,8 +3504,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Lemma29` -/
 
 section
 
@@ -3692,8 +3672,7 @@ theorem Lemma29.recurrence {L : ℕ} (a : LeftStr L → ℤ) (b : RightStr L →
 /-- **Lemma 29**, second sentence, correctness: "Given the two encodings of a tile, we can compute
 the values of all these boxes". The recurrence of the dynamic program of the proof (`dpValue`), run
 on the two encodings, returns `val(π)` for every box `π` with `e` stars. That the ten strings π[ℓ ←
-λ] are boxes with `e - 1` stars, so that their values can be looked up, is `lemma_29_split`. (For
-the time and space bound see `docs/REMARKS.md`, "Section 4: running times".) -/
+λ] are boxes with `e - 1` stars, so that their values can be looked up, is `lemma_29_split`. -/
 theorem lemma_29_values (L m t e : ℕ) (a : LeftStr L → ℤ) (b : RightStr L → ℤ) (π : Cube L)
     (hπ : π ∈ boxesWithStars L m t e) :
     dpValue (encodingL a) (encodingR b) e π = Cube.val a b π := by
@@ -3715,8 +3694,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec4.Theorem30` -/
 
 section
 
@@ -4129,8 +4106,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec4.Theorem30.Cubes` -/
-
 section
 
 /-!
@@ -4493,8 +4468,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec4.Theorem30.QueryLists` -/
 
 section
 
@@ -4862,8 +4835,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec4.Theorem30.StarBoxes` -/
-
 section
 
 /-!
@@ -5034,8 +5005,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec4.Theorem30.Trie` -/
 
 section
 
@@ -5561,8 +5530,6 @@ end ThreeSumApsp.Spec
 
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec4.Theorem30.TileTries` -/
-
 section
 
 /-!
@@ -6056,8 +6023,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec4.Theorem30.Retained` -/
-
 section
 
 /-!
@@ -6258,8 +6223,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Contracts` -/
 
 section
 
@@ -6837,8 +6800,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Contracts` -/
-
 section
 
 /-!
@@ -7005,8 +6966,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.PrunedEnc.Contracts` -/
-
 section
 
 /-!
@@ -7154,8 +7113,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.CellDependencies` -/
-
 section
 
 /-!
@@ -7266,8 +7223,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.InnerProduct` -/
 
 section
 
@@ -7408,8 +7363,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Machine.Solving` -/
 
 section
 
@@ -7598,8 +7551,6 @@ end ThreeSumApsp.WordRam
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Pad` -/
-
 section
 
 /-!
@@ -7721,8 +7672,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Wanted.Report` -/
-
 section
 
 /-!
@@ -7832,8 +7781,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Encode.BandArrayFacts` -/
 
 section
 
@@ -8045,8 +7992,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Encode.Meaning` -/
-
 section
 
 /-!
@@ -8166,5 +8111,3 @@ end Light.Sec2
 
 end
 end
-
--- ported by pkg/scripts/port.py

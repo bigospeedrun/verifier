@@ -20,8 +20,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_MargRunP1Hdr` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -30,37 +28,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `run` `pre`: block `hdr` (the header reads), core step lemma
-
-STATUS: `h2Q3MR_pre_done` is PROVED in `MargRunPreAh` (chain `MargRunPreA..PreAh`, `PreT*`); it depends on the
-sorry-stub `h2Q3MR_copyD` (Parts) only, through `mrq_blocks`. Block files (old notes below):
-* `MargRunP1Hdr`: `mrp_hdr_core` (14 loads, regs 7..20), `mrp_hdr_env` (from `H2Q3MEnv`, cost 200).
-* `MargRunP2Cls`: `mrp_cls_core` (regs 21..25), `mrp_lay_core` (regs 26..30), straight-line cores.
-* `MargRunP3Sum`: `mrp_sum_n` : `Σ_f n_f = sites` from the env (partition rows).
-* `MargRunP4Cls`: `mrp_cls_env`: `h2q3mrCls ;; h2q3mrLayS` from env + `H2Q3MRCls` + `H2Q3MUnits`
-  (cost 400; outputs regs 21..30; also `hlay`: `w+4+count*F+sites+count+8F ≤ w+Ws`).
-* `MargRunP5Pow/Ite/Step/Inv/Loop/Dims/Fam`: block `dims` DONE: `mrp_dims` (MargRunP5Fam, shape in its header; cost
-  `60·Σ_f h2Q3MScr n_f L + 100`; needs `hwsum : kt+Σ_f(cat·(5^n+din)+scr) ≤ space` and `5^(Σn+1) ≤ word`;
-  registers 3,16,24,26,29,30 + `σ.mem = mem`; calls `A.run+2/+3/+4` at depth `d+1 < depth`).
-  Also `mrp_ite31`, `mrp_ite52`, `mrp_ite45`, `mrp_pow_loop` (generic block helpers, MargRunP5Ite/Pow).
-* `MargRunU1Defs..U8Units`: block `units` DONE for the CORRECTED program `mrpUnits` (MargRunU1Defs; replaces
-  `h2q3mrUnits` in MargRunFmt: the `OUT` product is formed after the loop, only if no `dout = 0`, since the
-  in-loop product could overflow `lim.word`). Theorem `mru_units` (MargRunU8Units; pre/post shapes in its
-  header, static hypotheses `MruCfg`/`MruP` in U4Inv, clock `mruUnitsT`). Per-unit offsets `mruKt kt₀ f`,
-  `mruUm um₀ f`; post gives `MruTabs` (slot table + map table) and the `dp/dq/tp/ktp` cells of `sm`.
-* `setup` = four sub-lemmas, composed by the chain (shapes in each file header):
-  `MargRunS3Bases` `mrs_bases` (call `bases`, o-level), `MargRunS2Bidx` `mrs_bidx` (`32 := kt₀+M[rr]`,
-  `33 := 32+M[rr+1]`, call `bidx`; needs the units' contexts framed to `top = bw+count·F`), then `mru_units`
-  (above), then `MargRunS1Tail` `mrs_tail` (`V = max IN OUT`, `a₁ = sc+Σscr`, `a₂ = a₁+V`, ZERO of `[a₁,a₁+2V)`).
-  Not yet composed into one `setup` theorem (needs `W r := o.G.bw τ (rank⁻¹ r)` for `bidx`).
-Technique: `IEnds.ngkSetV`/`ngkSetLV` + `ngk_side` (OwnersGrpKBase), loads via `ngk_ldval`/`mrp_ld_val`.
-Seq of non-right-nested blocks: `IEnds.seq`.
-NEXT (in order; `dims`, `units` done, `setup` pieces done, composition pending): `setup` chain; (old plan for dims: `for 40` over units, calls `A.run+2` RHO via `h2q3m3Rho_imeets`, `A.run+3`
-NTAB via `h2q3m3Ntab_imeets`, inner `for 47` computes `5^n`; invariant: stores of units `< j`; values:
-`m3fam_Df` gives `din = h2Q3MDin`, rho value = `m3rhoVal`), then `units` (keyTab/umap loop), `setup`
-(bases, bidx, ZERO), `copys` (`h2Q3MR_copyD`), `tagblk` (agg, kron, copys), `blocks` (while over
-tag blocks, `IEnds.whileSum`), `time` (`h2q3mrKT ≤ 3·Σ h2Q3SUW`, budget arithmetic), `pre` chain
-(hdr; ite (s0<s1); ite (0<cols); cls/lay; dims; ite (0<IN); setup; blocks; flag).
-No spec problem found so far. Addresses used by hdr/cls need `o.fr₀ ≤ lim.space`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -212,8 +179,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunP2Cls` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -359,8 +324,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunP3Sum` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -438,8 +401,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunP4Cls` -/
 
 section
 
@@ -599,8 +560,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunP5Pow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -680,8 +639,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunP5Ite` -/
 
 section
 
@@ -868,8 +825,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunP5Step` -/
 
 section
 
@@ -1138,8 +1093,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunP5Inv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1306,8 +1259,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunP5Loop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1439,8 +1390,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunP5Dims` -/
 
 section
 
@@ -1619,8 +1568,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunP5Fam` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1763,8 +1710,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunU1Defs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1774,8 +1719,6 @@ set_option cse true
 /-!
 # H2 / Q3, marg `run` `pre`: block `units` (corrected product), definitions and frame lemmas
 
-Spec problem found (reported to main): the original `h2q3mrUnits` multiplies `OUT` inside the loop,
-so a partial product `∏_{f<j} dout_f` (later zeroed by `dout_z = 0`) can exceed `lim.word`.
 The block `mrpUnits` here computes the product after the loop, only when no `dout` is `0`.
 Replacement text for `h2q3mrUnits` in MargRunFmt (the loop line `.ite (.lt (v 44) (k 1)) ...`
 becomes `.ite (.lt (v 44) (k 1)) (.set 46 (k 1)) .skip`, and the epilogue is the `.ite` below):
@@ -1912,8 +1855,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunU2Ite` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1980,8 +1921,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunU3Round` -/
 
 section
 
@@ -2236,8 +2175,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunU4Inv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2364,8 +2301,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunU5Step` -/
 
 section
 
@@ -2587,8 +2522,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunU6Loop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2677,8 +2610,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunU7Epi` -/
 
 section
 
@@ -2804,8 +2735,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunU8Units` -/
 
 section
 
@@ -2989,8 +2918,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunS1Tail` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3131,8 +3058,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunS2Bidx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3241,8 +3166,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunS3Bases` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3318,8 +3241,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreA` -/
 
 section
 
@@ -3490,8 +3411,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3632,8 +3551,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3724,8 +3641,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreD` -/
 
 section
 
@@ -3903,8 +3818,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreE` -/
 
 section
 
@@ -4102,8 +4015,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreF` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4171,8 +4082,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreG` -/
 
 section
 
@@ -4282,8 +4191,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreH` -/
 
 section
 
@@ -4403,8 +4310,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreI` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4497,8 +4402,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreJ` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4576,8 +4479,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreK` -/
 
 section
 
@@ -4749,8 +4650,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreTa` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4832,8 +4731,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreTb` -/
 
 section
 
@@ -4919,8 +4816,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopRunFacts` -/
 
 section
 
@@ -5021,8 +4916,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopXorArith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5078,8 +4971,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopXorRound` -/
 
 section
 
@@ -5161,8 +5052,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopXorStep` -/
 
 section
 
@@ -5253,8 +5142,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopXorLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5305,8 +5192,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopXor` -/
 
 section
 
@@ -5462,8 +5347,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopXorDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5472,9 +5355,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank F1a band: `h2q3k1at_xor` (done)
-
-STATUS: `h2q3k1at_xor_done` proved. Files `…BandTopXor{Code,Arith,Round,Step,Loop,}`, `…XorDone`.
-The loop invariant is `H2XI`; one round is `h2xi_step`; the loop is `h2xi_loop`.
 -/
 
 namespace APSPResearch
@@ -5500,8 +5380,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyCont` -/
 
 section
 
@@ -5682,8 +5560,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyRuleA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5781,8 +5657,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyRuleB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5871,8 +5745,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyMenuNe` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5928,8 +5800,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyRule` -/
 
 section
 
@@ -6026,8 +5896,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyY1` -/
 
 section
 
@@ -6164,8 +6032,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6197,10 +6063,6 @@ then the record `[fr,rd,cat,sh,pre]`.
   `buildMaskChildren(_spec)`, `buildNestedMaskCatalog(_spec)`, the counted variants
   `runGreedyMasksCounted_spec` and `buildNestedMaskCatalogCounted` (MaskCatalog), which give the
   test counts `≤ 9(n+2)·8^n` per parent.
-* `fullPath` and prefix indices from catalog words: the samples P2a lemmas
-  (`FrontierH2_Q3_SamplesP2aSem`: `h2q3s2aFirst`, `h2q3s2aFp`, the `finIdxOf?`/`histTrunc`
-  lemma, `h2q3s2a_mask_sdiff` for the shells), on exactly the `h2Q3HistWords` layout.
-* Query letters: the letter half of `qunit` (`H2Q3NQunitL`, FrontierH2_Q3_OwnersLib).
 * Cost: `h2Q3S_cost_done` (`2^{O(n_f)} ≤ Dm^{O(|c|/F)}` with `hFε`), `h2q3nic_absorb` (requests
   times `Dm^{1/(5·10^11)}`), `h2q3nsc_absorb`; caps: `h2Q3S_caps_done` (`2^{sites} ≤ (4sp)^{11}`).
 -/
@@ -6247,7 +6109,7 @@ def tau (z : Fin (h2QReqs x hp)) : Fin o.T := o.G.pick (o.D.query z)
 
 end H2Q3OSObj
 
-/-- (proved) `H2ADicted'` is `H2Q3OSObj.Rec` for some objects. -/
+/-- `H2ADicted'` is `H2Q3OSObj.Rec` for some objects. -/
 theorem h2q3os_pre_iff {C : MixCert} {Q : H2MDictReq} {ps : PlanStage} {lim : Limits}
     {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ}
     {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -6454,8 +6316,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6463,9 +6323,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `shells`: part stubs, the kit, the stage and the composition
-
-Part stubs (sizes from OWNER_SHELLS_POLICY_PLAN.md):
 * X1 `h2q3os_x1_ssub` (S/M, ~250), X2 `h2q3os_x2_sgreedy` (M, ~350), X3 `h2q3os_x3_schild`
   (S, ~250), X4 `h2q3os_x4_scat` (M, ~350), X5 `h2q3os_x5_sreq` (M, ~400; may split off the
   `fullPath`/prefix scan), X6 `h2q3os_x6_driver` (M, ~350);
@@ -6556,7 +6413,7 @@ def h2q3os_caps.stmt (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) (_ : ∃ s 
       h2Q3OSWord x hp ≤ polyBound s k (foldedScratchOracleTask.pars x)) :
     Prop := True
 
-/-! ## The kit (proved) -/
+/-! ## The kit -/
 
 /-- All shells parts with their constants. -/
 structure H2Q3OSKit (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) where
@@ -6601,7 +6458,7 @@ def lib (base : ℕ) : Program :=
   K.X1.lib (K.addr base) ++ (K.X2.lib (K.addr base) ++ (K.X3.lib (K.addr base) ++
     (K.X4.lib (K.addr base) ++ (K.X5.lib (K.addr base) ++ K.X6.lib (K.addr base)))))
 
-/-- (proved) The linked library meets the driver specification. -/
+/-- The linked library meets the driver specification. -/
 theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base)) :
     H2Q3OSDriverSpec C Q ps K.c6 (K.addr base) P := by
   set A := K.addr base with hA
@@ -6628,10 +6485,9 @@ theorem driver_spec {P : Program} {base : ℕ} (h : Installed P base (K.lib base
 
 end H2Q3OSKit
 
-/-! ## The stage (proved) -/
+/-! ## The stage -/
 
 set_option maxHeartbeats 4000000 in
-/-- (proved) The shells stage from the kit, the regular-set cost and the caps. -/
 def h2q3osStage (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) (K : H2Q3OSKit C Q ps)
     (K₁ N s k : ℕ)
     (hcost : ∀ (lim : Limits) (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
@@ -6709,8 +6565,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsCapsFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6786,8 +6640,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6796,18 +6648,6 @@ set_option cse true
 
 /-!
 # shells X1: the list math of `ssub` (table by prefix doubling, filter by popcount)
-
-STATUS: X1 `h2q3os_x1_ssub_done` is proved (FrontierH2_Q3_OwnerShellsX1Done; files X1Pow, Copy, Cmp,
-Tab, Main, Step, Iter, Pre, Run, Arith, Post, Cost, Fin). This file is the list layer.
-Design for the native code (word RAM has only + - *, so no bit ops):
-* `pow2(n)` loop gives `N = 2^n`; `half` = `h2q3k1l_half_imeets` (arg `2L`, returns `L`) gives the
-  descending powers `pw = 2^{n-1-i}`;
-* main loop `i < n`: `bit := [rem >= pw]`, `rem -= bit*pw`; if `bit = 0` (site not in `par`) call
-  `copy(out, cur, qe = pw+N)`: `out[cur+i'] := out[i'] + qe` (`i' < cur`), `cur += cur`; this is
-  `osxTab` (head recursion = `enumerateMaskSublists` order, site 0 most significant);
-* `cmp`: single pass `i < cur`, `e := out[i]`, hit iff `N*kc <= e < N*kc+N` (`kc = min k (n+1)`),
-  `st out[cnt] := e - N*kc`, `cnt += hit` (garbage write at `out+cnt <= out+i` is harmless).
-`osx_final` below is the list correctness; remaining: the machine proofs (copy, cmp, main loop).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -6965,8 +6805,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Pow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7063,8 +6901,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Copy` -/
 
 section
 
@@ -7196,8 +7032,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Cmp` -/
 
 section
 
@@ -7413,8 +7247,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Tab` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7599,8 +7431,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7723,8 +7553,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Step` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7820,8 +7648,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Iter` -/
 
 section
 
@@ -8040,8 +7866,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Pre` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8117,8 +7941,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Run` -/
 
 section
 
@@ -8204,8 +8026,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Arith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8273,8 +8093,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopEq` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8314,5 +8132,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

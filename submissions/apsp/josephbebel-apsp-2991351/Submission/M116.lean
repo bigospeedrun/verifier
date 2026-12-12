@@ -5,8 +5,6 @@ import Submission.M6
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_C2L_Transform` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -232,5 +230,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

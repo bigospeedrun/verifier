@@ -7,8 +7,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorLowCyclicWindowCover` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -94,8 +92,6 @@ theorem selectorLowCyclicWindowOwner_spec {k width budget : ℕ} [NeZero k]
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowChannelRemainingCap` -/
 
 section
 
@@ -207,8 +203,6 @@ theorem selectorLowChannelRoot_oppositeRemaining {M k : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCyclicWindowRead` -/
 
 section
 
@@ -375,8 +369,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCyclicCroppedChannel` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -457,8 +449,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCyclicOwnerABI` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -475,8 +465,6 @@ open scoped BigOperators
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCyclicOwnerTable` -/
 
 section
 
@@ -507,8 +495,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCyclicOwnerBuckets` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -537,8 +523,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCyclicOwnerPayload` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -563,8 +547,6 @@ def selectorLowCyclicOwnerPayloadTime (rows : ℕ) : ℕ := 34*rows+20
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCyclicGroupedSource` -/
 
 section
 
@@ -591,8 +573,6 @@ def selectorLowCyclicGroupedSourceTime (rows len width : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCyclicComponentScatter` -/
 
 section
 
@@ -628,8 +608,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCyclicComponentDirectory` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -654,5 +632,3 @@ def selectorLowCyclicComponentDirectoryTime (rows count : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

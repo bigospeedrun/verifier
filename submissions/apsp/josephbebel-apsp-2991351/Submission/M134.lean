@@ -18,8 +18,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_SamplesP4Setup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -178,8 +176,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4G3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -237,8 +233,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4G4` -/
 
 section
 
@@ -372,8 +366,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4G5` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -477,8 +469,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4G6` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -540,8 +530,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4G7` -/
 
 section
 
@@ -743,8 +731,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4G8` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -921,8 +907,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4G9` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1031,8 +1015,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Z` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1120,8 +1102,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2bShaped` -/
 
 section
 
@@ -1397,8 +1377,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2bIff` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1568,8 +1546,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP2bPreds` -/
 
 section
 
@@ -2145,8 +2121,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP2bPred` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2237,8 +2211,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP3Cov` -/
 
 section
 
@@ -2471,8 +2443,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP3Cap` -/
 
 section
 
@@ -3032,8 +3002,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3100,8 +3068,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP3bMath` -/
 
 section
 
@@ -3326,8 +3292,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP3bAgg` -/
 
 section
 
@@ -3642,8 +3606,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP3bMode` -/
 
 section
 
@@ -4041,8 +4003,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP3bNum` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4154,8 +4114,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP3bFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4244,8 +4202,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP3bTail` -/
 
 section
 
@@ -4458,8 +4414,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP3bMain` -/
 
 section
 
@@ -4856,8 +4810,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP3bCtx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5013,8 +4965,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP3b` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5143,8 +5093,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph1` -/
 
 section
 
@@ -5336,8 +5284,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph2` -/
 
 section
 
@@ -5581,8 +5527,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph3` -/
 
 section
 
@@ -5848,8 +5792,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph3b` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6085,8 +6027,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph4` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6274,8 +6214,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph5` -/
 
 section
 
@@ -6677,8 +6615,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph6` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6783,8 +6719,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph7` -/
 
 section
 
@@ -7053,8 +6987,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph8` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7126,8 +7058,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph9` -/
 
 section
 
@@ -7309,8 +7239,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP4Ph10` -/
 
 section
 
@@ -7532,8 +7460,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP4Body` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7658,8 +7584,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP6Math` -/
 
 section
 
@@ -7836,8 +7760,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP6Code` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7897,8 +7819,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP6Scan` -/
 
 section
 
@@ -8086,8 +8006,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecMathBase` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8160,8 +8078,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabA1Bounds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8221,5 +8137,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

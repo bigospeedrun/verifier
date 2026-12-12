@@ -15,8 +15,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `OracleLightLCMWeightSweep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -49,8 +47,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLCMSeedEntry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -81,8 +77,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLCMSeedZeta` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -107,8 +101,6 @@ def oracleLightLCMSeedZetaProcedures : Program :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightZetaPassInitialization` -/
 
 section
 
@@ -288,8 +280,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightZetaScheduleInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -457,8 +447,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightZetaSeedInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -606,8 +594,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighDictionaryObservation` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -642,8 +628,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighDictionaryPairInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -666,8 +650,6 @@ def oracleLightHighDictionaryPairBody (pLeft pRight pObserve : ℕ)
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryCoordinate` -/
 
 section
 
@@ -845,8 +827,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryMixedStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1019,8 +999,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryLayer` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1106,8 +1084,6 @@ def selectorHighDictionaryPackedLayerBody (pLayer pPack : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryLayerBudget` -/
 
 section
 
@@ -1301,8 +1277,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryCanonicalStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1455,8 +1429,6 @@ theorem selectorHighDictionaryCanonicalValue_abs_le {n : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryRecord` -/
 
 section
 
@@ -1619,8 +1591,6 @@ def selectorHighDictionaryMappedRowBody (pRecord pPointer : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighRankedDictionary` -/
 
 section
 
@@ -1822,8 +1792,6 @@ theorem selectorHighCappedRankedDictionary_meets {G : Type} {n : ℕ} {lim : Lim
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryClassify` -/
 
 section
 
@@ -2111,8 +2079,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryGuardedLayer` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2368,8 +2334,6 @@ theorem selectorHighDictionaryMark_meets {G : Type*} {n : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryPlanRow` -/
 
 section
 
@@ -2669,8 +2633,6 @@ theorem selectorHighDictionaryPlanSweep_meets
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighCappedDictionaryPlan` -/
 
 section
 
@@ -3128,8 +3090,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryPlannedLayer` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3368,8 +3328,6 @@ theorem selectorHighDictionaryPlannedLayer_meets {G : Type*} {n : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionarySchedule` -/
 
 section
 
@@ -3733,8 +3691,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryLimitTables` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4027,8 +3983,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryEndpoint` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4125,8 +4079,6 @@ theorem selectorHighDictionaryCanonicalValue_right {L : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryRawRows` -/
 
 section
 
@@ -4587,8 +4539,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryRawPowers` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4671,8 +4621,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionarySeedMapBase` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4748,8 +4696,6 @@ theorem selectorHighDictionarySeedMap_baseFour_meets
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryStageZero` -/
 
 section
 
@@ -4886,8 +4832,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionaryPhysicalSeed` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4955,8 +4899,6 @@ theorem selectorHighDictionaryPhysicalCanonicalValue {L : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryRawRank` -/
 
 section
 
@@ -5031,8 +4973,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionarySeedScatter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5059,8 +4999,6 @@ def selectorHighDictionarySeedScatterTime (capLen count fuel : ℕ) :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionarySeedMap` -/
 
 section
 
@@ -5109,8 +5047,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionarySeedRaw` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5131,8 +5067,6 @@ def selectorHighDictionarySeedRawBody (pRows pSeed : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionaryRawDescriptors` -/
 
 section
 
@@ -5204,8 +5138,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionarySeedPreparedRecords` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5227,8 +5159,6 @@ def selectorHighDictionarySeedPreparedRecordsBody (pDesc pSeedRaw : ℕ) : Stmt 
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionarySeedPowered` -/
 
 section
 
@@ -5253,8 +5183,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighDictionarySeedLoadedReader` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5274,8 +5202,6 @@ open Light Classical
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionarySeedLookupBudget` -/
 
 section
 
@@ -5312,8 +5238,6 @@ theorem selectorHighDictionarySeedPointers_le
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighDictionarySeedBacking` -/
 
 section
 
@@ -5365,8 +5289,6 @@ structure SelectorHighDictionarySeedFrame (s : SelectorHighDictionarySeedWrites)
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighCappedDictionarySchedule` -/
 
 section
 
@@ -5744,8 +5666,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighPreparedDictionarySchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6012,8 +5932,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighSeededDictionaryEntry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6053,8 +5971,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighSeededDictionaryPair` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6085,8 +6001,6 @@ def oracleLightHighSeededDictionaryPairArgs (count dst ctx : ℕ) (left right : 
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighSeededZeta` -/
 
 section
 
@@ -6121,8 +6035,6 @@ def oracleLightHighSeededZetaBacking (powers bits orders count links linkLen zer
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorTranslatedNormalize` -/
 
 section
 
@@ -6299,8 +6211,6 @@ def selectorTranslatedRunProduceBody (pRun : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighSeededScatter` -/
 
 section
 
@@ -6506,8 +6416,6 @@ theorem selectorTranslatedRunLCMFinish_fuel_le (degree bitScale : ℕ) :
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightTranslatedCountFinish` -/
 
 section
 
@@ -6865,8 +6773,6 @@ theorem oracleLightTranslatedCountFinish_ends
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshPhysicalRunCounts` -/
 
 section
 
@@ -7576,8 +7482,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackedKeySourceInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7612,8 +7516,6 @@ def selectorLowPackedKeySourceRecordBody (pDecode pWrite : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPrivateTransformInitialization` -/
 
 section
 
@@ -7715,8 +7617,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCroppedPanelPipeline` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7741,8 +7641,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedStoredBuildPack` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7763,8 +7661,6 @@ def selectorLowGroupedStoredBuildPackBody (pPopulate pPadPack : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTilePrepare` -/
 
 section
 
@@ -7812,8 +7708,6 @@ structure SelectorTileScheduledJob.LightNonOperands {w : ℕ} (J : SelectorTileS
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedRaggedStarts` -/
 
 section
 
@@ -7897,8 +7791,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedRaggedScatter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7913,8 +7805,6 @@ open scoped BigOperators
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileDispatch` -/
 
 section
 
@@ -7947,8 +7837,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowConcreteCroppedRows` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7964,8 +7852,6 @@ open Light ThreeSumApsp APSP.PriceCertificate
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCroppedTilePrepare` -/
 
 section
 
@@ -8118,8 +8004,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighJobRouteReady` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8153,33 +8037,12 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bStatus` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
 /-!
-# H2 / Q3, bank fill F1b `dict`: status of the L1b files (comment only)
-
-Prefix `h2q3k1l` / `h2q3k1bl`; files `FrontierH2_Q3_DictBankL1b*.lean`.
-
-## Done (sorry-free)
-
-* `h2Q3K1b_sweep_done` (`SwSpec`), built with bq.sh. Chain: `SwLib`, `SwNum`, `SwCode`, `SwRun`,
-  `SwPow`, `SwHalf`, `SwAd` (library and its pieces), `SwAdOk` (adapter prefix is `smOk`),
-  `SwAdRun` (adapter `IMeets` from the prefix and the two entry calls), `SwAdSw` (register
-  values equal the legacy sweep arguments; generic `h2q3k1l_ad_sweep`), `SwClk` (clock
-  `c = 20000`), `Rec` (the record facts F1b reads), `SwSpec` (restriction to
-  `h2Q3KLim lim (w+ColWs)`, `H2Q3KSub` with `len = 58`, `ent = ![56]`).
-* `h2Q3K1b_top_done` (`Top`, with `Tail`): `c = cs+cw+300`; two calls and the copy loop;
-  values through `h2q3k1b_dictVal`, `h2Q3KT_leaf_done`, `selectorHighDictionaryPhysicalCanonicalValue`.
-
-## Seed progress (granular IMeets route; files `FrontierH2_Q3_DictBankL1bSd*.lean`, prefix `h2q3k1bs_`)
-
-Built, sorry-free pieces (the monolithic legacy chain is NOT used: its `hPhysical` ranges over
-arbitrary memory and it gives no frame above `fr`):
 * `SdRead`: `h2q3k1bs_readjob`, `IMeets` of `walshWeightedReadJobBody` from an `IMeets` of the reader.
 * `SdLeaf`: `h2q3k1bs_powers/desc/rows/map`, reader-free procedures via `IMeets.of_meets` at
   `h2Q3KLim lim top` + `h2Q3K_imeets_restrict` (post includes upper frame `top <= z -> mu' z = mu z`).
@@ -8193,43 +8056,9 @@ arbitrary memory and it gives no frame above `fr`):
 * `SdProg`: `SdProg` (21 procedure indices) and `SdInst P s` (bodies installed).
 * `SdMapped`: `h2q3k1bs_vargs`, `h2q3k1bs_call2` (two calls with local args; `mapped` unused).
 * `SdPost`: `SdPostM`, `SdPostF` (postconditions).
-* Spine (all sorry-free; compiled with lc.sh, bq of StW requested):
-  `SdStM` (map + canon scatter, reader through the bridge), `SdStR` (rows + mapped), `SdStP`
-  (descriptors + raw), `SdStW` (powers + prepared) = **`h2q3k1bs_stW`**: IMeets of the legacy entry
-  `s.ent` on the 21 args `[L, ra^L, rb^L, pa, pb, ra, rb, fr, pw, bits, dig, dst, cap, cnt, rc, mp,
-  L+L, locbit, run, ctx, bl]`, concluding `SdPostF` (values at `dst`, frame `z < pa ∨ top ≤ z`,
-  live growth, span). Layout chain: `tb ≤ pa`, `pa+L ≤ pb`, `pb+L ≤ pw`, `pw+bl ≤ dst`,
+  Layout chain: `tb ≤ pa`, `pa+L ≤ pb`, `pb+L ≤ pw`, `pw+bl ≤ dst`,
   `dst+cap ≤ rc`, `rc+7*12^L ≤ mp`, `mp+12^L ≤ dig`, `dig+(L+L)*12^L ≤ fr`, `fr+ReadWs ≤ top`.
   Needs depth `d+18`.
-
-DONE (this stage): **`h2Q3K1b_seed_done`** in `SdSpec` (c = 200000, library of 23 bodies at base
-`A.seed-21`, entry `![21]`). Remaining files: `SdDescW` (legacy descriptors lemma with `ctx` only
-word-sized, the spec gives no `ctx <= space`; threaded through Leaf/StM/StR/StP/StW), `SdNum`
-(word facts, `Emod.Pre`), `SdGeom` (header layout `Ta,Tb,Pa,Pb,Pw,Dst,Rc,Mp,Dig,Fr`), `SdAd`/`SdAdOk`
-(adapter Sm program, registers, memory, `smOk`), `SdAdRun` (adapter `IMeets` from `smIEnds`),
-`SdLib` (`h2q3k1sLib`, `SdInst`), `SdAdSd` (`h2q3k1s_ad_seed`, generic layout), `SdClk` (clock),
-`SdSpec`. Axioms: the only `sorryAx` is the stub `h2Q3K_imeets_restrict` (the sweep has the same
-dependency); a `_final` assembly must use `h2Q3K_imeets_restrict_final` (LFinal) in `SdLeaf` copies.
-
-## Not done: `h2Q3K1b_seed` (no stub was found false)
-
-The adapter body is small (read `S` and `count`, lay out the header, one call). The cost is the
-callee. The legacy `selectorHighDictionarySeedPhysicalPipeline_meets` is in `Meets` form, but an
-`IMeets` also needs an initialized run (`OracleNativeInitializedExec`) for each procedure. The legacy
-initialized chain (`OracleLightHighDictionarySeedBuffers.lean`:
-`oracleLightHighDictionaryPoweredSeedPipeline_initialized`, `..SeedScatter_initialized`,
-`seedScatterLoop_initialized`, `..ReadJob_initialized`) takes a per-`Exec` reader hypothesis
-`hPhysical` over every `mem`. `H2Q3KOperOK` does not give that directly. Plan:
-
-1. Bridge lemma: from `H2Q3KOperOK` at `ctx, top = oc+ColWs`, derive `hPhysical`. The memory at
-   the read agrees with `μ₀` below `top` because the seed writes only at or above `w`
-   (`oc+ColWs ≤ w`) and every reader keeps outside `[fr, fr+ReadWs)`. Use `Exec` determinism to
-   match the given `Exec` with the `IMeets` run, with `r := live`.
-2. Reader-free procedures (powers, descriptors, records, raw rows, map): `IMeets.of_meets` with
-   the existing `_initialized` lemmas.
-3. Backing `[(0, w)]`; arena layer 0 at `h2q3k1bArena w S`.
 -/
 
 end
-
--- ported by pkg/scripts/port.py

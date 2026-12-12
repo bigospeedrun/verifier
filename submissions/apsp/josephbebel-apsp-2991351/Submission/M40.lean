@@ -14,8 +14,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `OracleDirectFallback` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -370,8 +368,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWordWrap` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -569,8 +565,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWordMemory` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -732,8 +726,6 @@ theorem oracleLightWordBranch_meets {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightWordStep` -/
 
 section
 
@@ -959,8 +951,6 @@ theorem oracleWordTrackedInstructionStep_meets {lim : Limits} {P : Program} {raw
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightWordDispatch` -/
 
 section
 
@@ -1283,8 +1273,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWordRunner` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1445,8 +1433,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightSelectorDispatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1485,8 +1471,6 @@ def oracleLightPackedSelectorBootBody (pRun : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHeapIO` -/
 
 section
 
@@ -1549,8 +1533,6 @@ def OracleLightScratchCertificate {w : ℕ} (raw : List EndStatement.Instr)
 end APSPResearch
 
 end
-
-/-! ### merged from `UpstreamTrialCertificate` -/
 
 section
 
@@ -1980,8 +1962,6 @@ theorem finalTrialCert_meets
 end APSPResearch
 
 end
-
-/-! ### merged from `UpstreamPrimeChoose` -/
 
 section
 
@@ -2689,8 +2669,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `UpstreamEqualityMarks` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3188,8 +3166,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `UpstreamFoldedStageInit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3391,8 +3367,6 @@ theorem foldedStageInitFromGuard_meets
 end APSPResearch
 
 end
-
-/-! ### merged from `UpstreamFoldedScheduleGuard` -/
 
 section
 
@@ -3774,8 +3748,6 @@ theorem foldedPrimePoolStart_eq_scheduleGuard (cutoff inflation gapBound block r
 end APSPResearch
 
 end
-
-/-! ### merged from `UpstreamPrimeFinish` -/
 
 section
 
@@ -4194,8 +4166,6 @@ theorem primeEqualityCopyOut_meets {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `FullFoldCertifiedStage` -/
 
 section
 
@@ -4795,8 +4765,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FullFoldLivePrimes` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5202,8 +5170,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FullFoldGreedyNative` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5320,8 +5286,6 @@ theorem fullFoldGreedyLoop_of_oracle {P₀ R : Program} {lim : Limits}
 end APSPResearch
 
 end
-
-/-! ### merged from `FullFoldNativeStage` -/
 
 section
 
@@ -5595,8 +5559,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FullFoldAllEdgesHost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5683,8 +5645,6 @@ theorem fullFoldAllEdgesHost_meets {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `FullFoldOracleHost` -/
 
 section
 
@@ -5818,8 +5778,6 @@ theorem fullFoldAllEdgesHost_of_oracle {P₀ R : Program} {lim : Limits}
 end APSPResearch
 
 end
-
-/-! ### merged from `FullFoldHostArena` -/
 
 section
 
@@ -5977,8 +5935,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshEncoderBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6090,8 +6046,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshScheduledRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6154,8 +6108,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshTermProducer` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6211,8 +6163,6 @@ def oracleWalshProduceRunBody (pProduce pRun : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshPackedLanes` -/
 
 section
 
@@ -6292,8 +6242,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshSparseRows` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6323,8 +6271,6 @@ def oracleSparseLeftRowSeed (μ : ℕ → ℤ) (operand n middle p : ℕ) (targe
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshRightSparseSchedule` -/
 
 section
 
@@ -6358,8 +6304,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshRightSparseRows` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6390,8 +6334,6 @@ def oracleSparseRightRowSeed (μ : ℕ → ℤ) (operand n middle p : ℕ) (targ
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshRankRun` -/
 
 section
 
@@ -6476,8 +6418,6 @@ noncomputable def oracleCompactLiveEquiv (size : ℕ → ℕ) (rows : ℕ) (hone
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshLeftEncoder` -/
 
 section
 
@@ -6579,8 +6519,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshRightTransform` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6603,8 +6541,6 @@ def oracleWalshRightEncodeTime (n p bits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshRightBatch` -/
 
 section
 
@@ -6633,8 +6569,6 @@ def walshRightBatchTime (jobs n p bits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshNativeScheduleVolume` -/
 
 section
 
@@ -6841,8 +6775,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshGather` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6895,8 +6827,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshMiddleDescriptors` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6942,8 +6872,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshNativeRead` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6981,8 +6909,6 @@ def oracleWalshNativeRow {x : OracleInst} (job : OracleWalshNativeJob x) : ℕ :
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshSideInverse` -/
 
 section
 
@@ -7099,8 +7025,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshUnitRead` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7157,8 +7081,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshUnitLookupRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7184,8 +7106,6 @@ def walshNativeLookupTime : ℕ := 40
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshLookupDescriptor` -/
 
 section
 
@@ -7235,8 +7155,6 @@ def walshRankedNativeLookupBody (pMod pQuot pLookup : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorDescendantGain` -/
 
 section
 
@@ -7439,8 +7357,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorPhysicalBands` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7637,8 +7553,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorPhysicalBandRequest` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7811,8 +7725,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorPhysicalBandRank` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7927,8 +7839,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorBandRouteRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8023,8 +7933,6 @@ def selectorBandRouteTime (rank width labels bits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `FullFoldAllocatedHost` -/
 
 section
 
@@ -8177,8 +8085,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshLeftBatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8208,8 +8114,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshUnitScheduleVolume` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8226,8 +8130,6 @@ open Light Light.Filter2 APSP.PriceCertificate
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshNativeRightBatch` -/
 
 section
 
@@ -8250,5 +8152,3 @@ def walshNativeRightBatchBody (pPrepare pBatch : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

@@ -4,8 +4,6 @@ import Submission.M72
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsRadix` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -427,5 +425,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

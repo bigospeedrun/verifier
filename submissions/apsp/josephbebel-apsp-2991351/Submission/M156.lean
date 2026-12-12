@@ -9,8 +9,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobRow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -61,8 +59,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobStep` -/
 
 section
 
@@ -189,8 +185,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobStride` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -247,8 +241,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobJob` -/
 
 section
 
@@ -415,8 +407,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobJobStep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -509,8 +499,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsJobRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -586,8 +574,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -650,8 +636,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsAllocPh` -/
 
 section
 
@@ -741,8 +725,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsCopyPh` -/
 
 section
 
@@ -944,8 +926,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsRecPh` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1069,8 +1049,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsStage1` -/
 
 section
 
@@ -1218,8 +1196,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsStage2` -/
 
 section
 
@@ -1396,8 +1372,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsClkTime` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1468,8 +1442,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsClkMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1509,8 +1481,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsClock` -/
 
 section
 
@@ -1564,8 +1534,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsClockMain` -/
 
 section
 
@@ -1640,8 +1608,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsAAt` -/
 
 section
 
@@ -1746,8 +1712,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsGlue` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1795,8 +1759,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsGlue2` -/
 
 section
 
@@ -1910,8 +1872,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2007,8 +1967,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsSetupPf` -/
 
 section
 
@@ -2205,8 +2163,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsNeed` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2275,8 +2231,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsWords` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2335,8 +2289,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitAPanelsAux` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2383,8 +2335,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanels` -/
 
 section
 
@@ -2551,5 +2501,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

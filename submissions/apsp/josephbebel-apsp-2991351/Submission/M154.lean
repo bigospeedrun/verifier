@@ -10,8 +10,6 @@ import Submission.M82
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Arith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -90,8 +88,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Sub` -/
 
 section
 
@@ -220,8 +216,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Scan` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -317,8 +311,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Drop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -326,7 +318,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# STATUS: done (the outer loop `osx2_drop_iter`, the side conditions and `osx2_drop_imeets` are in `X2DropIter`).
 # shells X2: the leaf `drop(mk, src, m, n, P2, dst, flag)`
 
 Compacts `mem[src..src+m)` into `mem[dst..)`, keeping the `x` with `¬ mk ⊆ x` (all of them when
@@ -427,8 +418,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Score` -/
 
 section
 
@@ -601,8 +590,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2DropIter` -/
 
 section
 
@@ -797,8 +784,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Env` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -906,8 +891,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Best` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1009,8 +992,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2BestRun` -/
 
 section
 
@@ -1148,8 +1129,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Model` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1255,8 +1234,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Greedy` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1353,8 +1330,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Facts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1419,8 +1394,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Main` -/
 
 section
 
@@ -1547,8 +1520,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2MainRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1618,8 +1589,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2MainInv` -/
 
 section
 
@@ -1706,8 +1675,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2MainStep` -/
 
 section
 
@@ -1827,8 +1794,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2MainOk` -/
 
 section
 
@@ -1981,8 +1946,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2MainPre` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2092,8 +2055,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2MainFin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2154,8 +2115,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2MainIM` -/
 
 section
 
@@ -2283,8 +2242,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2GreedyEq` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2387,8 +2344,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX2Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2399,11 +2354,6 @@ set_option cse true
 # shells X2: `h2q3os_x2_sgreedy_done`
 
 The library `[sgreedy, pow2, score, best, drop]` at `A.sgreedy = base`; clock `500·(…)`.
-
-STATUS: done. Files (all in the lakefile): X2Arith, X2Sub, X2Nest, X2Scan (subset test), X2Score, X2Drop,
-X2DropIter (the two leaves), X2Env (library env, call adapters), X2Best, X2BestRun (mid procedure),
-X2Model, X2Greedy, X2GreedyEq, X2Facts (list model = `runGreedyMasks`), X2Main, X2MainRun,
-X2MainInv, X2MainStep, X2MainOk, X2MainPre, X2MainFin, X2MainIM (main loop), this file.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -2510,8 +2460,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Fmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2520,8 +2468,6 @@ set_option cse true
 
 /-!
 # shells X5 (`sreq`): the leaf procedures and their specifications
-
-Status: skeleton (see `FrontierH2_Q3_OwnerShellsX5Parts`).
 
 `sreq` is a library of eleven procedures. Each leaf is specified by an `OS5Fn`: guard `hyp`,
 result `O`, memory `M`, live set `R`, clock `T` (the proof uses `c*T`).
@@ -2794,28 +2740,15 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Parts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
 
-/-! STATUS (X5 agent): proved leaves (`*_done`): row (X5Row), sub (X5Sub), eq (X5Eq), fill (X5Fill),
-dec (X5Dec), find (X5Find), scan (X5Scan), sha (X5ShaSpec), pre (X5PreSpec), unit (X5UnitDone, with the
-distinctness hypothesis `b1..b4` pairwise distinct); generic call env in X5Call. Remaining: req and
-the generic assembly (X5Final). Word hyps of dec/sha/unit are value-only; sha and unit carry the
-monotonicity hyps (`osx5CatMono` for unit). -/
 /-!
-# shells X5 (`sreq`): leaf stubs and the assembly
-
 Library slots (relative to `A.sreq`): `0 req, 1 unit, 2 find, 3 sub, 4 scan, 5 eq, 6 dec,
 7 fill, 8 sha, 9 pre, 10 row`. Call depth: `req(d) → unit(d+1) → pre(d+2) → scan(d+3) → eq(d+4)`.
-
-Leaves (each in `FrontierH2_Q3_OwnerShellsX5*.lean`, prefix `osx5_`): `row`, `sub`, `eq`, `dec`,
-`fill` (straight loops), `find`, `scan`, `sha` (loop calling one leaf), `pre`, `unit`, `req` (the
-math bridge to `H2Q3OSReqSpec`).
 -/
 
 set_option linter.unusedVariables false
@@ -2892,8 +2825,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Final` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2902,9 +2833,6 @@ set_option cse true
 
 /-!
 # shells X5: the generic assembly
-
-`osx5_sreq_final`: `h2q3os_x5_sreq` from the eleven leaf statements (each is `type_of%` of the
-Parts stub, so the `*_done` theorems plug in).
 -/
 
 set_option linter.unusedVariables false
@@ -2974,8 +2902,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Row` -/
 
 section
 
@@ -3163,8 +3089,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Eq` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3337,8 +3261,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Dec` -/
 
 section
 
@@ -3569,8 +3491,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Fill` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3696,8 +3616,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Call` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3758,8 +3676,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Sub` -/
 
 section
 
@@ -3867,8 +3783,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Find` -/
 
 section
 
@@ -4108,8 +4022,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Scan` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4310,8 +4222,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Pre` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4449,8 +4359,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5PreIter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4571,8 +4479,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Sha` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4687,8 +4593,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ShaSpec` -/
 
 section
 
@@ -4893,8 +4797,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5PreOk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5042,8 +4944,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5PreCost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5130,8 +5030,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5PreSpec` -/
 
 section
 
@@ -5240,8 +5138,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5Unit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5320,8 +5216,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitCall` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5385,8 +5279,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitMem` -/
 
 section
 
@@ -5469,8 +5361,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitData` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5539,8 +5429,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitFacts` -/
 
 section
 
@@ -5627,8 +5515,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitPath` -/
 
 section
 
@@ -5769,8 +5655,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitPre` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5870,8 +5754,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitSt` -/
 
 section
 
@@ -6168,8 +6050,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitCost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6241,8 +6121,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitRun` -/
 
 section
 
@@ -6335,8 +6213,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5UnitDone` -/
 
 section
 
@@ -6488,8 +6364,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqRow` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6551,8 +6425,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqDec` -/
 
 section
 
@@ -6635,8 +6507,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqShell` -/
 
 section
 
@@ -6741,8 +6611,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqFirst` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6799,8 +6667,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqMem` -/
 
 section
 
@@ -6870,8 +6736,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqCtx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6938,8 +6802,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqSem` -/
 
 section
 
@@ -7012,8 +6874,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqShellCells` -/
 
 section
 
@@ -7106,8 +6966,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqPreCells` -/
 
 section
 
@@ -7228,8 +7086,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7285,8 +7141,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqU` -/
 
 section
 
@@ -7347,8 +7201,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqCtx2` -/
 
 section
 
@@ -7411,8 +7263,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqHyp` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7464,8 +7314,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqHyp2` -/
 
 section
 
@@ -7547,8 +7395,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqUnitSem` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7607,8 +7453,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqW` -/
 
 section
 
@@ -7700,8 +7544,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqWrap` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7755,8 +7597,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqInv` -/
 
 section
 
@@ -7846,8 +7686,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqRowStep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7912,8 +7750,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqUStep` -/
 
 section
 
@@ -7996,8 +7832,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqIStep` -/
 
 section
 
@@ -8098,8 +7932,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqProg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8153,8 +7985,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqPre2` -/
 
 section
 
@@ -8234,8 +8064,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX5ReqBnd` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8314,11 +8142,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BankCells` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BankCells`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8364,5 +8188,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

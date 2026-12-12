@@ -27,10 +27,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
--- STATUS: frontierH2Q3KT_off_done is proved (axioms: propext, Classical.choice, Quot.sound); see FrontierH2_Q3_DictBankTabsOffStage.lean for the module chain.
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffFin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -81,7 +77,7 @@ theorem off_fin {fr S K cnt rw powT mid cut repT : ℕ} (sK : SlSt) (e13 : sK.ρ
   · intro z hz
     simp [hz]
   · intro i hi
-    interval_cases i <;> simp only [Nat.reduceAdd, Nat.cast_add, Nat.cast_ofNat, Nat.cast_one, add_zero, Set.mem_insert_iff, add_right_inj, OfNat.ofNat_eq_ofNat, Nat.reduceEqDiff, Nat.succ_ne_self, OfNat.ofNat_ne_one, OfNat.one_ne_ofNat, add_eq_left, one_ne_zero, OfNat.ofNat_ne_zero, false_or, true_or, or_true]  -- (pkg/port: simp? output; full simp times out in the merged context)
+    interval_cases i <;> simp only [Nat.reduceAdd, Nat.cast_add, Nat.cast_ofNat, Nat.cast_one, add_zero, Set.mem_insert_iff, add_right_inj, OfNat.ofNat_eq_ofNat, Nat.reduceEqDiff, Nat.succ_ne_self, OfNat.ofNat_ne_one, OfNat.one_ne_ofNat, add_eq_left, one_ne_zero, OfNat.ofNat_ne_zero, false_or, true_or, or_true]
   · simp
 
 end
@@ -91,8 +87,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffRun` -/
 
 section
 
@@ -277,8 +271,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffDoneA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -338,8 +330,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffDoneB` -/
 
 section
 
@@ -430,8 +420,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffDoneC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -472,8 +460,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffDoneD` -/
 
 section
 
@@ -629,8 +615,6 @@ end Frontier
 end APSPResearch
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsRepDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -756,8 +740,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsRepStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -766,9 +748,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank `tabs`, `rep`: the stage `frontierH2Q3KT_rep_done`
-
-Status: proved. Code `FrontierH2_Q3_DictBankTabsRepCode`, loops `...RepLoops`, blocks
-`...RepBlock`, run `...RepRun`, core `...RepDone`, caps `...RepFacts`.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -858,8 +837,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -868,10 +845,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank `tabs`, `off`: the stage `frontierH2Q3KT_off_done`
-
-Status: proved. Chain: `...OffLoop` (block calculus), `...OffBits`/`...OffMath` (mask math),
-`...OffCode` (code), `...OffInc`/`...OffGrp`/`...OffMaskA`/`...OffMaskB`/`...OffInit`/`...OffFin`
-(pieces), `...OffRun` (whole body), `...OffDoneA`-`D` (arithmetic and core), this file (clock, stage).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -951,8 +924,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowDone` -/
 
 section
 
@@ -1061,8 +1032,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1071,9 +1040,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank `tabs`, `pow`: the stage `frontierH2Q3KT_pow_done`
-
-Status: proved. Code `FrontierH2_Q3_DictBankTabsPowCode` (+ loops `...PowLoops`), blocks
-`...PowPre`, `...PowSeg1/2/3`, run `...PowRun`, caps `...PowFacts`, `...PowCtx`, core `...PowDone`.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -1182,8 +1148,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyDoneA` -/
 
 section
 
@@ -1299,8 +1263,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyDoneD` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1352,8 +1314,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyDoneE` -/
 
 section
 
@@ -1596,8 +1556,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKey` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1606,12 +1564,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank F1a `top`: the leaf `key`
-
-Status: proved (`h2q3k1atp_key_done`). Procedures `TopKeyPow`, `TopKeyPcm`, `TopKeyGsum`,
-`TopKeyGsumRun`, reads `TopKeyReads`, code `TopKeyCode`, runs `TopKeyRun`, `TopKeyOk2`, `TopKeyOkB`,
-`TopKeyOkA`, `TopKeyOk3`, `TopKeyQt1`, body `TopKeyCore`, assembly `TopKeyDoneA` (slab, band number),
-`TopKeyDoneB` (good-table sum, post), `TopKeyDoneC`, `TopKeyDoneC2` (arithmetic), `TopKeyDoneD`
-(word facts), spec `TopKeyDoneE`.
 -/
 
 namespace APSPResearch
@@ -1640,8 +1592,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Post` -/
 
 section
 
@@ -1723,8 +1673,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Cost` -/
 
 section
 
@@ -1818,8 +1766,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Fin` -/
 
 section
 
@@ -1941,8 +1887,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX1Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1987,8 +1931,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsCostUnit` -/
 
 section
 
@@ -2054,8 +1996,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsCostMain` -/
 
 section
 
@@ -2203,8 +2143,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsCostDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2314,8 +2252,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsCaps` -/
 
 section
 
@@ -2538,8 +2474,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2646,8 +2580,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Div` -/
 
 section
 
@@ -2802,8 +2734,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Call` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2879,8 +2809,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Code` -/
 
 section
 
@@ -2996,8 +2924,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Facts` -/
 
 section
 
@@ -3148,8 +3074,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Fin` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3293,8 +3217,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Mid` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3436,8 +3358,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Top` -/
 
 section
 
@@ -3596,8 +3516,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3721,8 +3639,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX3Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3829,8 +3745,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3911,8 +3825,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdSeg1` -/
 
 section
 
@@ -4045,8 +3957,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdSeg2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4172,8 +4082,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdSeg3` -/
 
 section
 
@@ -4407,8 +4315,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4523,8 +4429,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdFacts` -/
 
 section
 
@@ -4647,8 +4551,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4767,8 +4669,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOrdStage` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4777,10 +4677,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank `tabs`, `ord`: the stage `frontierH2Q3KT_ord_done`
-
-Status: proved. Code `FrontierH2_Q3_DictBankTabsOrdCode` (loops `...OrdLoopsAB`, `...OrdLoopsC`),
-blocks `...OrdSeg1/2/3`, run `...OrdRun`, math `...OrdMath`, `...OrdPop`, facts `...OrdFacts`,
-core `...OrdDone`.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -4887,8 +4783,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerPolicyDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4907,7 +4801,6 @@ open APSPResearch.Mix
 
 noncomputable section
 
-/-- The kit from the proved native parts. -/
 theorem h2q3op_kit_done (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) {F₀ L₀ : ℕ}
     (R : H2Q3OPRule C F₀ L₀) : Nonempty (H2Q3OPKit C Q ps R) := by
   obtain ⟨c1, h1⟩ := h2q3op_y1_lits_done
@@ -4935,8 +4828,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Fmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4945,8 +4836,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg M11 `driver`: the program (sub-skeleton, `m11d_`/`h2q3m11` prefixes)
-
-STATUS: program only (compiles); proofs of the blocks are not yet written. Plan:
 
 Registers: frame `0 b, 1 r₀, 2 fr₀`. Loaded `3 rd, 4 ra, 5 geo, 6 pol, 7 F, 8 T, 9 L, 10 NC,`
 `11 ng, 12 grp, 13 cols, 15 nmax`. Computed `21 dg = fr₀+10+T·F, 35 K = F(L+1), 16 grp' = dg+K,`
@@ -5041,8 +4930,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Parts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5051,9 +4938,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg M11 `driver`: leaves and the proved composition (`m11d_`/`h2q3m11` prefixes)
-
-`h2Q3M_m11_driver_of_parts : type_of% @h2Q3M_m11_driver` is proved below from the leaves
-(the program is `h2q3m11Body`, FrontierH2_Q3_MargM11Fmt).
 
 The state between the blocks: `H2q3m11Regs` (the fixed registers after LOAD), `H2q3m11St j dc`
 (the loop state: cursor `38 = S j`, value pointer `39 = a₀+Tot j`, digits of `dc` at `dg`, the
@@ -5074,8 +4958,6 @@ Leaves (each self-contained):
 * `m11d_frame` (S): `o.Rec`, `BankWord` and the bank cells persist.
 * `m11d_lay` (S, arith): `w+3`, `w+Ws ≤ fr₀+FillCells`.
 * `m11d_time` (M, arith): the clock sum.
-
-STATUS: composition proved; all leaves open.
 -/
 
 namespace APSPResearch
@@ -5397,8 +5279,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Head` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5406,7 +5286,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg M11 `driver`: leaf `m11d_head` (proved)
+# H2 / Q3, marg M11 `driver`: leaf `m11d_head`
 -/
 
 set_option linter.unusedSectionVars false
@@ -5465,8 +5345,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Frame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5474,7 +5352,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg M11 `driver`: leaf `m11d_frame` (proved)
+# H2 / Q3, marg M11 `driver`: leaf `m11d_frame`
 -/
 
 set_option linter.unusedSectionVars false
@@ -5519,8 +5397,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Lay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5528,7 +5404,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg M11 `driver`: leaf `m11d_lay` (proved)
+# H2 / Q3, marg M11 `driver`: leaf `m11d_lay`
 -/
 
 set_option linter.unusedSectionVars false
@@ -5602,8 +5478,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Keys` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5611,7 +5485,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg M11 `driver`: leaf `m11d_keys` (proved)
+# H2 / Q3, marg M11 `driver`: leaf `m11d_keys`
 -/
 
 set_option linter.unusedSectionVars false
@@ -5739,8 +5613,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Rec` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5748,7 +5620,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg M11 `driver`: leaf `m11d_rec` (proved)
+# H2 / Q3, marg M11 `driver`: leaf `m11d_rec`
 -/
 
 set_option linter.unusedSectionVars false
@@ -5851,8 +5723,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Scan` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5860,7 +5730,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg M11 `driver`: leaf `m11d_scan` (proved)
+# H2 / Q3, marg M11 `driver`: leaf `m11d_scan`
 -/
 
 set_option linter.unusedSectionVars false
@@ -5994,8 +5864,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Loops` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6058,8 +5926,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11TimeA` -/
 
 section
 
@@ -6191,8 +6057,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11TimeB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6281,8 +6145,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11TimeC` -/
 
 section
 
@@ -6397,8 +6259,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11Time` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6406,7 +6266,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, marg M11 `driver`: leaf `m11d_time` (proved)
+# H2 / Q3, marg M11 `driver`: leaf `m11d_time`
 
 `LoadT+SumT+LoopT ≤ c·(FillWork+1)` with `c = c1+3(c7a+c10+200)+1000`: the per-code bound
 (`TimeB`) summed over `(τ, code)` (`TimeC`): the records telescope, the classes with records are
@@ -6493,8 +6353,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11Load` -/
 
 section
 
@@ -6671,8 +6529,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11SumA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6763,8 +6619,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11SumB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6844,8 +6698,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM11Sum` -/
 
 section
 
@@ -6982,8 +6834,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4Seg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7098,8 +6948,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4Rows` -/
 
 section
 
@@ -7272,8 +7120,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7366,8 +7212,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4Level` -/
 
 section
 
@@ -7464,8 +7308,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4Inv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7527,8 +7369,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4Round` -/
 
 section
 
@@ -7805,8 +7645,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4LvDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7895,8 +7733,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4Cat` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7979,8 +7815,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4ScInv` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8060,8 +7894,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerShellsX4ScRound` -/
 
 section
 
@@ -8292,8 +8124,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM11MatchA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8366,11 +8196,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierP_Cover_Greedy` -/
-
 section
-
-/-! Carriers of `FrontierP_Cover_Greedy`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8385,5 +8211,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

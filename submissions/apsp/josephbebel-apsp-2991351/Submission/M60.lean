@@ -12,8 +12,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `SelectorLowCartesianRawScatter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -47,8 +45,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCartesianUnpackScatter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -76,8 +72,6 @@ def selectorLowCartesianUnpackScatterTime (n rankBits bits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshPackedSelectorBits` -/
 
 section
 
@@ -233,8 +227,6 @@ theorem walshRawLocator_suffix_list {M k : ℕ} (Q : WalshBandBlock M k) (i : Fi
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshMaskLocatorLists` -/
 
 section
 
@@ -512,8 +504,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCartesianRawWords` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -547,8 +537,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCartesianRawBudget` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -563,8 +551,6 @@ open Light ThreeSumApsp
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCartesianRawSetup` -/
 
 section
 
@@ -608,8 +594,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCartesianOperand` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -639,8 +623,6 @@ def selectorLowCartesianOperandTime (M k a rankBits bits maskLevels : ℕ) : ℕ
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCartesianOperandRow` -/
 
 section
 
@@ -682,8 +664,6 @@ def selectorLowCartesianSharedInputBody (pInput : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshInverseWeightRAM` -/
 
 section
 
@@ -907,8 +887,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshAxisTranslationRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -940,8 +918,6 @@ theorem walshAxisTranslationTime_exact (bits shifts : ℕ) :
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshAxisTranslationBudget` -/
 
 section
 
@@ -1121,8 +1097,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleWalshAxisOrdinalPointers` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1159,8 +1133,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowCartesianGeneratedWords` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1182,8 +1154,6 @@ def selectorLowCartesianGeneratedWordsBody (pSetup pWords : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowNativeCartesianMeta` -/
 
 section
 
@@ -1255,8 +1225,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowNativeReaderContext` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1295,8 +1263,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowNativeReaderSetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1330,8 +1296,6 @@ def selectorLowSourceGatedReaderSetupTime : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowNativeRoutePair` -/
 
 section
 
@@ -1371,8 +1335,6 @@ noncomputable def selectorLowNativeRouteWords {M k : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowBuiltCartesianInput` -/
 
 section
 
@@ -1849,8 +1811,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepLoopInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1951,8 +1911,6 @@ theorem walshDenseSweep_initialized
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshRegionalCount` -/
 
 section
 
@@ -2081,8 +2039,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowScalarPhasePair` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2182,8 +2138,6 @@ theorem selectorLowScalarTranslationIncidence_packed
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowMatchedScalarCopy` -/
 
 section
 
@@ -2358,8 +2312,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowMatchedScalarBatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2495,8 +2447,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowTranslationIncidence` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2552,8 +2502,6 @@ noncomputable def selectorLowPairedPhaseRead {q : ℕ} [NeZero q]
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowMatchedScalarReadout` -/
 
 section
 
@@ -2886,8 +2834,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedFoldedRead` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2970,8 +2916,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedStoredTile` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3044,8 +2988,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedStoredPopulation` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3072,8 +3014,6 @@ def selectorLowGroupedStoredRequest {M k inner cols : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCyclicGroupedRestore` -/
 
 section
 
@@ -3405,8 +3345,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowEndpointReadout` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3421,8 +3359,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowEndpointWeightedBatch` -/
 
 section
 
@@ -3450,8 +3386,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowEndpointWeightedPrepared` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3467,8 +3401,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowEndpointInputSetup` -/
 
 section
 
@@ -3500,8 +3432,6 @@ def selectorLowEndpointInputSetupBody (pCopy pHeader pReadout : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCoefficientBank` -/
 
 section
 
@@ -3545,8 +3475,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedWeightedPipeline` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3561,8 +3489,6 @@ open Light ThreeSumApsp
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowFullFoldOutput` -/
 
 section
 
@@ -3604,8 +3530,6 @@ def selectorLowRegionalFullFoldFactors
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedStoredPad` -/
 
 section
 
@@ -3653,8 +3577,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedPredicate` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3685,8 +3607,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedSelectorRows` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3709,8 +3629,6 @@ def selectorLowGroupedSelectorCellBody (pTest : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedSelectorTile` -/
 
 section
 
@@ -3741,8 +3659,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowMaskedAnchorLane` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3767,8 +3683,6 @@ def selectorLowMaskedAnchorLaneTime (dim : ℕ) : ℕ := 45*dim+20
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowSparseSlotKey` -/
 
 section
 
@@ -3808,8 +3722,6 @@ def selectorLowSparseSlotSites {k count : ℕ} {inside : Fin k ⊕ Fin k → Pro
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPackedKeyProducer` -/
 
 section
 
@@ -3854,8 +3766,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPackedKeySetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3880,8 +3790,6 @@ def selectorLowPackedKeySetupTime (k slots : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPackedKeyBatch` -/
 
 section
 
@@ -3911,8 +3819,6 @@ def selectorLowPackedKeyJobArgs (mem : ℕ → ℤ) (context row dst : ℕ) : Li
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCanonicalPackedKeyBatch` -/
 
 section
 
@@ -3982,8 +3888,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowKeyInputsFromMasks` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4048,8 +3952,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPackedMasksToKeys` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4097,8 +3999,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedLaneBits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4137,8 +4037,6 @@ def selectorLowGroupedActiveFromMasksTime (k : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPackedMasksKeyBatch` -/
 
 section
 
@@ -4186,8 +4084,6 @@ def selectorLowPackedMasksKeyBatchTime {k count : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedLaneSchedule` -/
 
 section
 
@@ -4239,8 +4135,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedLaneTile` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4270,8 +4164,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepTrialLoopInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4289,5 +4181,3 @@ def oracleLightDenseTrialVectorCount (σ : State) (blocks : ℤ) : ℤ :=
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

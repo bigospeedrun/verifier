@@ -16,8 +16,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierP_Cover_LocTable` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -28,13 +26,6 @@ set_option cse true
 # The subset table of the locator phase
 
 `frontierPC_locTable_done : type_of% @frontierPC_locTable`.
-
-The phase body runs `pcLayoutPre` and then calls `locMainBody` (`FrontierP_Cover_LocMain.lean`):
-it zero-fills the region from the left matrix to the end of the scan scratch, writes the scan
-context at `locScr`, and visits the `M`-subsets of `Fin W` in the order of
-`selectorGoodLocatorRank`, writing flag row `j` at `locTab+j·W`. The same library with the act
-flag set (`FrontierP_Cover_LocAct.lean`) also writes the survivor bits at `locAct`; it then fills
-only from `locTab`, keeping the left matrix.
 -/
 
 namespace APSPResearch
@@ -433,8 +424,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_LocAct` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -446,10 +435,7 @@ set_option cse true
 
 `frontierPC_locAct_done : type_of% @frontierPC_locAct`.
 
-The phase runs the library of `FrontierP_Cover_LocTable.lean` with the act flag set: the fill
-starts at `locTab` (keeping the left matrix `Γ.1`), the table is rewritten with the same
-enumeration, and each visit additionally runs the `M`-column restriction test of `Γ.1`
-(`selectorGoodRestrictionTestBody`), storing `det ≠ 0` at `locAct+j`. `locSurvivor_iff` identifies
+`locSurvivor_iff` identifies
 that bit with `locSurvivor` through `binaryIndependent_correct` and
 `goodRestriction_iff_retainedIndices`.
 -/
@@ -528,8 +514,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierP_Cover_TablesMainInit` -/
 
 section
 
@@ -954,8 +938,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_Tables` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1328,8 +1310,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_TablesDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1348,8 +1328,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierP_Cover_GreedyGlue` -/
 
 section
 
@@ -2182,8 +2160,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_GreedyInitA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2497,8 +2473,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_GreedyInitB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2754,8 +2728,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_GreedyInit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2903,8 +2875,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierP_Cover_Closed` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2923,8 +2893,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_ISetupMain` -/
 
 section
 
@@ -3065,8 +3033,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_ISetupRun` -/
 
 section
 
@@ -3246,8 +3212,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankWOps` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3386,8 +3350,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankWDict` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3470,8 +3432,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3479,10 +3439,7 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `samples`: the parts (all `sorry`)
-
-The specifications are in `FrontierH2_Q3_SamplesFmt`. The assembly (P8) is proved in
-`FrontierH2_Q3_Samples`. Each native part is an `H2Q3SPart`, a relocatable library whose
+Each native part is an `H2Q3SPart`, a relocatable library whose
 callees are reached through the address record. A part with callees takes their clock
 constants as arguments and may choose its own constant from them.
 
@@ -3523,9 +3480,7 @@ def h2Q3S_clsOf_code.stmt {F : ℕ} (fam : Mix.UnitFam F) (c : fam.Cls) (_ :
     Prop := True
 
 set_option linter.unusedVariables false in
-/-- (M/L) **The samples work fits the clock on the regular set.** Proof outline (as
-`h2Q3O_margCost_done`, FrontierH2_Q3_MargCost*):
-* `T ≤ |I|^{F-1}`, `NC = (nmax+1)^{F(L+1)}` and `nmax ≤ 11·mass+2` are `Dm^{o(1)}`
+/-- * `T ≤ |I|^{F-1}`, `NC = (nmax+1)^{F(L+1)}` and `nmax ≤ 11·mass+2` are `Dm^{o(1)}`
   (`h2Q3_T_le`, `h2Q3_ncls_le`);
 * the catalogs are `≤ (n+2)^L·2^n` (`h2Q3_cat_le`);
 * `625^{n_f}·2^{n_f} ≤ 2^{11 n_f}`, with `n_f ≤ |c|·h_f+2` and `h_f ≤ mass/F+1`, gives
@@ -3638,8 +3593,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargCostCount` -/
 
 section
 
@@ -3796,8 +3749,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesMathUnit` -/
 
 section
 
@@ -3963,8 +3914,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargCostAsym` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4066,8 +4015,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesMathCaps` -/
 
 section
 
@@ -4428,8 +4375,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankWMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4584,8 +4529,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM2Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4594,63 +4537,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `bases` (M2): the rank mathematics
-
-STATUS UPDATE 4 (machine layer; sorry-free, all files FrontierH2_Q3_MargM2*, in lakefile):
-scans `Gen`, `PosScan`, `CodeScan`, `CntScan`, `ValScan`, `RowScan`, `Fill` (each with an `IMeets`); `Bridge`/`Tick`/`Good`
-(pure tick machine `tk`, `tk_sim`/`tk_final` give rows (r*F+f) = `h2q3m2RwIt part (seq r) n n f` after T >= 2*count ticks;
-`tkG_step` keeps lam <= 4, lam <= 1 while searching, zeros beyond n); `Env` (`m2E b`: calls b+1 Ps, b+2 Cs, b+3 Ct,
-b+4 Vl, b+5 Zero, b+6 Rw, b+7 Fl), `Calls` (`Sm.ok` of each call), `MainDef` (code `h2q3m2Mn b`, `M2Cfg`, `m2Mem`),
-`MainA`/`MainPre`/`MainMem`/`MainRun`/`MainStep` (`m2_tick`: one loop body = one `tk` tick, smOk, cost <= 700(n+1)^2,
-invariant `M2Inv` over `m2Mem`), `MainLoop` (`h2q3m2Mn_imeets`: the whole procedure `h2q3m2Mn b` at base b, args [r0,tau,bw],
-cost 30n+200+2count(700(n+1)^2+30)+30, result: exists s with `M2Inv ... ((tk p)^[2*count] (tkInit (m2Lam0 n))) s`,
-mem' = s.mu, s.r <= r'; hypotheses: `M2Hdr` header cells, `M2Cfg`, header liveness/space/nonneg/bounds, 2*count+1 <= B).
-STILL TO DO (assembly, nothing of it started): (1) decode `H2Q3MEnv`/`o.Rec` into `M2Hdr`+`M2Cfg` (rd=M[r0+1], ra=M[rd+1],
-dsc=M[rd+2], geo=M[rd+3], count=M[ra+5]; n=M[dsc], nG=M[dsc+1], st=M[dsc+2], ct=M[dsc+3], F=M[geo], pT=M[geo+4]; part row
-part k = partTab[tau*n+k] < F; sites in {0,1}; caps >= 0; layout disjointness pt+n<=bw, st+nG*n<=bw, ct+nG<=bw; B = lim.word
-or lim.space bound, 5^n <= B from 5^(sites+1) <= word); (2) seq r = lamOf (rank^-1 r) from `h2q3m2_init`/`h2q3m2_next_spec`
-with `p.V` = `h2q3m2Val` (decide of the Cnt <= cap test; `h2q3m2Cnt` = filter card), `tk_final` with T = 2*count;
-(3) `h2q3m2RwIt part lam n n f` = `h2Q3WordCode (G.bw tau beta f)` (Horner over unit sites in increasing order; needs 5^(sites+1) <= word);
-(4) SameOutside (writes only in [bw, bw+count*F+n)), `live <= r'`, `H2Q3SIn` for rows, then the `H2Q3MPart`
-(lib: Mn at base, Ps.. Fl at base+1..+7; `len`, `ent`) and `h2Q3M_m2_bases_done`.
-STATUS UPDATE: step (1) is DONE in `FrontierH2_Q3_MargM2Rank.lean` (sorry-free): `h2q3m2_rank_formula`:
-`(alignedCappedBaseOffsetRank sites cap (alignedBlockOffsets _) rfl β).val = ∑ c' < code(β), alignedMaskBlockSize c'
-+ ∑_{i : β i ≠ none} h2q3m2Dig (h2QLetter (β i)) * 4^(#{i' < i : β i' ≠ none})`, with `code(β).val =
-∑_{i : β i = none} 2^(#{i' < i})` (`h2q3m2_code_val`), `h2q3m2Dig l = (l-1)%2*2+(l-1)/2` (letters 1,3,2,4 -> digits 0,1,2,3).
-The cast issue was solved by `h2q3m2_key_snd` (sigmaCongrLeft' HEq + `subst`). Next: the odometer state machine
-(math: the valid (code,pos) in lex order enumerate rows r = 0..count-1; `alignedMaskBlockSize` is `4^(n-popcount)` on valid
-codes, 0 otherwise; `D.rank = alignedCappedBaseOffsetRank D.sites D.cap (alignedBlockOffsets _) rfl`), then steps (2)-(4).
-STATUS UPDATE 2: the odometer MATH is done (sorry-free, files MargM2Pos/Code/Link/Step/Step2/Search/Next; chain build
-queued): `h2q3m2PosInc` (pure scan: skip 0, 4->1 carry, else Adv 1->3->2->4), `h2q3m2CodeInc` (binary +1 on the mask bits
-[lam j = 0]; masked->ordinary gets letter 1), `h2q3m2Search n V fuel` (CodeInc until V), `h2q3m2Next sites cap e lam`
-(= PosInc; on carry Search with V = decide (Val), fuel 2^n; returns (lam', found)), with
-`h2q3m2_next_spec`: for a capped base β with rank+1 < Σ blocks, `Next (lamOf β) = (lamOf β', true)` and rank β' = rank β+1;
-`h2q3m2_init`: `lamOf β0 = h2q3m2Lam0 n` (all ordinary sites letter 1, cells j<n; 0 beyond) and rank β0 = 0.
-`h2q3m2LamOf e β j = h2QLetter (β (e.symm j))` for j<n else 0; `h2q3m2Val` = machine validity (per group, #{x in sites g: lam (e x)=0} <= cap g).
-NEXT: the machine procedures (none written): posInc scan (loop over j: ld lam[j]; cset/store), codeInc scan,
-validity scan (siteTab+g*n+j, capTab+g), row write (Horner per unit: acc_f = 5*acc_f+lam[i] scanning i descending where part[i]=f),
-main loop over `count` rows with the early-stop on `found`. The row write must match `h2Q3WordCode (G.bw τ β f)` = Σ_j letter_j 5^j.
-OLDER STATUS (stopped here; see the plan below). DONE and sorry-free: `h2q3m2_wordRank_val` (positional word rank),
-`h2q3m2_maskCode_val` (`alignedMaskCode` = bit sum over `h2q3m2Ordered`), `h2q3m2_ordered_eq` (that order
-iso is any StrictMono `e : I ≃ Fin card`), `h2q3m2_rank_card`, `h2q3m2_ordRank_val` (ordinary-site rank = # ordinary
-sites below). TODO, in order:
-(1) RANK FORMULA (the hard step, dependent-type work). `alignedCappedBaseOffsetRank β` (unfold to
-    `alignedBlockAddress (alignedCappedBaseOffsetKey β)`) has value `offsets.get (code.castSucc) + pos` with
-    `code = alignedMaskCode (alignedBasePrivateSites β)` and `pos = alignedLabelRank k (fun j => (β (ordRank.symm j)).getD _)`.
-    `rfl` fails: `Equiv.sigmaCongrLeft'` inserts a `▸` cast (`maskEquiv.symm (maskEquiv m) = m` is only propositional).
-    Plan: lemma on `Sigma` (generalize the mask, `Equiv.symm_apply_apply`, HEq via `eqRec_heq`), or characterise the key
-    by `Equiv.apply_eq_iff_eq_symm_apply`. Also `alignedLabelRank` value = `Σ_j digit·4^j`, digit(a,b) = [b]+2[a]
-    (use `h2q3m2_wordRank_val`), `h2QLetter (some (a,b)) = 1+[a]+2[b]`, so digit d <-> letter 1,3,2,4.
-(2) Machine facts (word RAM has NO div/mod/shift): ONE array `lam[0..n)` of letters (0 = masked, else 1..4 with digits
-    0,1,2,3 <-> letters 1,3,2,4), the rank-ordered odometer: next = scan sites 0..n-1, skipping 0; letter 4 -> 1 and
-    carry, else advance (1->3->2->4) and stop; if the scan carries out, increment the code (0 -> 1, carry; 1 -> 0, stop),
-    skipping invalid codes (valid: for all groups g<nG, #{i : site[g,i]=1 and lam i = 0} <= cap g; groups at
-    `siteTab+g*n+i`, `capTab+g`). Row R: `for f<F: acc := sum_{i: part[i]=f} lam[i]*5^(rank in unit)`, `part` at
-    `partTab+τ*n+i` (`H2MGeomAt`). The rows written are exactly the valid (code,pos) pairs in order; sum of block sizes
-    = `D.count` (header `[fr,ctx,bank,tags,cols,count]` at `ra`). Cost per row O(F·n) <= O(n^2); validity O(nG·n) <= O(n^2)
-    per code with `2^n <= count` (empty mask valid, `alignedMaskScan_le_blocks`) and `nG <= n+1` (H2ADictNat).
-(3) Program + loops in FrontierH2_Q3_MargM2*.lean (scratch `lam` at `bw+count*F`, `n` cells, as the spec now allows).
-Spec changes made (approved): `H2ADictNat` has `nG ≤ sites+1`; `H2Q3MBasesSpec` cost `c*((count+1)*(sites+1)^2)`,
-hyp `bw+count*F+sites ≤ lim.space`, post `SameOutside mem μ' bw (count*F+sites)`; `h2Q3MWs` has `+∑ f, (U f).n`.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -4753,8 +4639,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM2Rank` -/
 
 section
 
@@ -4911,8 +4795,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankLXport` -/
 
 section
 
@@ -5150,17 +5032,11 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankLTr` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
-
-/-!
-# H2 / Q3, a2' `bank` fill: the transport stubs (count, offsets, twelve_le)
--/
 
 namespace APSPResearch
 namespace Frontier
@@ -5273,8 +5149,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1bRec` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5349,8 +5223,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillPrepFacts` -/
 
 section
 
@@ -5444,8 +5316,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocTab` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5503,8 +5373,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocPass` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5550,8 +5418,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocGoodPre` -/
 
 section
 
@@ -5667,8 +5533,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocGoodLoop` -/
 
 section
 
@@ -5827,8 +5691,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocGoodMath` -/
 
 section
 
@@ -5994,8 +5856,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aLocGoodRun` -/
 
 section
 
@@ -6172,8 +6032,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighZetaRangeInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6290,8 +6148,6 @@ theorem oracleLightHighZetaCanonicalChildCodes {G : Type*} {n : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighCappedRankedLinksInitialization` -/
 
 section
 
@@ -6468,8 +6324,6 @@ theorem oracleLightHighCappedRankedLinks_initialized {G : Type} {n : ℕ} {lim :
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighCappedRankedSweepInitialization` -/
 
 section
 
@@ -6702,8 +6556,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighCappedZetaScheduleInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6916,8 +6768,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighLinkedObservedZeta` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7099,8 +6949,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK2Fmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7110,8 +6958,7 @@ set_option cse true
 /-!
 # H2 / Q3, bank fill F2 `links`: sub-skeleton (formats and specifications)
 
-F2 runs the legacy link generator `oracleLightHighCappedZetaLinkSchedule_produces`
-(OracleLightHighLinkedObservedZeta.lean:265). Every index there is a parameter, so its 22 bodies
+Every index there is a parameter, so its 22 bodies
 are a fixed leaf library (`h2q3k2Leaves`, with `powTableBody`). F2 adds one new body,
 `h2q3k2Body`, fixed here:
 
@@ -7135,9 +6982,7 @@ Word facts: `2^(7·sites+5) ≤ h2Q3KW` (`h2q3kw_pow_le_W`, with the guard from
 `h2q3kw_of_rec`) covers `2^S+1+2^levels`, `4^i·2^bits`, `2^n`, `4^n` and `5·count`
 (`count ≤ 4^S·2^S`).
 
-This file changes one hypothesis of the kit spec: `H2Q3KLinksSpec` now asks for
-`dst+count·(sites+1) ≤ w` and `zc < w`, since the generator's address words must fit the
-restricted space. The driver meets both, because its arena and zero cell lie below its call
+The driver meets both, because its arena and zero cell lie below its call
 workspace.
 -/
 
@@ -7289,8 +7134,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK2Parts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7298,14 +7141,8 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, bank fill F2 `links`: the stub and the composition
-
-| stub | size | template | notes |
 |---|---|---|---|
-| `h2Q3K2_body` | L (~600) | `oracleLightHighCappedZetaLinkSchedule_produces` (OracleLightHighLinkedObservedZeta.lean:265), `powTable_meets`, the setup pattern of `h2q3k1cSetup_iends` (FrontierH2_Q3_DictBankK1cSetup) | one `IEnds` pass under the restricted limits. The generator's IMeets is the `∃ mid time final` of `_produces` with `IMeets.of_body`. The powers tables need `IMeets` for `powTableBody`: `powTable_meets` plus a short initialized lemma (stores only, as `selectorHighZetaColumnStore_initialized`). The word facts come from `h2q3kw_pow_le_W` and `h2q3kw_of_rec`. Keys: `key.1 < 2^S ≤ V = 4^S` and `key.2 < 4^S`. |
-
-Shared stubs used by the composition: `h2Q3K_iexec_restrict` and `h2Q3KT_links`
-(`FrontierH2_Q3_DictBankKSubParts`).
+The generator's IMeets is the `∃ mid time final` of `_produces` with `IMeets.of_body`. The powers tables need `IMeets` for `powTableBody`: `powTable_meets` plus a short initialized lemma (stores only, as `selectorHighZetaColumnStore_initialized`). The word facts come from `h2q3kw_pow_le_W` and `h2q3kw_of_rec`. Keys: `key.1 < 2^S ≤ V = 4^S` and `key.2 < 4^S`. |
 
 `h2Q3K_k2_links_of_parts : type_of% @h2Q3K_k2_links` is proved here.
 -/
@@ -7324,9 +7161,9 @@ def h2Q3K2_body.stmt (Q : H2MDictReq) (ps : PlanStage) (_ : ∃ c : ℕ, ∀ (A 
     H2Q3K2BodySpec Q ps c A P) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
-/-- (proved) The installed F2 library gives the leaf facts and the body. -/
+/-- The installed F2 library gives the leaf facts and the body. -/
 theorem h2q3k2_installed {P : Program} {b : ℕ} (h : Installed P b (h2q3k2Lib b)) :
     H2Q3K2LeafOK (h2q3k2Addr b) P ∧
     P[(h2q3k2Addr b).top]? = some (h2q3k2Body (h2q3k2Addr b).pow (h2q3k2Addr b).entry) := by
@@ -7359,7 +7196,7 @@ theorem h2q3k2_installed {P : Program} {b : ℕ} (h : Installed P b (h2q3k2Lib b
   | simpa [h2q3k2Lib, h2q3k2Leaves, h2q3k2Addr] using g 22 (by omega)
   | simpa [h2q3k2Lib, h2q3k2Leaves, h2q3k2Addr] using g 23 (by omega)
 
-/-- (proved) `StrictMono e` from the tabs record. -/
+/-- `StrictMono e` from the tabs record. -/
 theorem h2q3k2_mono {Q : H2MDictReq} {ps : PlanStage} {lim : Limits} {x : OracleInst}
     [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ}
     {hb : b < plan.shiftsL.length*plan.shiftsR.length} {mem : ℕ → ℤ} {live : Set ℤ}
@@ -7378,8 +7215,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankK3Fmt` -/
 
 section
 
@@ -7400,20 +7235,9 @@ and `h2q3k3_bodies_legacy` checks that each copy is the legacy body at the legac
 | `oracleLightLCMSeedEntryBody` (56, 58) | `h2q3k3EntryBody pSweep pSeed` |
 | `oracleLightLCMSeedZetaBody` (59, 61) | `h2q3k3TopBody pEntry pSched` |
 
-The other ten bodies already take their callees as parameters. They form the fixed leaf
-library `h2q3k3Leaves`, and their lemmas take `P[i]? = some _` hypotheses
-(`H2Q3K3LeafOK`, proved from the installation in `_of_parts`).
+The other ten bodies already take their callees as parameters.
 
 Library layout at base `b`: leaves `b..b+9`, then `sweep`, `entry`, `top`.
-
-Because the bodies are fixed here, each stub is a theorem about the installed body; the linking
-(`h2q3k3Lib`, `h2q3k3Addr`) is in this file and the composition in `FrontierH2_Q3_DictBankK3Parts`.
-
-| stub | spec | needs | template |
-|---|---|---|---|
-| K3a `sweep` | `H2Q3K3SweepSpec` | leaves | OracleLightLCMWeightSweep.lean:23-209 (meets, initialized) |
-| K3b `entry` | `H2Q3K3EntrySpec` | leaves, K3a | OracleLightLCMSeedEntry.lean:22-128, OracleLightZetaSeedInitialization.lean:139-206 |
-| K3c `top` | `H2Q3K3TopSpec` (= `H2Q3KSzetaSpec` at `top`) | leaves, K3b | OracleLightLCMSeedEntry.lean:130-189 (capped form), OracleLightLCMSeedZeta.lean, OracleLightZetaSeedInitialization.lean:209-349, then `IMeets.of_body` |
 
 Each copy proof keeps the legacy proof and replaces its `rfl` index facts
 (`P[56]? = some …`) by the hypotheses of `H2Q3K3LeafOK` and the specs below.
@@ -7564,7 +7388,7 @@ def H2Q3K3EntrySpec (A : H2Q3K3Addr) (P : Program) : Prop :=
       ⟨frame [H,powers,walshRedistributionWeightBits H,scratch,weightBase,count,orders,values,
         cutoff,a,dst],μ⟩ out time ready final ∧ oracleLightDenseSpan final dst count)
 
-/-- (K3c) The top body at `A.top` meets the kit specification `H2Q3KSzetaSpec`. -/
+/-- (K3c) -/
 def H2Q3K3TopSpec (c : ℕ) (A : H2Q3K3Addr) (P : Program) : Prop :=
   P[A.top]? = some (h2q3k3TopBody A.entry A.sched) ∧
   ∀ A' : H2Q3KAddr, A'.szeta = A.top → H2Q3KSzetaSpec c A' P
@@ -7599,8 +7423,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK3Parts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7608,14 +7430,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, bank fill F3 `szeta`: the stubs and the composition
-
-| stub | size | template | notes |
-|---|---|---|---|
-| `h2Q3K3_sweep` | M | OracleLightLCMWeightSweep.lean:23-209 | copy `_meets` and `_initialized`; the `rfl` facts `P[49]?…P[54]?` become `H2Q3K3LeafOK` |
-| `h2Q3K3_entry` | M | OracleLightLCMSeedEntry.lean:22-128, OracleLightZetaSeedInitialization.lean:112-206 | the sweep call uses `H2Q3K3SweepSpec`; the seed sweep `selectorHighRedistributionSeedSweep_meets`/`oracleLightZetaSeedSweep_initialized` already take `P[i]?` |
-| `h2Q3K3_top` | M | OracleLightLCMSeedEntry.lean:130-189, OracleLightLCMSeedZeta.lean, OracleLightZetaSeedInitialization.lean:209-349 | capped entry from `H2Q3K3EntrySpec` (the capped corollary is copied inside), the schedule `selectorHighCappedZetaSchedule_meets` + `oracleLightZetaSchedule_initialized`; the clock by `oracleLightLCMSeedEntryTime_le` |
-
 `h2Q3K_k3_szeta_of_parts : type_of% @h2Q3K_k3_szeta` is proved here.
 -/
 
@@ -7648,9 +7462,9 @@ def h2Q3K3_top.stmt (_ : ∃ c : ℕ, ∀ (A : H2Q3K3Addr) (P : Program),
     H2Q3K3EntrySpec A P → H2Q3K3TopSpec c A P) :
     Prop := True
 
-/-! ## Composition (proved) -/
+/-! ## Composition -/
 
-/-- (proved) The installed F3 library gives the leaf facts and the three body facts. -/
+/-- The installed F3 library gives the leaf facts and the three body facts. -/
 theorem h2q3k3_installed {P : Program} {b : ℕ} (h : Installed P b (h2q3k3Lib b)) :
     H2Q3K3LeafOK (h2q3k3Addr b) P ∧
     P[(h2q3k3Addr b).sweep]? = some (h2q3k3SweepBody (h2q3k3Addr b).wsetup) ∧
@@ -7681,8 +7495,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL2Pow` -/
 
 section
 
@@ -7728,8 +7540,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL2Core` -/
 
 section
 
@@ -7930,8 +7740,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL2Set` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8020,8 +7828,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL2Pows` -/
 
 section
 
@@ -8132,8 +7938,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankK4Store` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8216,8 +8020,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnerDecMenu` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8236,5 +8038,3 @@ end APSPResearch.Frontier
 
 
 end
-
--- ported by pkg/scripts/port.py

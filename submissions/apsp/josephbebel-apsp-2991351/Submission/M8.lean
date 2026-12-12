@@ -22,8 +22,6 @@ import Submission.M7
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `PrimeSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -346,8 +344,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FoldedScheduleRates` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -513,8 +509,6 @@ theorem fullFoldWitnessSchedule_rate {n cutoff gapBits : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `GreedyPrime` -/
 
 section
 
@@ -688,8 +682,6 @@ def runGreedyPayloadRounds (active : List ℕ) (read : ℕ → Array ℕ) :
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorRequestBuckets` -/
 
 section
 
@@ -1269,8 +1261,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `GoodLocators` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1545,7 +1535,6 @@ theorem independentCompletionCount_eq (k : ℕ) {a : ℕ} (assigned : Fin a → 
       intro v _
       exact if_neg (fun h => hi (linearIndependent_finCons.mp h).1)
 
--- (pkg/port: omit dropped; merged imports make the Fintype K instance referenced)
 open Classical in
 theorem columnExpectation_independent (k : ℕ) {a : ℕ} (assigned : Fin a → V) :
     columnExpectation (fun columns : List V =>
@@ -3082,8 +3071,6 @@ end APSP.PriceCertificate
 
 end
 
-/-! ### merged from `UpstreamPrimeErase` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3239,8 +3226,6 @@ theorem primeSelect_meets {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorSubsetEnumeration` -/
 
 section
 
@@ -3608,8 +3593,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorSubsetVisitor` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3661,8 +3644,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorTagStreamPacking` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3701,8 +3682,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedBucketRanks` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3731,8 +3710,6 @@ def selectorLowGroupedRankOf (key : ℕ → ℕ) (n i : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCyclicScanRAM` -/
 
 section
 
@@ -3763,8 +3740,6 @@ def selectorLowCyclicPrefixCount (len start width : ℕ) (word : ℕ → ℕ) (s
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowCyclicOwnerRAM` -/
 
 section
 
@@ -3801,8 +3776,6 @@ def selectorLowFirstWithin (len cap : ℕ) (count : ℕ → ℕ) : ℕ → ℕ
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitAPanelsDfsMath` -/
 
 section
 
@@ -4028,5 +4001,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

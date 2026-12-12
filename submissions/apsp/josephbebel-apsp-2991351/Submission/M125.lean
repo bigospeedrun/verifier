@@ -21,8 +21,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGnB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -114,8 +112,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGnA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -199,8 +195,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGnI` -/
 
 section
 
@@ -397,8 +391,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGnE` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -494,8 +486,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKGnum` -/
 
 section
 
@@ -636,8 +626,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKSemD` -/
 
 section
 
@@ -833,8 +821,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKDrvA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -944,8 +930,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKDrvB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1047,8 +1031,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKDrvC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1134,8 +1116,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomD9A` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1143,16 +1123,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3 geometry, p9 `driver`: the program (prefix `h2q3g9_`, files `DictGeomD9*`)
-
-STATUS: DONE.  `h2q3g_p9_driver_done` is in D9P (c = cp+cw+ck+cu+800); axioms propext, Classical.choice,
-Quot.sound.  Files: A program/registers, B reads, C layout/header/record run lemmas, D word arithmetic,
-E plan numerics (`h2q3g9_nums`), F rows stage, G plan+units stages, H row/pick lemmas, I pick loop,
-J tail post def, K tail chain, L qwTab lemma, M frame/raise of the old formats, N `H2Q3GRes` assembly,
-O key theorem, P cost + spec + part + `_done`.
-Spec changes made (approved): `h2q3gDepth F0 := 33+F0`, PlanSpec hyp `d+h2q3gDepth Q.F <= lim.depth+1`
-(the call to `plan` is at depth d+1), K4Part hdd line.  D9K compiles in ~3 min.
-
 Registers: 0 = b/ret, 1 = r0, 2 = fr0, 3 = ra, 4 = dsc, 5 = qwTab, 6 = S, 7 = R, 8 = m, 9 = F,
 10 = T, 11 = L, 12 = nmax, 13 = partTab, 14 = pickTab, 15 = unitTab, 16 = r', 17 = w0,
 18 = loop var z, 19 = call scratch, 20 = pick value.
@@ -1218,8 +1188,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomD9B` -/
 
 section
 
@@ -1328,8 +1296,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomD9C` -/
 
 section
 
@@ -1453,8 +1419,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomD9D` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1527,8 +1491,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomD9E` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1598,8 +1560,6 @@ end Frontier
 end APSPResearch
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomD9F` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1660,8 +1620,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomD9G` -/
 
 section
 
@@ -1760,8 +1718,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomD9H` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1834,8 +1790,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomD9I` -/
 
 section
 
@@ -1996,8 +1950,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomD9J` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2047,8 +1999,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomD9K` -/
 
 section
 
@@ -2263,8 +2213,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomKUnitSel` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2356,8 +2304,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomKUnitStep` -/
 
 section
 
@@ -2606,8 +2552,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2688,8 +2632,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomM3` -/
 
 section
 
@@ -2776,8 +2718,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomM4` -/
 
 section
 
@@ -2897,8 +2837,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM6` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2972,8 +2910,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomM7` -/
 
 section
 
@@ -3054,8 +2990,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomM8` -/
 
 section
 
@@ -3165,8 +3099,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM9` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3259,8 +3191,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM10` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3302,8 +3232,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomM11` -/
 
 section
 
@@ -3370,8 +3298,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomM12` -/
 
 section
 
@@ -3488,8 +3414,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM13` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3551,8 +3475,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM14` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3610,8 +3532,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictGeomM15` -/
 
 section
 
@@ -3763,8 +3683,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM16` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3827,17 +3745,11 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM17` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
-
-/-!
-# H2 / Q3, regular set: `h2q3gm_regular_of` (and the stub with the caps clause)
--/
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
@@ -3971,8 +3883,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictGeomM18` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3999,8 +3909,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictWordsFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4009,9 +3917,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, a2' words: `frontierH2Q3D_words_final`
-
-The top of the words stage, `frontierH2Q3D_words_of_parts` restated with the `_done` versions of
-every stage and math part (no sorry).
 -/
 
 namespace APSPResearch
@@ -4048,8 +3953,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4SLoop` -/
 
 section
 
@@ -4199,8 +4102,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Fill` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4301,8 +4202,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4Sum` -/
 
 section
 
@@ -4409,8 +4308,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4PPre` -/
 
 section
 
@@ -4574,8 +4471,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4PBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4645,8 +4540,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4PLoop` -/
 
 section
 
@@ -4730,8 +4623,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4Rd` -/
 
 section
 
@@ -4864,8 +4755,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Rk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4972,8 +4861,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4RBody` -/
 
 section
 
@@ -5157,8 +5044,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4RLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5266,8 +5151,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4Setup` -/
 
 section
 
@@ -5559,8 +5442,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Main1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5717,8 +5598,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Inst` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5847,8 +5726,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Main2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5944,8 +5821,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5Main` -/
 
 section
 
@@ -6104,8 +5979,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Sem` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6223,8 +6096,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Arith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6310,8 +6181,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM5Done` -/
 
 section
 
@@ -6481,8 +6350,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Sem` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6574,8 +6441,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4Meets` -/
 
 section
 
@@ -6696,8 +6561,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM4Meets2` -/
 
 section
 
@@ -6845,8 +6708,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Done` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6897,8 +6758,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargMathTot` -/
 
 section
 
@@ -7050,8 +6909,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargMathVol1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7132,8 +6989,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargMathVol2` -/
 
 section
 
@@ -7227,8 +7082,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargMathWs` -/
 
 section
 
@@ -7396,8 +7249,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargMathCapsF` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7459,8 +7310,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargMathCapsW` -/
 
 section
 
@@ -7614,8 +7463,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargMathCaps5` -/
 
 section
 
@@ -7783,8 +7630,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteCount` -/
 
 section
 
@@ -7957,8 +7802,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargMathVolK` -/
 
 section
 
@@ -8166,8 +8009,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargMathVal1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8317,8 +8158,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersGrpKDrvD` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8377,5 +8216,3 @@ end
 end Frontier
 end APSPResearch
 end
-
--- ported by pkg/scripts/port.py

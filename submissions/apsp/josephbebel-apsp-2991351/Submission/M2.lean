@@ -7,8 +7,6 @@ import Submission.M1
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `LinCertTac` -/
-
 section
 /-!
 # `omega` override: reflective linear certificates first, stock `omega` as fallback
@@ -22,7 +20,7 @@ goes to the stock `omega`.
 With `lincert` on, `ring1` (hence `ring`, and `linarith`'s discharger) also first tries the goal with
 the context's `let` variables as opaque atoms (`lincert.ringAtoms`), falling back to stock `ring1`.
 
-Enabled per file with `set_option lincert true` (default off). Pilot: FrontierP_Cover_TablesMainInit.
+Enabled per file with `set_option lincert true` (default off).
 The `LINCERT_LOG` environment variable, if set, names a file that receives per-call statistics
 (`LINCERT_KT` additionally times the kernel on each certificate); neither changes the produced term.
 
@@ -48,8 +46,6 @@ register_option lincert.pre : Nat := {
   defValue := 0
   descr := "debugging: case-split search budget tried before omega (0 = off)" }
 
-/-- heartbeat budget of the relevance filter (it replaces a 300 ms deadline; at ~30k heartbeats/ms,
-measured on the workbench, the filter typically needs < 0.1M) -/
 def relevanceHb : Nat := 10000000
 /-- the case-split search budget per millisecond of the former time budget (~30k heartbeats/ms) -/
 def searchHbPerMs : Nat := 30000
@@ -966,5 +962,3 @@ def evalRing1Atoms : Tactic := fun stx => do
 end LinCertTac
 
 end
-
--- ported by pkg/scripts/port.py

@@ -13,8 +13,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterPrefJ` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -195,8 +193,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterPrefZ` -/
 
 section
 
@@ -442,8 +438,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterPass2Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -616,8 +610,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterPass2Round` -/
 
 section
 
@@ -923,8 +915,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterPass2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -999,8 +989,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterRec` -/
 
 section
 
@@ -1424,8 +1412,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterBlk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1631,8 +1617,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterIncTail` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1832,8 +1816,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterIncRound` -/
 
 section
 
@@ -2072,8 +2054,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterInc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2172,8 +2152,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterCaps` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2270,8 +2248,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsOrderFacts` -/
 
 section
 
@@ -2424,8 +2400,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsFlatData` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2510,8 +2484,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsOrder` -/
 
 section
 
@@ -2699,8 +2671,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrRowsFlatStage` -/
 
 section
 
@@ -2891,8 +2861,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterBounds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3005,8 +2973,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterFactsProof` -/
 
 section
 
@@ -3175,8 +3141,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3228,8 +3192,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayOrc` -/
 
 section
 
@@ -3292,8 +3254,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayA1` -/
 
 section
 
@@ -3382,8 +3342,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayFront` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3458,8 +3416,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3514,8 +3470,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayA2` -/
 
 section
 
@@ -3670,8 +3624,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayOff` -/
 
 section
 
@@ -3871,8 +3823,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayRound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3994,8 +3944,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayRound2` -/
 
 section
 
@@ -4129,8 +4077,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayMenu` -/
 
 section
 
@@ -4308,8 +4254,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayPro1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4421,8 +4365,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayWid` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4516,8 +4458,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayLoopDefs` -/
 
 section
 
@@ -4677,8 +4617,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLaySum` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4724,8 +4662,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayStep` -/
 
 section
 
@@ -4882,8 +4818,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayStep2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4998,8 +4932,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5079,8 +5011,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayPro2` -/
 
 section
 
@@ -5245,8 +5175,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayEpi` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5326,8 +5254,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBody` -/
 
 section
 
@@ -5426,8 +5352,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBody2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5519,8 +5443,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBr1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5604,8 +5526,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBr2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5673,8 +5593,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBr3` -/
 
 section
 
@@ -5764,8 +5682,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBr4` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5813,8 +5729,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5823,8 +5737,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, c1' `jobs`, JC (`layout`): the facts about the plan that the stage takes as hypotheses
-
-All are stated from `I.At ...` (the rows object of JB's input), proved in `FrontierH2_Q3_CsrJobsLayBounds*`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -5892,8 +5804,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBr5` -/
 
 section
 
@@ -5969,8 +5879,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayPost` -/
 
 section
 
@@ -6111,8 +6019,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayPost2` -/
 
 section
 
@@ -6271,8 +6177,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsBase` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6282,7 +6186,7 @@ set_option cse true
 /-!
 # H2 / Q3, c1' `jobs`, JC: the size caps of the layout stage's plan (any input)
 
-The tiles' caps (`FrontierH2_Q3_CsrTilesKCaps`) restated from the rows object `I.At` alone (the
+The tiles' caps restated from the rows object `I.At` alone (the
 stage's input), with `K = polyBound h2Q3VolK h2Q3VolK [n]`: width `≤ K`, jobs `≤ K²`, depth, blocks, `hi`.
 -/
 
@@ -6384,8 +6288,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsMenu` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6421,8 +6323,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayPost3` -/
 
 section
 
@@ -6508,8 +6408,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayStage` -/
 
 section
 
@@ -6679,8 +6577,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayPost4` -/
 
 section
 
@@ -6985,8 +6881,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsCtx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7038,8 +6932,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsChain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7063,8 +6955,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayPost5` -/
 
 section
 
@@ -7131,8 +7021,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayClock` -/
 
 section
 
@@ -7240,8 +7128,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsInc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7337,8 +7223,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsWid` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7392,8 +7276,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsAn` -/
 
 section
 
@@ -7468,8 +7350,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsDep` -/
 
 section
 
@@ -7580,8 +7460,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsPoly` -/
 
 section
 
@@ -7774,8 +7652,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsClock` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7902,8 +7778,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayBoundsMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7952,8 +7826,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayNeed` -/
 
 section
 
@@ -8041,8 +7913,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayPost6` -/
 
 section
 
@@ -8274,8 +8144,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsLayDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8319,8 +8187,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_PieceTile` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8341,5 +8207,3 @@ end APSPResearch
 
 
 end
-
--- ported by pkg/scripts/port.py

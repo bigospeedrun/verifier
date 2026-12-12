@@ -19,8 +19,6 @@ The statement simulation follows Submission.ThreeSumApsp.Lang.Compiler.Simulatio
 tracks initialized raw addresses and connects them to native heap reads.
 -/
 
-/-! ### merged from `FullFoldAPSP` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -179,8 +177,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPhaseCharge` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -248,8 +244,6 @@ def OracleLightScheduledCharge (time : List ℕ → ℕ) (δ : ℝ) : Prop :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightLinkedProgram` -/
 
 section
 
@@ -322,8 +316,6 @@ def oracleLightRequiredPower (raw : List EndStatement.Instr) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightModulusEntry` -/
 
 section
 
@@ -648,8 +640,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightCompleteEntry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -699,8 +689,6 @@ theorem oracleDirectFallbackNeed_poly : PolyNeedN oracleDirectFallbackNeed := by
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleNativeModulusEntry` -/
 
 section
 
@@ -956,8 +944,6 @@ theorem fullFoldAPSP_of_nativeOddScratch {core : Program} {pEval : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPhysicalGuardDispatch` -/
 
 section
 
@@ -1297,8 +1283,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightKernelBootstrap` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1347,8 +1331,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightCompilerBootstrap` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1387,8 +1369,6 @@ theorem oracleLightCompilerStart_length (F N : ℕ) :
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCompilerLayout` -/
 
 section
 
@@ -1545,8 +1525,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackingEntry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1586,8 +1564,6 @@ def OracleLightPackingResult (x : OracleInst) (hp : 0 < x.p) (μ : ℕ → ℤ)
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCacheEntry` -/
 
 section
 
@@ -1629,8 +1605,6 @@ def OracleLightCacheResult (x : OracleInst) (hp : 0 < x.p) (μ : ℕ → ℤ) (o
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCoefficientArena` -/
 
 section
 
@@ -1692,8 +1666,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightCoefficientTables` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1742,8 +1714,6 @@ def oracleLightCoefficientProcedures : Program :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCoefficientEntry` -/
 
 section
 
@@ -1809,8 +1779,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightCompilerInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1862,8 +1830,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightCompilerCallInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1891,8 +1857,6 @@ open EndStatement (Instr)
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCompilerConditionInitialization` -/
 
 section
 
@@ -1929,8 +1893,6 @@ def OracleNativeConditionReads (σ : State) (r : Set ℤ) : Cond → Prop
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightNativeInitialization` -/
 
 section
 
@@ -2132,8 +2094,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackingInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2232,8 +2192,6 @@ def oracleLightCoefficientArguments : List Expr :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightRemainderInitialization` -/
 
 section
 
@@ -2389,8 +2347,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightCompilerTrackedSimulation` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2454,8 +2410,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightResidueInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2490,8 +2444,6 @@ private def oracleInitializedRange (r : Set ℤ) (base len : ℤ) : Prop :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightSupportInitialization` -/
 
 section
 
@@ -2696,8 +2648,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightSparseInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2742,8 +2692,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWalshBatchInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2779,8 +2727,6 @@ def oracleWalshBatchJobArgs (right : Bool) : List Expr :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightWalshBlockInitialization` -/
 
 section
 
@@ -2896,8 +2842,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWalshStageInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3006,8 +2950,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWalshInitializationFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3022,8 +2964,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPowerTableInitialization` -/
 
 section
 
@@ -3158,8 +3098,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWalshControllerInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3190,8 +3128,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWalshTransformInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3207,8 +3143,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLinkedWalshSupportInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3222,8 +3156,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightTargetEncoderInitialization` -/
 
 section
 
@@ -3242,8 +3174,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightLinkedLeftBatchInitialization` -/
 
 section
 
@@ -3259,8 +3189,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightMiddleDescriptorInitialization` -/
 
 section
 
@@ -3311,8 +3239,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightNativeBatchInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3346,8 +3272,6 @@ theorem oracleLightNativeCall_post
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightInverseInitialization` -/
 
 section
 
@@ -3520,8 +3444,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWalshTrialInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3554,8 +3476,6 @@ def oracleLightWalshTrialRightArgs (σ : State) : List ℤ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightWalshNativeBlockInitialization` -/
 
 section
 
@@ -3701,8 +3621,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLinkedLeftBlocksInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3719,8 +3637,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightRightJobInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3734,25 +3650,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightLinkedRightBlocksInitialization` -/
-
-section
-
--- proof-shrink (lincert + CSE)
-set_option lincert true
-set_option cse true
-
-namespace APSPResearch
-open Light Light.Filter2
-
-
-
-end APSPResearch
-
-end
-
-/-! ### merged from `OracleLightLinkedRightUnitInitialization` -/
 
 section
 
@@ -3769,7 +3666,20 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLinkedTrialInitialization` -/
+section
+
+-- proof-shrink (lincert + CSE)
+set_option lincert true
+set_option cse true
+
+namespace APSPResearch
+open Light Light.Filter2
+
+
+
+end APSPResearch
+
+end
 
 section
 
@@ -3787,8 +3697,6 @@ open Light Light.Filter2
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCoefficientRawInitialization` -/
 
 section
 
@@ -3812,8 +3720,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightDenseSweepPowersInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3832,5 +3738,3 @@ open Light
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

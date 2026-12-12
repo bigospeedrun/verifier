@@ -21,8 +21,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_MargM3DecMeets` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -121,8 +119,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3Pass` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -193,8 +189,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PassIter` -/
 
 section
 
@@ -309,8 +303,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PassMeets` -/
 
 section
 
@@ -468,8 +460,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3PbDef` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -564,8 +554,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PbIter` -/
 
 section
 
@@ -691,8 +679,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM3PbMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -798,8 +784,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargM3PbMeets` -/
 
 section
 
@@ -950,8 +934,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -959,12 +941,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `marg` fill: the parts (stubs)
-
-One theorem per part of `FrontierH2_Q3_MargFmt` (the specs and the call graph are there), and
-the three math parts. The assembly `FrontierH2_Q3_Marg` (proved) links them. The reused samples
-parts `h2Q3S_p3b_consts` and `h2Q3S_p7a_class` enter through `H2Q3SPart.toM`.
-
 | part | size | notes |
 |---|---|---|
 | `h2Q3M_m1_glob` | S | header, `nTab` from the partition rows (`H2MGeomAt`), the other tables of the record |
@@ -977,7 +953,7 @@ parts `h2Q3S_p3b_consts` and `h2Q3S_p7a_class` enter through `H2Q3SPart.toM`.
 | `h2Q3M_m8_kron` | M | sort by ratio (cross-multiplied), `h2Q3_sorted_prefix_sum_le` |
 | `h2Q3M_m9_copy` | M | |
 | `h2Q3M_m10_run` | L | value lemma + `H2Q3ODescOK`; early returns |
-| `h2Q3M_m11_driver` | M | odometer as in the samples driver; frames (`FrontierH2_Q3_DictFrames`) |
+| `h2Q3M_m11_driver` | M | odometer as in the samples driver; frames |
 | `h2Q3M_value` | L | math: Kronecker sums are the owner sums (profile from `SmpGood`) |
 | `h2Q3M_cost` | M | math: regular-set cost (`ng ≤ Σ keys` by `h2Q3Owner_keys_pos`, `cols ≥ 1` from the pack) |
 | `h2Q3M_caps` | M | math: every-input caps (`H2MGeoCap`, `n_f ≤ sites`, bank values) |
@@ -1147,8 +1123,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Step` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1157,9 +1131,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, marg `umap` (M5) and `keyTab` (M4): step rules for the leaf procedures
-
-Status: leaves `pw`, `dec`, `dot` (files `MargM5Pw`, `MargM5Dec`, `MargM5Dot`) are the shared
-digit library; see the status note at the top of the latest `MargM5*` / `MargM4*` file.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -1228,8 +1199,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM5Math` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1243,18 +1212,6 @@ set_option cse true
 set_option linter.unusedSimpArgs false
 set_option linter.unusedTactic false
 set_option linter.unusedVariables false
-
-/-!
-STATUS (agent note): h2Q3M_m5_umap is PROVED as `h2Q3M_m5_umap_done` in FrontierH2_Q3_MargM5Done
-(constant 3300, axioms: propext, Classical.choice, Quot.sound). h2Q3M_m4_keyTab_done is not.
-Modules (all no sorry): MargM5Step/Pw/DecIn/DecRound/Dec/Dot (leaves pw, dec, dot3), Math (digits,
-rank -> code, perm Pi), Ht (Hoare triple HT with for/ite/seq/smQT), Env (leaf call ok-lemmas), Stp
-(smOkQT), Cnt/Gam/Map (counting, privacy count, m5_map_eq), Code (program m5Main), Cfg (M5C), Shell,
-Core (M5St, M5Nz), ShLoop/ShLoop2/ShLoop3, Post, Store, PBody, PLoop, Pass, W1, List (m5row), Rank,
-RLoop, Setup (tables, regs), Main (sum loop, m5_main), Sem (static ctx facts), Arith (word size, cost),
-Done (h2q3m5_meets, h2q3m5Part, h2Q3M_m5_umap_done).
-lib = [m5Main A.umap, pw, dec, dot]; leaves at A.umap+1..3 (calls need d+2 <= depth).
--/
 
 namespace APSPResearch
 namespace Frontier
@@ -1422,8 +1379,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1540,8 +1495,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteGrp` -/
 
 section
 
@@ -1812,8 +1765,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteOwn` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1879,8 +1830,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteSlot` -/
 
 section
 
@@ -1951,8 +1900,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteKey` -/
 
 section
 
@@ -2145,8 +2092,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteData` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2231,8 +2176,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteAux` -/
 
 section
 
@@ -2342,8 +2285,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteOk` -/
 
 section
 
@@ -2527,8 +2468,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteOwnD` -/
 
 section
 
@@ -2775,8 +2714,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersMRouteMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2864,8 +2801,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2875,8 +2810,7 @@ set_option cse true
 /-!
 # H2 / Q3, b2' `owners` / `select`: formats and procedure specifications
 
-The select stage (`H2Q3NKeys → H2Q3NSel`) is one linked library of relocatable parts
-(`H2Q3NSPart`, the pattern of the marg kit). It writes the selected key slots `H2Q3NSelAt`
+It writes the selected key slots `H2Q3NSelAt`
 **without enumerating anchors**: one table per row (requests with equal query and tag), and per
 route record and key slot a per-unit test.
 
@@ -2892,7 +2826,7 @@ route record and key slot a per-unit test.
 | S5 | `row(r₁, g, z, aPtr, a, w)`: the slot table of one row (`H2Q3NRowAt`) | `cdig, ctx, qunit, utest` | L |
 | S6 | `driver`: the stage body | `sort, sglob, row` | M |
 
-Math parts (in `FrontierH2_Q3_OwnersSelParts`): the selection characterization
+Math parts: the selection characterization
 `h2Q3N_selChar` (L), the regular-set cost `h2q3nsel_cost` (M) and the every-input caps
 `h2q3nsel_caps` (M).
 
@@ -2983,7 +2917,7 @@ def rows (s : Fin k.ng) : ℕ :=
 
 end H2Q3NKObj
 
-/-- (proved) `H2Q3NKeys` is `Rec` for some objects. -/
+/-- `H2Q3NKeys` is `Rec` for some objects. -/
 theorem h2q3nsel_keys_iff {C : MixCert} {Q : H2MDictReq} {Nb : ℕ} {M : H2MMenu} {ε : ℝ}
     {ps : PlanStage} {lim : Limits} {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n}
     {source : ℕ → ℤ} {plan : Plan x hp} {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -3129,7 +3063,7 @@ structure H2Q3NSPart (m : ℕ) (own : H2Q3NSAddr → Fin m → ℕ)
   spec : ∀ (A : H2Q3NSAddr) (P : Program) (base : ℕ), (∀ i, own A i = base+ent i) →
     Installed P base (lib A) → Need A P → Give A P
 
-/-- (proved) A samples part as a select part, at the samples addresses `A.toS`. -/
+/-- A samples part as a select part, at the samples addresses `A.toS`. -/
 def H2Q3SPart.toNS {m : ℕ} {own : H2Q3SAddr → Fin m → ℕ} {Need Give : H2Q3SAddr → Program → Prop}
     (X : H2Q3SPart m own Need Give) : H2Q3NSPart m (fun A => own A.toS) (fun A => Need A.toS)
       (fun A => Give A.toS) where
@@ -3139,7 +3073,7 @@ def H2Q3SPart.toNS {m : ℕ} {own : H2Q3SAddr → Fin m → ℕ} {Need Give : H2
   ent := X.ent
   spec A P base h hI hN := X.spec A.toS P base h hI hN
 
-/-- (proved) A shared leaf as a select part. -/
+/-- A shared leaf as a select part. -/
 def H2Q3NLeaf.toNS {Give : ℕ → Program → Prop} (X : H2Q3NLeaf Give) (sel : H2Q3NSAddr → ℕ) :
     H2Q3NSPart 1 (fun A _ => sel A) (fun _ _ => True) (fun A P => Give (sel A) P) where
   lib _ := X.lib
@@ -3275,8 +3209,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersLibParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3284,8 +3216,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `owners`: the shared leaf parts (stubs)
-
 | part | size | notes |
 |---|---|---|
 | `h2q3nlib_sort` | M | bottom-up merge sort of fixed-width records, lexicographic compare word by word; the result is `h2Q3NSorted` (sorted permutation, unique since equal records are identical) |
@@ -3337,8 +3267,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3346,13 +3274,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, b2' `owners` / `select`: the parts (stubs)
-
-One theorem per procedure of the select kit (`FrontierH2_Q3_OwnersSelFmt`: specs, call graph,
-algorithms), and the math parts. The assembly `FrontierH2_Q3_OwnersSel` (proved) links them.
-The reused samples parts `h2Q3S_p3b_consts`, `h2Q3S_p7a_class` enter through `H2Q3SPart.toNS`,
-the shared sort `h2q3nlib_sort` through `H2Q3NLeaf.toNS`.
-
 | part | size | notes |
 |---|---|---|
 | `h2q3nsel_s1_sglob` | S | copy of marg's M1 `glob` on the keys record (`r₁ → r₀`) |
@@ -3437,7 +3358,7 @@ Proof route (template `indexedCompressedOwnerSelector_true_iff_cappedAnchor`):
 * (→) `G.anch` gives `GlobalInc`; the descriptor equation gives, by injectivity of
   `h2Q3ClsCode` (digits `< nmax+1`), of `Fin.val` and of `h2Q3WordCode` (letters `0..4`), the
   class `clsOf q (bw β) = c`, the prefix `p f` and `firstOwner … = some (ω f)`; `KeyInc` from
-  `Inc` by `keyInc_iff` (`FrontierH2_MixLocal_Proofs`).
+  `Inc` by `keyInc_iff`.
 * (←) Per unit, realize `κ_f` by a word `b_f`: `κ_f.1` off the erased mask, `ρ_d = κ_f.2 d`
   resolved sites (any letters) in each erased shell `d < j` (`pshell_eq`, `ρ_d ≤ shellSize d` by
   `ValidCls`, `shell_card`); then `rawKey p b_f = κ_f` (the `d ≥ j` counts are `0` by `KeyFits`)
@@ -3515,8 +3436,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMselCharGeo` -/
 
 section
 
@@ -3630,8 +3549,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsKeys` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3726,8 +3643,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsRec` -/
 
 section
 
@@ -3825,8 +3740,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsPB` -/
 
 section
 
@@ -3954,8 +3867,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsArith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4031,8 +3942,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsFacts` -/
 
 section
 
@@ -4126,8 +4035,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsNum` -/
 
 section
 
@@ -4323,8 +4230,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcapsMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4465,8 +4370,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcostLink` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4556,8 +4459,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesBase` -/
 
 section
 
@@ -4705,8 +4606,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesPlanMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4758,8 +4657,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrCostJobs` -/
 
 section
 
@@ -5038,8 +4935,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerDecPolicy` -/
 
 section
 
@@ -5366,8 +5261,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Mix_PackBasic` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5554,8 +5447,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_Mix_PackGroups` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5733,8 +5624,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_Mix_Pack` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5826,8 +5715,6 @@ end APSPResearch.Frontier
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnerDecPack` -/
 
 section
 
@@ -6221,8 +6108,6 @@ end APSPResearch.Frontier
 
 end
 
-/-! ### merged from `FrontierH2_Mix_BalanceShell` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6230,8 +6115,6 @@ set_option lincert true
 set_option cse true
 
 /-!
-# Proof of `UnitSpec.shell_card` of `FrontierH2_Mix`
-
 Every level `t ≤ L` of a catalog history has the catalog size `sizes t` (`histLevel_card`), so
 shell `d < L` (level `d+1` minus the nested level `d`) has `sizes (d+1) - sizes d` sites, and
 the last shell (the private set minus the top level) has `h - sizes L`.
@@ -6300,8 +6183,6 @@ end APSPResearch.Mix
 
 end
 
-/-! ### merged from `FrontierH2_C2L_Final` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6310,9 +6191,6 @@ set_option cse true
 
 /-!
 # C2L closed
-
-`frontierH2_C2L_loads` and C2 (`frontierH2_C2_dispatchTrace`) from the ten proved phases,
-without the phase stubs of `FrontierH2_C2L.lean`.
 -/
 
 namespace APSPResearch
@@ -6326,8 +6204,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6337,16 +6213,13 @@ set_option cse true
 /-!
 # H2 / Q3, c1' `jobs`: the parts of the math part `h2q3cj_tiles`
 
-`h2q3cj_tiles` (JC → `H2Q3CJobsP`) splits as the L2 emit-tiles math (`FrontierL2_Build_EmitTiles*`,
-the model for every part): the width constant and the arithmetic facts, the placed jobs, then one
-part per conjunct of `H2Q3CJobsP` from `H2Q3CTHyp`. The ghost tiles are
+The ghost tiles are
 `T = h2q3ctTiles I M w jobs`, `sOf = h2q3ctSOf`, `rb = h2q3ctRb`, `cb = h2q3ctCb`,
 `cell = h2q3ctCell`, `zl = h2q3cjZl I`, `bank = h2q3cjBank S`.
 
 | part | content | model | size |
 |---|---|---|---|
 | `h2q3ct_ctx` | a width constant `W` with `H2Q3CTCtx` on every JC input: `w = W·(log₂ n+2)` is wide enough for the region, the divisor `scale^d`, the values (`A` is `0/1`, `|B| ≤` bank bound, `|A·B| ≤ inner^d·max|B|`), and the word size `4·4^w ≤ word` from the input limits | `L2ETCtx.hi/div/signed`, `l2wWLow` | M–L |
-| `h2q3ct_job` | the job constructor: for each `j < total` a `SelectorTileScheduledJob w` with `H2Q3CTJobAt` (as `l2etJob`: explicit divisor, batch, scatter; the frame fields from the layout order `requests < stage < base < bank < ids < scatter words < table < arena`) | `FrontierL2_Build_EmitTilesJob` | L |
 | `h2q3ct_pure` | `H2QTilePure M.tiles T lim`: spec and descriptor words signed, coefficient words of the menu action, prepared/job cells in `[128, hi)`, descriptor cells pairwise disjoint and apart from the data cells, data consistency (`μ` = the operands, ids and the common offsets bank; the bank is consistent since compact cells are distinct) | `L2ETCtx.pure`, `…Cells`, `…Data`, `…Words` | L |
 | `h2q3ct_lay` | `H2Q3CLay W T x hp`: width bounds, `width = Σ counts`, staging window apart from the job cells, the scheduled layout, `hi−lo ≤ h2Q3CRegion T` | `L2ETCtx.lay`, `…Hi` | M–L |
 | `h2q3ct_plan` | `H2Q3CPlanAt`: the job table (JC), `H2Q3CJobs` (entry, shape, depth `log_inner keys+1`; per group `≤ ⌈rows/⌊keys^a⌋⌉·⌈cols/⌊keys^b⌋⌉` jobs from `inner^d > keys` and `inner = k ≥ 2`; `Σ counts = Σ |route z|`), counts and the unique job of an incidence | `…Count` | M |
@@ -6463,8 +6336,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTiles` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6528,8 +6399,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesSort` -/
 
 section
 
@@ -6776,8 +6645,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesCompact` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6788,7 +6655,7 @@ set_option cse true
 # H2 / Q3, c1' `jobs` tiles: `h2q3ct_compact`
 
 The compact scatter facts: the job fields from `H2Q3CTJobAt`, the stable counting sort of the
-incidence stream (`FrontierH2_Q3_CsrTilesSort`).
+incidence stream.
 -/
 
 namespace APSPResearch
@@ -7122,8 +6989,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesPlanFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7233,8 +7098,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesPlan` -/
 
 section
 
@@ -7502,8 +7365,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesJobGen` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7513,7 +7374,7 @@ set_option cse true
 /-!
 # H2 / Q3, c1' `jobs` tiles: the generic placed job of a menu action
 
-`h2q3ctjJob`: the port of `l2etJob` (`FrontierL2_Build_EmitTilesJob`) from the fixed action
+`h2q3ctjJob`: the port of `l2etJob` from the fixed action
 `l2wAction` to any menu action `a`. The rows and columns of the entries are given as words
 (`ru t % rows^d`, `cv t % cols^d`) instead of a full grid.
 -/
@@ -7923,8 +7784,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesJobMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7997,8 +7856,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesJobLay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8049,8 +7906,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesJobMain` -/
 
 section
 
@@ -8211,8 +8066,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesJob` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8278,22 +8131,10 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM4Status` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
-/-!
-STATUS (M4 `h2Q3M_m4_keyTab`): DONE. `h2Q3M_m4_keyTab_done : type_of% @h2Q3M_m4_keyTab` in
-`FrontierH2_Q3_MargM4Done` (constant 5000; axioms propext, Classical.choice, Quot.sound).
-Chain: Main1 (stage triples) -> Main2 (`m4_main`) ; Inst (`m4_rkH`, `m4_tb_iff`) ; Sem (`m4_sem`) ;
-Meets (cost `m4_cost_le`, `m4_surj`, `m4_ctx_w`) -> Meets2 (`h2q3m4_meets`) -> Done (`h2q3m4Part`).
-Note: `m4_router` pre was weakened (no `ρ 20 = 0`) in RLoop; Setup had two doc-comments before `section`
-turned into `/-! -/`, and a missing `end`.
--/
 
 end
-
--- ported by pkg/scripts/port.py

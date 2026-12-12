@@ -5,8 +5,6 @@ import Submission.M4
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreW` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -73,8 +71,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreX` -/
 
 section
 
@@ -171,8 +167,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreY` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -222,8 +216,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreZ` -/
 
 section
 
@@ -327,8 +319,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreTc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -375,8 +365,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreAa` -/
 
 section
 
@@ -484,8 +472,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreAb` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -564,8 +550,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreAc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -639,8 +623,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreAd` -/
 
 section
 
@@ -726,8 +708,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreAe` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -769,8 +749,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreAf` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -811,8 +789,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreAg` -/
 
 section
 
@@ -867,8 +843,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreTd` -/
 
 section
 
@@ -1060,8 +1034,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreTe` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1180,8 +1152,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreTf` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1270,8 +1240,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_MargRunPreTg` -/
 
 section
 
@@ -1387,8 +1355,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargRunPreAh` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1420,5 +1386,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

@@ -15,8 +15,6 @@ import Submission.M8
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `OracleWalshTrialFuel` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -267,8 +265,6 @@ theorem walshRedistributionWeightInventory_card_le {n : ℕ} (hn : 2 ≤ n)
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleWalshHostPhaseBudget` -/
 
 section
 
@@ -1161,8 +1157,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightWalshRedistributionWeights` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1320,8 +1314,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighRedistributionWeightRead` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1417,8 +1409,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighRedistributionSeedSweep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1506,8 +1496,6 @@ theorem selectorHighRedistributionSeedSweep_meets {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighZetaPass` -/
 
 section
 
@@ -1674,8 +1662,6 @@ theorem selectorHighZetaRankPass_meets {I : Type*} [DecidableEq I]
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighZetaSchedule` -/
 
 section
 
@@ -1889,8 +1875,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighZetaRankLookup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1923,8 +1907,6 @@ theorem selectorHighZetaRankLookup_meets {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighZetaLinks` -/
 
 section
 
@@ -2117,8 +2099,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighZetaLinkSweep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2144,8 +2124,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOccupiedInput` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2167,8 +2145,6 @@ def selectorHighCompressedSlot {B : Type*} {width : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighAxisTags` -/
 
 section
 
@@ -2224,8 +2200,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighCSRInputs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2256,8 +2230,6 @@ def selectorHighCSRInputsTime (rows cols : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighCSRTensorInput` -/
 
 section
 
@@ -2301,8 +2273,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighCSRTensorDispatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2321,8 +2291,6 @@ open Light Light.Compiler
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighCSRSchedule` -/
 
 section
 
@@ -2411,8 +2379,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighSelectorInput` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2452,8 +2418,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighConcreteScheduleStages` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2473,8 +2437,6 @@ def selectorHighConcreteMetadataTime {w : ℕ} (J : SelectorTileScheduledJob w) 
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighConcreteScheduleDispatch` -/
 
 section
 
@@ -2595,8 +2557,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighJobRouteAuth` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2631,8 +2591,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerMarks` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2657,8 +2615,6 @@ def selectorHighOwnerMarksTime (count : ℕ) : ℕ := 48*count+20
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighPairedMarks` -/
 
 section
 
@@ -2687,8 +2643,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighTrueInnerKeys` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2711,8 +2665,6 @@ def selectorHighAnchorInnerKeys {Anchor B : Type*}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighAnchorVisit` -/
 
 section
 
@@ -2772,8 +2724,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighAnchorDigit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2799,8 +2749,6 @@ def selectorHighAnchorDigitTime (rank bits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighAnchorWord` -/
 
 section
 
@@ -2836,8 +2784,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerMinimum` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2869,8 +2815,6 @@ def selectorHighOwnerMinimumTime (count : ℕ) : ℕ := 38*count+20
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerFactorization` -/
 
 section
 
@@ -2936,8 +2880,6 @@ end AlignedLocalOwnerProfile
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerTableRAM` -/
 
 section
 
@@ -3038,8 +2980,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerTableFill` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3076,8 +3016,6 @@ def selectorHighOwnerTableFillTime (width tick : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerEval` -/
 
 section
 
@@ -3178,8 +3116,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerMaskSite` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3218,8 +3154,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerSiteFold` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3244,8 +3178,6 @@ def selectorHighOwnerSiteFoldTime (size tick : ℕ) : ℕ := size*(tick+45)+30
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCatalogDigit` -/
 
 section
 
@@ -3329,8 +3261,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighAnchorKey` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3367,8 +3297,6 @@ def selectorHighAnchorLetterCode : Option (Bool × Bool) → ℤ
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighOwnerCatalogDecode` -/
 
 section
 
@@ -3505,8 +3433,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerBinaryDecode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3572,8 +3498,6 @@ theorem selectorAlignedMaskCode_digit (n : ℕ) (mask : Finset (Fin n)) (i : Fin
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighZetaPackedKeys` -/
 
 section
 
@@ -3864,8 +3788,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighZetaDigitCompact` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4121,8 +4043,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighZetaChildKey` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4237,8 +4157,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighZetaChildKeys` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4333,8 +4251,6 @@ theorem selectorHighZetaChildKeys_meets {G : Type*} {n : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighZetaLinksFromDigits` -/
 
 section
 
@@ -4465,8 +4381,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighZetaPackedLinks` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4490,8 +4404,6 @@ def selectorHighZetaPackedLinksTime (n V bits : ℕ) :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighZetaBlockLocate` -/
 
 section
 
@@ -4597,8 +4509,6 @@ theorem selectorHighZetaBlockLocate_meets {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighZetaParentDigits` -/
 
 section
 
@@ -4723,8 +4633,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighZetaDecodeKey` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4830,8 +4738,6 @@ theorem selectorHighZetaDecodeKey_meets {G : Type*} {n : ℕ}
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighZetaRankedLinks` -/
 
 section
 
@@ -5092,8 +4998,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighZetaRankedSweep` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5205,8 +5109,6 @@ theorem selectorHighZetaRankedSweep_meets
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighCappedRankedSweep` -/
 
 section
 
@@ -5427,8 +5329,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighZetaLinkSchedule` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5565,8 +5465,6 @@ theorem selectorHighZetaLinkSchedule_coord {n k : ℕ} (hk : k < n) :
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighCappedZetaLinkSchedule` -/
 
 section
 
@@ -5790,8 +5688,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighZetaLocateInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5967,8 +5863,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighZetaDecodeInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6109,8 +6003,6 @@ theorem oracleLightHighOwnerCatalogDecode_initialized {lim : Limits} {P : Progra
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighZetaParentInitialization` -/
 
 section
 
@@ -6275,8 +6167,6 @@ theorem oracleLightHighZetaDecodeKey_initialized {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighZetaLinksInitialization` -/
 
 section
 
@@ -6448,8 +6338,6 @@ theorem oracleLightZetaLinks_initialized {lim : Limits} {P : Program}
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighZetaCompactInitialization` -/
 
 section
 
@@ -6711,8 +6599,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighZetaChildrenInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6865,8 +6751,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighZetaFromDigitsInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6959,8 +6843,6 @@ theorem oracleLightHighZetaLinksFromDigits_initialized {lim : Limits} {P : Progr
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighZetaRankedLinksInitialization` -/
 
 section
 
@@ -7159,8 +7041,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighZetaScheduleInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7338,8 +7218,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackedDenseRequestLimits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7354,8 +7232,6 @@ open Light Light.Filter2 Filter APSP.PriceCertificate
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPackedDenseRequestNeed` -/
 
 section
 
@@ -7380,8 +7256,6 @@ def oracleLightPackedDenseRequestNeed (pars : List ℕ) : Need :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPackedDenseRequestNativeEntry` -/
 
 section
 
@@ -7417,8 +7291,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLCMNormalizeCompiled` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7441,8 +7313,6 @@ def oracleLightLCMNormalizeProcedures : Program :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightLCMPowerSetup` -/
 
 section
 
@@ -7544,8 +7414,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLCMWeightEntry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7578,8 +7446,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowRawHeapReentry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7599,5 +7465,3 @@ def selectorLowReentryHeap {w : ℕ} (space : ℕ) (raw : ℤ → BitVec w) (i :
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

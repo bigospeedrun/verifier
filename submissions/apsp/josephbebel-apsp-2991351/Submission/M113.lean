@@ -13,8 +13,6 @@ import Submission.M82
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_RowKeyAreaProof` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -233,8 +231,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelMcostMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -350,8 +346,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesMathCostB` -/
 
 section
 
@@ -577,8 +571,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesMathCostC` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -705,8 +697,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargMathCost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -715,12 +705,6 @@ set_option cse true
 
 /-!
 # Proof of `h2Q3M_cost`
-
-STATUS (marg math stubs): `h2Q3M_cost_done` proved here. `h2Q3M_caps`: conjuncts 1-5 proved as `h2q3mm_caps5` (FrontierH2_Q3_MargMathCaps5; with CapsF atoms, CapsW arithmetic, Ws workspace); conjunct 6 (Σ keys·cols ≤ polyBound 64 32 [n]) is NOT derivable from `o.Rec` (reported to main). Proved every-input
-blocks are `FrontierH2_Q3_MargMathTot` (key totals), `...Vol1` (per-class pieces), `...Vol2`
-(`h2q3mm_margWork_le`: margWork <= Ncl*3*M^3*(tags*cols)). Still to do: class workspace bound
-(`h2Q3MWs <= 2^((4l+40)(S+1))`), FillCells/FillWork assembly with `h2q3nsmPB` (OwnersSelMcaps*),
-the other four conjuncts as in `h2q3nsel_caps_done`. `h2Q3M_value_done` proved in FrontierH2_Q3_MargMathValue (core: MargMathVal1 profile membership + erased shells, Val2 the 0/1 matrix, Rad mixed-radix injectivity, Val3 class identity).
 
 The marg work is `KM·(env+1)` by the hypothesis `H2Q3OMargCost`; the records `ng ≤ Σ keys`
 (`h2Q3Owner_keys_pos`, `cols ≥ 1`) are charged to its keys term; `(L+2)^3 ≤ (|sizes|+1)^3`;
@@ -864,8 +848,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesUGlob` -/
 
 section
 
@@ -1076,8 +1058,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesLay` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1282,8 +1262,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesPureData` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1294,8 +1272,8 @@ set_option cse true
 # H2 / Q3, c1' `jobs` tiles: data cells and spec words of a placed job
 
 The data cells of a job (both packed operands, the ids and the offsets bank cells) are indexed by
-`h2q3ctuCellT J`. If the cell addresses of all the jobs are injective, one memory satisfies every
-job's `H2QDataReady` (as `FrontierL2_Build_EmitTilesData`). For a job with the fields of
+`h2q3ctuCellT J`.
+For a job with the fields of
 `h2q3ctuOk`, a data cell is in its block `[P, end]` or is a bank cell `bank+cell i`; within a job
 the addresses are injective when the cells are; the cell values and the spec words are signed.
 -/
@@ -1482,8 +1460,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesPure` -/
 
 section
 
@@ -1735,8 +1711,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesKSize` -/
 
 section
 
@@ -2061,8 +2035,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesKFuel` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2223,8 +2195,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrTilesKCaps` -/
 
 section
 
@@ -2542,8 +2512,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesKCtx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2761,7 +2729,7 @@ theorem h2q3ctk_jobCtx
 
 end Ops
 
-/-- (proved) The slab is at most `89·n^4` under the input guard. -/
+/-- The slab is at most `89·n^4` under the input guard. -/
 theorem h2q3ctk_slab_le {x : OracleInst} [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
     (hsp : (x.s*x.p)^4 ≤ x.n) : slabWidth x hp ≤ 89*x.n^4 := by
   rw [← h2WidthMax_eq x hp]
@@ -2922,8 +2890,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesLists` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3049,8 +3015,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrTilesFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3104,8 +3068,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanDefs` -/
 
 section
 
@@ -3238,8 +3200,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanPass1` -/
 
 section
 
@@ -3643,8 +3603,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4030,8 +3988,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanJobs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4129,8 +4085,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanPass2` -/
 
 section
 
@@ -4321,8 +4275,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanLoops2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4474,8 +4426,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanRound2` -/
 
 section
 
@@ -4675,8 +4625,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanEpi` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4781,8 +4729,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanTail` -/
 
 section
 
@@ -5023,8 +4969,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5202,8 +5146,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanCore` -/
 
 section
 
@@ -5395,8 +5337,6 @@ end Frontier
 end APSPResearch
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5548,8 +5488,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanMath2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5690,8 +5628,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanNeed` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5774,8 +5710,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanStage` -/
 
 section
 
@@ -5864,8 +5798,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanSpec` -/
 
 section
 
@@ -5993,8 +5925,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsPlanDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6022,8 +5952,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterSpec` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6033,10 +5961,7 @@ set_option cse true
 /-!
 # H2 / Q3, c1' `jobs`, JB: the contracts of the loops
 
-The program is `h2q3cjsBody` (`FrontierH2_Q3_CsrJobsScatterCode`). Each loop of it has a contract
-here, as a `Prop`-valued `abbrev` (`H2cjs*`), proved in its own file as
-`theorem h2q3cjs*_proof : H2cjs* := ...`; the consumers take the claims they use as hypotheses, so
-no `sorry` is needed anywhere.
+The program is `h2q3cjsBody`.
 
 Layout (`H2cjsLay`, from the frame pointer `fr`): `cn (L+1) | cz (q) | cj (L+1) | rowB (q) | colB (c) |
 S (4N) | ct (3(L+1)) | qb (N) | rb2 (2N) | zt (N) | rcd (4)`, where `L` is the job count, `q = reqs`,
@@ -6493,8 +6418,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterSeg` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6830,8 +6753,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterSegLoops` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6961,8 +6882,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterStageA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7068,8 +6987,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterStat` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7135,8 +7052,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterPass1Math` -/
 
 section
 
@@ -7243,8 +7158,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterPass1` -/
 
 section
 
@@ -7434,8 +7347,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterBridgeMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7551,8 +7462,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterBridgeSlot` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7647,8 +7556,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterRecMath` -/
 
 section
 
@@ -7777,8 +7684,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_CsrJobsScatterRecSteps` -/
 
 section
 
@@ -8147,8 +8052,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_CsrRowsFlatStageMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8206,40 +8109,10 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_MargM10Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
 set_option lincert true
 set_option cse true
 
-/-!
-# H2 / Q3, marg `run` (M10) and `driver` (M11): status note
-
-STATUS: neither stub is proved yet (no code written).
-
-Done:
-* `h2Q3MFillCells` now takes `sup (Ws + F*h2Q3SCtxW L)` (the driver needs room for the `F` unit
-  contexts below the run workspace). `h2q3mm_Ws_le` is restated with `+ F*h2Q3SCtxW fam.L`
-  and `h2q3mm_caps5` adapted. Rebuilt OK: MargFmt, MargParts, MargMathWs, MargMathCaps5,
-  MargMathVolK, Marg and all MargM* modules except MargM4*/MargM8* (in progress, not built).
-  `h2Q3M_caps_done` uses only propext, Classical.choice, Quot.sound.
-
-Findings for M10 (`run`), from reading the specs:
-* `din f = |h2Q3MProf|` is not in the unit context and `bidx` does not return it, so `run`
-  must compute `h2q3m3N n (h - Σρ)` itself (reuse the M3 `Ntab` block and its `IMeets` lemma).
-* `dout f` is the return value of `keyTab`; `cat f` is a context word; `kt` rows have width
-  `5^n`, descriptor `tp+3f = [um f, cat f, dout f]`, `ktp+2f = [kt f, 5^n]`.
-* bank `bank, tags, cols, count` are read from the dictionary record (`H2ADictAt`: `[fr,ctx,bank,tags,cols,count]`);
-  agg stride is `cols`, `cb = bank + tag*(cols*count) + col`.
-* kron must be re-fed with `dp := din` for every (tag, col); kpass overwrites `dp`.
-* Plan: header/early-return block, group-record loop, layout, calls (bases, bidx, per-unit
-  keyTab/umap, then per tag, column: agg, kron, per record copy), via `IEnds.callToThen`.
-  Use the relational callee specs (not the deterministic `SmEnv` of M3Sm).
-* M11 (`driver`): samples P7c (`SamplesP7c*`) is the template, ~2500 lines.
--/
-
 end
-
--- ported by pkg/scripts/port.py

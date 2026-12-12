@@ -13,8 +13,6 @@ import Submission.M69
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierSkeleton` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -28,9 +26,6 @@ The single frozen route is `fullFoldAPSP_of_physicalWorkspaceStage`. This file
 fixes the remaining interfaces and proves
 
   `EndStatement.APSP.SolvedInTime fullFoldAPSPExponent`
-
-from named `frontier_*` stubs. Each stub is a self-contained obligation; see
-`FRONTIER.md` for the obligation tree, discharging lemmas and sizes.
 
 Interfaces fixed here (all programs are relocatable libraries `lib : ℕ → Program`
 installed at a base index):
@@ -186,10 +181,7 @@ readout. In order:
 * half caps, as in `oracleLightPhysicalRegionalWitnessPlan`, on both axes;
 * half-weight upper caps: `2·cap r ≤ min M |sites r|`;
 * the left and right caps sum to at most `planGlobalCap M`. With the cover and disjointness,
-  every accepted shifted address has at most that many rare sites over both axes.
-* (v3) per axis, the caps sum to at most `M/2`: with disjoint covering regions the regional
-  crop then implies the global half crop `highWalshCrop (M/2) (M/2)`, which the low bank's
-  cyclic-window cost bound needs (FRONTIER_LOWCOST.md). -/
+  every accepted shifted address has at most that many rare sites over both axes. -/
 def PlanRegional {M k : ℕ} (plan : PhysicalFullFoldRunPlan M k ℕ) (pairC : ℕ) : Prop :=
   plan.regions.card ≤ pairC ∧
   (∀ r ∈ plan.regions, ∀ s ∈ plan.regions, r ≠ s → Disjoint (plan.sites r) (plan.sites s)) ∧
@@ -701,8 +693,6 @@ set_option linter.unusedVariables false in
 def frontier_lowBank.stmt (ps : PlanStage) (_ : Nonempty (LowBank ps)) :
     Prop := True
 
-/-! ## Assembly (no `sorry` below this line) -/
-
 theorem core_get (ps : PlanStage) (lo : LowStage ps) (hi : HighStage ps) (ds : DescStage)
     {i : ℕ} {body : Stmt} (h : fixedCore[i]? = some body) :
     (core ps lo hi ds)[i]? = some body :=
@@ -718,8 +708,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2` -/
 
 section
 
@@ -746,7 +734,6 @@ The pass is a Light procedure `h2PassBody` with three calls:
    `Σ_j contribution`, which prep arranged to be the pair's `highTerm`.
 3. **back** (C3): the Light loop `h2ReadbackBody` adds the staging array into the high slab.
 
-Sub-stubs:
 * C1 `frontierH2_C1_untilInitialized`: initialized-execution version of the interpreter loop.
 * C2 `frontierH2_C2_dispatchTrace`: raw steps and initialization trace of `h2Raw`.
 * C3 `frontierH2_C3_readback`: the readback loop.
@@ -756,7 +743,6 @@ Sub-stubs:
 * C5 `frontierH2_C5_prep`: `Nonempty (H2Prep ps)`. This is the native preparation. The owner
   should split it into C5a dictionary, C5b owner tables, C5c CSR/zeta keys and C5d curve-shape
   menu jobs. Its `charge` field is C6.
-* glue `frontier_pairPass_done`: proved from the above (see `FrontierH2Glue.lean` once written).
 -/
 
 namespace APSPResearch
@@ -1203,8 +1189,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1373,7 +1357,7 @@ def H2RouteCert {w : ℕ} (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 <
           (finProdFinEquiv.symm ⟨b,hb⟩).1 (finProdFinEquiv.symm ⟨b,hb⟩).2
           ((r.val : ℤ)-((mid x hp+outer x hp : ℕ) : ℤ)) true true
 
-/-- (proved) A route certificate makes the jobs' staging contributions the targets. -/
+/-- A route certificate makes the jobs' staging contributions the targets. -/
 theorem h2Target_of_routeCert {w : ℕ} (x : OracleInst) [NeZero x.p] (hp : 0 < x.p) (hn : 0 < x.n)
     (source : ℕ → ℤ) (plan : Plan x hp) (b : ℕ) (hb : b < plan.shiftsL.length*plan.shiftsR.length)
     (jobs : ℕ → SelectorTileScheduledJob w) (total stage : ℕ)
@@ -1433,7 +1417,7 @@ theorem h2MetadataLoaded_ofVirtual {w bias : ℕ} {mem : ℕ → ℤ} {a : ℕ} 
   rw [← Nat.cast_add,h2RawMem_nat,← Nat.add_assoc,h.get i.isLt]
   rfl
 
-/-- (proved) Relocated Light preparation is raw preparation in the virtual heap. -/
+/-- Relocated Light preparation is raw preparation in the virtual heap. -/
 theorem H2VirtualPrepared.prepared {w bias : ℕ} {mem : ℕ → ℤ} {J : SelectorTileScheduledJob w}
     {row : ℕ} (h : H2VirtualPrepared J bias mem row) :
     J.Prepared (h2RawMem w bias mem) row := by
@@ -1523,7 +1507,7 @@ def H2Built (lim : Limits) (mem : ℕ → ℤ) (live : Set ℤ) (lowCut hdr wMax
     H2FoldTable mem live lowCut hdr width zl ∧
     7+(∑ j ∈ Finset.range total, selectorBatchDispatchCharge (jobs j).b.count (jobs j).fuel) ≤ steps
 
-/-- (proved) The Light-level postcondition gives the raw contract and the fold. -/
+/-- The Light-level postcondition gives the raw contract and the fold. -/
 theorem H2Built.tileReady {lim : Limits} {mem : ℕ → ℤ} {live : Set ℤ} {lowCut hdr wMax steps width : ℕ}
     {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {hn : 0 < x.n} {source : ℕ → ℤ} {plan : Plan x hp}
     {b : ℕ} {hb : b < plan.shiftsL.length*plan.shiftsR.length}
@@ -1612,8 +1596,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C3` -/
 
 section
 
@@ -1905,8 +1887,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5B` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1915,8 +1895,6 @@ set_option cse true
 
 /-!
 # H2 / C5B: sub-skeleton of the native builder `frontierH2C5_build`
-
-`frontierH2C5_build_done : type_of% @frontierH2C5_build` is proved here from the named parts below.
 
 ## Code shape
 
@@ -1927,22 +1905,6 @@ The builder body is `prepare ; finish ; return hdr`:
 .call pFinish [v 3] 4 ;;         -- C5B_finish: zero-fill raw control cells and the staging array
 .set 0 (v 3)
 ```
-
-## Parts (each a self-contained `sorry`)
-
-* `frontierH2C5B_prepare` (code, XL): the native preparation, contract `H2Staged`. It writes the
-  relocated jobs (`H2VirtualPrepared`), the raw cells 100/101 and the header. It certifies the
-  routing by `H2OwnerCert`, which consists of the hypotheses of `selectorHighPackedShift_csrReadout`.
-  It must initialize every raw job cell (`h2JobCells`), but not the raw control cells or the staging
-  array. Its clock is `h2Clock` with its own constants. Recommended internal split: C5a dictionary,
-  C5b owner tables, C5c CSR/route, C5d visit + relocated job writer.
-* `frontierH2C5B_finish` (code, S): three `fillBody` calls.
-* `frontierH2C5B_cert` (math, S/M): `H2OwnerCert → H2RouteCert` via `selectorHighPackedShift_csrReadout`.
-* `frontierH2C5B_target` (math, S): the target word bound from C3w.
-* `frontierH2C5B_widthEnv` (math, S/M): `h2WidthMax ≤ C·(h2Env+1)` on regular parameters.
-* Helpers for `prepare`'s clock (math, M; not used by the composition):
-  * `frontierH2C5B_dictClock`: the dictionary runtime with slack `h2EnvSlack/2`.
-  * `frontierH2C5B_prodClock`: the job pipeline fuel inside `h2Env`.
 -/
 
 namespace APSPResearch
@@ -2025,7 +1987,7 @@ theorem h2Seg_transport {mem mem' : ℕ → ℤ} {a : ℕ} {l : List ℤ} (h : S
     (hSame : ∀ i < l.length, mem' (a+i) = mem (a+i)) : Seg mem' a l := fun i hi =>
   (hSame i hi).trans (h i hi)
 
-/-- (proved) `H2VirtualPrepared` only depends on the cells `bias+h2PreparedCells`. -/
+/-- `H2VirtualPrepared` only depends on the cells `bias+h2PreparedCells`. -/
 theorem H2VirtualPrepared.transport {w bias row : ℕ} {J : SelectorTileScheduledJob w}
     {mem mem' : ℕ → ℤ} (h : H2VirtualPrepared J bias mem row)
     (hSame : ∀ z ∈ h2PreparedCells J row, mem' (bias+z) = mem (bias+z)) :
@@ -2215,8 +2177,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C5B_Prep` -/
 
 section
 
@@ -2420,8 +2380,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5P_Plan` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2431,16 +2389,12 @@ set_option cse true
 /-!
 # H2 / C5P_plan: sub-skeleton of `frontierH2C5P_plan`
 
-`frontierH2C5P_plan_done : type_of% @frontierH2C5P_plan` is proved here from the named parts
-below. The composition is sorry-free.
-
 ## Shape: a chain of four stages
 
 Every part is an `H2QStage Pre Post`. A stage is called with the frame `[b,r,fr]`: the ordinal,
 the record of the previous stage and the free pointer. It returns its own record `r'`, whose
 word 0 is its free pointer `fr'`. It keeps every cell below `fr`, allocates in
-`[fr,fr+need.cells)`, and its clock is `h2Clock K N g`. `H2QStage.seq` composes two stages
-(proved). The plan body (`H2QStage.toPlan`) is
+`[fr,fr+need.cells)`, and its clock is `h2Clock K N g`. `H2QStage.seq` composes two stages. The plan body (`H2QStage.toPlan`) is
 
 ```
 .call pChain [v 1,v 0,v 0 +' k 14] 3 ;;   -- frame [b,ctx,ctx+14], chain = a ⋙ (b ⋙ c)
@@ -3117,7 +3071,7 @@ def H2QTileLib.toTail (B : H2QBudget) (L : H2QTileLib B.menu) :
       Nat.add_le_add_right (Nat.mul_le_mul_left _ hTime) _
     exact ht.trans (h1.trans (h2Clock_affine L.C L.C B.KB B.NB B.gB _))
 
-/-- (proved) Part d's output only reads cells above its record and grows with `live`. -/
+/-- Part d's output only reads cells above its record and grows with `live`. -/
 theorem H2QTileOut.transport {T : H2QTiles} {lim : Limits} {mem mem' : ℕ → ℤ}
     {live live' : Set ℤ} {r : ℕ} (h : H2QTileOut T lim mem live r)
     (hSame : ∀ z, r < z → mem' z = mem z) (hLive : live ⊆ live') :
@@ -3348,8 +3302,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5P_Plan_c` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3358,10 +3310,6 @@ set_option cse true
 
 /-!
 # H2 / C5Q_route (part c): split into CSR-route (c1) and operand staging (c2)
-
-`frontierH2C5P_plan_of_dense : type_of% @frontierH2C5P_plan` is proved here from the two parts
-below (with parts a, b, d); the composition is sorry-free (`H2QStage.toPlan` with the tail
-`H2QStager.toTail`: staging then part d).
 
 * (c1, L/XL, H2-specific) `frontierH2C5Q_csr` : `H2QOwned ps → H2QDensed B` for some budget `B`.
   It runs the anchor visit and the owner lookups, builds the route and the CSR, and decides
@@ -3641,8 +3589,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5P_Plan2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3652,7 +3598,7 @@ set_option cse true
 /-!
 # H2 / C5P_plan, version 2: the anchor (zeta) data path
 
-This file redesigns the high-product data path of `FrontierH2_C5P_Plan(_c).lean`. It reuses the
+It reuses the
 stage machinery (`H2QStage`, `seq`, `toPlan`), format C (`H2QTileIn`), format D (`H2QTileOut`),
 the tile library (part d) and the budget record `H2QBudget` unchanged.
 
@@ -4256,8 +4202,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_MixFormat` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4272,8 +4216,8 @@ of the dual-price witness.
 
 1. **One rate record.** `H2AOwnerInventory Rt` bounds every group by one `H2QRates`. The
    witness mixes actions per incidence class, so different groups have different key bounds
-   `D^Z` and tile shapes. A common shape over all classes is not enough: the 40-action
-   common-shape menu of FRONTIER_OWNER_CHECK reaches only about 2.991363. The corrected format
+   `D^Z` and tile shapes.
+   The corrected format
    tags every group with a *menu entry* (`H2MOwner.entry`) and states the inventory for each
    entry separately (`H2MInventory`). The consumer (c1) applies the core-fuel bound once per
    entry, and the menu is finite and instance-independent.
@@ -4300,8 +4244,6 @@ of the dual-price witness.
   digits, policy table, per-action owner tables). The block code of `H2AOwnerAt` cannot
   express a class-dependent owner and is dropped.
 * `frontierH2Q2_owner` becomes `∃ M : H2MMenu, Nonempty (H2QStage (H2ADicted' ps) (H2MOwned M ps))`.
-  `H2ADicted'` is `H2ADicted` plus `H2MDictPack` and the partitioned unit geometry
-  (`H2MGeom`, FrontierH2_Mix), which part a2 must now provide.
 * `frontierH2Q2_csr ps Rt` becomes `frontierH2Q2_csr ps M` and uses the slack core-fuel
   bound once per menu entry.
 -/
@@ -4342,9 +4284,7 @@ structure H2MMenu where
   hTiles : List.Forall₂ (fun (e : H2MRate) (t : SelectorArenaMenuAction) =>
     t.rows = e.base.i ∧ t.inner = e.base.k ∧ t.cols = e.base.j ∧ t.rank = e.base.rank ∧
     (t.rows : ℝ) = (t.inner : ℝ)^e.base.a ∧ (t.cols : ℝ) = (t.inner : ℝ)^e.base.b) entries tiles
-  /-- The common column exponent fits the dictionary: tags hold `≈ Dm^U` columns, and
-  `Dm^U ≤ Dm^((1-b)/(2b)-1/10^11)` with `b = fullFoldWitnessBlockExponent` (FRONTIER_MIX check §5:
-  `U ∈ [B_k, (1-b)/(2b)]`, here lowered by `1/10^11`; the room `(1-b)/(2b)-B_k ≈ 3.4e-9`). Without this cap a single entry with a huge `U` dominates every
+  /--  Without this cap a single entry with a huge `U` dominates every
   class. The cap is lowered by `1/10^11`, so that `Dm^U ≤ J` on the regular set, where
   `p ≤ n^(b+1e-14)` (the tag packing of the dictionary, `H2Q3WTagFacts`). -/
   hUcap : U ≤ (1-fullFoldWitnessBlockExponent)/(2*fullFoldWitnessBlockExponent)-1/10^11
@@ -4539,8 +4479,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Mix` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4556,12 +4494,8 @@ budgets (`MixCert`) it builds:
 
 * one finite, instance-independent menu `H2MMenu` of rate records, with its installed tiles
   (`H2MMenu.tiles`, which is `B.menu` of the high pass);
-* for every dictionary with a partitioned unit geometry (`H2MGeom`, supplied by a2) and the
-  packing facts (`H2MDictPack`), an owner `H2MOwner D` with the owner facts and the corrected
-  inventory of `FrontierH2_MixFormat`.
 
-**Geometry (revised after FRONTIER_MIX_CHECK §1).** The good catalog guarantees only density
-`81/1024`, so no single unit partition balances every query. The fix is a fixed family of
+The fix is a fixed family of
 `T ≤ |I|^(F-1)` partitions into `F` units (unit sizes may differ by `O(1)`) such that every
 query is exactly balanced in at least one of them (`balancedPartitions_exists_max`, built by
 recursive cyclic-window splitting, for any `F`). A request is routed to the first balanced partition
@@ -4577,9 +4511,6 @@ Correctness of the owner facts is **proved** here from the combinators
 (`sigma_correct`, `pi_correct`, `comap_correct`, `restrict_correct`, `tagged_correct`) and the
 local part `unitSys_correct`. The inventory comes from `h2Mix_classCounts` (aggregation),
 `h2Mix_menu` (finite domination with margin `2ε`) and `h2Mix_pack`.
-
-Parts in this file: `balancedPartitions_exists_max` (M, proved in FrontierH2_Mix_Balance), `UnitSpec.shell_card` (S),
-`h2Mix_policy` (M), `h2Mix_classCounts` (L), `h2Mix_menu` (M–L), `h2Mix_pack` (M–L).
 -/
 
 namespace APSPResearch
@@ -4691,8 +4622,7 @@ def UnitSpec.Fits (U : UnitSpec) (q b : Word U.n) : Prop :=
 set_option linter.unusedVariables false in
 /-- (S) Shells of a query with a history have the catalog sizes: levels are nested with
 cardinalities `sizes t` (`buildNestedMaskCatalog_spec`), and the last level lies inside the
-private set (`findMaskHistory`). `card_eq_sum_shell` and the shell lemmas of
-FrontierH2_MixLocal_Proofs are most of it. -/
+private set (`findMaskHistory`). -/
 def UnitSpec.shell_card.stmt (U : UnitSpec) (q b : Word U.n) (h : U.Fits q b)
     (d : Fin (U.L+1)) (_ : (U.shell q d).card = U.shellSize d) :
     Prop := True
@@ -4710,7 +4640,7 @@ def unitActOf (U : UnitSpec) (ρ : Fin (U.L+1) → ℕ) (act : PriceTreeReplay.A
     else 0
   hw _ hd := if_neg (Nat.not_le.mpr hd)
 
-/-- (proved) The unit action never asks for more owner sites than a shell has. -/
+/-- The unit action never asks for more owner sites than a shell has. -/
 theorem unitActOf_feasible (U : UnitSpec) (ρ : Fin (U.L+1) → ℕ) (act : PriceTreeReplay.Action)
     (hρ : ∀ d, ρ d ≤ U.shellSize d) :
     ∀ d, (unitActOf U ρ act).j ≤ d.val → ρ d+(unitActOf U ρ act).w d ≤ U.shellSize d := by
@@ -4850,9 +4780,6 @@ structure MixCert where
   tree : PriceTreeReplay.ReplayTree
   accepted : PriceTreeReplay.checkDecoded g tree = true
   hbudgets : g.budgets = Mix.savedMixBudgets
-  /-- The geometry's `v` is the saved anchor fraction `8024864471460624/10^17`
-  (`501554029466289/6250000000000000` in lowest terms, `FrontierH2_MixCost`); the anchor of a
-  dictionary is bracketed by `v·2·mid` through it (`UnitMatches`). -/
   hvq : g.v = 8024864471460624/10^17
   /-- The geometry's `c` is the saved site constant `10107/1000` (sites `2⌈c·mid⌉`, `UnitMatches`). -/
   hcq : g.c = 10107/1000
@@ -4933,7 +4860,6 @@ def PolicyGood (C : MixCert) {F : ℕ} (fam : Mix.UnitFam F)
   ∀ i : Fin 3, (∑ a, partWeight sel a*
     PriceTreeReplay.actionBudgetExcess C.g (meanProf fam sel c a) a.action i) ≤ ε
 
-/-- The aggregated rates of a class (z-weighted common shape, FrontierH2_MixShape). -/
 structure ClassRate where
   Z : ℝ
   table : ℝ
@@ -5019,7 +4945,7 @@ def toOwner {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
   entry g := entry ((Fintype.equivFin S.G).symm g)
   tag g := tag ((Fintype.equivFin S.G).symm g)
 
-/-- (proved) Flattening keeps the owner facts. -/
+/-- Flattening keeps the owner facts. -/
 theorem toOwner_facts {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
     (hc : D.AnchorsCapped) (S : Mix.MixSys (Fin (x.len*runs x hp)) D.Base) (entry tag : S.G → ℕ)
     (h : S.Correct (fun z β => β ∈ D.anchors hc z))
@@ -5066,10 +4992,8 @@ Then it applies:
 * Stirling;
 * superadditivity of the homogeneous entropy terms across the units of one action
   (concavity);
-* `poly(h)^F ≤ Dm^{ε/2}` for `h ≥ N1`. The per-unit loss is `((L+8)log₂(ch)+O(L))/h`
-  (FRONTIER_MIX_CHECK §4), which is independent of `F`.
-
-The exponents are those of `mixRates`, checked at the witness leaves (`mix/counts.py`). -/
+* `poly(h)^F ≤ Dm^{ε/2}` for `h ≥ N1`.
+-/
 def h2Mix_classCounts.stmt (C : MixCert) (ε : ℝ) (hε : 0 < ε) (F : ℕ) (hF : 0 < F) (_ :
     ∃ N1 : ℕ, ∀ (fam : Mix.UnitFam F) (anchor : ℕ), (∀ f, N1 ≤ (fam.U f).h) →
       UnitMatches C fam anchor →
@@ -5092,8 +5016,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_Format` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5104,10 +5026,7 @@ set_option cse true
 # H2 / Q3: the formats of the mixture swap (route B, corrected for native use)
 
 This file states the formats that replace Plan2's `H2ADicted ps` and `H2AOwned Rt ps` in the high
-pass (route B, `frontierH2C5P_plan_of_anchor`). Plan2 and the mixture files are not edited. The
-stubs and the composition are in `FrontierH2_Q3_Plan.lean`.
-
-## The swap (FRONTIER_MIX §3)
+pass (route B, `frontierH2C5P_plan_of_anchor`). Plan2 and the mixture files are not edited.
 
 * `frontierH2Q2_dict` → `frontierH2Q3_dict`: `h2QStart ps → H2ADicted' C Q ps`.
 * `frontierH2Q2_owner` → `frontierH2Q3_owner`: `∃ M, H2ADicted' C Q ps → H2MOwned' M ps`.
@@ -5328,11 +5247,10 @@ with `mid = clog₄(s·p)`, `outer ≤ 9.2·mid+1`; with `(s·p)^4 ≤ n` (`Inpu
 abbrev h2Q3ValK : ℕ := 4096
 
 /-- The exponent of the operand-volume cap `Σ_s keys·cols ≤ polyBound h2Q3VolK h2Q3VolK [n]` of
-`H2MTabsAt'`. The sum is bounded through the bank-cell cap and the group structure
-(`h2q3mv_vol`, `FrontierH2_Q3_MargMathVolK`), not by `polyBound 64 32`; any fixed polynomial in `n` serves every consumer. -/
+`H2MTabsAt'`. -/
 abbrev h2Q3VolK : ℕ := 2*h2Q3ValK
 
-/-- (proved) The `n`-only caps are below the `pars` ones (`pars = [n, U, s, p]`). The b2/a2
+/-- The `n`-only caps are below the `pars` ones (`pars = [n, U, s, p]`). The b2/a2
 caps are stated in `n` alone: every capped quantity depends on `n, s, p` only, and every stage
 sees `InputFacts.guard` (through `H2QCtxOk`), which gives `p ≤ n` and `(s·p)^4 ≤ n`. Stating them
 in `pars` would let a huge `U` inflate them (the tile width `w` depends on `n` only). -/
@@ -5360,13 +5278,13 @@ def H2ADictCellCap {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} (D : H2ADict x h
     polyBound h2Q3ValK h2Q3ValK [x.n]) ∧
   D.tags*(D.cols*D.count) ≤ polyBound h2Q3ValK h2Q3ValK [x.n]
 
-/-- (proved) The cell cap only reads cells below `fr`. -/
+/-- The cell cap only reads cells below `fr`. -/
 theorem H2ADictCellCap.frame {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
     {mem mem' : ℕ → ℤ} {fr : ℕ} (h : H2ADictCellCap D mem fr)
     (hSame : ∀ z < fr, mem' z = mem z) : H2ADictCellCap D mem' fr :=
   ⟨h.1, fun j hj => by have := h.1; rw [hSame _ (by omega)]; exact h.2.1 j hj, h.2.2⟩
 
-/-- (proved) The cell cap at a bank cell `(t, i, c)`. -/
+/-- The cell cap at a bank cell `(t, i, c)`. -/
 theorem H2ADictCellCap.cell {x : OracleInst} [NeZero x.p] {hp : 0 < x.p} {D : H2ADict x hp}
     {mem : ℕ → ℤ} {fr : ℕ} (h : H2ADictCellCap D mem fr) {t i c : ℕ} (ht : t < D.tags)
     (hi : i < D.count) (hc : c < D.cols) :
@@ -5416,7 +5334,7 @@ noncomputable instance H2ADict.instFintypeBase {x : OracleInst} [NeZero x.p] {hp
   infer_instance
 
 open Classical in
-/-- (proved) **The `B`-operand cap from the cell cap.** A compressed operand value over the bank
+/-- **The `B`-operand cap from the cell cap.** A compressed operand value over the bank
 column `(t, c)` sums distinct bases, hence at most `count` cells, so it is at most
 `polyBound h2Q3ValK h2Q3ValK [n]`. -/
 theorem H2ADictCellCap.compressed {x : OracleInst} [NeZero x.p] {hp : 0 < x.p}
@@ -5595,8 +5513,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Stage_IEnds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5605,11 +5521,6 @@ set_option cse true
 
 /-!
 # H2 / C5Q_stage (part c2): initialized forward rules
-
-A private copy (namespace `H2QS`) of the `IEnds`/`IMeets` rules of
-`FrontierH2_C5Q_Tiles_IEnds.lean` (itself a copy of `FrontierP_Cover_LocPass_IEnds.lean`), so that
-c2 does not depend on uncommitted files, plus counting loops with a per-round bound
-(`IEnds.whileSum`, `IEnds.forSum`).
 -/
 
 namespace APSPResearch
@@ -5976,8 +5887,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Stage_Arith` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6111,8 +6020,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_C5Q_Stage_Pack` -/
 
 section
 
@@ -6755,8 +6662,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Stage_Job` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7321,8 +7226,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5P_Plan_d` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7438,7 +7341,7 @@ theorem H2VirtualPrepared.shift {w : ℕ} {J : SelectorTileScheduledJob w} {mem 
   simp only [mem₀,Nat.add_sub_cancel_left]
   exact hSame z hz
 
-/-- (proved) The region image realizes shadow-prepared jobs. -/
+/-- The region image realizes shadow-prepared jobs. -/
 theorem h2QRegionImage_realizes {w : ℕ} {jobs : ℕ → SelectorTileScheduledJob w}
     {mem : ℕ → ℤ} {lo hi base total bias : ℕ} (hLo : 102 ≤ lo)
     (hPrep : ∀ j < total, H2VirtualPrepared (jobs j) 0 mem (base+11*j))
@@ -7451,7 +7354,7 @@ theorem h2QRegionImage_realizes {w : ℕ} {jobs : ℕ → SelectorTileScheduledJ
   obtain ⟨h0,h1⟩ := hCells j hj z hz
   exact hμ _ (h2QRegionImage_mem h0 h1)
 
-/-- (proved) Every job cell is in the region image. -/
+/-- Every job cell is in the region image. -/
 theorem h2QRegionImage_jobCells {w : ℕ} {jobs : ℕ → SelectorTileScheduledJob w}
     {mem : ℕ → ℤ} {lo hi base total : ℕ}
     (hCells : ∀ z ∈ h2JobCells jobs total base, (lo : ℤ) ≤ z ∧ z < hi) :
@@ -7468,8 +7371,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_C5Q_Tiles_IEnds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7478,10 +7379,6 @@ set_option cse true
 
 /-!
 # H2 / C5Q_tiles (part d): initialized forward rules
-
-A private copy (namespace `H2QT`) of the `IEnds`/`IMeets` rules of
-`FrontierP_Cover_LocPass_IEnds.lean`, so that this part does not depend on an uncommitted file,
-plus generic lifts used by part d:
 
 * `IEnds.keeping`: every initialized run only grows the live set.
 * `h2qt_emit_noHeap`: an emitter of register expressions reads no heap.
@@ -7918,8 +7815,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7928,8 +7823,6 @@ set_option cse true
 
 /-!
 # Stub L2 (`frontier_lowBank`): sub-skeleton
-
-`frontier_lowBank_done` is proved from four named sub-stubs:
 
 * `frontierL2_baseWork` (ledger): a trivial `WalshHostOracleWork` record exists, i.e.
   `WalshHostWorkBound PEmpty.{1} (fun _ => 0)`. Everything else is charged on top of it as a
@@ -7985,8 +7878,6 @@ structure LowBankProgram (ps : PlanStage) where
         LowBankReady x hp hn source plan lim out.mem live' hdr ragged lengths ∧
         ∀ z < stop, out.mem z = mem z
 
-/-! ## Sub-stubs -/
-
 set_option linter.unusedVariables false in
 /-- (L2-base) A trivial host work record: empty low schedule, trivial translations, routing and
 quotient schedule, zero `other`. -/
@@ -8025,7 +7916,6 @@ theorem walshHostWorkBound_mono {Job : Type*} {f g : List ℕ → ℕ} {run : �
   obtain ⟨work,hWork⟩ := hn U hU hD factors hLen hPool hRun
   exact ⟨work,(hfg _).trans hWork⟩
 
-/-- The assembly, parametric in the four sub-stubs. -/
 theorem frontier_lowBank_of_parts
     (hBase : WalshHostWorkBound PEmpty.{1} (fun _ => 0) (fun p => p ≠ 1))
     (hEnv : ∀ C, HighProductCharge (lowEnvelope C))
@@ -8054,8 +7944,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `SelectorLowWindowBallBound` -/
 
 section
 
@@ -8103,5 +7991,3 @@ theorem selectorLowBinaryBall_geometric_le (size cap : ℕ) (t : ℝ)
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

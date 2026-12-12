@@ -12,8 +12,6 @@ import Submission.M64
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `OracleLightPanelPackingInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -180,8 +178,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedRouteRAM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -212,8 +208,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedRouteBuild` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -238,8 +232,6 @@ def selectorLowGroupedRouteBuildTime (a b n count : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedRouteRecord` -/
 
 section
 
@@ -278,8 +270,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedRouteRecordLoad` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -307,8 +297,6 @@ def selectorLowGroupedRouteRecordLoadTime (rank span bits : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileOrigins` -/
 
 section
 
@@ -342,8 +330,6 @@ def selectorLowTileOriginsTime (row col height width : ℕ) : ℕ :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileRouteContext` -/
 
 section
 
@@ -381,8 +367,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedTileRoutePipeline` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -404,8 +388,6 @@ def selectorLowTileRoutePipelineBody (pContext pRecords pRoute : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileBucketRoute` -/
 
 section
 
@@ -436,8 +418,6 @@ def selectorLowTileBucketRouteArgs (μ : ℕ → ℤ) (config tile ids count : �
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileArenaBucket` -/
 
 section
 
@@ -481,8 +461,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowGroupedTileReady` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -514,8 +492,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerCatalogDecodeSetup` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -540,8 +516,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorHighOwnerSampledRanks` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -563,8 +537,6 @@ def selectorHighOwnerSampledDecodeBody (pCompact pDecode : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileOccupied` -/
 
 section
 
@@ -594,8 +566,6 @@ def selectorLowOccupiedTilesBody (pCounts pCompact : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowGroupedTileCompactArena` -/
 
 section
 
@@ -644,8 +614,6 @@ def selectorLowGroupedTileCompactReadyBody (pBucket pArena pOperands : ℕ) : St
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCanonicalGatherInitialization` -/
 
 section
 
@@ -783,8 +751,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightCanonicalLayoutInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -809,8 +775,6 @@ open Light
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorLowPackedGatherJobRecords` -/
 
 section
 
@@ -883,8 +847,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPackedChannelRecords` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -935,8 +897,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `SelectorLowPackedChannelRecordBatch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -973,8 +933,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackedChannelSourceInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1002,8 +960,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightPackedBucketInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1022,8 +978,6 @@ def selectorLowPackedBucketMemory (μ : ℕ → ℤ) (cfg ids start count : ℕ)
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPackedBucketRowsInitialization` -/
 
 section
 
@@ -1063,8 +1017,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightGatheredPackedPhaseInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1097,8 +1049,6 @@ def selectorLowGatheredPackedPhaseBody (pGather pBatch : ℕ) : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightPackedKeySourceSweepInitialization` -/
 
 section
 
@@ -1144,8 +1094,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightRankedLowPhaseInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1172,8 +1120,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightVisitLowBucketsInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1198,8 +1144,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightLowPhaseRestoreInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1217,8 +1161,6 @@ private def lowRestoreValue : Expr := M (v 2 +' v 4)
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightLowPhaseScheduleInitialization` -/
 
 section
 
@@ -1240,8 +1182,6 @@ open Light ThreeSumApsp
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightCountSortInitialization` -/
 
 section
 
@@ -1659,8 +1599,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighPhysicalScatter` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1812,8 +1750,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighOwnerRankMajor` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1964,8 +1900,6 @@ theorem selectorHighRankMajor_regionalNumerator
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorHighZetaColumns` -/
 
 section
 
@@ -2147,8 +2081,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighSeededZetaColumn` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2177,8 +2109,6 @@ def oracleLightHighSeededZetaColumnArgs (zeta : List ℤ) (count src bank jobs c
 end APSPResearch
 
 end
-
-/-! ### merged from `OracleLightHighSeededZetaBank` -/
 
 section
 
@@ -2227,8 +2157,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightHighBankCSRInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2253,8 +2181,6 @@ private def highAxisTagsStep : Stmt :=
 end APSPResearch
 
 end
-
-/-! ### merged from `SelectorRaggedTileSchedule` -/
 
 section
 
@@ -2433,5 +2359,3 @@ def selectorOwnerRaggedRowMajorAssignment {w total requests groups columns : ℕ
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

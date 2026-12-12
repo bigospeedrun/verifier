@@ -12,8 +12,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRSem` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -100,8 +98,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRInv` -/
 
 section
 
@@ -253,8 +249,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRIt1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -387,8 +381,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRIt2` -/
 
 section
 
@@ -622,8 +614,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -732,8 +722,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRCopy` -/
 
 section
 
@@ -853,8 +841,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelMselCharOwn` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -917,8 +903,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelMselChar` -/
 
 section
 
@@ -1038,8 +1022,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Inj` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1155,8 +1137,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Rec` -/
 
 section
 
@@ -1308,8 +1288,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK5Desc` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1379,8 +1357,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7cDone` -/
 
 section
 
@@ -1474,8 +1450,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP7cUnit` -/
 
 section
 
@@ -1675,8 +1649,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRDat` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1867,8 +1839,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1965,8 +1935,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRHyp` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2041,8 +2009,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRStat` -/
 
 section
 
@@ -2158,8 +2124,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRHead` -/
 
 section
 
@@ -2380,8 +2344,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRMid` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2485,8 +2447,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRPM` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2562,8 +2522,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRProd` -/
 
 section
 
@@ -2660,8 +2618,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRTail` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2744,8 +2700,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRFront` -/
 
 section
 
@@ -2843,8 +2797,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRBack1` -/
 
 section
 
@@ -3044,8 +2996,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRBack2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3198,8 +3148,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3277,8 +3225,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRTime` -/
 
 section
 
@@ -3453,8 +3399,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKRDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3504,8 +3448,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD1` -/
 
 section
 
@@ -3654,8 +3596,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3734,8 +3674,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersLibK1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3744,8 +3682,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, owners library leaf `oglob` (h2q3nlk_)
-
-Status: oglob is marg's M1 `glob` body, reused on the samples record (same first seven cells).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -3880,8 +3816,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3941,8 +3875,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD4` -/
 
 section
 
@@ -4031,8 +3963,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD5` -/
 
 section
 
@@ -4135,8 +4065,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD6` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4206,8 +4134,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD7` -/
 
 section
 
@@ -4295,8 +4221,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD8` -/
 
 section
 
@@ -4433,8 +4357,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD9` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4497,8 +4419,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD10` -/
 
 section
 
@@ -4576,8 +4496,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD11` -/
 
 section
 
@@ -4702,8 +4620,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD12` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4791,8 +4707,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD13` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4852,8 +4766,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD14` -/
 
 section
 
@@ -5003,8 +4915,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD15` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5080,8 +4990,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD16` -/
 
 section
 
@@ -5172,8 +5080,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersKeyKD17` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5226,8 +5132,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK1` -/
 
 section
 
@@ -5461,8 +5365,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Leaf` -/
 
 section
 
@@ -5761,8 +5663,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Chk` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5927,8 +5827,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4K2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6083,8 +5981,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Ldc` -/
 
 section
 
@@ -6309,8 +6205,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Dec` -/
 
 section
 
@@ -6579,8 +6473,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6649,8 +6541,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Env` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6712,8 +6602,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Pure` -/
 
 section
 
@@ -6803,8 +6691,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Mem` -/
 
 section
 
@@ -6931,8 +6817,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4PreA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7011,8 +6895,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4PreB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7050,7 +6932,6 @@ theorem nskc1 (b : ℕ) : (b = b+1) = False := by simp
 theorem nskc2 (b : ℕ) : (b = b+2) = False := by simp
 theorem nskc3 (b : ℕ) : (b = b+3) = False := by simp
 
-/-- The library entries of the `utest` kit at offsets from `b`. -/
 structure NskLib (P : Program) (b : ℕ) : Prop where
   pow : P[b+1]? = some h2q3m3Pow
   ldc : P[b+2]? = some h2q3nskLdc
@@ -7120,8 +7001,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4PreC` -/
 
 section
 
@@ -7213,8 +7092,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Arr` -/
 
 section
 
@@ -7310,8 +7187,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4PreD` -/
 
 section
 
@@ -7412,8 +7287,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4PreE` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7468,8 +7341,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Body` -/
 
 section
 
@@ -7668,8 +7539,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Cost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7759,8 +7628,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4Fin` -/
 
 section
 
@@ -7913,8 +7780,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4G1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7978,8 +7843,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_OwnersSelK4G2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8041,8 +7904,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP4Env` -/
 
 section
 
@@ -8267,8 +8128,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP4Loop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8356,5 +8215,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

@@ -16,8 +16,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Areas` -/
-
 section
 
 /-!
@@ -85,8 +83,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.Offline` -/
 
 section
 
@@ -315,8 +311,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.ChoosingParameters.OfflineLayout` -/
-
 section
 
 /-!
@@ -473,8 +467,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Pruned.SliceFacts` -/
 
 section
 
@@ -822,8 +814,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Pruned.AllTiles` -/
 
 section
 
@@ -1315,8 +1305,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Stages` -/
-
 section
 
 /-!
@@ -1785,8 +1773,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Time` -/
-
 section
 
 /-!
@@ -2099,8 +2085,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Solver` -/
-
 section
 
 /-!
@@ -2300,8 +2284,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.AllInstances.Solver` -/
 
 section
 
@@ -2668,8 +2650,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Encode.BandArray` -/
 
 section
 
@@ -3422,8 +3402,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Encode.Contract` -/
-
 section
 
 /-!
@@ -3507,8 +3485,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.LibraryContracts` -/
-
 section
 
 /-!
@@ -3573,8 +3549,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Pruned.Memory` -/
 
 section
 
@@ -3940,8 +3914,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Pruned.Recursion` -/
-
 section
 
 /-!
@@ -3965,7 +3937,7 @@ values of a child.
 
 One round of the loop over the ten terms is `prunedRound_ends`; the case n ≥ 1 is
 `prunedSetup_ends` followed by the loop (`prunedBody_ends_succ`); `PrunedCtx.entry` is the induction
-on n.  What the calls do to the memory is proved in Pruned/Memory.lean; here each call is one step.
+on n.
 -/
 
 @[expose] public section
@@ -4330,8 +4302,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Pruned.Restrict` -/
-
 section
 
 /-!
@@ -4688,8 +4658,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Pruned.Slices` -/
 
 section
 
@@ -5073,8 +5041,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Pruned.Union` -/
-
 section
 
 /-!
@@ -5354,8 +5320,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Pruned.Contract` -/
-
 section
 
 /-!
@@ -5393,8 +5357,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Tables.BandCounters` -/
 
 section
 
@@ -5560,8 +5522,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Tables.Binomials` -/
 
 section
 
@@ -5796,8 +5756,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Tables.Coefficients` -/
-
 section
 
 /-!
@@ -5890,8 +5848,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Tables.Digits` -/
 
 section
 
@@ -6261,8 +6217,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Tables.Subsets` -/
-
 section
 
 /-!
@@ -6602,8 +6556,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Wanted.Codes` -/
 
 section
 
@@ -7307,8 +7259,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Wanted.Gather` -/
-
 section
 
 /-!
@@ -7388,8 +7338,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Wanted.Sort` -/
 
 section
 
@@ -7741,8 +7689,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.Program` -/
-
 section
 
 /-!
@@ -7818,8 +7764,6 @@ end Light.Sec2
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec2.Theorem5.AllInstances.Program` -/
-
 section
 
 /-!
@@ -7849,8 +7793,6 @@ end Light.Sec2
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Directory` -/
 
 section
 
@@ -7908,8 +7850,6 @@ end Light.Sec4
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.Preprocessing` -/
 
 section
 
@@ -8167,8 +8107,6 @@ end Light.Sec4
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec4.Theorem30.RoutineFacts` -/
-
 section
 
 /-!
@@ -8200,5 +8138,3 @@ end Light.Sec4
 
 end
 end
-
--- ported by pkg/scripts/port.py

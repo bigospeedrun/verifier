@@ -21,8 +21,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierH2_Q3_SamplesP6Find` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -332,8 +330,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP6Pair` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -584,8 +580,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesP6Loop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -736,8 +730,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP6Body` -/
 
 section
 
@@ -904,8 +896,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_SamplesP6` -/
 
 section
 
@@ -1184,8 +1174,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_SamplesFinal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1194,9 +1182,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, b2' `samples`: the final wiring
-
-`frontierH2Q3O_samples_final` is `frontierH2Q3O_samples_done` with every part stub replaced by its
-proved `_done` version.
 -/
 
 namespace APSPResearch
@@ -1207,7 +1192,6 @@ open APSPResearch.Mix
 
 noncomputable section
 
-/-- The kit from the proved parts. -/
 theorem h2Q3SF_kit (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) :
     Nonempty (H2Q3SKit C Q ps) := by
   obtain ⟨c1, ⟨X1⟩⟩ := h2Q3S_p1_rank_done
@@ -1223,7 +1207,6 @@ theorem h2Q3SF_kit (C : MixCert) (Q : H2MDictReq) (ps : PlanStage) :
   obtain ⟨c7c, ⟨X7c⟩⟩ := h2Q3S_p7c_driver_done C Q ps c7a c7b
   exact ⟨⟨c1,c2a,c2b,c3,c3b,c4,c5,c6,c7a,c7b,c7c,X1,X2a,X2b,X3,X3b,X4,X5,X6,X7a,X7b,X7c⟩⟩
 
-/-- **The samples stage**, with no stubs. -/
 theorem frontierH2Q3O_samples_final : stub_pi% @frontierH2Q3O_samples.stmt :=
   fun C ps M ε F hε hε1 hFε => by
   obtain ⟨KS, N₀, hcost⟩ := h2Q3S_cost_done C ε F hε hε1 hFε
@@ -1240,8 +1223,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKDirScan` -/
 
 section
 
@@ -1643,8 +1624,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKDirBody` -/
 
 section
 
@@ -2091,8 +2070,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKDir` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2228,8 +2205,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecMathMass` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2341,8 +2316,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecMathSpace` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2391,8 +2364,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecMathCount` -/
 
 section
 
@@ -2538,8 +2509,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterRoot` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2624,8 +2593,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Win` -/
 
 section
 
@@ -2968,8 +2935,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Init` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3089,8 +3054,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Carry` -/
 
 section
 
@@ -3271,8 +3234,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Body` -/
 
 section
 
@@ -3468,8 +3429,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Outer` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3593,8 +3552,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Main` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3685,8 +3642,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabD1Top` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3746,8 +3701,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabYatesC` -/
 
 section
 
@@ -4022,8 +3975,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabYatesA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4152,8 +4103,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabYatesB` -/
 
 section
 
@@ -4390,8 +4339,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabYatesH` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4517,8 +4464,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabYatesStage` -/
 
 section
 
@@ -4803,8 +4748,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabYatesTop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4813,10 +4756,6 @@ set_option cse true
 
 /-!
 # L2 writer, outer tables, D2: the procedure
-
-`frontierL2WBVO_yates_done : type_of% @frontierL2WBVO_yates` (the stub of
-`FrontierL2_Build_BKVecOuterTabParts`): `wbYBody` runs the `n` stages (`wbYm_iends`), the last
-array is `wbYates` (`wbYst_eq_yates`).
 -/
 
 set_option linter.unusedSimpArgs false
@@ -4954,8 +4893,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabDjLib` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5057,8 +4994,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabDjMain` -/
 
 section
 
@@ -5356,8 +5291,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC1Code` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5436,8 +5369,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC3Flags` -/
 
 section
 
@@ -5620,8 +5551,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC2Cap` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5728,8 +5657,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC4Ctx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5810,8 +5737,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC5Aux` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5859,8 +5784,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC6Visit` -/
 
 section
 
@@ -6135,8 +6058,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC7Inner` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6208,8 +6129,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC8Outer` -/
 
 section
 
@@ -6330,8 +6249,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC9Main` -/
 
 section
 
@@ -6521,8 +6438,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabC10Top` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6598,8 +6513,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabBLib` -/
 
 section
 
@@ -6688,8 +6601,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabBMath` -/
 
 section
 
@@ -6817,8 +6728,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabBLoop` -/
 
 section
 
@@ -7056,8 +6965,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabBFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7140,8 +7047,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabBRound` -/
 
 section
 
@@ -7369,8 +7274,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabBTD` -/
 
 section
 
@@ -7640,8 +7543,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabBMain` -/
 
 section
 
@@ -8104,8 +8005,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabA2Code` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8179,8 +8078,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecOuterTabA1Facts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8224,8 +8121,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_BKVecRawBandsDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8251,5 +8146,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

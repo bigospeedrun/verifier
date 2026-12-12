@@ -2,8 +2,6 @@
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `LinCert` -/
-
 section
 /-!
 # `LinCert`: compact reflective certificates for linear ℕ/ℤ arithmetic
@@ -410,5 +408,3 @@ theorem emod_lt (x k : Int) (h : 0 < k) : x % k < k := Int.emod_lt_of_pos x h
 end LinCert
 
 end
-
--- ported by pkg/scripts/port.py

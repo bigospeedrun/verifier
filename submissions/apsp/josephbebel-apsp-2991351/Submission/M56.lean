@@ -11,8 +11,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.FrontFacts` -/
-
 section
 
 /-!
@@ -237,8 +235,6 @@ end Light.Sec3.ChanHe
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Round` -/
 
 section
 
@@ -487,8 +483,6 @@ end Light.Sec3.ChanHe
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Grid` -/
 
 section
 
@@ -767,8 +761,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.HostContracts` -/
-
 section
 
 /-!
@@ -917,8 +909,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Host` -/
-
 section
 
 /-!
@@ -1053,8 +1043,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Parameters` -/
-
 section
 
 /-!
@@ -1186,8 +1174,6 @@ end Light.Sec3.ChanHe
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Prepare` -/
 
 section
 
@@ -1629,8 +1615,6 @@ end Light.Sec3.ChanHe
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Reduction` -/
 
 section
 
@@ -2282,8 +2266,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.Convolution.Fill` -/
-
 section
 
 /-!
@@ -2677,8 +2659,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.Convolution.Host` -/
-
 section
 
 /-!
@@ -2984,8 +2964,6 @@ end Light.Sec3
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.Convolution.TimeBound` -/
-
 section
 
 /-!
@@ -3083,5 +3061,3 @@ end Light.Sec3
 
 end
 end
-
--- ported by pkg/scripts/port.py

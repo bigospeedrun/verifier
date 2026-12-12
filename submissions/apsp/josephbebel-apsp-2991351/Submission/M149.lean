@@ -34,25 +34,6 @@ import Submission.M84
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/- STATUS (key leaf): DONE. `h2q3k1atp_key_done` is proved in FrontierH2_Q3_DictBankL1aTopKey.lean from this core
-   via TopKeyDone{A,B,C,C2,D,E}; bq.sh builds, axioms are propext/choice/Quot.sound only. -/
-
-/- STATUS (fill driver `fTop`): DONE. `h2Q3K1a2_fTop_done : type_of% @h2Q3K1a2_fTop`
-   (file `FillTopDrvT`, standard axioms only, time constant `c = 2000000*(c1+c2+c3+c4+1)`).
-   Files: Fmt (code, specs); IncMath/IncRun/IncDone (`h2q3kft_inc_done`); WordMath .. WordDone
-   (`h2q3kft_word_done`) and TailA..TailF, WordPost; DrvA (`h2q3kft_word_surj`); DrvB (prefix: registers,
-   safety, cost); DrvC/DrvD (entry context `H2q3kftEnt`, invariant `H2q3kftInv`, `H2q3kftMainEnv`);
-   DrvE..DrvG (one round, the `12^L` main loop `h2q3kft_main`); DrvH (prefix + power loop,
-   `h2q3kft_stageA`); DrvI (zero loop); DrvJ (suffix: zero loop + main loop); DrvK (entry context after
-   `prep`); DrvL (`prep` call, load of `nR`); DrvM/DrvN (layout and time arithmetic); DrvO (restriction
-   to `⟨word, oc+colWs, depth⟩`, conclusion from the invariant); DrvP/DrvQ (output relation, facts from
-   the record); DrvR (`h2q3kft_rest`: prep call to the end, environment of the main loop); DrvS
-   (`h2q3kft_run`: the `IMeets`); DrvT (the `H2Q3KSub` `h2q3kftTop`, `_done`). The suffix runs under the
-   restricted limits (the `prep` call runs under the full ones, since its record mentions `lim`).
-   The specs are true. -/
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsFrame` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -88,8 +69,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsRepLoops` -/
 
 section
 
@@ -230,8 +209,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsRepCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -306,8 +283,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsRepBlock` -/
 
 section
 
@@ -456,8 +431,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsRepRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -591,8 +564,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsRepFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -666,8 +637,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffLoop` -/
 
 section
 
@@ -800,8 +769,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -882,8 +849,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffBits` -/
 
 section
 
@@ -1000,8 +965,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1078,8 +1041,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffInc` -/
 
 section
 
@@ -1197,8 +1158,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffGrp` -/
 
 section
 
@@ -1428,8 +1387,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffMaskA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1603,8 +1560,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffMaskB` -/
 
 section
 
@@ -1798,8 +1753,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsOffInit` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1899,8 +1852,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowLoops` -/
 
 section
 
@@ -2015,8 +1966,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2112,8 +2061,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowPre` -/
 
 section
 
@@ -2252,8 +2199,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowSeg1` -/
 
 section
 
@@ -2415,8 +2360,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowSeg2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2537,8 +2480,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowSeg3` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2656,8 +2597,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2756,8 +2695,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowFacts` -/
 
 section
 
@@ -2887,8 +2824,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankTabsPowCtx` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2932,8 +2867,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopFmt` -/
 
 section
 
@@ -3068,8 +3001,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3156,8 +3087,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopMain` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3205,8 +3134,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopCtx` -/
 
 section
 
@@ -3256,8 +3183,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopDrv` -/
 
 section
 
@@ -3445,8 +3370,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopWord` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3499,8 +3422,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabsCode` -/
 
 section
 
@@ -3594,8 +3515,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabsRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3662,8 +3581,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabsOk` -/
 
 section
 
@@ -3765,8 +3682,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabsIEnds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3819,8 +3734,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopZb` -/
 
 section
 
@@ -3920,8 +3833,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabsFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3975,8 +3886,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabsPost` -/
 
 section
 
@@ -4043,8 +3952,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabsCore` -/
 
 section
 
@@ -4143,8 +4050,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabsLive` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4191,8 +4096,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabsDone` -/
 
 section
 
@@ -4354,8 +4257,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopParts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4363,14 +4264,9 @@ set_option lincert true
 set_option cse true
 
 /-!
-# H2 / Q3, bank F1a, `top`: the stubs and the composition
-
-`h2Q3K1a_top_done : type_of% @h2Q3K1a_top` is proved here from the two leaf stubs below.
-
-| stub | size | template | notes |
 |---|---|---|---|
 | `h2q3k1atp_tabs` | M | `h2q3sDivBody`/`h2q3bDiv_imeets` (the split `z = ρ+runs·q`), `powTable_meets` | `run := ρ-L` at `oc+1`, `[tab, p4, p3]` at `oc+2`, `powList 4 (L+1)` at `oc+8`, `powList 3 L` at `oc+8+(S+1)`. Writes only in `[oc+1, lc)`. The bounds `run ≤ word`, `4^L ≤ 12^L ≤ word` from `h2q3kw_of_rec`, `h2q3km_pow_le_W`. |
-| `h2q3k1atp_key` | L | the position stage `FrontierH2_Q3_DictWordsPos*` (`h2q3wpBody`), `h2q3sDivBody` | `[slab, bandNo, b]` at `oc+5`. `q = z/runs`, `slab = q/n²`, residue from `red`, the position, `width = 4^k·Σ good table` (sum of the `2^L` good-table cells at `lc+L²`), `bandNo = idx/width`. Writes only `[oc+5, oc+8)`. |
+`q = z/runs`, `slab = q/n²`, residue from `red`, the position, `width = 4^k·Σ good table` (sum of the `2^L` good-table cells at `lc+L²`), `bandNo = idx/width`. Writes only `[oc+5, oc+8)`. |
 
 The layout `h2q3k1aLc`, the word facts and the frames of the helpers are in `TopFmt`, the run of
 the driver in `TopRun`, `TopMain`, `TopCtx`, `TopDrv` (`h2q3k1atp_octx`).
@@ -4398,7 +4294,7 @@ def h2q3k1atp_key.stmt (Q : H2MDictReq) (ps : PlanStage) (_ : ∃ c : ℕ,
     Nonempty (H2Q3KSub ℕ 1 (fun a _ => a) (fun _ _ => True) (H2Q3K1aTpKeySpec Q ps c))) :
     Prop := True
 
-/-- (proved) The top part from `tabs` and `key`. -/
+/-- The top part from `tabs` and `key`. -/
 def h2q3k1atpPart (Q : H2MDictReq) (ps : PlanStage) (hpc : ps.pairC ≤ planPairC)
     (cl cb cf cr ct ck : ℕ)
     (sT : H2Q3KSub ℕ 1 (fun a _ => a) (fun _ _ => True) (H2Q3K1aTpTabsSpec Q ps ct))
@@ -4438,8 +4334,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopTabs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4448,9 +4342,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank F1a `top`: the leaf `tabs`
-
-Status: proved (`h2q3k1atp_tabs_done`). Code `TopTabsCode`, runs `TopTabsRun`, `TopTabsOk`,
-`TopTabsIEnds`, `TopTabsCore`, post `TopTabsPost`, `TopTabsLive`, spec `TopTabsDone`.
 -/
 
 namespace APSPResearch
@@ -4479,8 +4370,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyPow` -/
 
 section
 
@@ -4568,8 +4457,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyPcm` -/
 
 section
 
@@ -4774,8 +4661,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyGsum` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -4904,8 +4789,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyGsumRun` -/
 
 section
 
@@ -5051,8 +4934,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyReads` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5156,8 +5037,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5253,8 +5132,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyRun` -/
 
 section
 
@@ -5367,8 +5244,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyOk2` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5441,8 +5316,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyOkB` -/
 
 section
 
@@ -5593,8 +5466,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyOkA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5677,8 +5548,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyOk3` -/
 
 section
 
@@ -5775,8 +5644,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyQt1` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5843,8 +5710,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyCore` -/
 
 section
 
@@ -6002,8 +5867,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyDoneB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6083,8 +5946,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aTopKeyDoneC` -/
 
 section
 
@@ -6238,8 +6099,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopGlueA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6317,8 +6176,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aBandTopGlue` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6395,8 +6252,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopFmt` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6405,10 +6260,6 @@ set_option cse true
 
 /-!
 # H2 / Q3, bank F1a, `fill`: the driver `fTop` (code and sub-specs)
-
-Status: IN PROGRESS. The driver is proved from two procedure specs (`H2q3kftIncSpec`,
-`H2q3kftWordSpec`) in the files `FillTopRun*`; the two specs are proved in `FillTopInc*`
-and `FillTopWord*`. (No `sorry` stubs: the proof of the driver takes the two specs as hypotheses.)
 
 Library at `b`: `[top, ceil, inc, word]`, with the helpers `scan, addr, crop, prep` at `a1 … a4`.
 
@@ -6565,8 +6416,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopWordMath` -/
 
 section
 
@@ -6747,8 +6596,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopIncMath` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6911,8 +6758,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopIncRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7059,8 +6904,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopIncDone` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7155,8 +6998,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopWordRun` -/
 
 section
 
@@ -7346,8 +7187,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopWordFacts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7411,8 +7250,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopWordCore` -/
 
 section
 
@@ -7584,8 +7421,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopTailA` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7662,8 +7497,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopTailB` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7737,8 +7570,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopTailC` -/
 
 section
 
@@ -7923,8 +7754,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopTailD` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7965,8 +7794,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopTailE` -/
 
 section
 
@@ -8022,8 +7849,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopTailF` -/
 
 section
 
@@ -8259,8 +8084,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierH2_Q3_DictBankL1aFillTopWordPost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8379,11 +8202,7 @@ end APSPResearch
 
 end
 
-/-! ### merged from `PkgCarriers.FrontierL2_Build_BKVecRootsMath` -/
-
 section
-
-/-! Carriers of `FrontierL2_Build_BKVecRootsMath`, moved here by pkg/scripts/prune_dead.py: their stubs are replaced by the proofs. -/
 
 set_option lincert true
 set_option cse true
@@ -8404,5 +8223,3 @@ end Frontier
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

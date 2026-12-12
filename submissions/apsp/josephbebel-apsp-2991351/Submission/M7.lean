@@ -40,8 +40,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Log` -/
-
 section
 
 /-!
@@ -143,8 +141,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.PrimesInWindow` -/
 
 section
 
@@ -482,13 +478,9 @@ end Nat
 end
 end
 
-/-! ### merged from `PrimeDensity.PrimesInWindow` -/
-
 section
 
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Syntax` -/
 
 section
 
@@ -649,8 +641,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Basic` -/
-
 section
 
 /-!
@@ -661,8 +651,6 @@ tactics.
 -/
 
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Regions` -/
 
 section
 
@@ -869,8 +857,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Index` -/
-
 section
 
 /-!
@@ -983,8 +969,6 @@ end Int
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Util.List` -/
 
 section
 
@@ -1453,8 +1437,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Util.Asymptotics.Powers` -/
-
 section
 
 /-!
@@ -1560,8 +1542,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Machine.Steps` -/
 
 section
 
@@ -1975,8 +1955,6 @@ end ThreeSumApsp.WordRam
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.Compiler.StatementCode` -/
-
 section
 
 /-!
@@ -2335,8 +2313,6 @@ end Light
 
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem17.ZOrder` -/
-
 section
 
 /-!
@@ -2539,8 +2515,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Lang.RunsStayInLimits` -/
-
 section
 
 /-!
@@ -2633,8 +2607,6 @@ end Light
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec2.Theorem5.Counters` -/
-
 section
 
 /-!
@@ -2692,8 +2664,6 @@ end ThreeSumApsp.Spec
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem21a.Passes` -/
 
 section
 
@@ -2855,5 +2825,3 @@ end ThreeSumApsp.Spec
 
 end
 end
-
--- ported by pkg/scripts/port.py

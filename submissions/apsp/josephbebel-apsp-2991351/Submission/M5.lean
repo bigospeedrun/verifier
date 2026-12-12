@@ -47,8 +47,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Jeroen Zuiddam
 -/
 
-/-! ### merged from `LogEnclosure` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -238,8 +236,6 @@ end APSP.PriceCertificate
 
 end
 
-/-! ### merged from `IntervalArithmetic` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -373,8 +369,6 @@ theorem entropyInterval_sound (scale : ℕ) (hs : 0 < scale) (p : ℚ)
 end APSP.PriceCertificate
 
 end
-
-/-! ### merged from `EntropyMajorant` -/
 
 section
 
@@ -586,8 +580,6 @@ end APSP.PriceCertificate
 
 end
 
-/-! ### merged from `TangentCoefficients` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -750,8 +742,6 @@ end APSP.PriceCertificate
 
 end
 
-/-! ### merged from `ActionCosts` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -824,8 +814,6 @@ end ActionGeometry
 end APSP.PriceCertificate
 
 end
-
-/-! ### merged from `ActionReplay` -/
 
 section
 
@@ -2383,8 +2371,6 @@ end APSP.PriceCertificate.ActionReplay
 
 end
 
-/-! ### merged from `PartAssignment` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2536,8 +2522,6 @@ end APSP.PriceCertificate
 
 end
 
-/-! ### merged from `SparseAssignment` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2673,8 +2657,6 @@ theorem sparse_geometric_assignment {G A C : Type*} [Fintype G] [Fintype A] [Fin
 end APSP.PriceCertificate
 
 end
-
-/-! ### merged from `IntegralAssignment` -/
 
 section
 
@@ -2830,8 +2812,6 @@ theorem integral_geometric_assignment {G A C : Type*}
 end APSP.PriceCertificate
 
 end
-
-/-! ### merged from `PriceDuality` -/
 
 section
 
@@ -3107,8 +3087,6 @@ theorem strict_prices_imply_uniform_mixture {X I A : Type*} [TopologicalSpace X]
 end APSP.PriceCertificate
 
 end
-
-/-! ### merged from `MixtureRounding` -/
 
 section
 
@@ -3438,8 +3416,6 @@ end APSP.PriceCertificate
 
 end
 
-/-! ### merged from `AssignmentSearch` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3639,8 +3615,6 @@ theorem assignmentOK_weighted_discrepancy {F H dim : ℕ} (hF : 0 < F)
 end APSP.PriceCertificate
 
 end
-
-/-! ### merged from `AsymptoticSpectrumDistance.Prerequisites.AsymptoticSpectrumDuality.Defs` -/
 
 section
 
@@ -4780,8 +4754,6 @@ theorem monotoneEnvelope_tendsto (x : ℕ → ℕ)
 end AsymptoticSpectrumDuality
 
 end
-
-/-! ### merged from `AsymptoticSpectrumDistance.Prerequisites.AsymptoticSpectrumDuality.StrassenProps` -/
 
 section
 
@@ -6074,8 +6046,6 @@ end AsymptoticSpectrumDuality
 
 end
 
-/-! ### merged from `AsymptoticSpectrumDistance.Prerequisites.AsymptoticSpectrumDuality.Maximal` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6378,8 +6348,6 @@ theorem maximal_is_total (p : StrassenPreorder S) (hmax : p.IsMaximal) :
 end AsymptoticSpectrumDuality
 
 end
-
-/-! ### merged from `AsymptoticSpectrumDistance.Prerequisites.AsymptoticSpectrumDuality.HomConstruction` -/
 
 section
 
@@ -7069,8 +7037,6 @@ end AsymptoticSpectrumDuality
 
 end
 
-/-! ### merged from `AsymptoticSpectrumDistance.Prerequisites.AsymptoticSpectrumDuality.Completeness` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7311,8 +7277,6 @@ end AsymptoticSpectrumDuality
 
 end
 
-/-! ### merged from `AsymptoticSpectrumDistance.Prerequisites.AsymptoticSpectrumDuality.Duality` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7432,8 +7396,6 @@ end AsymptoticSpectrumDuality
 
 end
 
-/-! ### merged from `PriceCertificate` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7449,8 +7411,6 @@ open scoped BigOperators
 end APSP.PriceCertificate
 
 end
-
-/-! ### merged from `PricePolygon` -/
 
 section
 
@@ -7484,8 +7444,6 @@ end PricePartition
 end APSP.PriceCertificate
 
 end
-
-/-! ### merged from `ClipCoverage` -/
 
 section
 
@@ -7823,8 +7781,6 @@ end APSP.PriceCertificate
 
 end
 
-/-! ### merged from `IncidenceCertificate` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7905,8 +7861,6 @@ theorem survivor_charge {I : Type*} (survivors : Finset I) (falseMass : I → �
 end APSPResearch
 
 end
-
-/-! ### merged from `PrimeMultiplicity` -/
 
 section
 
@@ -7996,8 +7950,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `StageContraction` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8066,8 +8018,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `EndStatement` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8075,8 +8025,6 @@ set_option lincert true
 set_option cse true
 
 end
-
-/-! ### merged from `FrontierH2_Mix_CountsBasic` -/
 
 section
 
@@ -8168,5 +8116,3 @@ end APSPResearch.Frontier
 
 
 end
-
--- ported by pkg/scripts/port.py

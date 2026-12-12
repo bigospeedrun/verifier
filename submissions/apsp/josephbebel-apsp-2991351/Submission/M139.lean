@@ -14,8 +14,6 @@ import Submission.M83
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-/-! ### merged from `FrontierL2_Build_EmitTilesHi` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -321,8 +319,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitTilesValue` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -470,8 +466,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitPlaceLoop` -/
 
 section
 
@@ -782,8 +776,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitPlaceBody` -/
 
 section
 
@@ -1169,8 +1161,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WPanelFits` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1373,8 +1363,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WriteCost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1385,8 +1373,7 @@ set_option cse true
 # L2 writer: `frontierL2W_cost`
 
 `frontierL2W_cost` bounds four clocks. Each is a part of the form `L2WCostFits pairC q`.
-`frontierL2W_cost_of_parts` merges them into one clock. All four parts are proved from the panel
-parts (`FrontierL2_Build_WritePanel`) and two remaining math stubs:
+`frontierL2W_cost_of_parts` merges them into one clock.
 
 | part | proof |
 |---|---|
@@ -1395,7 +1382,6 @@ parts (`FrontierL2_Build_WritePanel`) and two remaining math stubs:
 | `l2w_tileFits` | region cells as above + per job descriptor `≤ 106·panelWork+l2wTileC·|r||c|`; `w ≤ h2WMax ≤ 2W(env+1)` (`l2w_wMax_clock`, `l2w_n_le_env`) |
 | `l2w_dispatchFits` | per job (`l2w_job_fuel_le`, from `runtimeBatchScatterFuel_logRate`): `fuel ≤ coef(d)·ι^{121/10+ε}+(16·bits+52)·count+73`; `bits ≤ w` (from `L2WLay`) |
 
-**Remaining stubs (math):**
 * `l2w_fuelSumFits` (L): `Σ_{J∈D} coef(d)·(a.inner^d)^{121/10+ε} ≤ clock`. Grid chunking with
   `ρκ = ι^{121/10}` gives `Σ_{J∈g} ι^{121/10+ε} ≤ 2(R·C·ι^ε+C·ι^{11/10+ε})`. Then apply
   `l2w_inventory` at `e = 11/10+ε` and `frontierL2P_levelStartup_done`.
@@ -1711,8 +1697,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_WMathCells` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1824,8 +1808,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitPlace` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -1835,7 +1817,7 @@ set_option cse true
 /-!
 # L2 writer, emit place: the stage `frontierL2WE_place`
 
-The body `l2wepBody` (FrontierL2_Build_EmitPlaceBody) from `L2WELabeled`, glued into an
+The body `l2wepBody` from `L2WELabeled`, glued into an
 `L2Stage`:
 * the kept facts move along (`l2weKept_transport`), as every write is at or above `fr`;
 * the allocation `[fr, top+8)` is `src` (`4|D|` words), the A table (`|D|`), the A panels
@@ -2345,8 +2327,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsGluePost` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2584,8 +2564,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsGlueIds` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -2700,8 +2678,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_IJobsGrid` -/
 
 section
 
@@ -3116,8 +3092,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IJobsCode` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3291,8 +3265,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IJobsInv` -/
 
 section
 
@@ -3533,8 +3505,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IJobsLeaf` -/
 
 section
 
@@ -3789,8 +3759,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IJobsChunks` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -3977,8 +3945,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IJobsItem` -/
 
 section
 
@@ -4274,8 +4240,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IJobsBkt` -/
 
 section
 
@@ -4588,8 +4552,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IJobsTau` -/
 
 section
 
@@ -4927,8 +4889,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IJobsRem` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5225,8 +5185,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IJobsRemBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5421,8 +5379,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IJobsBody` -/
 
 section
 
@@ -5702,8 +5658,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IJobsRun` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -5808,8 +5762,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_IJobsLink` -/
 
 section
 
@@ -6202,8 +6154,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IJobsCount` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6496,8 +6446,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsGlueClockJobs` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6595,8 +6543,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsGlueClockMid` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6668,8 +6614,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsGlueClock` -/
 
 section
 
@@ -6791,8 +6735,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsGlueNeed` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -6870,8 +6812,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsWalkB` -/
 
 section
 
@@ -7023,8 +6963,6 @@ end Frontier
 end APSPResearch
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsWalkA` -/
 
 section
 
@@ -7343,8 +7281,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsWalkRound` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7469,8 +7405,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsWalkLoop` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7524,8 +7458,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_EmitListsWalkRec` -/
 
 section
 
@@ -7672,8 +7604,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_EmitListsWalkBody` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -7775,8 +7705,6 @@ end APSPResearch
 
 
 end
-
-/-! ### merged from `FrontierL2_Build_IPairsSizes` -/
 
 section
 
@@ -8012,8 +7940,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `FrontierL2_Build_IPairsEntry` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8182,8 +8108,6 @@ end APSPResearch
 
 end
 
-/-! ### merged from `OracleLightCartesianCellInitialization` -/
-
 section
 
 -- proof-shrink (lincert + CSE)
@@ -8198,5 +8122,3 @@ open Light ThreeSumApsp APSP.PriceCertificate
 end APSPResearch
 
 end
-
--- ported by pkg/scripts/port.py

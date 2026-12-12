@@ -13,8 +13,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21a.ChanHe.Definitions` -/
-
 section
 
 /-!
@@ -61,8 +59,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Contracts` -/
 
 section
 
@@ -578,8 +574,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21a.ChanHe.Collisions` -/
-
 section
 
 /-!
@@ -820,8 +814,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21a.ChanHe.Recursion` -/
 
 section
 
@@ -1256,8 +1248,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21a.ChanHe.FromNumbers` -/
 
 section
 
@@ -1726,8 +1716,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Distinct` -/
-
 section
 
 /-!
@@ -2135,8 +2123,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.GridContracts` -/
-
 section
 
 /-!
@@ -2260,8 +2246,6 @@ end Light.Sec3.ChanHe
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.NodeMemory` -/
 
 section
 
@@ -2447,8 +2431,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21a.ChanHe.Sizes` -/
-
 section
 
 /-!
@@ -2583,8 +2565,6 @@ end ThreeSumApsp
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Nodes` -/
 
 section
 
@@ -3267,8 +3247,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Time` -/
-
 section
 
 /-!
@@ -3354,8 +3332,6 @@ end Light.Sec3.ChanHe
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Modulus` -/
 
 section
 
@@ -3985,8 +3961,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem21a.NodeArray` -/
-
 section
 
 /-!
@@ -4090,8 +4064,6 @@ end ThreeSumApsp.Spec.ChanHeArray
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.Buckets` -/
 
 section
 
@@ -4766,8 +4738,6 @@ end Light.Sec3.ChanHe
 
 end
 end
-
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.NodeArray` -/
 
 section
 
@@ -5584,8 +5554,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Programs.Sec3.Theorem21a.ChanHe.TimeBound` -/
-
 section
 
 /-!
@@ -5775,8 +5743,6 @@ end Light.Sec3.ChanHe
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Sec3.Theorem21a.Convolution` -/
-
 section
 
 /-!
@@ -5938,8 +5904,6 @@ end ThreeSumApsp
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Spec.Sec3.Theorem21a.Convolution` -/
-
 section
 
 /-!
@@ -6073,8 +6037,6 @@ end ThreeSumApsp.Spec
 end
 end
 
-/-! ### merged from `Submission.ThreeSumApsp.Statements.Exponents` -/
-
 section
 
 /-!
@@ -6151,5 +6113,3 @@ end ThreeSumApsp.WordRam
 
 end
 end
-
--- ported by pkg/scripts/port.py
