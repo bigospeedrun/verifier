@@ -407,7 +407,7 @@ The mutation (issue #251, run 47442513581, 16 min 5 s) ended `not_verified` with
 
 They post nothing. Read the receipts.
 
-### Zeta zeros on the critical line runs (maintainers only)
+### Simple zeta zeros on the critical line runs (maintainers only)
 
 The critical-line-zeros route (verifier #264) opened on 2026-12-10 after these runs passed (Lead, 2026-12-09:
 it stayed in `submissions.CLOSED` until then). The author's package is in the `Submission/` layout

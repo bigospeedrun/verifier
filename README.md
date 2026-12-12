@@ -61,7 +61,7 @@ average sensitivity, 0 ≤ μ ≤ 100000000 for Catalan, 0 ≤ n ≤ 100 for Sna
 
 A prime gaps or critical-line zeros proof is large, so it runs in two jobs: a build job, then the check job
 ([split build](docs/execution.md#split-build-for-large-proofs)). A critical-line zeros run takes about 5 to 6.5 hours
-(see [the runs](docs/execution.md#zeta-zeros-on-the-critical-line-runs-maintainers-only)). A Catalan proof runs on a chain of
+(see [the runs](docs/execution.md#simple-zeta-zeros-on-the-critical-line-runs-maintainers-only)). A Catalan proof runs on a chain of
 jobs ([check chain](docs/execution.md#check-chain-for-proofs-that-need-more-than-one-job)). This has three
 effects. The bot posts only the final result, not an earlier Lean checkpoint
 comment. The run holds the verifier queue for its full time, up to about 12 hours.

@@ -343,10 +343,10 @@ one appended theorem, in `challenges/integer-factoring-sqrtlog/Challenge.lean`, 
 `leanprover/lean4:v4.33.1`. See [its README](../challenges/integer-factoring-sqrtlog/README.md).
 There is no `Race.bound` target for other scores yet.
 
-## Zeta zeros on the critical line
+## Simple zeta zeros on the critical line
 
 Open since 2026-12-10 (verifier #264), after the maintainer smoke and the two statement mutations ran on a
-Submission-layout fixture of Max Petersen's package (see [the runs](execution.md#zeta-zeros-on-the-critical-line-runs-maintainers-only)).
+Submission-layout fixture of Max Petersen's package (see [the runs](execution.md#simple-zeta-zeros-on-the-critical-line-runs-maintainers-only)).
 A run is split (a build job, then the check job) and takes about 5 to 6.5 hours; it holds the verifier queue for that time.
 
 Issue route only. Use Lean `leanprover/lean4:v4.33.0-rc2` and the Mathlib pin in
