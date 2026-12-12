@@ -72,7 +72,7 @@ interrupted admission without an automatic retry loop.
 
 ### Requeue after a failure on our side
 
-When a check ended in `timeout`, `setup_failed` or `chain_stopped` because of our own profile, runner or tooling (verifier#208: one job ran out
+When a check ended in `timeout`, `setup_failed` or `chain_stopped`, or with no final receipt, because of our own profile, runner or tooling (verifier#208: one job ran out
 of time, fixed by the split build), a maintainer starts the workflow `Verify direct submissions` by hand on the default branch with
 `requeue_issue` (the issue number) and `requeue_reason` (1 to 200 printable ASCII characters). That run does nothing else: it takes the
 lease (it is refused while a proof run holds it) and removes the one admission record of that version of the issue, so that the next scan
@@ -88,7 +88,10 @@ admits it again. It is refused, with nothing changed, unless all of these hold:
   complete are verdicts or other results and are never requeued. One more case, for the requeue only (verifier#226): the Lean kernel and the
   axiom audit passed and the advisory nanoda check ended in a stack overflow (`verdicts.nanoda_stack_candidate`, then Rust's overflow abort in
   the last nanoda attempt of the run's `nanoda.log`) on a stack smaller than the largest; the rerun starts nanoda with a larger stack
-  (decision `nanoda_stack`). And that run used another verifier commit than this one (our code changed since);
+  (decision `nanoda_stack`). Or, for the requeue only (verifier#334): the run attempt is completed and has no final receipt artifact at
+  all, because its runner was lost or it was cancelled before the final upload; it gave no result, so it counts as unrun (decision
+  `no_final_receipt`). An expired final receipt is refused: its result is unknown. And that run used another verifier commit than this one
+  (our code changed since);
 - the issue was not requeued before at this verifier commit: the lease tree keeps `requeued/<issue>-<commit>.json` with the issue, the old run
   and its decision, both verifier commits, the reason, the account and the run.
 
