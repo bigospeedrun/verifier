@@ -75,9 +75,11 @@ class AutoImplicitTests(unittest.TestCase):
         profiles += list(json.loads((v.ROOT / 'profiles/direct.json').read_text()).values())
         # integer-factoring-sqrtlog builds the same upstream sources (and its submission's), which also use the default;
         # critical-line-zeros builds Anthropic's zeta23, whose lakefile also keeps it (test_critical_line_zeros).
+        # The issue-363 integer multiplication rerun builds Max Petersen's package, whose lakefile sets no Lean option either.
         self.assertEqual(sorted(p.get('challenge_file') for p in profiles if isinstance(p, dict) and 'auto_implicit' in p),
                          sorted([PROFILE['challenge_file'], 'challenges/integer-factoring-sqrtlog/Challenge.lean',
-                                 'challenges/critical-line-zeros/Challenge.lean']))
+                                 'challenges/critical-line-zeros/Challenge.lean',
+                                 'challenges/integer-multiplication/NearSquareRootMultiplicationUniformBound.lean']))
 
 
 class RequestTests(unittest.TestCase):

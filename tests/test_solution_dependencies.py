@@ -1,4 +1,5 @@
 import json
+import hashlib
 import os
 from pathlib import Path
 import sys
@@ -51,6 +52,38 @@ class SolutionDependencyTests(unittest.TestCase):
                 self.assertTrue(calls[0][2]['sparse_paths'])
                 control = json.loads((root / 'work/control/lean.json').read_text())
                 self.assertEqual(set(control['permitted_axioms']), {'propext', 'Classical.choice', 'Quot.sound'})
+
+    def test_integer_multiplication_mvp593_rerun_profile(self):
+        # Verifier issue 363 (Lead 2026-12-13): Max Petersen's uniform_bound against OpenAI's pinned statement. The challenge is
+        # the 2026-11-25 byte copy (sha256 29701b0c...) plus one root theorem line; the package's three source folders come from
+        # one pinned commit (two of them as same-repo solution dependencies), with no patch and no per-root Lean option.
+        profile = json.loads((v.ROOT / 'profiles/integer-multiplication-mvp593.json').read_text())
+        challenge = (v.ROOT / profile['challenge_file']).read_bytes()
+        self.assertEqual(v.digest(v.ROOT / profile['challenge_file']), profile['challenge_sha256'])
+        cut = challenge.index(b'\nend OAI\n') + len(b'\nend OAI\n')
+        self.assertEqual(hashlib.sha256(challenge[:cut]).hexdigest(), profile['upstream_challenge_sha256'])
+        self.assertEqual(profile['upstream_challenge_sha256'], '29701b0ccef385b102bc3193484d9e0a5ecde3ec0005233bd87806d570413607')
+        tail = challenge[cut:].decode()
+        self.assertEqual(tail.count('\ntheorem '), 1)
+        self.assertIn('theorem uniform_bound : OAI.Computability.NearSquareRoot.UniformWorstCaseSpec := by\n  sorry\n', tail)
+        self.assertEqual(profile['theorem_names'], ['uniform_bound'])
+        self.assertEqual(profile['solution_module'], 'Submission')
+        self.assertEqual(set(profile['permitted_axioms']), {'propext', 'Classical.choice', 'Quot.sound'})
+        pin = ('https://github.com/mvp593/math', 'ba93d4e9ebc62a9984986140d0398499a8b3f44d')
+        deps = profile['solution_dependencies']
+        self.assertEqual([(d['repo_url'], d['commit']) for d in deps], [pin, pin])
+        self.assertEqual([d['source_subdir'] for d in deps], ['intmult/upstream', 'intmult/intmult'])
+        self.assertFalse(any('patch_file' in d or 'lean_options' in d for d in deps))
+        roots = profile['source_roots'] + [r for d in deps for r in d['source_roots']]
+        self.assertEqual(len(roots), len(set(roots)))
+        self.assertTrue(all(v.NAME.fullmatch(r) and '.' not in r and not r.startswith('Verifier') and r not in v.RESERVED_ROOTS
+                            for r in roots))
+        self.assertEqual(len(deps[1]['source_roots']), 2413)
+        request = json.loads((v.ROOT / 'measure/integer-multiplication-mvp593-request.json').read_text())
+        self.assertTrue(request['test_only'])
+        self.assertEqual((request['inputs']['repo_url'], request['inputs']['commit']), pin)
+        self.assertEqual(request['inputs']['challenge_file'], profile['challenge_file'])
+        self.assertEqual(request['inputs']['theorem_names'], 'uniform_bound')
 
     def test_matrix_profile_enables_only_nine_fourths(self):
         profile = json.loads((v.ROOT / 'profiles/matrix-nine-fourths.json').read_text())
