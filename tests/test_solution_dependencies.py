@@ -57,6 +57,8 @@ class SolutionDependencyTests(unittest.TestCase):
         # Verifier issue 363 (Lead 2026-12-13): Max Petersen's uniform_bound against OpenAI's pinned statement. The challenge is
         # the 2026-11-25 byte copy (sha256 29701b0c...) plus one root theorem line; the package's three source folders come from
         # one pinned commit (two of them as same-repo solution dependencies), with no patch and no per-root Lean option.
+        # Second rerun (Lead 2026-12-14): branch intmult of mvp593/math at 224c1fe8, the package at the repository root,
+        # LeanArchitect dropped, StrongPNT and PrimeNumberTheoremAnd as OpenAI's patched Erdos970 copies.
         profile = json.loads((v.ROOT / 'profiles/integer-multiplication-mvp593.json').read_text())
         challenge = (v.ROOT / profile['challenge_file']).read_bytes()
         self.assertEqual(v.digest(v.ROOT / profile['challenge_file']), profile['challenge_sha256'])
@@ -69,11 +71,15 @@ class SolutionDependencyTests(unittest.TestCase):
         self.assertEqual(profile['theorem_names'], ['uniform_bound'])
         self.assertEqual(profile['solution_module'], 'Submission')
         self.assertEqual(set(profile['permitted_axioms']), {'propext', 'Classical.choice', 'Quot.sound'})
-        pin = ('https://github.com/mvp593/math', 'ba93d4e9ebc62a9984986140d0398499a8b3f44d')
+        pin = ('https://github.com/mvp593/math', '224c1fe8b061bbec4d823eed8bffd802318bfe35')
         deps = profile['solution_dependencies']
         self.assertEqual([(d['repo_url'], d['commit']) for d in deps], [pin, pin])
-        self.assertEqual([d['source_subdir'] for d in deps], ['intmult/upstream', 'intmult/intmult'])
+        self.assertEqual([d['source_subdir'] for d in deps], ['upstream', 'intmult'])
         self.assertFalse(any('patch_file' in d or 'lean_options' in d for d in deps))
+        # The submission itself is Submission.lean at the repository root: no subfolder, no sparse checkout.
+        self.assertNotIn('source_subdir', profile)
+        self.assertNotIn('sparse_paths', profile)
+        self.assertEqual(deps[0]['source_roots'], ['OAI', 'PrimeNumberTheoremAnd', 'StrongPNT', 'AbsorptionCutoff'])
         roots = profile['source_roots'] + [r for d in deps for r in d['source_roots']]
         self.assertEqual(len(roots), len(set(roots)))
         self.assertTrue(all(v.NAME.fullmatch(r) and '.' not in r and not r.startswith('Verifier') and r not in v.RESERVED_ROOTS

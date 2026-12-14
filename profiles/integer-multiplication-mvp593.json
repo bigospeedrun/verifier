@@ -9,10 +9,6 @@
   "source_roots": [
     "Submission"
   ],
-  "source_subdir": "intmult",
-  "sparse_paths": [
-    "/intmult/"
-  ],
   "permitted_axioms": [
     "propext",
     "Quot.sound",
@@ -30,21 +26,20 @@
   "solution_dependencies": [
     {
       "repo_url": "https://github.com/mvp593/math",
-      "commit": "ba93d4e9ebc62a9984986140d0398499a8b3f44d",
-      "source_subdir": "intmult/upstream",
+      "commit": "224c1fe8b061bbec4d823eed8bffd802318bfe35",
+      "source_subdir": "upstream",
       "source_roots": [
         "OAI",
         "PrimeNumberTheoremAnd",
         "StrongPNT",
-        "AbsorptionCutoff",
-        "Architect"
+        "AbsorptionCutoff"
       ],
-      "license": "Apache-2.0 (submission NOTICE: OpenAI's NearSquareRoot development at 92b516ef, 4 files with the identifier admit renamed; vendored PrimeNumberTheoremAnd, StrongPNT, AbsorptionCutoff, LeanArchitect)"
+      "license": "Apache-2.0 (submission NOTICE: OpenAI's NearSquareRoot development at 92b516ef, 4 files with the identifier admit renamed; upstream/PrimeNumberTheoremAnd and upstream/StrongPNT hold only Erdos970 files, byte copies of the files that OpenAI's 92b516ef patches PrimeNumberTheoremAnd-lean4341.patch and StrongPNT-lean4341.patch add (PrimeNumberTheoremAnd is Apache-2.0; math-inc/strongpnt has no licence); vendored AbsorptionCutoff, Apache-2.0)"
     },
     {
       "repo_url": "https://github.com/mvp593/math",
-      "commit": "ba93d4e9ebc62a9984986140d0398499a8b3f44d",
-      "source_subdir": "intmult/intmult",
+      "commit": "224c1fe8b061bbec4d823eed8bffd802318bfe35",
+      "source_subdir": "intmult",
       "source_roots": [
         "AdaptiveArityCore",
         "AdaptiveAssembly",

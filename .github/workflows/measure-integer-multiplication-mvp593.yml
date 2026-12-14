@@ -1,11 +1,11 @@
 name: Rerun Max Petersen's integer multiplication proof (branch only)
 # Lead 2026-12-13 (verifier issue 363; Max asked for it, 'please proceed'): our rebuild of Max Petersen's uniform_bound
-# (mvp593/math ba93d4e9, intmult/Submission.lean) against OpenAI's pinned statement: the byte copy of
+# (mvp593/math 224c1fe8 on branch intmult, Submission.lean at the root; second rerun, Lead 2026-12-14) against OpenAI's pinned statement: the byte copy of
 # challenges/integer-multiplication/NearSquareRootMultiplication.lean of the 2026-11-25 rerun (sha256 29701b0c...) plus one
 # root line naming his theorem (challenges/integer-multiplication/NearSquareRootMultiplicationUniformBound.lean, sha256 in
-# profiles/integer-multiplication-mvp593.json). His package is self-contained: the profile takes intmult/Submission.lean,
-# intmult/upstream (OAI, PrimeNumberTheoremAnd, StrongPNT, AbsorptionCutoff, Architect) and the flat modules of
-# intmult/intmult from the same pinned commit. The request is fixed (measure/integer-multiplication-mvp593-request.json,
+# profiles/integer-multiplication-mvp593.json). His package is self-contained: the profile takes Submission.lean,
+# upstream (OAI, PrimeNumberTheoremAnd, StrongPNT, AbsorptionCutoff) and the flat modules of intmult from the same
+# pinned commit. The request is fixed (measure/integer-multiplication-mvp593-request.json,
 # test_only) and runs the split jobs of submission-check.yml: a build job, then the Lean check job (Comparator, Lean
 # kernel replay, axiom audit, nanoda). It posts nothing, reads no secret, and never runs on main.
 on:
