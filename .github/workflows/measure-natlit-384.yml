@@ -1,13 +1,14 @@
-name: '#384 solution export with the natlit patches (branch only)'
+name: '#384 solution export with the natlit patches and address-keyed Expr caches (branch only)'
 # Lead GO 2026-12-16: is the 5.46 h lean4export of #384 (run 49746528802) the quadratic natVal print? It restores #384's
 # own build artifact (verifier-build-49746528802-1-384, kept until about 09:41Z 2026-12-17) and runs only the solution
 # export again, with lean4export 15f6055 plus our two natlit patches (this branch adds them to
-# profiles/anthropic-tools.json), capped at 90 minutes (measure/natlit_384.py). It holds the SMOKE lease for the whole
+# profiles/anthropic-tools.json), capped at 20 minutes (measure/natlit_384.py); branch measure/natlit-384-ptr adds the measurement-only
+# patches/lean4export-expr-ptr-keys.patch after the natlit patches. It holds the SMOKE lease for the whole
 # run (never the queue lease). It posts nothing, reads no secret but the job token (lease ref, the other run's
 # artifact), and never runs on main.
 on:
   push:
-    branches: [measure/natlit-384]
+    branches: [measure/natlit-384-ptr]
 permissions: {}
 jobs:
   lease:
@@ -71,7 +72,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: natlit-384-measure-${{ github.run_id }}-${{ github.run_attempt }}
+          name: natlit-384-ptr-measure-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 90

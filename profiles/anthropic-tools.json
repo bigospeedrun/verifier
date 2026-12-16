@@ -13,6 +13,10 @@
     {
       "file": "patches/lean4export-natlit-parse.patch",
       "sha256": "10eb8ba02b8ea82c7a5e9fce3021eb1f80c5095dbc2343fd908eb78ae7ecdcb9"
+    },
+    {
+      "file": "patches/lean4export-expr-ptr-keys.patch",
+      "sha256": "d6b242b1feb447a590d99c72f961f8ebad225cc705de01c6ff9d564647ca30e2"
     }
   ]
 }
