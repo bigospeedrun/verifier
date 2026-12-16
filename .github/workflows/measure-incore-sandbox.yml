@@ -1,0 +1,28 @@
+name: In-core comparator sandbox on the runner (branch only)
+# Task 49290141, Lead GO 2026-12-16: one runner test before any design of the move to `lake comparator` (Lean v4.35.0).
+# Can its own bwrap sandbox run nested inside our isolated check (a systemd-run unit with launch_github's properties and an
+# outer bwrap shaped as sandbox_args), or do we use --inadvisably-no-sandbox inside our sandbox? measure/incore_sandbox.py
+# builds and checks OUR OWN tiny project only (no submission code). It posts nothing, reads no secret, never runs on main.
+on:
+  push:
+    branches: [measure/incore-sandbox]
+permissions: {}
+jobs:
+  sandbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python3 measure/incore_sandbox.py
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: incore-sandbox-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
