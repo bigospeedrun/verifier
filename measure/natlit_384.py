@@ -19,8 +19,8 @@ import verifier as v  # noqa: E402
 
 CAP_SECONDS = 20 * 60
 # Stack sampling (branch measure/natlit-384-stack, Lead GO 2026-12-16): every STACK_EVERY seconds after the
-# lean4export process appears, `sudo gdb -p <pid> -batch` prints the backtrace of its main thread (attach, print,
-# detach). The host aggregates the frames: innermost function and inclusive counts, all samples and after 5 min.
+# lean4export process appears, `sudo gdb -p <pid> -batch` prints the backtraces of all its threads (attach, print,
+# detach). The host keeps the deepest thread and aggregates its frames: innermost function and inclusive counts, all samples and after 5 min.
 STACK_EVERY = 40
 STACK_DEPTH = 60
 SAMPLE_SECONDS = 300
@@ -146,12 +146,16 @@ def stack_sampler(unit, stop, stacks, start):
                 continue
             last = time.monotonic()
             run = subprocess.run(['sudo', 'timeout', '60', 'gdb', '-p', pid, '-batch', '-nx', '-ex', 'set pagination off',
-                                  '-ex', 'thread 1', '-ex', f'bt {STACK_DEPTH}'],
+                                  '-ex', f'thread apply all bt {STACK_DEPTH}'],
                                  capture_output=True, text=True, check=False)
-            row = {'seconds': round(time.monotonic() - start), 'pid': pid, 'frames': frames(run.stdout)}
+            # Lean runs `main` on its own big-stack thread (lean::run_with_thread_stack); thread 1 only waits for it
+            # (run 49904941002). Take the deepest thread's stack: the export work.
+            threads = [frames(part) for part in re.split(r'\n(?=Thread \d+ )', run.stdout) if part.startswith('Thread ')]
+            row = {'seconds': round(time.monotonic() - start), 'pid': pid, 'threads': len(threads),
+                   'frames': max(threads, key=len) if threads else []}
             stacks.append(row)
             with (v.ART / 'gdb-stacks.txt').open('a') as f:
-                f.write(f'=== t={row["seconds"]} s pid={pid} rc={run.returncode}\n{run.stdout[-20000:]}\n{run.stderr[-2000:]}\n')
+                f.write(f'=== t={row["seconds"]} s pid={pid} rc={run.returncode}\n{run.stdout[-60000:]}\n{run.stderr[-2000:]}\n')
             print('stack sample', row['seconds'], 's:', ' <- '.join(row['frames'][:6]), flush=True)
         except Exception as e:  # a measurement only: never stop the unit
             print('stack sample failed:', type(e).__name__, flush=True)
