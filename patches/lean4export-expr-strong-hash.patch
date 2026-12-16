@@ -1,0 +1,93 @@
+BOS MEASUREMENT-ONLY patch (verifier#384, branch measure/natlit-384-hash; never on main). Applies after the two natlit
+patches. Keys the expression cache by a strong hash that reads every Nat literal in full; output unchanged.
+
+diff --git a/Export.lean b/Export.lean
+index 9ed7fef..89eda46 100644
+--- a/Export.lean
++++ b/Export.lean
+@@ -56,12 +56,42 @@ def Lean.KVMap.toJson (kvs: Lean.KVMap) : Json :=
+ structure Context where
+   env : Environment
+ 
++/-! Expression cache keys (BOS measurement patch, verifier#384). Lean's hash of `.lit (.natVal v)` is
++`mixHash 3 (UInt64.ofNat v)`, i.e. it sees only `v % 2^64`, and the cached `Expr` hash keeps 32 bits. Literals that
++share their low 64 bits (for example every multiple of 2^64) therefore hash alike, and so does every tree above them
++that differs only in such a literal. In `HashMap Expr Nat` they all fall in one bucket, and each lookup compares
++structurally against all of them: quadratic. `HKey` keeps the same equality (`Expr` BEq) but hashes with
++`strongHash`, which reads every literal in full; it is memoized per pointer (`PKey`). Output is unchanged. -/
++
++/-- A pointer key: equality and hash by object address. It holds the object, so the address is not reused. -/
++structure PKey where
++  e : Expr
++
++private unsafe def pkeyHashImpl (k : PKey) : UInt64 := hash64 (ptrAddrUnsafe k.e).toUInt64
++@[implemented_by pkeyHashImpl] opaque pkeyHash (k : PKey) : UInt64
++private unsafe def pkeyEqImpl (a b : PKey) : Bool := ptrAddrUnsafe a.e == ptrAddrUnsafe b.e
++@[implemented_by pkeyEqImpl] opaque pkeyEq (a b : PKey) : Bool
++instance : Hashable PKey := ⟨pkeyHash⟩
++instance : BEq PKey := ⟨pkeyEq⟩
++
++/-- Structural key with a strong hash: equal expressions have equal `h` (see `strongHash`). -/
++structure HKey where
++  e : Expr
++  h : UInt64
++instance : Hashable HKey := ⟨HKey.h⟩
++instance : BEq HKey := ⟨fun a b => a.h == b.h && a.e == b.e⟩
++
++/-- Reads all of `v`: its low 64 bits, its residue mod the largest 64-bit prime, and its bit length. -/
++def natHash (v : Nat) : UInt64 :=
++  mixHash (UInt64.ofNat v) (mixHash (UInt64.ofNat (v % 18446744073709551557)) (UInt64.ofNat v.log2))
++
+ structure State where
+   visitedNames : HashMap Name Nat := HashMap.emptyWithCapacity 200000 |>.insert .anonymous 0
+   visitedLevels : HashMap Level Nat := HashMap.emptyWithCapacity 1000 |>.insert .zero 0
+-  visitedExprs : HashMap Expr Nat := HashMap.emptyWithCapacity 10000000
++  visitedExprs : HashMap HKey Nat := HashMap.emptyWithCapacity 10000000
++  strongHashes : HashMap PKey UInt64 := HashMap.emptyWithCapacity 10000000
+   visitedConstants : NameHashSet := {}
+-  noMDataExprs : HashMap Expr Expr := HashMap.emptyWithCapacity 100000
++  noMDataExprs : HashMap PKey Expr := HashMap.emptyWithCapacity 100000
+   exportMData : Bool := false
+   exportUnsafe : Bool := false
+   ignoreMissing : Bool := false
+@@ -152,7 +182,7 @@ def dumpNames (uparams : List Name) : M Json := do
+   return nameIdxs.toJson
+ 
+ def removeMData (e : Expr) : M Expr := do
+-  if let some x := (← get).noMDataExprs[e]? then
++  if let some x := (← get).noMDataExprs[PKey.mk e]? then
+     return x
+   let e' ← match e with
+   | .mdata _ e' => removeMData e'
+@@ -173,13 +203,29 @@ def removeMData (e : Expr) : M Expr := do
+     pure <| e.updateForallE! (← removeMData d) (← removeMData b)
+   | .proj _ _ e2 =>
+     pure <| e.updateProj! (← removeMData e2)
+-  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert e e' })
++  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert ⟨e⟩ e' })
+   pure e'
+ 
++/-- Equal expressions (`Expr` BEq: binder names and the let `nonDep` flag are ignored, binder info is not) get equal
++hashes: the hash reads only the parts that BEq compares, and binder info is left out. -/
++partial def strongHash (e : Expr) : M UInt64 := do
++  if let some h := (← get).strongHashes[PKey.mk e]? then
++    return h
++  let h ← match e with
++    | .lit (.natVal v) => pure (mixHash 3 (natHash v))
++    | .app f a => return mixHash 5 (mixHash (← strongHash f) (← strongHash a))
++    | .lam _ d b _ | .forallE _ d b _ => return mixHash 7 (mixHash (← strongHash d) (← strongHash b))
++    | .letE _ d v b _ => return mixHash 11 (mixHash (← strongHash d) (mixHash (← strongHash v) (← strongHash b)))
++    | .mdata _ e' => return mixHash 13 (← strongHash e')
++    | .proj s i e' => return mixHash 17 (mixHash (hash s) (mixHash (hash i) (← strongHash e')))
++    | _ => pure (hash e)
++  modify fun st => { st with strongHashes := st.strongHashes.insert ⟨e⟩ h }
++  return h
++
+ mutual
+ 
+ partial def dumpExprAux (e : Expr) : M Nat := do
+-  getIdx e "ie" (·.visitedExprs) ({ · with visitedExprs := · }) do
++  getIdx (HKey.mk e (← strongHash e)) "ie" (·.visitedExprs) ({ · with visitedExprs := · }) do
+     match e with
+     | .fvar .. | .mvar .. => panic! "cannot export free variables or metavariables"
+     | .mdata a e' =>

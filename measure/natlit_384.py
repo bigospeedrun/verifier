@@ -5,7 +5,7 @@
 build artifact (verifier-build-49746528802-1-384, checked against the pack sha256 of #384's receipt) and runs only
 that export again, with the same lean4export pin AND our two natlit patches (this branch adds them to
 profiles/anthropic-tools.json; setup then runs the NatTest self-test). One launch_github 'export' unit in
-sandbox_args() (offline, systemd caps, swap rule), capped at 90 minutes. Every 5 minutes, and at the end, the host side
+sandbox_args() (offline, systemd caps, swap rule), capped at 60 minutes (branch measure/natlit-384-hash: also the strong expression hash patch). Every 5 minutes, and at the end, the host side
 prints the export bytes, the natVal count and the longest natVal (decimal digits) so far, from the growing file.
 Result: artifacts/natlit-384.json. It posts nothing and gives no verdict (test_only).
 
@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import verifier as v  # noqa: E402
 
-CAP_SECONDS = 90 * 60
+CAP_SECONDS = 60 * 60
 SAMPLE_SECONDS = 300
 # Comparator 3927ad3 Main.lean primitiveTargets (nanoda off: builtinTargets is empty).
 PRIMITIVE = ['Nat.add', 'Nat.sub', 'Nat.mul', 'Nat.pow', 'Nat.gcd', 'Nat.div', 'Nat.mod', 'Nat.beq', 'Nat.ble', 'Nat.land',
