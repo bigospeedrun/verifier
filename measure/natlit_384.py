@@ -5,19 +5,24 @@
 build artifact (verifier-build-49746528802-1-384, checked against the pack sha256 of #384's receipt) and runs only
 that export again, with the same lean4export pin AND our two natlit patches (this branch adds them to
 profiles/anthropic-tools.json; setup then runs the NatTest self-test). One launch_github 'export' unit in
-sandbox_args() (offline, systemd caps, swap rule), capped at 90 minutes. Every 5 minutes, and at the end, the host side
+sandbox_args() (offline, systemd caps, swap rule), capped at 20 minutes (branch measure/natlit-384-stack: with gdb stack samples of lean4export). Every 5 minutes, and at the end, the host side
 prints the export bytes, the natVal count and the longest natVal (decimal digits) so far, from the growing file.
 Result: artifacts/natlit-384.json. It posts nothing and gives no verdict (test_only).
 
 Reading: a fast end with a very long natVal -> the unpatched print was the cause. Still slow -> another cause.
 """
-import heapq, json, sys, threading, time
+import collections, heapq, json, re, subprocess, sys, threading, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import verifier as v  # noqa: E402
 
-CAP_SECONDS = 90 * 60
+CAP_SECONDS = 20 * 60
+# Stack sampling (branch measure/natlit-384-stack, Lead GO 2026-12-16): every STACK_EVERY seconds after the
+# lean4export process appears, `sudo gdb -p <pid> -batch` prints the backtrace of its main thread (attach, print,
+# detach). The host aggregates the frames: innermost function and inclusive counts, all samples and after 5 min.
+STACK_EVERY = 40
+STACK_DEPTH = 60
 SAMPLE_SECONDS = 300
 # Comparator 3927ad3 Main.lean primitiveTargets (nanoda off: builtinTargets is empty).
 PRIMITIVE = ['Nat.add', 'Nat.sub', 'Nat.mul', 'Nat.pow', 'Nat.gcd', 'Nat.div', 'Nat.mod', 'Nat.beq', 'Nat.ble', 'Nat.land',
@@ -110,6 +115,55 @@ def sampler(scan, unit, stop, samples, start):
             print('natlit sample failed:', type(e).__name__, flush=True)
 
 
+def frames(text):
+    """Function names of one gdb backtrace, innermost first (lines '#N  0x... in NAME (...' or '#N  NAME (...')."""
+    out = []
+    for line in text.splitlines():
+        m = re.match(r'#\d+\s+(?:0x[0-9a-f]+ in )?([^\s(]+)', line)
+        if m:
+            out.append(m.group(1)[:120])
+    return out
+
+
+def stack_sampler(unit, stop, stacks, start):
+    """Backtraces of the running lean4export (host side, root; the unit's processes are in its cgroup)."""
+    procs = Path('/sys/fs/cgroup/system.slice') / (unit + '.service') / 'cgroup.procs'
+    pid, last = None, 0.0
+    while not stop.wait(2):
+        try:
+            if pid is None or not Path(f'/proc/{pid}').exists():
+                pid = None
+                for p in procs.read_text().split():
+                    try:
+                        if Path(f'/proc/{p}/comm').read_text().strip() == 'lean4export':
+                            pid = p
+                    except OSError:
+                        pass
+                if pid is None:
+                    continue
+                last = time.monotonic() - STACK_EVERY + 20  # first sample 20 s after the export starts
+            if time.monotonic() - last < STACK_EVERY:
+                continue
+            last = time.monotonic()
+            run = subprocess.run(['sudo', 'timeout', '60', 'gdb', '-p', pid, '-batch', '-nx', '-ex', 'set pagination off',
+                                  '-ex', 'thread 1', '-ex', f'bt {STACK_DEPTH}'],
+                                 capture_output=True, text=True, check=False)
+            row = {'seconds': round(time.monotonic() - start), 'pid': pid, 'frames': frames(run.stdout)}
+            stacks.append(row)
+            with (v.ART / 'gdb-stacks.txt').open('a') as f:
+                f.write(f'=== t={row["seconds"]} s pid={pid} rc={run.returncode}\n{run.stdout[-20000:]}\n{run.stderr[-2000:]}\n')
+            print('stack sample', row['seconds'], 's:', ' <- '.join(row['frames'][:6]), flush=True)
+        except Exception as e:  # a measurement only: never stop the unit
+            print('stack sample failed:', type(e).__name__, flush=True)
+
+
+def summarize(stacks, after=0):
+    rows = [r for r in stacks if r['seconds'] >= after and r['frames']]
+    inner = collections.Counter(r['frames'][0] for r in rows)
+    incl = collections.Counter(f for r in rows for f in set(r['frames']))
+    return {'samples': len(rows), 'innermost_top': inner.most_common(15), 'inclusive_top': incl.most_common(30)}
+
+
 def main():
     v.sandbox_preflight()
     cfg = json.loads((v.WORK / 'control/lean.json').read_text())
@@ -121,12 +175,17 @@ def main():
     stop, samples, start = threading.Event(), [], time.monotonic()
     t = threading.Thread(target=sampler, args=(scan, 'bos-verifier-export', stop, samples, start), daemon=True)
     t.start()
+    stacks = []
+    v.ART.mkdir(exist_ok=True)
+    ts = threading.Thread(target=stack_sampler, args=('bos-verifier-export', stop, stacks, start), daemon=True)
+    ts.start()
     code, result, guard, unit_start, usage = v.launch_github('export', v.sandbox_args() + inside, time.time() + CAP_SECONDS, 'w')
-    stop.set(); t.join()
+    stop.set(); t.join(); ts.join()
     final = {'seconds': round(time.monotonic() - start), **scan.scan()}
     out = {'exit_code': code, 'systemd_result': result, 'guard_stop': guard, 'cap_seconds': CAP_SECONDS,
            'wall_seconds': round(time.monotonic() - unit_start, 1), **usage, 'export_names': names,
-           'samples': samples, 'final': final}
+           'samples': samples, 'final': final,
+           'stacks': {'all': summarize(stacks), 'after_5_min': summarize(stacks, 300), 'per_sample': stacks}}
     v.ART.mkdir(exist_ok=True)
     (v.ART / 'natlit-384.json').write_text(json.dumps(out, indent=1))
     print('natlit final', json.dumps(final), flush=True)
