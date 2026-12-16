@@ -1,0 +1,77 @@
+name: '#384 solution export with the natlit patches (branch only)'
+# Lead GO 2026-12-16: is the 5.46 h lean4export of #384 (run 49746528802) the quadratic natVal print? It restores #384's
+# own build artifact (verifier-build-49746528802-1-384, kept until about 09:41Z 2026-12-17) and runs only the solution
+# export again, with lean4export 15f6055 plus our two natlit patches (this branch adds them to
+# profiles/anthropic-tools.json), capped at 90 minutes (measure/natlit_384.py). It holds the SMOKE lease for the whole
+# run (never the queue lease). It posts nothing, reads no secret but the job token (lease ref, the other run's
+# artifact), and never runs on main.
+on:
+  push:
+    branches: [measure/natlit-384]
+permissions: {}
+jobs:
+  lease:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, 'scripts')
+          import queue_lease as q
+          lease = q.acquire(q.SMOKE_REF)
+          if lease is None:
+              print(f'::error::smoke lease held by run {q.holder(q.SMOKE_REF)}; push again when that run is completed')
+              sys.exit(1)
+          print('smoke lease acquired for this run')
+          PY
+  measure:
+    needs: lease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    env:
+      BOS_REQUEST_PATH: measure/natlit-384-request.json
+      BOS_SPLIT: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verifier-build-49746528802-1-384
+          path: build-artifact
+          run-id: 49746528802
+          github-token: ${{ github.token }}
+      # The pack sha256 is the one in #384's receipt (pack.sha256 = unpack.sha256). The record sha256 was a job output of
+      # that run, which GitHub no longer shows; the record is data only (job 1's build attempts), so we take its digest
+      # here. The build files themselves are checked against the pinned pack sha256.
+      - id: record
+        run: echo "sha256=$(sha256sum build-artifact/build.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - env:
+          BOS_BUILD_RESULT: success
+          BOS_BUILD_SHA256: 17bf69de8236e0e9f210ae70afdf207d8603ad619b568aa8a9531e946449bd40
+          BOS_BUILD_RECORD_SHA256: ${{ steps.record.outputs.sha256 }}
+        run: python3 scripts/verifier.py unpack
+      - run: python3 measure/natlit_384.py
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: natlit-384-measure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
