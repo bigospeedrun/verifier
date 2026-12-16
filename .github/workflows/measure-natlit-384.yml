@@ -1,4 +1,4 @@
-name: '#384 solution export with the natlit patches and address-keyed Expr caches (branch only)'
+name: '#384 full Lean check (test_only) with the address-keyed lean4export (branch only)'
 # Lead GO 2026-12-16: is the 5.46 h lean4export of #384 (run 49746528802) the quadratic natVal print? It restores #384's
 # own build artifact (verifier-build-49746528802-1-384, kept until about 09:41Z 2026-12-17) and runs only the solution
 # export again, with lean4export 15f6055 plus our two natlit patches (this branch adds them to
@@ -8,7 +8,7 @@ name: '#384 solution export with the natlit patches and address-keyed Expr cache
 # artifact), and never runs on main.
 on:
   push:
-    branches: [measure/natlit-384-ptr]
+    branches: [measure/natlit-384-ptr-full]
 permissions: {}
 jobs:
   lease:
@@ -37,7 +37,7 @@ jobs:
   measure:
     needs: lease
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 330
     permissions:
       contents: read
       actions: read
@@ -68,11 +68,16 @@ jobs:
           BOS_BUILD_SHA256: 17bf69de8236e0e9f210ae70afdf207d8603ad619b568aa8a9531e946449bd40
           BOS_BUILD_RECORD_SHA256: ${{ steps.record.outputs.sha256 }}
         run: python3 scripts/verifier.py unpack
-      - run: python3 measure/natlit_384.py
+      # Lead GO 2026-12-16: the normal Lean check and the nanoda check on #384's build, with the address-keyed exporter
+      # (profiles/anthropic-tools.json on this branch). test_only: posts nothing, no issue comment, no row.
+      - continue-on-error: true
+        run: python3 scripts/verifier.py verify_lean
+      - continue-on-error: true
+        run: python3 scripts/verifier.py verify_nanoda
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: natlit-384-ptr-measure-${{ github.run_id }}-${{ github.run_attempt }}
+          name: natlit-384-ptr-full-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 90
