@@ -1,12 +1,12 @@
 BOS patch (verifier#384): hash-consed expression cache in lean4export. Applies after the two natlit patches.
-visitedExprs is keyed by a canonical id (address map, then node shape with child ids), equal exactly when Expr BEq
-holds; noMDataExprs is keyed by address. Output is the same as before; O(1) per node instead of a structural compare.
+visitedExprs and noMDataExprs are keyed by a canonical id (address map, then node shape with child ids), equal exactly
+when Expr BEq (lean_expr_eqv) holds. Output is the same as before; O(1) per node instead of a structural compare.
 
 diff --git a/Export.lean b/Export.lean
-index 9ed7fef..a14fce0 100644
+index 9ed7fef..bf86aea 100644
 --- a/Export.lean
 +++ b/Export.lean
-@@ -56,12 +56,90 @@ def Lean.KVMap.toJson (kvs: Lean.KVMap) : Json :=
+@@ -56,12 +56,91 @@ def Lean.KVMap.toJson (kvs: Lean.KVMap) : Json :=
  structure Context where
    env : Environment
  
@@ -17,8 +17,9 @@ index 9ed7fef..a14fce0 100644
 +miss a map from the node's `Shape` (its kind, its own data and the canonical ids of its children) to the id. Two
 +expressions get the same id exactly when `Expr` BEq holds: the shape keeps what `lean_expr_eqv` compares (literal
 +value, bvar index, sort level, constant name and levels, projection name and index, the let `nonDep` flag, mdata) and
-+drops what it ignores (binder names, binder info, let names). `visitedExprs` is then keyed by the canonical id, so the
-+export order and output are the same as before, with O(1) work per node. `noMDataExprs` is keyed by address. -/
++drops what it ignores (binder names, binder info, let names); mdata entries are compared in order, as the kernel's
++list equality. `visitedExprs` and `noMDataExprs` are then keyed by the canonical id, so the export order and output
++are the same as before, with O(1) work per node. -/
 +
 +/-- A pointer key: equality and hash by object address. It holds the object, so the address is not reused. -/
 +structure PKey where
@@ -64,7 +65,7 @@ index 9ed7fef..a14fce0 100644
 +  | .letE d v b x, .letE d' v' b' y => d == d' && v == v' && b == b' && x == y
 +  | .natLit v, .natLit w => v == w
 +  | .strLit v, .strLit w => v == w
-+  | .mdata m e, .mdata m' e' => e == e' && m == m'
++  | .mdata m e, .mdata m' e' => e == e' && m.entries == m'.entries
 +  | .proj s i e, .proj t j e' => e == e' && i == j && s == t
 +  | _, _ => false
 +
@@ -95,26 +96,13 @@ index 9ed7fef..a14fce0 100644
 +  canonByShape : HashMap Shape Nat := HashMap.emptyWithCapacity 10000000
    visitedConstants : NameHashSet := {}
 -  noMDataExprs : HashMap Expr Expr := HashMap.emptyWithCapacity 100000
-+  noMDataExprs : HashMap PKey Expr := HashMap.emptyWithCapacity 100000
++  noMDataExprs : HashMap Nat Expr := HashMap.emptyWithCapacity 100000
    exportMData : Bool := false
    exportUnsafe : Bool := false
    ignoreMissing : Bool := false
-@@ -152,7 +230,7 @@ def dumpNames (uparams : List Name) : M Json := do
+@@ -151,8 +230,54 @@ def dumpNames (uparams : List Name) : M Json := do
+   let nameIdxs ← uparams.mapM dumpName
    return nameIdxs.toJson
- 
- def removeMData (e : Expr) : M Expr := do
--  if let some x := (← get).noMDataExprs[e]? then
-+  if let some x := (← get).noMDataExprs[PKey.mk e]? then
-     return x
-   let e' ← match e with
-   | .mdata _ e' => removeMData e'
-@@ -173,13 +251,59 @@ def removeMData (e : Expr) : M Expr := do
-     pure <| e.updateForallE! (← removeMData d) (← removeMData b)
-   | .proj _ _ e2 =>
-     pure <| e.updateProj! (← removeMData e2)
--  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert e e' })
-+  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert ⟨e⟩ e' })
-   pure e'
  
 +/-- The canonical id of `e`: equal ids exactly when `Expr` BEq holds (see `Shape`). It prints nothing. -/
 +partial def canon (e : Expr) : M Nat := do
@@ -161,6 +149,21 @@ index 9ed7fef..a14fce0 100644
 +  modify fun st => { st with canonByPtr := st.canonByPtr.insert ⟨e⟩ c }
 +  return c
 +
+ def removeMData (e : Expr) : M Expr := do
+-  if let some x := (← get).noMDataExprs[e]? then
++  let c ← canon e
++  if let some x := (← get).noMDataExprs[c]? then
+     return x
+   let e' ← match e with
+   | .mdata _ e' => removeMData e'
+@@ -173,13 +298,14 @@ def removeMData (e : Expr) : M Expr := do
+     pure <| e.updateForallE! (← removeMData d) (← removeMData b)
+   | .proj _ _ e2 =>
+     pure <| e.updateProj! (← removeMData e2)
+-  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert e e' })
++  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert c e' })
+   pure e'
+ 
  mutual
  
  partial def dumpExprAux (e : Expr) : M Nat := do
