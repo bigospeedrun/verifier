@@ -1,0 +1,187 @@
+name: Hash-consing lean4export on #390 (identity) and #384 (speed) (branch only)
+# Lead GO 2026-12-18 (verifier#384): patches/lean4export-expr-hashcons.patch on two real proofs, in parallel.
+# #390 (Tao He, 1fb7e2da, Lean Verified with today's exporter): build, then the solution export with today's exporter and
+# with the hash-consing one; the sha256 of both must be equal. #384 (8144b0ae, today's exporter stalls): build, then the
+# hash-consing export only, cap 60 min, counters every 5 min. The patch is in no tool file: measure/hashcons.py builds a
+# second exporter beside the one setup builds. Holds the SMOKE lease (never the queue lease; live submissions run on their
+# own lease and runners). Posts nothing, reads no secret but the job token for the lease ref, never runs on main.
+on:
+  push:
+    branches: [measure/hashcons]
+permissions: {}
+jobs:
+  lease:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, 'scripts')
+          import queue_lease as q
+          lease = q.acquire(q.SMOKE_REF)
+          if lease is None:
+              print(f'::error::smoke lease held by run {q.holder(q.SMOKE_REF)}; push again when that run is completed')
+              sys.exit(1)
+          print('smoke lease acquired for this run')
+          PY
+  build390:
+    needs: lease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      BOS_REQUEST_PATH: measure/hashcons-390-request.json
+      BOS_SPLIT: 'true'
+    outputs:
+      build_sha256: ${{ steps.pack.outputs.build_sha256 }}
+      build_record_sha256: ${{ steps.pack.outputs.build_record_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: prepare
+        run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      - run: python3 scripts/verifier.py build
+      - id: pack
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 scripts/verifier.py pack
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}-390
+          path: build-artifact/
+          if-no-files-found: error
+          retention-days: 7
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hashcons-build-${{ github.run_id }}-${{ github.run_attempt }}-390
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+  build384:
+    needs: lease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      BOS_REQUEST_PATH: measure/hashcons-384-request.json
+      BOS_SPLIT: 'true'
+    outputs:
+      build_sha256: ${{ steps.pack.outputs.build_sha256 }}
+      build_record_sha256: ${{ steps.pack.outputs.build_record_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: prepare
+        run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      - run: python3 scripts/verifier.py build
+      - id: pack
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 scripts/verifier.py pack
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}-384
+          path: build-artifact/
+          if-no-files-found: error
+          retention-days: 7
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hashcons-build-${{ github.run_id }}-${{ github.run_attempt }}-384
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+  measure390:
+    needs: build390
+    if: ${{ !cancelled() && needs.build390.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    env:
+      BOS_REQUEST_PATH: measure/hashcons-390-request.json
+      BOS_SPLIT: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      # Trusted, before any submission file is restored: our patch on the pinned exporter source.
+      - run: python3 measure/hashcons.py build-hc
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}-390
+          path: build-artifact
+      - env:
+          BOS_BUILD_RESULT: ${{ needs.build390.result }}
+          BOS_BUILD_SHA256: ${{ needs.build390.outputs.build_sha256 }}
+          BOS_BUILD_RECORD_SHA256: ${{ needs.build390.outputs.build_record_sha256 }}
+        run: python3 scripts/verifier.py unpack
+      - run: python3 measure/hashcons.py identity
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hashcons-identity-${{ github.run_id }}-${{ github.run_attempt }}-390
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+  measure384:
+    needs: build384
+    if: ${{ !cancelled() && needs.build384.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    env:
+      BOS_REQUEST_PATH: measure/hashcons-384-request.json
+      BOS_SPLIT: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      # Trusted, before any submission file is restored: our patch on the pinned exporter source.
+      - run: python3 measure/hashcons.py build-hc
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}-384
+          path: build-artifact
+      - env:
+          BOS_BUILD_RESULT: ${{ needs.build384.result }}
+          BOS_BUILD_SHA256: ${{ needs.build384.outputs.build_sha256 }}
+          BOS_BUILD_RECORD_SHA256: ${{ needs.build384.outputs.build_record_sha256 }}
+        run: python3 scripts/verifier.py unpack
+      - run: python3 measure/hashcons.py speed
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hashcons-speed-${{ github.run_id }}-${{ github.run_attempt }}-384
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90

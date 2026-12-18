@@ -1,0 +1,172 @@
+BOS patch (verifier#384): hash-consed expression cache in lean4export. Applies after the two natlit patches.
+visitedExprs is keyed by a canonical id (address map, then node shape with child ids), equal exactly when Expr BEq
+holds; noMDataExprs is keyed by address. Output is the same as before; O(1) per node instead of a structural compare.
+
+diff --git a/Export.lean b/Export.lean
+index 9ed7fef..a14fce0 100644
+--- a/Export.lean
++++ b/Export.lean
+@@ -56,12 +56,90 @@ def Lean.KVMap.toJson (kvs: Lean.KVMap) : Json :=
+ structure Context where
+   env : Environment
+ 
++/-! Hash-consed expression cache (BOS patch, verifier#384). `visitedExprs` was a `HashMap Expr Nat`: every lookup
++compared expressions structurally (`Expr` BEq = `lean_expr_eqv`), and a proof with many structurally equal trees at
++different addresses spent hours there (#384: 5 h 27 min without an end; the stack samples were 22 of 22 in
++`lean_expr_eqv` under these maps). Now each expression gets a canonical id: an address map (`PKey`) in front, and on a
++miss a map from the node's `Shape` (its kind, its own data and the canonical ids of its children) to the id. Two
++expressions get the same id exactly when `Expr` BEq holds: the shape keeps what `lean_expr_eqv` compares (literal
++value, bvar index, sort level, constant name and levels, projection name and index, the let `nonDep` flag, mdata) and
++drops what it ignores (binder names, binder info, let names). `visitedExprs` is then keyed by the canonical id, so the
++export order and output are the same as before, with O(1) work per node. `noMDataExprs` is keyed by address. -/
++
++/-- A pointer key: equality and hash by object address. It holds the object, so the address is not reused. -/
++structure PKey where
++  e : Expr
++
++private unsafe def pkeyHashImpl (k : PKey) : UInt64 := hash64 (ptrAddrUnsafe k.e).toUInt64
++@[implemented_by pkeyHashImpl] opaque pkeyHash (k : PKey) : UInt64
++private unsafe def pkeyEqImpl (a b : PKey) : Bool := ptrAddrUnsafe a.e == ptrAddrUnsafe b.e
++@[implemented_by pkeyEqImpl] opaque pkeyEq (a b : PKey) : Bool
++instance : Hashable PKey := ⟨pkeyHash⟩
++instance : BEq PKey := ⟨pkeyEq⟩
++
++/-- Reads all of `v` (Lean's `hash` of a `Nat` is `v % 2^64`): low 64 bits, residue mod the largest 64-bit prime, and
++bit length. -/
++def natHash (v : Nat) : UInt64 :=
++  mixHash (UInt64.ofNat v) (mixHash (UInt64.ofNat (v % 18446744073709551557)) (UInt64.ofNat v.log2))
++
++/-- One expression node with its children replaced by canonical ids. -/
++inductive Shape where
++  | bvar (i : Nat)
++  | fvar (id : FVarId)
++  | mvar (id : MVarId)
++  | sort (l : Level)
++  | const (n : Name) (us : List Level)
++  | app (f a : Nat)
++  | lam (d b : Nat)
++  | forallE (d b : Nat)
++  | letE (d v b : Nat) (nonDep : Bool)
++  | natLit (v : Nat)
++  | strLit (v : String)
++  | mdata (m : MData) (e : Nat)
++  | proj (s : Name) (i : Nat) (e : Nat)
++
++def Shape.beq : Shape → Shape → Bool
++  | .bvar i, .bvar j => i == j
++  | .fvar a, .fvar b => a == b
++  | .mvar a, .mvar b => a == b
++  | .sort l, .sort k => l == k
++  | .const n us, .const m vs => n == m && us == vs
++  | .app f a, .app g b => f == g && a == b
++  | .lam d b, .lam d' b' => d == d' && b == b'
++  | .forallE d b, .forallE d' b' => d == d' && b == b'
++  | .letE d v b x, .letE d' v' b' y => d == d' && v == v' && b == b' && x == y
++  | .natLit v, .natLit w => v == w
++  | .strLit v, .strLit w => v == w
++  | .mdata m e, .mdata m' e' => e == e' && m == m'
++  | .proj s i e, .proj t j e' => e == e' && i == j && s == t
++  | _, _ => false
++
++def Shape.hash : Shape → UInt64
++  | .bvar i => mixHash 1 (UInt64.ofNat i)
++  | .fvar a => mixHash 2 (Hashable.hash a)
++  | .mvar a => mixHash 3 (Hashable.hash a)
++  | .sort l => mixHash 4 (Hashable.hash l)
++  | .const n us => mixHash 5 (mixHash (Hashable.hash n) (Hashable.hash us))
++  | .app f a => mixHash 6 (mixHash (UInt64.ofNat f) (UInt64.ofNat a))
++  | .lam d b => mixHash 7 (mixHash (UInt64.ofNat d) (UInt64.ofNat b))
++  | .forallE d b => mixHash 8 (mixHash (UInt64.ofNat d) (UInt64.ofNat b))
++  | .letE d v b x => mixHash 9 (mixHash (UInt64.ofNat d) (mixHash (UInt64.ofNat v) (mixHash (UInt64.ofNat b) (if x then 1 else 0))))
++  | .natLit v => mixHash 10 (natHash v)
++  | .strLit v => mixHash 11 (Hashable.hash v)
++  | .mdata m e => mixHash 12 (mixHash (UInt64.ofNat m.size) (UInt64.ofNat e))
++  | .proj s i e => mixHash 13 (mixHash (Hashable.hash s) (mixHash (UInt64.ofNat i) (UInt64.ofNat e)))
++
++instance : BEq Shape := ⟨Shape.beq⟩
++instance : Hashable Shape := ⟨Shape.hash⟩
++
+ structure State where
+   visitedNames : HashMap Name Nat := HashMap.emptyWithCapacity 200000 |>.insert .anonymous 0
+   visitedLevels : HashMap Level Nat := HashMap.emptyWithCapacity 1000 |>.insert .zero 0
+-  visitedExprs : HashMap Expr Nat := HashMap.emptyWithCapacity 10000000
++  visitedExprs : HashMap Nat Nat := HashMap.emptyWithCapacity 10000000
++  canonByPtr : HashMap PKey Nat := HashMap.emptyWithCapacity 10000000
++  canonByShape : HashMap Shape Nat := HashMap.emptyWithCapacity 10000000
+   visitedConstants : NameHashSet := {}
+-  noMDataExprs : HashMap Expr Expr := HashMap.emptyWithCapacity 100000
++  noMDataExprs : HashMap PKey Expr := HashMap.emptyWithCapacity 100000
+   exportMData : Bool := false
+   exportUnsafe : Bool := false
+   ignoreMissing : Bool := false
+@@ -152,7 +230,7 @@ def dumpNames (uparams : List Name) : M Json := do
+   return nameIdxs.toJson
+ 
+ def removeMData (e : Expr) : M Expr := do
+-  if let some x := (← get).noMDataExprs[e]? then
++  if let some x := (← get).noMDataExprs[PKey.mk e]? then
+     return x
+   let e' ← match e with
+   | .mdata _ e' => removeMData e'
+@@ -173,13 +251,59 @@ def removeMData (e : Expr) : M Expr := do
+     pure <| e.updateForallE! (← removeMData d) (← removeMData b)
+   | .proj _ _ e2 =>
+     pure <| e.updateProj! (← removeMData e2)
+-  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert e e' })
++  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert ⟨e⟩ e' })
+   pure e'
+ 
++/-- The canonical id of `e`: equal ids exactly when `Expr` BEq holds (see `Shape`). It prints nothing. -/
++partial def canon (e : Expr) : M Nat := do
++  if let some c := (← get).canonByPtr[PKey.mk e]? then
++    return c
++  let sh ← match e with
++    | .bvar i => pure (Shape.bvar i)
++    | .fvar id => pure (Shape.fvar id)
++    | .mvar id => pure (Shape.mvar id)
++    | .sort l => pure (Shape.sort l)
++    | .const n us => pure (Shape.const n us)
++    | .app f a => do
++      let cf ← canon f
++      let ca ← canon a
++      pure (Shape.app cf ca)
++    | .lam _ d b _ => do
++      let cd ← canon d
++      let cb ← canon b
++      pure (Shape.lam cd cb)
++    | .forallE _ d b _ => do
++      let cd ← canon d
++      let cb ← canon b
++      pure (Shape.forallE cd cb)
++    | .letE _ d v b nonDep => do
++      let cd ← canon d
++      let cv ← canon v
++      let cb ← canon b
++      pure (Shape.letE cd cv cb nonDep)
++    | .lit (.natVal v) => pure (Shape.natLit v)
++    | .lit (.strVal v) => pure (Shape.strLit v)
++    | .mdata m e' => do
++      let ce ← canon e'
++      pure (Shape.mdata m ce)
++    | .proj s i e' => do
++      let ce ← canon e'
++      pure (Shape.proj s i ce)
++  let found := (← get).canonByShape[sh]?
++  let c ← match found with
++    | some c => pure c
++    | none => do
++      let c := (← get).canonByShape.size
++      modify fun st => { st with canonByShape := st.canonByShape.insert sh c }
++      pure c
++  modify fun st => { st with canonByPtr := st.canonByPtr.insert ⟨e⟩ c }
++  return c
++
+ mutual
+ 
+ partial def dumpExprAux (e : Expr) : M Nat := do
+-  getIdx e "ie" (·.visitedExprs) ({ · with visitedExprs := · }) do
++  let c ← canon e
++  getIdx c "ie" (·.visitedExprs) ({ · with visitedExprs := · }) do
+     match e with
+     | .fvar .. | .mvar .. => panic! "cannot export free variables or metavariables"
+     | .mdata a e' =>
