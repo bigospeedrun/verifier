@@ -1,0 +1,123 @@
+name: Hash-consing lean4export v3 on #390 (identity) and #384 (speed, memory) (branch only)
+# Lead GO 2026-12-18 (verifier#384): patches/lean4export-expr-hashcons-v3.patch, the candidate we would pin, on two real
+# proofs, in parallel. No new build: each job restores a build artifact of run 50385262225 (kept until 2026-12-25),
+# checked against the pack sha256 in that job's receipt. #390 (Tao He, 1fb7e2da, Lean Verified with today's exporter): the
+# solution export with today's exporter and with v3; the sha256 of both must be equal. #384 (8144b0ae, today's exporter
+# stalls): the v3 export only, cap 60 min, counters every 5 min. The patch is in no tool file: measure/hashcons.py builds a
+# second exporter beside the one setup builds. Holds the SMOKE lease (never the queue lease; live submissions run on their
+# own lease and runners). Posts nothing, reads no secret but the job token (lease ref, the other run's artifacts), never
+# runs on main.
+on:
+  push:
+    branches: [measure/hashcons-v3]
+permissions: {}
+jobs:
+  lease:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, 'scripts')
+          import queue_lease as q
+          lease = q.acquire(q.SMOKE_REF)
+          if lease is None:
+              print(f'::error::smoke lease held by run {q.holder(q.SMOKE_REF)}; push again when that run is completed')
+              sys.exit(1)
+          print('smoke lease acquired for this run')
+          PY
+  measure390:
+    needs: lease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
+    env:
+      BOS_REQUEST_PATH: measure/hashcons-390-request.json
+      BOS_SPLIT: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      # Trusted, before any submission file is restored: our patch on the pinned exporter source.
+      - run: python3 measure/hashcons.py build-hc
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verifier-build-50385262225-2-390
+          path: build-artifact
+          run-id: 50385262225
+          github-token: ${{ github.token }}
+      # The pack sha256 is the one in that build job's receipt (hashcons-build-50385262225-2-390, pack.sha256). The record
+      # is data only (the build job's attempts); its digest is taken here. The build files are checked against the pack pin.
+      - id: record
+        run: echo "sha256=$(sha256sum build-artifact/build.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - env:
+          BOS_BUILD_RESULT: success
+          BOS_BUILD_SHA256: c0e4dde5251368441c930949672c32a62a82b953228f7cefc6210fdee34fcab5
+          BOS_BUILD_RECORD_SHA256: ${{ steps.record.outputs.sha256 }}
+        run: python3 scripts/verifier.py unpack
+      - run: python3 measure/hashcons.py identity
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hashcons-v3-identity-${{ github.run_id }}-${{ github.run_attempt }}-390
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+  measure384:
+    needs: lease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
+    env:
+      BOS_REQUEST_PATH: measure/hashcons-384-request.json
+      BOS_SPLIT: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      # Trusted, before any submission file is restored: our patch on the pinned exporter source.
+      - run: python3 measure/hashcons.py build-hc
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verifier-build-50385262225-1-384
+          path: build-artifact
+          run-id: 50385262225
+          github-token: ${{ github.token }}
+      # The pack sha256 is the one in that build job's receipt (hashcons-build-50385262225-1-384, pack.sha256). The record
+      # is data only (the build job's attempts); its digest is taken here. The build files are checked against the pack pin.
+      - id: record
+        run: echo "sha256=$(sha256sum build-artifact/build.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - env:
+          BOS_BUILD_RESULT: success
+          BOS_BUILD_SHA256: 5239e99c823d9f3ae91f5692a0bc2dfb1a42bf0ced2a39d8b99327e0b8308670
+          BOS_BUILD_RECORD_SHA256: ${{ steps.record.outputs.sha256 }}
+        run: python3 scripts/verifier.py unpack
+      - run: python3 measure/hashcons.py speed
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hashcons-v3-speed-${{ github.run_id }}-${{ github.run_attempt }}-384
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90

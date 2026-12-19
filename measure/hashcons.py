@@ -1,5 +1,6 @@
-"""Branch only (Lead GO 2026-12-18, verifier#384): the hash-consing lean4export (patches/lean4export-expr-hashcons.patch,
-after the two natlit patches) on two real proofs. Not in any tool file: setup builds today's exporter (natlit patches,
+"""Branch only (Lead GO 2026-12-18, verifier#384): the hash-consing lean4export v3
+(patches/lean4export-expr-hashcons-v3.patch, after the two natlit patches; the candidate we would pin) on two real proofs,
+with the build artifacts of run 50385262225 (no new build). Not in any tool file: setup builds today's exporter (natlit patches,
 profiles/anthropic-tools.json) as always, and `build-hc` builds a second copy with the hash-consing patch (trusted, before
 any submission code: our patch on the pinned leanprover source).
 
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import verifier as v  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-PATCH = ROOT / 'patches/lean4export-expr-hashcons.patch'
+PATCH = ROOT / 'patches/lean4export-expr-hashcons-v3.patch'
 SAMPLE_SECONDS = 300
 # Comparator 3927ad3 Main.lean primitiveTargets (nanoda off: builtinTargets is empty), as Comparator exports them.
 PRIMITIVE = ['Nat.add', 'Nat.sub', 'Nat.mul', 'Nat.pow', 'Nat.gcd', 'Nat.div', 'Nat.mod', 'Nat.beq', 'Nat.ble', 'Nat.land',

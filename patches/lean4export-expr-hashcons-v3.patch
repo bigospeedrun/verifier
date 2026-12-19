@@ -1,12 +1,12 @@
 BOS patch (verifier#384): hash-consed expression cache in lean4export. Applies after the two natlit patches.
-visitedExprs and noMDataExprs are keyed by a canonical id (address map, then node shape with child ids), equal exactly
-when Expr BEq (lean_expr_eqv) holds. Output is the same as before; O(1) per node instead of a structural compare.
+Expression indices and noMDataExprs are keyed by a canonical id (address map, then node shape with child ids), equal
+exactly when Expr BEq (lean_expr_eqv) holds. The address map is emptied per dumpExpr call. Output is the same as before.
 
 diff --git a/Export.lean b/Export.lean
-index 9ed7fef..bf86aea 100644
+index 9ed7fef..9716342 100644
 --- a/Export.lean
 +++ b/Export.lean
-@@ -56,12 +56,91 @@ def Lean.KVMap.toJson (kvs: Lean.KVMap) : Json :=
+@@ -56,12 +56,94 @@ def Lean.KVMap.toJson (kvs: Lean.KVMap) : Json :=
  structure Context where
    env : Environment
  
@@ -18,8 +18,9 @@ index 9ed7fef..bf86aea 100644
 +expressions get the same id exactly when `Expr` BEq holds: the shape keeps what `lean_expr_eqv` compares (literal
 +value, bvar index, sort level, constant name and levels, projection name and index, the let `nonDep` flag, mdata) and
 +drops what it ignores (binder names, binder info, let names); mdata entries are compared in order, as the kernel's
-+list equality. `visitedExprs` and `noMDataExprs` are then keyed by the canonical id, so the export order and output
-+are the same as before, with O(1) work per node. -/
++list equality. `exprIdx` (formerly `visitedExprs`) and `noMDataExprs` are then keyed by the canonical id, so the export order and
++output are the same as before, with O(1) work per node. The address map is emptied per `dumpExpr` call (memory); the
++shape map, which holds no `Expr`, lives for the whole export. -/
 +
 +/-- A pointer key: equality and hash by object address. It holds the object, so the address is not reused. -/
 +structure PKey where
@@ -91,8 +92,10 @@ index 9ed7fef..bf86aea 100644
    visitedNames : HashMap Name Nat := HashMap.emptyWithCapacity 200000 |>.insert .anonymous 0
    visitedLevels : HashMap Level Nat := HashMap.emptyWithCapacity 1000 |>.insert .zero 0
 -  visitedExprs : HashMap Expr Nat := HashMap.emptyWithCapacity 10000000
-+  visitedExprs : HashMap Nat Nat := HashMap.emptyWithCapacity 10000000
-+  canonByPtr : HashMap PKey Nat := HashMap.emptyWithCapacity 10000000
++  /-- Export index + 1 of each canonical id (0: not exported yet). Canonical ids are dense, so an array. -/
++  exprIdx : Array Nat := Array.mkEmpty 10000000
++  exprCount : Nat := 0
++  canonByPtr : HashMap PKey Nat := {}
 +  canonByShape : HashMap Shape Nat := HashMap.emptyWithCapacity 10000000
    visitedConstants : NameHashSet := {}
 -  noMDataExprs : HashMap Expr Expr := HashMap.emptyWithCapacity 100000
@@ -100,7 +103,7 @@ index 9ed7fef..bf86aea 100644
    exportMData : Bool := false
    exportUnsafe : Bool := false
    ignoreMissing : Bool := false
-@@ -151,8 +230,54 @@ def dumpNames (uparams : List Name) : M Json := do
+@@ -151,8 +233,54 @@ def dumpNames (uparams : List Name) : M Json := do
    let nameIdxs ← uparams.mapM dumpName
    return nameIdxs.toJson
  
@@ -156,7 +159,7 @@ index 9ed7fef..bf86aea 100644
      return x
    let e' ← match e with
    | .mdata _ e' => removeMData e'
-@@ -173,13 +298,14 @@ def removeMData (e : Expr) : M Expr := do
+@@ -173,13 +301,17 @@ def removeMData (e : Expr) : M Expr := do
      pure <| e.updateForallE! (← removeMData d) (← removeMData b)
    | .proj _ _ e2 =>
      pure <| e.updateProj! (← removeMData e2)
@@ -169,7 +172,40 @@ index 9ed7fef..bf86aea 100644
  partial def dumpExprAux (e : Expr) : M Nat := do
 -  getIdx e "ie" (·.visitedExprs) ({ · with visitedExprs := · }) do
 +  let c ← canon e
-+  getIdx c "ie" (·.visitedExprs) ({ · with visitedExprs := · }) do
++  if let some v := (← get).exprIdx[c]? then
++    if v != 0 then return v - 1
++  -- As getIdx: the children are printed first (inside the match), then this node with the next index.
++  let mk : M Json := do
      match e with
      | .fvar .. | .mvar .. => panic! "cannot export free variables or metavariables"
      | .mdata a e' =>
+@@ -237,6 +369,19 @@ partial def dumpExprAux (e : Expr) : M Nat := do
+         ("struct", ← dumpExprAux e)
+       ])
+     ]
++  let s ← mk
++  let idx := (← get).exprCount
++  IO.println (s.setObjVal! "ie" idx).compress
++  -- Take the array out of the state first, so that it has one reference and push/set! work in place.
++  modify fun st =>
++    let a0 := st.exprIdx
++    let st := { st with exprIdx := #[] }
++    let a := Id.run do
++      let mut a := a0
++      while a.size ≤ c do a := a.push 0
++      return a.set! c (idx + 1)
++    { st with exprIdx := a, exprCount := idx + 1 }
++  return idx
+ where
+   dumpNatDeps : M Unit := do
+     let nat := ``Nat
+@@ -251,6 +396,9 @@ where
+     then dumpConstant stringOfList
+ 
+ partial def dumpExpr (e : Expr) : M Nat := do
++    -- The address map only speeds up `canon`; ids come from `canonByShape`. Emptied per expression, so it does not keep
++    -- every visited `Expr` alive for the whole export (#384: 13 GB without page cache with one map for the whole export).
++    modify (fun st => { st with canonByPtr := HashMap.emptyWithCapacity })
+     let aux (e : Expr) : M Expr := do
+       modify (fun st => { st with noMDataExprs := HashMap.emptyWithCapacity })
+       removeMData e
