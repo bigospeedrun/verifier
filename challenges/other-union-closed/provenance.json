@@ -10,7 +10,7 @@
   "local_lines": "10-19",
   "local_sha256": "66d507372afec69741288791440c92e7dab186f51b9a8830a986e0eeea81ede8",
   "local_git_blob": "ad723be8e869d7e93440e7507d06a5e153250830",
-  "local_change": "The namespace UnionClosed is BigOSpeedrun.UnionClosed (lines 14 and 19); `import Mathlib` and a header comment replace the module header, `public import FormalConjecturesUtil` and `@[expose] public section`. The target Race.bound is union_closed.variants.yu (lines 74-79) with 0.38234 replaced by the submitted rational and IsUnionClosed in our namespace (submissions.challenge_source).",
+  "local_change": "The namespace UnionClosed is BigOSpeedrun.UnionClosed (lines 14 and 19); `import Mathlib` and a header comment replace the module header, `public import FormalConjecturesUtil` and `@[expose] public section`. One blank line is added before `end` (line 18). The target Race.bound is union_closed.variants.yu (lines 74-79) with 0.38234 replaced by the submitted rational and IsUnionClosed in our namespace (submissions.challenge_source).",
   "target_source_lines": "74-79",
   "source_author": "The Formal Conjectures Authors",
   "license": "Apache-2.0",

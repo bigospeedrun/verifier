@@ -212,15 +212,15 @@ class RouteTests(unittest.TestCase):
             self.assertEqual((record['score'], record['leader_ids'], record['any_lean_verified_at_bound']),
                              ('0', ['profile-range'], False))
 
-    def test_the_route_is_closed_until_its_smoke(self):
-        self.assertIn(KEY, s.CLOSED)
-        self.assertEqual(s.envelope_model_id(KEY), 'closed/union-closed')
+    def test_the_route_is_open_after_its_smoke(self):
+        self.assertNotIn(KEY, s.CLOSED)
+        self.assertEqual(s.envelope_model_id(KEY), 'other/union-closed')
         options = (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text().split('options: [')[1].split(']')[0]
         self.assertIn(KEY, [name.strip() for name in options.split(',')])
         with self.assertRaises(ValueError) as caught:
             s.validate_submission({'schema_version': 1, 'problem': 'no-such-problem', 'bound': '1/3', 'repo_url': 'x',
                                    'commit': 'a' * 40, 'authors': []})
-        self.assertNotIn(KEY, str(caught.exception))
+        self.assertIn(KEY, str(caught.exception))
 
 
 if __name__ == '__main__':

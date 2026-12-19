@@ -693,8 +693,8 @@ class ContingencyTablesSmokeTests(SubsetSumSmokeTests):
 class UnionClosedSmokeTests(SubsetSumSmokeTests):
     """The union-closed runs before that problem opens (task 66e56b49): our own fixture repository with hhmm-umr's proof
     (Apache-2.0) and our bridge, one branch per case (main, control-sorry, m2-isunionclosed, m3-hypothesis) and M1 at a
-    bound above the proof, on a maintainer test issue only, test_only, silent, no record gate. The route stays in
-    submissions.CLOSED until these runs pass."""
+    bound above the proof, on a maintainer test issue only, test_only, silent, no record gate. The route opened on
+    2026-12-19 after these runs passed (it stayed in submissions.CLOSED until then)."""
     TAGS = {smoke.UC_TAG: smoke.UC_FIXTURE, **smoke.UC_MUTATIONS}
     REPO = 'https://github.com/bigospeedrun/verifier-smoke-union-closed'
 
@@ -717,7 +717,7 @@ class UnionClosedSmokeTests(SubsetSumSmokeTests):
                          ('7287a5c9fb4d8a56e06a3c5b23384218c3341ae5','5c0284680762825041ad8cef78702f3186dd465f',
                           '00abe893b836078dc68fa1e676e85957965661ed'))
         self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
-        self.assertIn('union-closed',s.CLOSED)
+        self.assertNotIn('union-closed',s.CLOSED)
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         for tag,pinned in self.TAGS.items():
@@ -870,9 +870,9 @@ class GrhMeasureSmokeTests(SubsetSumSmokeTests):
         self.assertEqual(smoke.GRH_FIXTURE,('grh-measure','1',self.REPO,'2d39be8e0f21c2e58b067f6e70e6d21dc63a4c99'))
         self.assertEqual(smoke.GRH_TAG,'grh-measure-2d39be8-v1')
         self.assertEqual(smoke.SILENT[smoke.GRH_TAG],smoke.GRH_FIXTURE)
-        # The keys of smokes that are closed to everyone else: grh-measure, and union-closed until it opens (task 66e56b49).
+        # The only key of a smoke that is closed to everyone else is grh-measure (union-closed opened on 2026-12-19).
         self.assertIn('grh-measure',s.CLOSED)
-        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure','union-closed'})
+        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure'})
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         selected=self.dispatch(self.issue())

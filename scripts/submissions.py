@@ -398,9 +398,14 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # 2d39be8e, Apache-2.0) costs in our own jobs, because a deterministic-factoring submission imports it. Being in
 # CLOSED, it is not offered by the form and no issue or pull request can select it; only the pinned maintainer smoke
 # (smoke.GRH_FIXTURE, test_only) runs it, and it publishes nothing.
-# Union-closed sets (task 66e56b49; Lead GO 2026-12-19) has its statement, profile, target and form option on Lean v4.36.0,
-# and stays CLOSED until its maintainer smoke, control and mutation runs pass. Opening is a reviewed change that removes it.
-CLOSED = {'grh-measure', 'union-closed'}
+# Union-closed sets (task 66e56b49; Lead GO 2026-12-19) opened on 2026-12-19 after its maintainer runs on Lean v4.36.0 on
+# the fixture smoke.UC_FIXTURE (commit 821cf05: hhmm-umr's union-closed-lean@14fbe629 proof files with a bridge to
+# Race.bound at 1196/3125): the smoke passed (issue #402, run 50506775307), M1 (1197/3125, above the proof) was refused
+# with statement_mismatch on Race.bound (issue #403, run 50509365486), the control was refused at the axiom audit on
+# sorryAx (issue #404, run 50511482700), M2 (a changed IsUnionClosed) was refused with statement_mismatch on
+# BigOSpeedrun.UnionClosed.IsUnionClosed (issue #405, run 50512454444), and M3 (one more hypothesis, 2 <= #A) was
+# refused with statement_mismatch on Race.bound (issue #406, run 50513908471).
+CLOSED = {'grh-measure'}
 
 
 def form_error(body):
@@ -436,7 +441,7 @@ ZERO_REFUSED = {'heilbronn-triangle', 'matroid-prophet', 'van-der-waerden', 'cri
 # A critical-line coefficient 0 makes the left side at most 0 (Lead and Reviewer, 2026-12-09, verifier #264: the gate is
 # 0 < c <= 1, and at least FLOOR; Validation.lean proves bound_zero).
 # A union-closed constant 0 makes the claim trivial, and above 1/2 it is false (Lead, 2026-12-19, task 66e56b49: the gate is
-# 0 < c <= 1/2; the profile maximum is 1/2; Validation.lean proves target_zero and not_target_above_half).
+# 0 < c <= 1/2; the profile maximum is 1/2; Validation.lean proves target_zero and not_target_of_half_lt).
 # A contingency-tables constant 0 is false, not trivial (Validation.lean proves not_bound_zero on a 2-by-2 instance), and a
 # smaller constant is better; the form refuses 0 so that a run is never spent on it (verifier #321).
 ZERO_NOTE = {'van-der-waerden': '0 makes the left side 1, so the claim is the trivial 1 < W r k',

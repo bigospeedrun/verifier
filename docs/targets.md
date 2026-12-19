@@ -454,8 +454,9 @@ must be under 150 MB in total. See [the statement README](../challenges/other-co
 
 ## Frankl's union-closed sets conjecture
 
-Not open yet (task 66e56b49): the profile, the statement and the target are in place, and the route stays in
-`submissions.CLOSED` until its maintainer smoke, control and mutation runs pass.
+Open since 2026-12-19 (task 66e56b49), after the maintainer smoke, the control and the three statement mutations ran
+on a fixture of hhmm-umr's proof (see [the runs](execution.md#union-closed-sets-runs-maintainers-only)). A run takes one
+job, about 25 minutes.
 
 Issue route only. Use Lean `leanprover/lean4:v4.36.0` and the Mathlib pin in `profiles/v4.36.0-lake-manifest.json`
 (`fc4f59e5`, tag `v4.36.0`); the tools are `profiles/tools-v4.36.0.json`. The trusted statement is

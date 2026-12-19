@@ -673,7 +673,8 @@ means `d ^ 18` there). The four runs are the same as above, with the same expect
 
 ### Union-closed sets runs (maintainers only)
 
-The union-closed route (task 66e56b49, Lead GO 2026-12-19) stays in `submissions.CLOSED` until these runs pass. They are
+The union-closed route (task 66e56b49, Lead GO 2026-12-19) opened on 2026-12-19 after these runs passed (it stayed in
+`submissions.CLOSED` until then). They are
 the first runs on `profiles/tools-v4.36.0.json` (Lean v4.36.0, Comparator `e3dcf30`, the last standalone Comparator,
 whose repository is archived). The runs use our own repository `https://github.com/bigospeedrun/verifier-smoke-union-closed`.
 Branch `main` at `821cf05` holds the ten proof files of hhmm-umr's `union-closed-lean@14fbe629` (Apache-2.0, their
@@ -702,6 +703,24 @@ issue per entry of `smoke.UC_FIXTURE` and `smoke.UC_MUTATIONS`. They post nothin
 - M3 (`1196/3125` on `00abe89`, branch `m3-hypothesis`: `Race.bound` has one more hypothesis, `2 ≤ #A`) must end with
   `statement_mismatch` on `Race.bound`. A build failure in M1, M2 or M3 is not the reason we look for;
 - a constant of `0` or above `1/2` needs no run: the form refuses it (offline tests).
+
+Results (verifier `3adedf2`; generated challenge sha256 `ae6c4c8b` at `1196/3125` in the smoke, the control, M2 and M3,
+and `a89e270a` at `1197/3125` in M1):
+
+- the smoke (issue #402, run 50506775307) passed, with only `propext`, `Classical.choice` and `Quot.sound` on
+  `Race.bound`. Lean: `comparator_acceptance` in 573 s, sampled peak 2.61 GB. nanoda: `comparator_acceptance` in 352 s,
+  peak 3.27 GB. The whole run took 24 min in one job;
+- M1 (issue #403, run 50509365486) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `Race.bound`, after a complete build and a passing axiom audit;
+- the control (issue #404, run 50511482700) ended `not_verified` (`axiom_audit_incomplete`), as designed: the audit
+  found `sorryAx` on `Race.bound`;
+- M2 (issue #405, run 50512454444) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `BigOSpeedrun.UnionClosed.IsUnionClosed`, after a complete build and a passing axiom audit;
+- M3 (issue #406, run 50513908471) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `Race.bound`, after a complete build and a passing axiom audit.
+
+In M1, M2 and M3, nanoda stops on the same changed declaration, but its receipt says `ambiguous_failure`; the
+contingency-table mutations (#353, #354) and #379 show the same, so it is not new to this route.
 
 ### Van der Waerden runs (maintainers only)
 
