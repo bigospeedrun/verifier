@@ -53,6 +53,21 @@ class ToolPinTests(unittest.TestCase):
                          {'leanprover/lean4:v4.33.1'})
         self.assertTrue((v.ROOT / 'tests/lean/NatTest.lean').is_file())
 
+    def test_the_hash_consing_patch_is_on_anthropic_tools_only(self):
+        """verifier#384 (Lead: v3 adopted, narrow pin first, 2026-12-18): profiles/anthropic-tools.json applies the
+        hash-consing patch after the natlit patches, under lean4export_identity_patches, so setup compares the exporter
+        with and without it (verifier.exporter_identity_test). Byte identity was shown on Lean v4.33.1 only (Init, Std,
+        Lean, #390); the other tool files need their own build and identity run first (docs/execution.md)."""
+        items = json.loads((v.ROOT / 'profiles/anthropic-tools.json').read_text())['lean4export_identity_patches']
+        self.assertEqual([x['file'] for x in items], ['patches/lean4export-expr-hashcons.patch'])
+        self.assertEqual(v.digest(v.ROOT / items[0]['file']), items[0]['sha256'])
+        self.assertEqual(items[0]['sha256'], 'e6989f990da1daa8f92b66d0ca54833239e6925bd2ea8b92c5b490ce1db301ba')
+        for name in ['profiles/tools.json', 'profiles/tools-chain.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-v4.33.0-rc2.json']:
+            self.assertNotIn('lean4export_identity_patches', json.loads((v.ROOT / name).read_text()), name)
+        # It edits Export.lean only.
+        text = (v.ROOT / items[0]['file']).read_text()
+        self.assertEqual([line for line in text.splitlines() if line.startswith('diff --git')], ['diff --git a/Export.lean b/Export.lean'])
+
     def test_the_chain_tool_file_is_tools_json_plus_the_comparator_patch(self):
         """profiles/tools-chain.json (runner github-chain, docs/execution.md, Segmented check): the same pins as
         profiles/tools.json, and the reviewed Comparator patch. No other tool file patches Comparator."""

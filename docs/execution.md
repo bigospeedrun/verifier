@@ -54,10 +54,39 @@ files apply cleanly to `15f6055`. We built them as setup does, with Comparator `
 `tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` keep unpatched lean4export. When upstream merges both PRs,
 move the pins past them and delete the patches, the `lean4export_patches` entries and the self-test.
 
+## Hash-consed lean4export
+
+`profiles/anthropic-tools.json` (Lean v4.33.1) applies `patches/lean4export-expr-hashcons.patch` (ours) after the two
+natlit patches, under its own key `lean4export_identity_patches`, pinned by sha256 like the others (Lead: adopted,
+narrow pin first, 2026-12-18). It changes how lean4export finds an expression it has already written, never what it
+writes.
+
+Why: lean4export `15f6055` keeps the expressions it has written in hash maps keyed by the expression itself, so each
+lookup compares whole expression trees (`lean_expr_eqv`). The solution export of verifier#384 (3SUM) ran 5 h 27 min
+and did not end (run 49746528802); stack samples showed the time in that comparison. The patch gives each expression a
+canonical id: first by address, then by the node's shape with the ids of its children, so two expressions get the same
+id exactly when `lean_expr_eqv` holds (binder names, binder info and let names ignored; mdata entries compared in order).
+The address map is emptied at each top-level expression, so it does not keep every expression alive for the whole export.
+Measured on GitHub (run 50438439964, the restored builds of run 50385262225): #384's export ended in 322.5 s (4.03 GB,
+exporter peak 7.02 GB without page cache, 1.98 GB swap), and #390's export (Lean Verified with the unpatched exporter)
+was byte-identical (738,153,030 bytes, sha256 `ab744e86...a902`) in 45 s instead of 115 s. On the desktop the output was
+byte-identical on all of Init (with and without `--export-mdata`), Std and Lean; the exporter's own peak memory there is
+25-33% higher on ordinary exports, which the Lead accepted: the export ends before the replay, and the replay sets the
+peak of the unit.
+
+Setup keeps a copy of the exporter source before this patch (the reference, `tools/lean4export-reference`), builds
+both, and after NatTest runs the identity self-test: both exporters export all of Init, all of Init with
+`--export-mdata`, and a generated fixture (2,000 Nat literals with the same low 64 bits, so the same Lean hash, and
+definitions that differ only in binder names). Each pair must have the same sha256 and size
+(`artifacts/exporter-identity.json`); a difference stops setup before any submission code. The other tool files do
+not have the patch: each needs its own build and identity run on its toolchain first (`tools.json` and
+`tools-chain.json` with lean4export `076e8e5` on v4.34.1; `tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` have no
+natlit patches, so the patch does not apply there as it is).
+
 **Before the in-core comparator move (task 49290141).** Lean v4.35.0 merged Comparator and lean4export into
 Lean core (`lake comparator`, `lake check`), and the standalone tools are deprecated. Our patches to the standalone
 tools cannot ride along. The move must answer each of them again: the two lean4export natlit patches above, the
-nanoda thread and stack patch (`patches/comparator-nanoda-threads.patch`), and the replay-marker flush
+hash-consing patch, the nanoda thread and stack patch (`patches/comparator-nanoda-threads.patch`), and the replay-marker flush
 (`patches/comparator-flush-replay-marker.patch`, Known limits, the `-mid` bundle). Without that flush, or an
 in-core tool that flushes the marker itself, the `-mid` bundle is never written and a runner lost in the replay
 leaves the `-pre` bundle only.

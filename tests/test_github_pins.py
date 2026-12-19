@@ -617,6 +617,98 @@ class SetupPinTests(Base):
         self.assertEqual(sorted(json.loads((self.art / 'tool-sha256.json').read_text())), ['comparator', 'landrun', 'lean', 'lean4export', 'nanoda'])
 
 
+class IdentityPatchSetupTests(Base):
+    """verifier#384 (Lead GO 2026-12-18): profiles/anthropic-tools.json adds the hash-consing lean4export patch under
+    lean4export_identity_patches. Setup copies the exporter source before it (the reference), applies it last, and after
+    NatTest compares both exporters on all of Init (with and without --export-mdata) and on the generated fixture."""
+
+    def setUp(self):
+        super().setUp()
+        profile = json.loads((ROOT / 'profiles/direct.json').read_text())['3sum']
+        v.write_json(self.work / 'control/request.json', {'request': {'lean_toolchain': 'leanprover/lean4:v4.33.1'},
+                                                          'profile': profile, 'names': ['Race.bound']})
+        self.pins = json.loads((ROOT / 'profiles/anthropic-tools.json').read_text())
+        self.lean = self.work / 'tools/elan/toolchains/leanprover--lean4---v4.33.1/bin'
+        self.lean.mkdir(parents=True); (self.lean / 'lean').write_text('')
+
+    def run_setup(self, digests):
+        steps, exports = [], []
+
+        def command(args, label, cwd=None, env=None):
+            steps.append((label, [str(x) for x in args], str(cwd) if cwd else None))
+            if label.startswith('tool-exporter-') and '-patch-' in label and '-check-' not in label:
+                with (Path(args[2]) / 'Export.lean').open('a') as f: f.write(' +' + label)
+
+        def clone(url, sha, dest, label, sparse_paths=None):
+            dest.mkdir(parents=True); (dest / 'Export.lean').write_text(label); steps.append(('clone', label))
+
+        def export_digest(lean, exporter, args, cwd, env, label):
+            exports.append((label, str(exporter), list(args), str(cwd)))
+            return digests(label)
+
+        patched = {ROOT / x['file']: x['sha256'] for x in self.pins['lean4export_patches'] + self.pins['lean4export_identity_patches']}
+        with patch.object(v, 'command', side_effect=command), patch.object(v, 'clone', side_effect=clone), \
+             patch.object(v, 'require_runner_image'), patch.object(v, 'require_bwrap_profile'), \
+             patch.object(v, 'export_digest', side_effect=export_digest), \
+             patch.object(v, 'digest', side_effect=lambda p: self.pins['elan_tar_sha256'] if p.name == 'elan.tar.gz' else patched.get(p, 'h')):
+            v.setup()
+        return steps, exports
+
+    def test_the_reference_is_copied_before_the_identity_patch_and_compared_after_nattest(self):
+        steps, exports = self.run_setup(lambda label: {'sha256': 'a' * 64, 'bytes': 7})
+        T, L = str(self.work / 'tools'), str(self.lean)
+        E, R = f'{T}/comparator/.lake/packages/lean4export', f'{T}/lean4export-reference'
+        labels = [s[0] for s in steps]
+        end = labels.index('build-identity-fixture') + 1
+        hc = str(ROOT / 'patches/lean4export-expr-hashcons.patch')
+        order = ['tool-exporter-patch-check-lean4export-pr52-natlit-print', 'tool-exporter-patch-lean4export-pr52-natlit-print',
+                 'tool-exporter-patch-check-lean4export-natlit-parse', 'tool-exporter-patch-lean4export-natlit-parse',
+                 'tool-exporter-identity-patch-check-lean4export-expr-hashcons', 'tool-exporter-identity-patch-lean4export-expr-hashcons',
+                 'build-comparator', 'build-nattest', 'nattest', 'build-exporter-reference', 'build-identity-fixture']
+        self.assertEqual(labels[labels.index(order[0]):end], order)
+        byname = {s[0]: s for s in steps}
+        self.assertEqual(byname['tool-exporter-identity-patch-lean4export-expr-hashcons'][1:], (['git', '-C', E, 'apply', hc], None))
+        self.assertEqual(byname['build-exporter-reference'][1:], ([f'{L}/lake', 'build', 'lean4export'], R))
+        self.assertEqual(byname['build-identity-fixture'][1:], ([f'{L}/lake', 'build', 'IdentityFixture'], f'{T}/identity-fixture'))
+        # The reference is the source after the natlit patches and before the identity patch.
+        natlit = 'tool-exporter +tool-exporter-patch-lean4export-pr52-natlit-print +tool-exporter-patch-lean4export-natlit-parse'
+        self.assertEqual((Path(R) / 'Export.lean').read_text(), natlit)
+        self.assertEqual((Path(E) / 'Export.lean').read_text(), natlit + ' +tool-exporter-identity-patch-lean4export-expr-hashcons')
+        self.assertFalse((Path(R) / '.lake').exists())
+        for folder in [f'{T}/comparator', E, R, f'{T}/identity-fixture']:
+            self.assertEqual((Path(folder) / 'lean-toolchain').read_text(), 'leanprover/lean4:v4.33.1\n', folder)
+        names = [f'lit{i}' for i in range(v.IDENTITY_LITERALS)] + [f'twin{k}{i}' for i in range(v.IDENTITY_TWINS) for k in 'ABT']
+        ref, new = f'{R}/.lake/build/bin/lean4export', f'{E}/.lake/build/bin/lean4export'
+        self.assertEqual(exports, [
+            ('exporter-identity-init-reference', ref, ['Init'], f'{T}/comparator'),
+            ('exporter-identity-init-patched', new, ['Init'], f'{T}/comparator'),
+            ('exporter-identity-init-mdata-reference', ref, ['--export-mdata', 'Init'], f'{T}/comparator'),
+            ('exporter-identity-init-mdata-patched', new, ['--export-mdata', 'Init'], f'{T}/comparator'),
+            ('exporter-identity-fixture-reference', ref, ['IdentityFixture', '--', *names], f'{T}/identity-fixture'),
+            ('exporter-identity-fixture-patched', new, ['IdentityFixture', '--', *names], f'{T}/identity-fixture')])
+        self.assertEqual(sorted(json.loads((self.art / 'exporter-identity.json').read_text())), ['fixture', 'init', 'init-mdata'])
+        self.assertEqual(v.receipt()['status'], 'tools_ready')
+
+    def test_the_fixture_literals_share_their_lean_hash_and_differ(self):
+        folder = self.work / 'fixture'; folder.mkdir()
+        names = v.identity_fixture(folder, 'leanprover/lean4:v4.33.1')
+        lines = (folder / 'IdentityFixture.lean').read_text().splitlines()
+        values = [int(line.split(':= ')[1]) for line in lines if line.startswith('def lit')]
+        self.assertEqual(len(values), v.IDENTITY_LITERALS)
+        self.assertEqual(len(set(values)), len(values))
+        self.assertTrue(all(x % 2 ** 64 == 0 and x > 2 ** 64 for x in values))  # Lean's Nat hash is the low 64 bits
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(names[:2], ['lit0', 'lit1'])
+        self.assertIn('def twinB0 : Nat -> Nat -> Nat := fun x y => x + y * lit0', lines)
+
+    def test_a_different_export_stops_setup(self):
+        digests = lambda label: {'sha256': ('b' if label == 'exporter-identity-init-mdata-patched' else 'a') * 64, 'bytes': 7}
+        with self.assertRaisesRegex(ValueError, 'the init-mdata export differs'):
+            self.run_setup(digests)
+        self.assertEqual(sorted(json.loads((self.art / 'exporter-identity.json').read_text())), ['init', 'init-mdata'])
+        self.assertNotEqual(v.receipt().get('status'), 'tools_ready')
+
+
 class BuildPinTests(Base):
     def test_split_build_runs_one_unit_with_the_same_caps(self):
         launched, runs, labels = [], [], []
