@@ -1,0 +1,20 @@
+{
+  "source_repository": "https://github.com/google-deepmind/formal-conjectures",
+  "source_commit": "836bc68103eb087a7f5c480da2d3be9f6392c6ff",
+  "original_path": "FormalConjectures/Wikipedia/UnionClosed.lean",
+  "original_git_blob": "ea0fdcce650494a2cc00dde41bb6292282847e05",
+  "original_sha256": "994fdfbe7a9654e8d82167d9445e3c833750ea16a0fb9020d22aabd0c309e170",
+  "extracted_lines": "34-41, 227",
+  "extracted_sha256": "dc6f86c16d94a7c8da4ecda9f1205d6bf7f9fbfc89af165353cc55b0d9647083",
+  "local_path": "Statement.lean",
+  "local_lines": "10-19",
+  "local_sha256": "66d507372afec69741288791440c92e7dab186f51b9a8830a986e0eeea81ede8",
+  "local_git_blob": "ad723be8e869d7e93440e7507d06a5e153250830",
+  "local_change": "The namespace UnionClosed is BigOSpeedrun.UnionClosed (lines 14 and 19); `import Mathlib` and a header comment replace the module header, `public import FormalConjecturesUtil` and `@[expose] public section`. The target Race.bound is union_closed.variants.yu (lines 74-79) with 0.38234 replaced by the submitted rational and IsUnionClosed in our namespace (submissions.challenge_source).",
+  "target_source_lines": "74-79",
+  "source_author": "The Formal Conjectures Authors",
+  "license": "Apache-2.0",
+  "adapter_author": "BOS Data Pipeline (Claude), task 66e56b49",
+  "lean": "leanprover/lean4:v4.36.0",
+  "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+}

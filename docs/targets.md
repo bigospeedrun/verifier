@@ -452,4 +452,37 @@ own Lean bound, `Bound 80000` in `Validation.lean`). Put every other source your
 with imports renamed to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The Lean source
 must be under 150 MB in total. See [the statement README](../challenges/other-contingency-tables/README.md).
 
+## Frankl's union-closed sets conjecture
+
+Not open yet (task 66e56b49): the profile, the statement and the target are in place, and the route stays in
+`submissions.CLOSED` until its maintainer smoke, control and mutation runs pass.
+
+Issue route only. Use Lean `leanprover/lean4:v4.36.0` and the Mathlib pin in `profiles/v4.36.0-lake-manifest.json`
+(`fc4f59e5`, tag `v4.36.0`); the tools are `profiles/tools-v4.36.0.json`. The trusted statement is
+`challenges/other-union-closed/Statement.lean`, namespace `BigOSpeedrun.UnionClosed`: `IsUnionClosed` of
+google-deepmind/formal-conjectures (`836bc681`, `FormalConjectures/Wikipedia/UnionClosed.lean`), in our namespace. It
+imports `Mathlib`. Copy it byte for byte into your sources (for example `Submission/UnionClosedStatement.lean`) and
+import it; do not define `IsUnionClosed` again. For an exact reduced fraction `p / q`:
+
+```lean
+import Submission.UnionClosedStatement
+
+open Finset
+
+theorem Race.bound {n : Type*} [DecidableEq n] {A : Finset (Finset n)}
+    [Nonempty n]
+    (h_ne_singleton_empty : A ≠ {∅})
+    (h_union_closed : BigOSpeedrun.UnionClosed.IsUnionClosed A) :
+    ∃ i : n, ((p : ℚ) / q) * #A ≤ #{x ∈ A | i ∈ x} := by
+  -- Supply the proof.
+```
+
+This is formal-conjectures' `union_closed.variants.yu` with Yu's constant `0.38234` replaced by `p / q`: every
+union-closed family of finite sets other than `{∅}` has an element in at least `c` times its number of sets. A larger
+`c` is better; the form takes an exact reduced fraction with `0 < c ≤ 1/2` (`c = 0` needs no proof, and every
+`c > 1/2` is false: `target_zero` and `not_target_of_half_lt` in `Validation.lean`). Put every other source your proof
+imports under `Submission/`, with imports renamed to `Submission.*`; the `Submission` root builds with
+`autoImplicit = false`. The Lean source must be under 150 MB in total. See
+[the statement README](../challenges/other-union-closed/README.md).
+
 Integer multiplication has no trusted statement in this gate.

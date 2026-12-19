@@ -26,7 +26,7 @@ class ToolPinTests(unittest.TestCase):
     def test_every_profile_uses_a_tool_file_with_the_one_nanoda_pin(self):
         files = {p.get('tools_file', 'profiles/tools.json') for p in profiles()}
         self.assertEqual(files, {'profiles/tools.json', 'profiles/anthropic-tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-chain.json',
-                                 'profiles/tools-v4.33.0-rc2.json'})
+                                 'profiles/tools-v4.33.0-rc2.json', 'profiles/tools-v4.36.0.json'})
         for name in files:
             pins = json.loads((v.ROOT / name).read_text())
             self.assertEqual(pins['nanoda'], NANODA, name)
@@ -38,7 +38,8 @@ class ToolPinTests(unittest.TestCase):
         Patched lean4export. Since 2026-12-16 (Lead GO, #384) profiles/anthropic-tools.json patches its lean4export
         15f6055 with the same two files. Drop them when upstream merges both and the pins move past them."""
         for name, pin in [('profiles/tools.json', '076e8e57707e813375e8f9da8bf989799ace9680'),
-                          ('profiles/anthropic-tools.json', '15f6055e299ad5b89345e533cc2192f4cc00f659')]:
+                          ('profiles/anthropic-tools.json', '15f6055e299ad5b89345e533cc2192f4cc00f659'),
+                          ('profiles/tools-v4.36.0.json', '5a9a355dc6c5fd82b69058d433e2ae2e8dfbf8fe')]:
             pins = json.loads((v.ROOT / name).read_text())
             self.assertEqual(pins['lean4export'], pin, name)
             self.assertEqual([x['file'] for x in pins['lean4export_patches']],
@@ -52,6 +53,10 @@ class ToolPinTests(unittest.TestCase):
         self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == 'profiles/anthropic-tools.json'},
                          {'leanprover/lean4:v4.33.1'})
         self.assertTrue((v.ROOT / 'tests/lean/NatTest.lean').is_file())
+        # Task 66e56b49: tools-v4.36.0.json (union-closed) patches lean4export 5a9a355, whose Export.lean is the one of
+        # 076e8e5. The patched build and its NatTest passed on Lean v4.36.0 only (desktop, 2026-12-19).
+        self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == 'profiles/tools-v4.36.0.json'},
+                         {'leanprover/lean4:v4.36.0'})
 
     def test_the_hash_consing_patch_is_on_the_three_tool_files_with_the_natlit_patches(self):
         """verifier#384: profiles/anthropic-tools.json (Lean v4.33.1, Lead: v3 adopted, narrow pin first, 2026-12-18), then
@@ -59,7 +64,7 @@ class ToolPinTests(unittest.TestCase):
         hash-consing patch after the natlit patches, under lean4export_identity_patches, so setup compares the exporter
         with and without it (verifier.exporter_identity_test). tools-v4.35.0.json and tools-v4.33.0-rc2.json have no natlit
         patches, so the patch does not apply there as it is: they need the natlit patches first (docs/execution.md)."""
-        for name in ['profiles/anthropic-tools.json', 'profiles/tools.json', 'profiles/tools-chain.json']:
+        for name in ['profiles/anthropic-tools.json', 'profiles/tools.json', 'profiles/tools-chain.json', 'profiles/tools-v4.36.0.json']:
             items = json.loads((v.ROOT / name).read_text())['lean4export_identity_patches']
             self.assertEqual([x['file'] for x in items], ['patches/lean4export-expr-hashcons.patch'], name)
             self.assertEqual(v.digest(v.ROOT / items[0]['file']), items[0]['sha256'], name)
@@ -68,8 +73,10 @@ class ToolPinTests(unittest.TestCase):
             self.assertNotIn('lean4export_identity_patches', json.loads((v.ROOT / name).read_text()), name)
         # The identity evidence covers these toolchains only (desktop builds, 2026-12-18): a board on another toolchain
         # needs that build repeated first. tools.json boards are held to v4.34.1 by the replay-marker test below.
+        # tools-v4.36.0.json: the identity self-test passed on Lean v4.36.0 (desktop, 2026-12-19, task 66e56b49).
         for name, toolchain in [('profiles/anthropic-tools.json', 'leanprover/lean4:v4.33.1'),
-                                ('profiles/tools-chain.json', 'leanprover/lean4:v4.34.1')]:
+                                ('profiles/tools-chain.json', 'leanprover/lean4:v4.34.1'),
+                                ('profiles/tools-v4.36.0.json', 'leanprover/lean4:v4.36.0')]:
             self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == name}, {toolchain}, name)
         # It edits Export.lean only.
         text = (v.ROOT / 'patches/lean4export-expr-hashcons.patch').read_text()
@@ -87,7 +94,8 @@ class ToolPinTests(unittest.TestCase):
         self.assertEqual([x['file'] for x in patches], ['patches/comparator-segmented-check.patch'])
         for item in patches:
             self.assertEqual(v.digest(v.ROOT / item['file']), item['sha256'], item['file'])
-        for name in ['profiles/tools.json', 'profiles/anthropic-tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-v4.33.0-rc2.json']:
+        for name in ['profiles/tools.json', 'profiles/anthropic-tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-v4.33.0-rc2.json',
+                     'profiles/tools-v4.36.0.json']:
             self.assertNotIn('comparator_patches', json.loads((v.ROOT / name).read_text()), name)
 
     def test_the_nanoda_thread_patch_is_pinned_for_the_two_comparators_that_hard_code_four_threads(self):
@@ -95,7 +103,7 @@ class ToolPinTests(unittest.TestCase):
         nanoda; the patch reads COMPARATOR_NANODA_THREADS. The older Comparator pins (anthropic-tools.json,
         tools-v4.33.0-rc2.json) write no num_threads, so nanoda runs one worker there already: no patch. It is its own key,
         because comparator_patches also starts the segmented-check self-test (verifier.setup)."""
-        for name in ['profiles/tools.json', 'profiles/tools-v4.35.0.json']:
+        for name in ['profiles/tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-v4.36.0.json']:
             items = json.loads((v.ROOT / name).read_text())['comparator_nanoda_patches']
             self.assertEqual(items[0]['file'], 'patches/comparator-nanoda-threads.patch', name)
             self.assertEqual(len(items), 2, name)
@@ -110,6 +118,7 @@ class ToolPinTests(unittest.TestCase):
         # The two pinned Main.lean files are the same, so one patch fits both (checked on the clones, 2026-11-23).
         self.assertEqual(json.loads((v.ROOT / 'profiles/tools.json').read_text())['comparator'], 'd03acab154d269c06e60e4de7e4cc85deebff94b')
         self.assertEqual(json.loads((v.ROOT / 'profiles/tools-v4.35.0.json').read_text())['comparator'], 'e3dcf3083fc53d44b27a4431fabf7d43181583f5')
+        self.assertEqual(json.loads((v.ROOT / 'profiles/tools-v4.36.0.json').read_text())['comparator'], 'e3dcf3083fc53d44b27a4431fabf7d43181583f5')
 
 
     def test_the_replay_marker_flush_patch_adds_one_flush_and_nothing_else(self):
@@ -118,7 +127,7 @@ class ToolPinTests(unittest.TestCase):
         it, after the nanoda patch, in the two tools files that carry that patch (Comparator d03acab and e3dcf30, the same
         Main.lean). tools.json since the Lead's wide GO (2026-12-16), on a desktop build of the patched Comparator on Lean
         v4.34.1, the toolchain of every board on it. It removes no line and adds no other code."""
-        for name in ['profiles/tools.json', 'profiles/tools-v4.35.0.json']:
+        for name in ['profiles/tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-v4.36.0.json']:
             items = json.loads((v.ROOT / name).read_text())['comparator_nanoda_patches']
             self.assertEqual([x['file'] for x in items], ['patches/comparator-nanoda-threads.patch',
                                                           'patches/comparator-flush-replay-marker.patch'], name)

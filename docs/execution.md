@@ -51,7 +51,10 @@ files apply cleanly to `15f6055`. We built them as setup does, with Comparator `
 `Export.Parse`) and `lake build lean4export comparator` on Lean v4.33.1 on the desktop (leanprover sources only,
 21 jobs), and `nattest` passed (1,893,865 digits: print 196 ms, parse 250 ms). A test holds that every board on
 `anthropic-tools.json` uses Lean v4.33.1; a board there on another toolchain needs this build repeated first.
-`tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` keep unpatched lean4export. When upstream merges both PRs,
+`tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` keep unpatched lean4export. `tools-v4.36.0.json` (union-closed, task
+66e56b49) patches lean4export `5a9a355`, the revision in Comparator `e3dcf30`'s own lake-manifest, whose `Export.lean` is
+the one of `076e8e5`, with the same two files; the patched build and NatTest passed on Lean v4.36.0 on the desktop
+(2026-12-19), and a test holds that every board on that file uses Lean v4.36.0. When upstream merges both PRs,
 move the pins past them and delete the patches, the `lean4export_patches` entries and the self-test.
 
 ## Hash-consed lean4export
@@ -89,6 +92,10 @@ self-test; all of Init (347,555,345 bytes), Init with `--export-mdata`, the fixt
 all of Lean (751,594,857 bytes) were byte-identical between the reference and the patched exporter.
 `tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` do not have the patch: they have no natlit patches, so the patch does
 not apply there as it is. They need the natlit patches first, as their own change.
+`tools-v4.36.0.json` (task 66e56b49) has the natlit patches and the hash-consing patch from the start. Build evidence for
+v4.36.0 (desktop, 2026-12-19, the same method): every step passed, and all of Init (347,772,063 bytes), Init with
+`--export-mdata` (350,035,369 bytes), the fixture (859,612 bytes), all of Std (557,816,663 bytes) and all of Lean
+(746,379,144 bytes) were byte-identical between the reference and the patched exporter.
 
 **Before the in-core comparator move (task 49290141).** Lean v4.35.0 merged Comparator and lean4export into
 Lean core (`lake comparator`, `lake check`), and the standalone tools are deprecated. Our patches to the standalone
@@ -176,11 +183,11 @@ It is an operation-count theorem, not a bit-complexity claim.
   use separately. This uses the standard free public runner.
   There is no soft memory limit that would force prolonged reclaim.
 - **nanoda threads** (task be5e47b3). The pinned Comparators of `profiles/tools.json` (`d03acab`) and
-  `profiles/tools-v4.35.0.json` (`e3dcf30`) write `"num_threads": 4` into the nanoda config; the patch
+  `profiles/tools-v4.35.0.json` and `profiles/tools-v4.36.0.json` (both `e3dcf30`) write `"num_threads": 4` into the nanoda config; the patch
   `patches/comparator-nanoda-threads.patch` (key `comparator_nanoda_patches`, applied in setup) reads
   `COMPARATOR_NANODA_THREADS` (1, 2 or 3; anything else keeps 4) and prints `nanoda kernel num_threads: N`, so the
-  receipt's `nanoda.log` shows it. The same key of `profiles/tools.json` and
-  `profiles/tools-v4.35.0.json` also lists the replay-marker flush patch (see Known limits, the `-mid` bundle). `inside.py` sets the variable only from `control/nanoda-threads.txt`, which the
+  receipt's `nanoda.log` shows it. The same key of `profiles/tools.json`, `profiles/tools-v4.35.0.json` and
+  `profiles/tools-v4.36.0.json` also lists the replay-marker flush patch (see Known limits, the `-mid` bundle). `inside.py` sets the variable only from `control/nanoda-threads.txt`, which the
   controller writes (1 to 4, any other content stops the check). After an `oom-kill` of the nanoda check with the build
   finished, the check starts again in a new unit with 2, then 1 threads (`NANODA_THREADS`), if the time left is at least the
   wall time of the killed attempt: each attempt repeats the export and the Lean replay, and a retry that cannot end would
@@ -664,6 +671,38 @@ commit with the new statement copy and `Race.bound : Bound 17 ((20400 : ℚ) / 1
 `5256dca`, `m2-idealU` `5c204a7`, and `m1-bound18` `f5b3c37`, where the copy's `Bound` says `d ^ (p + 1)` (so `Bound 17`
 means `d ^ 18` there). The four runs are the same as above, with the same expected results.
 
+### Union-closed sets runs (maintainers only)
+
+The union-closed route (task 66e56b49, Lead GO 2026-12-19) stays in `submissions.CLOSED` until these runs pass. They are
+the first runs on `profiles/tools-v4.36.0.json` (Lean v4.36.0, Comparator `e3dcf30`, the last standalone Comparator,
+whose repository is archived). The runs use our own repository `https://github.com/bigospeedrun/verifier-smoke-union-closed`.
+Branch `main` at `821cf05` holds the ten proof files of hhmm-umr's `union-closed-lean@14fbe629` (Apache-2.0, their
+LICENSE; the README credits hhmm-umr) that `BeyondLiu.lean` needs, under `Submission/UnionClosed/` with imports renamed
+and one comment line added, our `Statement.lean` byte for byte as `Submission/UnionClosedStatement.lean`, and a bridge
+`Submission.lean` from their `union_closed_038272_formal` to `Race.bound` at `1196/3125` (= `38272/100000`). One test
+issue per entry of `smoke.UC_FIXTURE` and `smoke.UC_MUTATIONS`. They post nothing. Read the receipts.
+
+- the statement build (desktop, 2026-12-19, Lean `v4.36.0`, Mathlib `fc4f59e`): `Statement.lean`, `Validation.lean` and
+  the generated challenge build; `target_zero`, `target_mono`, `not_target_of_half_lt` and `yu_constant` use only
+  `propext`, `Classical.choice` and `Quot.sound`. The generated `Race.bound` at `19117/50000`, printed with `pp.all`, is
+  formal-conjectures' `union_closed.variants.yu` (its lines typed into a file of ours, Mathlib only) except for three
+  lines: the name, `BigOSpeedrun.UnionClosed.IsUnionClosed` for `UnionClosed.IsUnionClosed` (whose values are equal
+  except for that name), and `HDiv.hDiv 19117 50000` for `OfScientific.ofScientific 38234 true 5`. A contributor's
+  explicit-binder form (the README) prints the same type as the generated target, universe `u_1` included. The bridges
+  of all four branches built against a statement-only stub of hhmm-umr's two declarations (no outside proof ran), and
+  the `main` bridge's `Race.bound` printed the same type as the generated target at `1196/3125`;
+- the smoke (`smoke.UC_FIXTURE`, `821cf05`, `1196/3125`) must pass, with only the three axioms on `Race.bound`, and
+  Comparator accepted by Lean and by nanoda. It is also the first full Comparator run on Lean v4.36.0. Note the time and
+  the peak memory: the profile runs in one job;
+- M1 (`1197/3125` on `821cf05`, above the proof) must end with `statement_mismatch` on `Race.bound`;
+- the control (`1196/3125` on `7287a5c`, branch `control-sorry`: `Race.bound` by `sorry` on an exact statement copy)
+  must fail the axiom audit on `sorryAx`;
+- M2 (`1196/3125` on `5c02846`, branch `m2-isunionclosed`: the copy's `IsUnionClosed` asks `X ∪ Y ∈ A ∧ X ∪ Y ∈ A`, and
+  the bridge still builds) must end with `statement_mismatch` on `BigOSpeedrun.UnionClosed.IsUnionClosed`;
+- M3 (`1196/3125` on `00abe89`, branch `m3-hypothesis`: `Race.bound` has one more hypothesis, `2 ≤ #A`) must end with
+  `statement_mismatch` on `Race.bound`. A build failure in M1, M2 or M3 is not the reason we look for;
+- a constant of `0` or above `1/2` needs no run: the form refuses it (offline tests).
+
 ### Van der Waerden runs (maintainers only)
 
 The van der Waerden route (verifier #259) opened on 2026-12-08 after these runs passed. The author's package is in the
@@ -836,7 +875,8 @@ axioms); the control and m1-m5 were refused at the axiom audit on `sorryAx`
   `(← IO.getStdout).flush`, and nothing else: it changes no check and no result, only
   when the line reaches the log. It is pinned by sha256, after the nanoda patch (key
   `comparator_nanoda_patches`), in `profiles/tools-v4.35.0.json` (grh-measure, the
-  maintainer-only integer-factoring profile) and `profiles/tools.json` (every contributor
+  maintainer-only integer-factoring profile), `profiles/tools-v4.36.0.json` (union-closed; its patched Comparator built
+  on Lean v4.36.0 on the desktop, 2026-12-19) and `profiles/tools.json` (every contributor
   board on it; a profile with no `tools_file` also takes `tools.json`, today `dft-e8`,
   `dft233` and `matrix-nine-fourths`). Both pinned Comparators (`e3dcf30`, `d03acab`) have the same `Main.lean`.
   The build we hold for `tools.json` (Lead's wide GO, 2026-12-16): the patched Comparator

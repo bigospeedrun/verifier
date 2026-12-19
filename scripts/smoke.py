@@ -232,6 +232,32 @@ CT_MUTATIONS = {
     'contingency-tables-m1-bound18-f5b3c37-v1': ('contingency-tables', CT_BOUND, CT_REPO, CT_M1_COMMIT),
     'contingency-tables-m2-idealu-5c204a7-v1': ('contingency-tables', CT_BOUND, CT_REPO, CT_M2_COMMIT),
 }
+# The union-closed runs before that problem opens (task 66e56b49, Lead GO 2026-12-19), on our own repository
+# bigospeedrun/verifier-smoke-union-closed (branch main, 821cf05: hhmm-umr's union-closed-lean@14fbe629 proof files that
+# BeyondLiu.lean needs, Apache-2.0, under Submission/UnionClosed/ with imports renamed and one comment line added; their
+# LICENSE, and a README that credits hhmm-umr; Submission/UnionClosedStatement.lean is our Statement.lean byte for byte;
+# Submission.lean bridges their union_closed_038272_formal to Race.bound at 1196/3125 = 38272/100000). Lean v4.36.0, the
+# first run on tools-v4.36.0.json. The smoke must PASS with only propext, Classical.choice and Quot.sound on Race.bound.
+# M1 (bound 1197/3125 on main, above the proof) must end with statement_mismatch on Race.bound. The control (branch
+# control-sorry, 7287a5c: Race.bound by sorry on an exact statement copy) must fail on sorryAx. M2 (branch
+# m2-isunionclosed, 5c02846: the copy's IsUnionClosed asks X ∪ Y ∈ A ∧ X ∪ Y ∈ A, and the bridge still builds) must end
+# with statement_mismatch on BigOSpeedrun.UnionClosed.IsUnionClosed. M3 (branch m3-hypothesis, 00abe89: Race.bound has one
+# more hypothesis, 2 ≤ #A) must end with statement_mismatch on Race.bound. A constant of 0 or above 1/2 is refused by the
+# form before any run (submissions.ZERO_REFUSED and the profile maximum).
+UC_REPO = 'https://github.com/bigospeedrun/verifier-smoke-union-closed'
+UC_COMMIT = '821cf051f711674cdaeaf936c87ad03e4ceceeda'
+UC_CONTROL = '7287a5c9fb4d8a56e06a3c5b23384218c3341ae5'
+UC_M2_COMMIT = '5c0284680762825041ad8cef78702f3186dd465f'
+UC_M3_COMMIT = '00abe893b836078dc68fa1e676e85957965661ed'
+UC_BOUND = '1196/3125'
+UC_FIXTURE = ('union-closed', UC_BOUND, UC_REPO, UC_COMMIT)
+UC_TAG = 'union-closed-821cf05-v1'
+UC_MUTATIONS = {
+    'union-closed-m1-bound1197-821cf05-v1': ('union-closed', '1197/3125', UC_REPO, UC_COMMIT),
+    'union-closed-control-7287a5c-v1': ('union-closed', UC_BOUND, UC_REPO, UC_CONTROL),
+    'union-closed-m2-isunionclosed-5c02846-v1': ('union-closed', UC_BOUND, UC_REPO, UC_M2_COMMIT),
+    'union-closed-m3-hypothesis-00abe89-v1': ('union-closed', UC_BOUND, UC_REPO, UC_M3_COMMIT),
+}
 # The GRH measuring run (Lead, 2026-12-14, verifier #327): leanprover-community/riemann-hypothesis at 2d39be8e
 # (Apache-2.0, Lean v4.35.0, 803 files, about 477k lines; the proof is Levent Alpoge's, with Claude), checked as its own
 # submission against challenges/grh-measure/Statement.lean. It opens no route and gives no row: the key
@@ -251,7 +277,7 @@ SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SS_TAG: SS_FIXTURE, SNAKY_TAG: SNAKY_FIX
           SAT_TAG: SAT_FIXTURE, **SAT_MUTATIONS, UDG_TAG: UDG_FIXTURE, **UDG_MUTATIONS,
           MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS,
           CLZ_TAG: CLZ_FIXTURE, **CLZ_MUTATIONS, CT_TAG: CT_FIXTURE, **CT_MUTATIONS,
-          GRH_TAG: GRH_FIXTURE}
+          GRH_TAG: GRH_FIXTURE, UC_TAG: UC_FIXTURE, **UC_MUTATIONS}
 
 
 def fixture(sub):

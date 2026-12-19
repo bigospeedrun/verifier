@@ -1,0 +1,21 @@
+Frankl's union-closed sets conjecture statement for Big O Speedrun
+
+Statement.lean, lines 10-19
+  Copyright 2025 The Formal Conjectures Authors. Licensed under the Apache License,
+  Version 2.0 (LICENSE).
+  Source: https://github.com/google-deepmind/formal-conjectures
+  Commit: 836bc68103eb087a7f5c480da2d3be9f6392c6ff
+  Path:   FormalConjectures/Wikipedia/UnionClosed.lean
+  Lines 34-41 and the closing `end` (line 227), with the namespace `UnionClosed`
+  renamed to `BigOSpeedrun.UnionClosed`.
+
+Statement.lean, the header comment, and the target Race.bound that the verifier appends
+  The target is `union_closed.variants.yu` of the same file (lines 74-79), with the
+  constant 0.38234 replaced by the submitted rational and the name IsUnionClosed in
+  our namespace. Licensed under the Apache License, Version 2.0 (LICENSE).
+  Prepared with assistance from Claude (Anthropic). The Formal Conjectures Authors
+  did not author these changes.
+
+Validation.lean
+  Checks of the statement, not part of the trusted target. Licensed under the
+  Apache License, Version 2.0. Prepared with assistance from Claude (Anthropic).

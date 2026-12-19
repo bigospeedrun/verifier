@@ -690,6 +690,59 @@ class ContingencyTablesSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
+class UnionClosedSmokeTests(SubsetSumSmokeTests):
+    """The union-closed runs before that problem opens (task 66e56b49): our own fixture repository with hhmm-umr's proof
+    (Apache-2.0) and our bridge, one branch per case (main, control-sorry, m2-isunionclosed, m3-hypothesis) and M1 at a
+    bound above the proof, on a maintainer test issue only, test_only, silent, no record gate. The route stays in
+    submissions.CLOSED until these runs pass."""
+    TAGS = {smoke.UC_TAG: smoke.UC_FIXTURE, **smoke.UC_MUTATIONS}
+    REPO = 'https://github.com/bigospeedrun/verifier-smoke-union-closed'
+
+    def issue(self,labels=('test',),tag=None,**fields):
+        from test_submissions import issue
+        problem,bound,repo,commit=self.TAGS[tag or smoke.UC_TAG]
+        item=issue(95,**{'problem':problem,'bound':bound,'commit':commit,**fields})
+        item['body']=item['body'].replace('https://github.com/example/proof',repo)
+        return dict(item,labels=[{'name':name} for name in labels])
+
+    def test_fixture(self):
+        self.assertEqual({tag:(p,b,r,c[:7]) for tag,(p,b,r,c) in self.TAGS.items()},
+                         {'union-closed-821cf05-v1':('union-closed','1196/3125',self.REPO,'821cf05'),
+                          'union-closed-m1-bound1197-821cf05-v1':('union-closed','1197/3125',self.REPO,'821cf05'),
+                          'union-closed-control-7287a5c-v1':('union-closed','1196/3125',self.REPO,'7287a5c'),
+                          'union-closed-m2-isunionclosed-5c02846-v1':('union-closed','1196/3125',self.REPO,'5c02846'),
+                          'union-closed-m3-hypothesis-00abe89-v1':('union-closed','1196/3125',self.REPO,'00abe89')})
+        self.assertEqual(smoke.UC_FIXTURE[3],'821cf051f711674cdaeaf936c87ad03e4ceceeda')
+        self.assertEqual((smoke.UC_CONTROL,smoke.UC_M2_COMMIT,smoke.UC_M3_COMMIT),
+                         ('7287a5c9fb4d8a56e06a3c5b23384218c3341ae5','5c0284680762825041ad8cef78702f3186dd465f',
+                          '00abe893b836078dc68fa1e676e85957965661ed'))
+        self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
+        self.assertIn('union-closed',s.CLOSED)
+
+    def test_dispatch_selects_one_silent_issue_entry(self):
+        for tag,pinned in self.TAGS.items():
+            with self.subTest(tag=tag):
+                selected=self.dispatch(self.issue(tag=tag))
+                self.assertEqual(smoke.fixture(selected['submission']),pinned)
+                self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,tag,'smoke'))
+                self.assertTrue(selected['record_gate']['test_only'])
+                self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
+                self.assertEqual(selected['inputs']['challenge_file'],'challenges/other-union-closed/Statement.lean')
+                self.assertEqual(selected['inputs']['lean_toolchain'],'leanprover/lean4:v4.36.0')
+
+    def test_only_a_maintainer_test_issue_with_the_fixture_form(self):
+        # 0 is refused by the form; 501/1000 is above the profile maximum; 2392/6250 is unreduced; a pinned branch at
+        # another constant is not a fixture.
+        for item in [self.issue(labels=()),self.issue(bound='1195/3125'),self.issue(commit='b'*40),self.issue(bound='0'),
+                     self.issue(bound='501/1000'),self.issue(bound='2392/6250'),
+                     self.issue(tag='union-closed-m2-isunionclosed-5c02846-v1',bound='1197/3125')]:
+            with self.subTest(body=item['body'][:200],labels=item['labels']),self.assertRaises(ValueError):
+                self.dispatch(item)
+        with self.assertRaises(ValueError):
+            self.dispatch(self.issue(),actor='someone-else')
+        self.assertFalse(Path('requests').exists())
+
+
 class ThreeSatSmokeTests(SubsetSumSmokeTests):
     """The 3-SAT runs before that problem opens (task 07840cc3, verifier #192): our own fixture repository, one branch per
     case, on a maintainer test issue only, test_only, silent, no record gate. They run on the check chain."""
@@ -817,9 +870,9 @@ class GrhMeasureSmokeTests(SubsetSumSmokeTests):
         self.assertEqual(smoke.GRH_FIXTURE,('grh-measure','1',self.REPO,'2d39be8e0f21c2e58b067f6e70e6d21dc63a4c99'))
         self.assertEqual(smoke.GRH_TAG,'grh-measure-2d39be8-v1')
         self.assertEqual(smoke.SILENT[smoke.GRH_TAG],smoke.GRH_FIXTURE)
-        # The one key of a smoke that is closed to everyone else.
+        # The keys of smokes that are closed to everyone else: grh-measure, and union-closed until it opens (task 66e56b49).
         self.assertIn('grh-measure',s.CLOSED)
-        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure'})
+        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure','union-closed'})
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         selected=self.dispatch(self.issue())

@@ -71,7 +71,8 @@ class SubmissionTests(unittest.TestCase):
         # result came. Every key of profiles/direct.json needs one, a closed test-only key too.
         profiles = json.loads((ROOT / 'profiles/direct.json').read_text())
         self.assertEqual(set(profiles) - set(s.MODEL_IDS) - s.CLOSED, set())
-        self.assertEqual({p: s.envelope_model_id(p) for p in s.CLOSED}, {'grh-measure': 'closed/grh-measure'})
+        self.assertEqual({p: s.envelope_model_id(p) for p in s.CLOSED}, {'grh-measure': 'closed/grh-measure',
+                                                                       'union-closed': 'closed/union-closed'})
         self.assertEqual(s.envelope_model_id('dft'), s.MODEL_IDS['dft'])
         self.assertEqual(len(set(s.MODEL_IDS.values())), len(s.MODEL_IDS))
 

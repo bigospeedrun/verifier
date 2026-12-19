@@ -384,5 +384,22 @@
     "runner": "github-split",
     "large_check_swap": true,
     "nanoda": false
+  },
+  "union-closed": {
+    "challenge_file": "challenges/other-union-closed/Statement.lean",
+    "challenge_sha256": "66d507372afec69741288791440c92e7dab186f51b9a8830a986e0eeea81ede8",
+    "lean_toolchain": "leanprover/lean4:v4.36.0",
+    "manifest_file": "profiles/v4.36.0-lake-manifest.json",
+    "tools_file": "profiles/tools-v4.36.0.json",
+    "solution_module": "Submission",
+    "source_roots": [
+      "Submission"
+    ],
+    "theorem_names": [
+      "Race.bound"
+    ],
+    "bound_kind": "frequency",
+    "maximum": "1/2",
+    "upstream_commit": "836bc68103eb087a7f5c480da2d3be9f6392c6ff"
   }
 }

@@ -337,10 +337,11 @@ MODEL_IDS = {'dft': 'exact-dft/uniform-exact-arithmetic', '3sum': '3sum/word-ram
              'directed-sssp': 'directed-sssp/comparison-addition-sparse', 'prime-gaps': 'other/prime-gaps',
              '3sat': '3sat/randomized-bit-model', 'unit-distance-grid': 'other/unit-distance-grid',
              'matroid-prophet': 'other/matroid-prophet', 'van-der-waerden': 'other/van-der-waerden',
-             'critical-line-zeros': 'other/critical-line-zeros', 'contingency-tables': 'other/contingency-tables'}
+             'critical-line-zeros': 'other/critical-line-zeros', 'contingency-tables': 'other/contingency-tables',
+             'union-closed': 'other/union-closed'}
 # Other bounds rows with a trusted statement: the record gate reads the row, not a board file.
 OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime-gaps', 'unit-distance-grid', 'matroid-prophet',
-         'van-der-waerden', 'critical-line-zeros', 'contingency-tables'}
+         'van-der-waerden', 'critical-line-zeros', 'contingency-tables', 'union-closed'}
 # Problems whose bound is a whole number (the form refuses a fraction), and what it counts.
 WHOLE = {'snaky': 'Maker moves', 'prime-gaps': 'the gap between consecutive primes',
          'unit-distance-grid': 'indexed grid edges'}
@@ -349,7 +350,7 @@ WHOLE_TARGET = {'snaky': 'BigOSpeedrun.Snaky.Bound', 'prime-gaps': 'BigOSpeedrun
                 'unit-distance-grid': 'GridRefinement.Bound.{0}'}
 # Problems where a larger bound is better (a saving): the gate takes the largest Lean Verified bound, and the weakest
 # bound of the range is 0. On the other problems a smaller bound is better.
-HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerden', 'critical-line-zeros'}
+HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerden', 'critical-line-zeros', 'union-closed'}
 # A profile whose proof route is not open yet: selection skips it, and only the maintainer smoke runs
 # it (smoke.py). Opening is a reviewed change that removes the problem from this set. Average
 # sensitivity opened on 2026-10-23 after its smoke (run 39943626205, issue #48) passed. Catalan opened on
@@ -397,7 +398,9 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # 2d39be8e, Apache-2.0) costs in our own jobs, because a deterministic-factoring submission imports it. Being in
 # CLOSED, it is not offered by the form and no issue or pull request can select it; only the pinned maintainer smoke
 # (smoke.GRH_FIXTURE, test_only) runs it, and it publishes nothing.
-CLOSED = {'grh-measure'}
+# Union-closed sets (task 66e56b49; Lead GO 2026-12-19) has its statement, profile, target and form option on Lean v4.36.0,
+# and stays CLOSED until its maintainer smoke, control and mutation runs pass. Opening is a reviewed change that removes it.
+CLOSED = {'grh-measure', 'union-closed'}
 
 
 def form_error(body):
@@ -425,17 +428,21 @@ def form_error(body):
 # A Heilbronn saving must be positive (Lead, 2026-11-03, verifier #105): 0 is the vacuous classical bound, which the
 # statement's own Validation.lean proves (bound_zero). It is a form error. Only the pinned maintainer smoke
 # (smoke.HB_FIXTURE, test_only, never imported) reads a form with 0: its callers pass smoke=True.
-ZERO_REFUSED = {'heilbronn-triangle', 'matroid-prophet', 'van-der-waerden', 'critical-line-zeros', 'contingency-tables'}
+ZERO_REFUSED = {'heilbronn-triangle', 'matroid-prophet', 'van-der-waerden', 'critical-line-zeros', 'contingency-tables',
+                'union-closed'}
 # Why 0 is refused, where the Heilbronn sentence would be wrong. A van der Waerden coefficient 0 makes the left side
 # k ^ 0 = 1, so Bound 0 is the trivial 1 < W r k (Lead and Reviewer, 2026-12-08, verifier #259: the gate is c > 0,
 # strictly, and there is no upper gate).
 # A critical-line coefficient 0 makes the left side at most 0 (Lead and Reviewer, 2026-12-09, verifier #264: the gate is
 # 0 < c <= 1, and at least FLOOR; Validation.lean proves bound_zero).
+# A union-closed constant 0 makes the claim trivial, and above 1/2 it is false (Lead, 2026-12-19, task 66e56b49: the gate is
+# 0 < c <= 1/2; the profile maximum is 1/2; Validation.lean proves target_zero and not_target_above_half).
 # A contingency-tables constant 0 is false, not trivial (Validation.lean proves not_bound_zero on a 2-by-2 instance), and a
 # smaller constant is better; the form refuses 0 so that a run is never spent on it (verifier #321).
 ZERO_NOTE = {'van-der-waerden': '0 makes the left side 1, so the claim is the trivial 1 < W r k',
              'critical-line-zeros': '0 makes the left side at most 0, so the claim needs no proof (bound_zero)',
-             'contingency-tables': 'Bound 0 is false (not_bound_zero), and a smaller constant is better'}
+             'contingency-tables': 'Bound 0 is false (not_bound_zero), and a smaller constant is better',
+             'union-closed': '0 makes the left side 0, so the claim needs no proof (target_zero)'}
 # A floor below which the form refuses a bound: the board has a Lean Verified row that the record gate cannot read. On the
 # critical-line board that row is Anthropic's H = 3/2 - cot(1/sqrt 2)/sqrt 2 (maintainer binding, run 41966789367), an
 # irrational number, so the row file has no rational claim for other_record (Lead, 2026-12-09, verifier #264: the 10-27 gate
@@ -616,6 +623,17 @@ theorem Race.bound : ∃ order solve W, DFTProgram order solve W ∧
         target = f'theorem Race.bound : BigOSpeedrun.VanDerWaerden.Bound (({n} : ℚ) / {d}) := by\n  sorry\n'
     elif submission['problem'] == 'critical-line-zeros':
         target = f'theorem Race.bound : BigOSpeedrun.CriticalLineZeros.Bound (({n} : ℚ) / {d}) := by\n  sorry\n'
+    elif submission['problem'] == 'union-closed':
+        # union_closed.variants.yu of formal-conjectures 836bc681 (FormalConjectures/Wikipedia/UnionClosed.lean lines
+        # 74-79), with 0.38234 replaced by c = n/d and IsUnionClosed in our namespace; the challenge file gives the
+        # variables {n} [DecidableEq n] {A} and `open Finset` of that file.
+        target = f'''theorem Race.bound
+    [Nonempty n]
+    (h_ne_singleton_empty : A ≠ {{∅}})
+    (h_union_closed : BigOSpeedrun.UnionClosed.IsUnionClosed A) :
+    ∃ i : n, (({n} : ℚ) / {d}) * #A ≤ #{{x ∈ A | i ∈ x}} := by
+  sorry
+'''
     elif submission['problem'] == '3sat':
         target = f'theorem Race.bound : BigOSpeedrun.ThreeSat.SolvedInTime (({n} : ℚ) / {d}) := by\n  sorry\n'
     else:
@@ -991,7 +1009,8 @@ BOARDS = {'dft': ('Exact discrete Fourier transform', 'exact-dft'), '3sum': ('3S
           'matroid-prophet': ('One-sample matroid prophet inequality', 'other/matroid-prophet'),
           'van-der-waerden': ('Van der Waerden numbers', 'other/van-der-waerden'),
           'critical-line-zeros': ('Zeta zeros on the critical line', 'other/critical-line-zeros'),
-          'contingency-tables': ('Contingency-table sampling', 'other/contingency-tables')}
+          'contingency-tables': ('Contingency-table sampling', 'other/contingency-tables'),
+          'union-closed': ("Frankl's union-closed sets conjecture", 'other/union-closed')}
 
 
 def board_line(problem):
