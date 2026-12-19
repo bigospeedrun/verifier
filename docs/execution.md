@@ -51,10 +51,16 @@ files apply cleanly to `15f6055`. We built them as setup does, with Comparator `
 `Export.Parse`) and `lake build lean4export comparator` on Lean v4.33.1 on the desktop (leanprover sources only,
 21 jobs), and `nattest` passed (1,893,865 digits: print 196 ms, parse 250 ms). A test holds that every board on
 `anthropic-tools.json` uses Lean v4.33.1; a board there on another toolchain needs this build repeated first.
-`tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` keep unpatched lean4export. `tools-v4.36.0.json` (union-closed, task
+`tools-v4.36.0.json` (union-closed, task
 66e56b49) patches lean4export `5a9a355`, the revision in Comparator `e3dcf30`'s own lake-manifest, whose `Export.lean` is
 the one of `076e8e5`, with the same two files; the patched build and NatTest passed on Lean v4.36.0 on the desktop
-(2026-12-19), and a test holds that every board on that file uses Lean v4.36.0. When upstream merges both PRs,
+(2026-12-19), and a test holds that every board on that file uses Lean v4.36.0. Since 2026-12-19 the last two tool
+files have them too: `tools-v4.35.0.json` (grh-measure and the maintainer-only integer-factoring profile, Lean v4.35.0)
+patches the same lean4export `5a9a355`, and `tools-v4.33.0-rc2.json` (critical-line zeros and its maintainer profile,
+Lean v4.33.0-rc2) patches lean4export `9fb131b`, which differs from `15f6055` only in `lean-toolchain`. Both files apply
+cleanly to both pins, and both Comparators (`e3dcf30`, `7892797`) import `Export.Parse` and pin that lean4export in their
+own lake-manifest. The patched build and NatTest passed on each of the two toolchains on the desktop (2026-12-19), and a
+test holds each file to its toolchain. When upstream merges both PRs,
 move the pins past them and delete the patches, the `lean4export_patches` entries and the self-test.
 
 ## Hash-consed lean4export
@@ -63,7 +69,9 @@ move the pins past them and delete the patches, the `lean4export_patches` entrie
 `profiles/tools-chain.json` (Lean v4.34.1, lean4export `076e8e5`) apply `patches/lean4export-expr-hashcons.patch` (ours)
 after the two natlit patches, under its own key `lean4export_identity_patches`, pinned by sha256 like the others (Lead:
 adopted, narrow pin first on anthropic-tools.json, 2026-12-18; the two v4.34.1 files after the prime-gaps silent smoke on
-it passed, run 50449149914). The same patch file applies to both lean4export pins. It changes how lean4export finds an expression it has already written, never what it
+it passed, run 50449149914). Since then every tool file has it: `tools-v4.36.0.json` from the start (task 66e56b49),
+and `tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` since 2026-12-19. The same patch file applies to all four
+lean4export pins (`15f6055`, `076e8e5`, `5a9a355`, `9fb131b`). It changes how lean4export finds an expression it has already written, never what it
 writes.
 
 Why: lean4export `15f6055` keeps the expressions it has written in hash maps keyed by the expression itself, so each
@@ -90,8 +98,12 @@ Build evidence for v4.34.1 (desktop, leanprover sources and our code only, `veri
 of each file): every step passed, including NatTest on the patched source and, on `tools-chain.json`, the segmented-check
 self-test; all of Init (347,555,345 bytes), Init with `--export-mdata`, the fixture, all of Std (574,243,913 bytes) and
 all of Lean (751,594,857 bytes) were byte-identical between the reference and the patched exporter.
-`tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` do not have the patch: they have no natlit patches, so the patch does
-not apply there as it is. They need the natlit patches first, as their own change.
+`tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` have the patch since 2026-12-19, after their natlit patches (their own
+change). Build evidence (desktop, 2026-12-19, the same method), all byte-identical between the reference and the patched
+exporter: on v4.35.0, all of Init (345,690,182 bytes), Init with `--export-mdata` (348,259,701 bytes), the fixture
+(859,612 bytes), all of Std (562,170,995 bytes) and all of Lean (741,729,630 bytes); on v4.33.0-rc2, all of Init
+(347,714,183 bytes), Init with `--export-mdata` (350,258,531 bytes), the fixture (859,616 bytes), all of Std (572,265,392
+bytes) and all of Lean (747,809,051 bytes).
 `tools-v4.36.0.json` (task 66e56b49) has the natlit patches and the hash-consing patch from the start. Build evidence for
 v4.36.0 (desktop, 2026-12-19, the same method): every step passed, and all of Init (347,772,063 bytes), Init with
 `--export-mdata` (350,035,369 bytes), the fixture (859,612 bytes), all of Std (557,816,663 bytes) and all of Lean

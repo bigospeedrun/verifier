@@ -36,18 +36,20 @@ class ToolPinTests(unittest.TestCase):
     def test_lean4export_patches_match_their_pins(self):
         """profiles/tools.json patches lean4export 076e8e5 with PR #52 (print) and PR #60 (parse); docs/execution.md,
         Patched lean4export. Since 2026-12-16 (Lead GO, #384) profiles/anthropic-tools.json patches its lean4export
-        15f6055 with the same two files. Drop them when upstream merges both and the pins move past them."""
+        15f6055 with the same two files. Since 2026-12-19 every tool file has them: tools-v4.35.0.json (lean4export
+        5a9a355) and tools-v4.33.0-rc2.json (lean4export 9fb131b, which differs from 15f6055 only in lean-toolchain).
+        Drop them when upstream merges both and the pins move past them."""
         for name, pin in [('profiles/tools.json', '076e8e57707e813375e8f9da8bf989799ace9680'),
                           ('profiles/anthropic-tools.json', '15f6055e299ad5b89345e533cc2192f4cc00f659'),
-                          ('profiles/tools-v4.36.0.json', '5a9a355dc6c5fd82b69058d433e2ae2e8dfbf8fe')]:
+                          ('profiles/tools-v4.36.0.json', '5a9a355dc6c5fd82b69058d433e2ae2e8dfbf8fe'),
+                          ('profiles/tools-v4.35.0.json', '5a9a355dc6c5fd82b69058d433e2ae2e8dfbf8fe'),
+                          ('profiles/tools-v4.33.0-rc2.json', '9fb131bb100eb32ccf6836f14e4f8328d13b6792')]:
             pins = json.loads((v.ROOT / name).read_text())
             self.assertEqual(pins['lean4export'], pin, name)
             self.assertEqual([x['file'] for x in pins['lean4export_patches']],
                              ['patches/lean4export-pr52-natlit-print.patch', 'patches/lean4export-natlit-parse.patch'], name)
             for item in pins['lean4export_patches']:
                 self.assertEqual(v.digest(v.ROOT / item['file']), item['sha256'], item['file'])
-        for name in ['profiles/tools-v4.35.0.json', 'profiles/tools-v4.33.0-rc2.json']:
-            self.assertNotIn('lean4export_patches', json.loads((v.ROOT / name).read_text()), name)
         # The patched 15f6055 + Comparator 3927ad3 was built and its NatTest passed on Lean v4.33.1 only (desktop,
         # 2026-12-16). A board on that tool file with another toolchain needs that build repeated first.
         self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == 'profiles/anthropic-tools.json'},
@@ -57,26 +59,32 @@ class ToolPinTests(unittest.TestCase):
         # 076e8e5. The patched build and its NatTest passed on Lean v4.36.0 only (desktop, 2026-12-19).
         self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == 'profiles/tools-v4.36.0.json'},
                          {'leanprover/lean4:v4.36.0'})
+        # tools-v4.35.0.json (grh-measure) and tools-v4.33.0-rc2.json (critical-line zeros): the patched build and its
+        # NatTest passed on Lean v4.35.0 and v4.33.0-rc2 only (desktop, 2026-12-19).
+        for name, toolchain in [('profiles/tools-v4.35.0.json', 'leanprover/lean4:v4.35.0'),
+                                ('profiles/tools-v4.33.0-rc2.json', 'leanprover/lean4:v4.33.0-rc2')]:
+            self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == name}, {toolchain}, name)
 
-    def test_the_hash_consing_patch_is_on_the_three_tool_files_with_the_natlit_patches(self):
+    def test_the_hash_consing_patch_is_on_every_tool_file_after_the_natlit_patches(self):
         """verifier#384: profiles/anthropic-tools.json (Lean v4.33.1, Lead: v3 adopted, narrow pin first, 2026-12-18), then
         tools.json and tools-chain.json (Lean v4.34.1, Lead GO after the prime-gaps smoke, 2026-12-18) apply the
         hash-consing patch after the natlit patches, under lean4export_identity_patches, so setup compares the exporter
-        with and without it (verifier.exporter_identity_test). tools-v4.35.0.json and tools-v4.33.0-rc2.json have no natlit
-        patches, so the patch does not apply there as it is: they need the natlit patches first (docs/execution.md)."""
-        for name in ['profiles/anthropic-tools.json', 'profiles/tools.json', 'profiles/tools-chain.json', 'profiles/tools-v4.36.0.json']:
+        with and without it (verifier.exporter_identity_test). tools-v4.36.0.json has it since it was made (task 66e56b49),
+        and tools-v4.35.0.json and tools-v4.33.0-rc2.json since 2026-12-19, with the natlit patches before it."""
+        for name in ['profiles/anthropic-tools.json', 'profiles/tools.json', 'profiles/tools-chain.json', 'profiles/tools-v4.36.0.json',
+                     'profiles/tools-v4.35.0.json', 'profiles/tools-v4.33.0-rc2.json']:
             items = json.loads((v.ROOT / name).read_text())['lean4export_identity_patches']
             self.assertEqual([x['file'] for x in items], ['patches/lean4export-expr-hashcons.patch'], name)
             self.assertEqual(v.digest(v.ROOT / items[0]['file']), items[0]['sha256'], name)
             self.assertEqual(items[0]['sha256'], 'e6989f990da1daa8f92b66d0ca54833239e6925bd2ea8b92c5b490ce1db301ba', name)
-        for name in ['profiles/tools-v4.35.0.json', 'profiles/tools-v4.33.0-rc2.json']:
-            self.assertNotIn('lean4export_identity_patches', json.loads((v.ROOT / name).read_text()), name)
         # The identity evidence covers these toolchains only (desktop builds, 2026-12-18): a board on another toolchain
         # needs that build repeated first. tools.json boards are held to v4.34.1 by the replay-marker test below.
         # tools-v4.36.0.json: the identity self-test passed on Lean v4.36.0 (desktop, 2026-12-19, task 66e56b49).
         for name, toolchain in [('profiles/anthropic-tools.json', 'leanprover/lean4:v4.33.1'),
                                 ('profiles/tools-chain.json', 'leanprover/lean4:v4.34.1'),
-                                ('profiles/tools-v4.36.0.json', 'leanprover/lean4:v4.36.0')]:
+                                ('profiles/tools-v4.36.0.json', 'leanprover/lean4:v4.36.0'),
+                                ('profiles/tools-v4.35.0.json', 'leanprover/lean4:v4.35.0'),
+                                ('profiles/tools-v4.33.0-rc2.json', 'leanprover/lean4:v4.33.0-rc2')]:
             self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == name}, {toolchain}, name)
         # It edits Export.lean only.
         text = (v.ROOT / 'patches/lean4export-expr-hashcons.patch').read_text()
