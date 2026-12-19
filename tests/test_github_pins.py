@@ -561,11 +561,19 @@ class SetupPinTests(Base):
         def image_check(name):
             return lambda: steps.append((name,))
 
+        exports = []
+
+        def export_digest(lean, exporter, args, cwd, env, label):
+            exports.append(label)
+            return {'sha256': 'a' * 64, 'bytes': 7}
+
+        patched = pins['lean4export_patches'] + pins['lean4export_identity_patches'] + pins['comparator_nanoda_patches']
         with patch.object(v, 'command', side_effect=command), patch.object(v, 'clone', side_effect=clone), \
              patch.object(v, 'require_runner_image', side_effect=image_check('require-runner-image')), \
              patch.object(v, 'require_bwrap_profile', side_effect=image_check('require-bwrap-profile')), \
+             patch.object(v, 'export_digest', side_effect=export_digest), \
              patch.object(v, 'digest', side_effect=lambda p: pins['elan_tar_sha256'] if p.name == 'elan.tar.gz' else
-                          {ROOT / x['file']: x['sha256'] for x in pins['lean4export_patches'] + pins['comparator_nanoda_patches']}.get(p, 'h')):
+                          {ROOT / x['file']: x['sha256'] for x in patched}.get(p, 'h')):
             v.setup()
         W, T, L = str(self.work), str(self.work / 'tools'), str(lean)
         env = {'ELAN_HOME': f'{T}/elan', 'LEAN_NUM_THREADS': '4'}
@@ -588,6 +596,9 @@ class SetupPinTests(Base):
             *[step for name in ['lean4export-pr52-natlit-print', 'lean4export-natlit-parse'] for step in [
                 ('tool-exporter-patch-check-' + name, ['git', '-C', f'{T}/comparator/.lake/packages/lean4export', 'apply', '--check', str(ROOT / f'patches/{name}.patch')], None, {}),
                 ('tool-exporter-patch-' + name, ['git', '-C', f'{T}/comparator/.lake/packages/lean4export', 'apply', str(ROOT / f'patches/{name}.patch')], None, {})]],
+            # verifier#384: the hash-consing patch, after the natlit patches (a copy of the source before it is the reference).
+            ('tool-exporter-identity-patch-check-lean4export-expr-hashcons', ['git', '-C', f'{T}/comparator/.lake/packages/lean4export', 'apply', '--check', str(ROOT / 'patches/lean4export-expr-hashcons.patch')], None, {}),
+            ('tool-exporter-identity-patch-lean4export-expr-hashcons', ['git', '-C', f'{T}/comparator/.lake/packages/lean4export', 'apply', str(ROOT / 'patches/lean4export-expr-hashcons.patch')], None, {}),
             # Task be5e47b3: the nanoda thread patch on Comparator. Its own key: the segmented-check self-test stays off.
             ('tool-comparator-nanoda-patch-check-comparator-nanoda-threads', ['git', '-C', f'{T}/comparator', 'apply', '--check', str(ROOT / 'patches/comparator-nanoda-threads.patch')], None, {}),
             ('tool-comparator-nanoda-patch-comparator-nanoda-threads', ['git', '-C', f'{T}/comparator', 'apply', str(ROOT / 'patches/comparator-nanoda-threads.patch')], None, {}),
@@ -597,6 +608,8 @@ class SetupPinTests(Base):
             ('build-comparator', [f'{L}/lake', 'build', 'lean4export', 'comparator'], f'{T}/comparator', built),
             ('build-nattest', [f'{L}/lake', 'build', 'nattest'], f'{T}/nattest', built),
             ('nattest', [f'{T}/nattest/.lake/build/bin/nattest'], f'{T}/nattest', built),
+            ('build-exporter-reference', [f'{L}/lake', 'build', 'lean4export'], f'{T}/lean4export-reference', built),
+            ('build-identity-fixture', [f'{L}/lake', 'build', 'IdentityFixture'], f'{T}/identity-fixture', built),
             ('clone', 'https://github.com/ammkrn/nanoda_lib.git', pins['nanoda'], f'{T}/nanoda', 'tool-nanoda'),
             ('build-nanoda', ['cargo', 'build', '--release', '--locked', '-j', '2'], f'{T}/nanoda', built),
             ('clone', 'https://github.com/Zouuup/landrun.git', pins['landrun'], f'{T}/landrun', 'tool-landrun'),
@@ -609,6 +622,8 @@ class SetupPinTests(Base):
             ('trusted-lake-config', self.sandbox(config_write=True) + [f'{L}/lake', 'env', 'lean', '--version'], None, {}),
         ]
         self.assertEqual(steps, expected)
+        self.assertEqual(exports, [f'exporter-identity-{case}-{kind}' for case in ['init', 'init-mdata', 'fixture']
+                                   for kind in ['reference', 'patched']])
         self.assertEqual((self.work / 'cache/lakefile.toml').read_text(), v.lakefile([], 'profiles/lake-manifest.json'))
         self.assertTrue((self.work / 'control/inside.py').is_file())
         data = v.receipt()

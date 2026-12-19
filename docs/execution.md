@@ -56,9 +56,11 @@ move the pins past them and delete the patches, the `lean4export_patches` entrie
 
 ## Hash-consed lean4export
 
-`profiles/anthropic-tools.json` (Lean v4.33.1) applies `patches/lean4export-expr-hashcons.patch` (ours) after the two
-natlit patches, under its own key `lean4export_identity_patches`, pinned by sha256 like the others (Lead: adopted,
-narrow pin first, 2026-12-18). It changes how lean4export finds an expression it has already written, never what it
+`profiles/anthropic-tools.json` (Lean v4.33.1, lean4export `15f6055`), `profiles/tools.json` and
+`profiles/tools-chain.json` (Lean v4.34.1, lean4export `076e8e5`) apply `patches/lean4export-expr-hashcons.patch` (ours)
+after the two natlit patches, under its own key `lean4export_identity_patches`, pinned by sha256 like the others (Lead:
+adopted, narrow pin first on anthropic-tools.json, 2026-12-18; the two v4.34.1 files after the prime-gaps silent smoke on
+it passed, run 50449149914). The same patch file applies to both lean4export pins. It changes how lean4export finds an expression it has already written, never what it
 writes.
 
 Why: lean4export `15f6055` keeps the expressions it has written in hash maps keyed by the expression itself, so each
@@ -78,10 +80,15 @@ Setup keeps a copy of the exporter source before this patch (the reference, `too
 both, and after NatTest runs the identity self-test: both exporters export all of Init, all of Init with
 `--export-mdata`, and a generated fixture (2,000 Nat literals with the same low 64 bits, so the same Lean hash, and
 definitions that differ only in binder names). Each pair must have the same sha256 and size
-(`artifacts/exporter-identity.json`); a difference stops setup before any submission code. The other tool files do
-not have the patch: each needs its own build and identity run on its toolchain first (`tools.json` and
-`tools-chain.json` with lean4export `076e8e5` on v4.34.1; `tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` have no
-natlit patches, so the patch does not apply there as it is).
+(`artifacts/exporter-identity.json`); a difference stops setup before any submission code. On GitHub the self-test
+adds about 65 s to each setup (prime-gaps smoke); a split run sets up in each job.
+
+Build evidence for v4.34.1 (desktop, leanprover sources and our code only, `verifier.build_comparator_tools` on the pins
+of each file): every step passed, including NatTest on the patched source and, on `tools-chain.json`, the segmented-check
+self-test; all of Init (347,555,345 bytes), Init with `--export-mdata`, the fixture, all of Std (574,243,913 bytes) and
+all of Lean (751,594,857 bytes) were byte-identical between the reference and the patched exporter.
+`tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` do not have the patch: they have no natlit patches, so the patch does
+not apply there as it is. They need the natlit patches first, as their own change.
 
 **Before the in-core comparator move (task 49290141).** Lean v4.35.0 merged Comparator and lean4export into
 Lean core (`lake comparator`, `lake check`), and the standalone tools are deprecated. Our patches to the standalone

@@ -20,5 +20,11 @@
       "file": "patches/comparator-segmented-check.patch",
       "sha256": "846681fe965fb680d12d70127c838ede98b9230179d7fa5840852cbd939d4055"
     }
+  ],
+  "lean4export_identity_patches": [
+    {
+      "file": "patches/lean4export-expr-hashcons.patch",
+      "sha256": "e6989f990da1daa8f92b66d0ca54833239e6925bd2ea8b92c5b490ce1db301ba"
+    }
   ]
 }
