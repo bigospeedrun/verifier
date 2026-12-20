@@ -14,11 +14,5 @@
       "file": "patches/lean4export-natlit-parse.patch",
       "sha256": "10eb8ba02b8ea82c7a5e9fce3021eb1f80c5095dbc2343fd908eb78ae7ecdcb9"
     }
-  ],
-  "lean4export_identity_patches": [
-    {
-      "file": "patches/lean4export-expr-hashcons.patch",
-      "sha256": "e6989f990da1daa8f92b66d0ca54833239e6925bd2ea8b92c5b490ce1db301ba"
-    }
   ]
 }

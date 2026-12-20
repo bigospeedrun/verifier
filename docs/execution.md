@@ -70,8 +70,8 @@ move the pins past them and delete the patches, the `lean4export_patches` entrie
 after the two natlit patches, under its own key `lean4export_identity_patches`, pinned by sha256 like the others (Lead:
 adopted, narrow pin first on anthropic-tools.json, 2026-12-18; the two v4.34.1 files after the prime-gaps silent smoke on
 it passed, run 50449149914). Since then every tool file has it: `tools-v4.36.0.json` from the start (task 66e56b49),
-and `tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` since 2026-12-19. The same patch file applies to all four
-lean4export pins (`15f6055`, `076e8e5`, `5a9a355`, `9fb131b`). It changes how lean4export finds an expression it has already written, never what it
+and `tools-v4.35.0.json` since 2026-12-19. `tools-v4.33.0-rc2.json` (critical-line zeros) does not have it (see below).
+The same patch file applies to the lean4export pins `15f6055`, `076e8e5` and `5a9a355`. It changes how lean4export finds an expression it has already written, never what it
 writes.
 
 Why: lean4export `15f6055` keeps the expressions it has written in hash maps keyed by the expression itself, so each
@@ -98,12 +98,21 @@ Build evidence for v4.34.1 (desktop, leanprover sources and our code only, `veri
 of each file): every step passed, including NatTest on the patched source and, on `tools-chain.json`, the segmented-check
 self-test; all of Init (347,555,345 bytes), Init with `--export-mdata`, the fixture, all of Std (574,243,913 bytes) and
 all of Lean (751,594,857 bytes) were byte-identical between the reference and the patched exporter.
-`tools-v4.35.0.json` and `tools-v4.33.0-rc2.json` have the patch since 2026-12-19, after their natlit patches (their own
-change). Build evidence (desktop, 2026-12-19, the same method), all byte-identical between the reference and the patched
+`tools-v4.35.0.json` has the patch since 2026-12-19, after its natlit patches (their own change); `tools-v4.33.0-rc2.json`
+had it from 2026-12-19 (verifier `96dfabe`) until the smoke below. Build evidence (desktop, 2026-12-19, the same method), all byte-identical between the reference and the patched
 exporter: on v4.35.0, all of Init (345,690,182 bytes), Init with `--export-mdata` (348,259,701 bytes), the fixture
 (859,612 bytes), all of Std (562,170,995 bytes) and all of Lean (741,729,630 bytes); on v4.33.0-rc2, all of Init
 (347,714,183 bytes), Init with `--export-mdata` (350,258,531 bytes), the fixture (859,616 bytes), all of Std (572,265,392
 bytes) and all of Lean (747,809,051 bytes).
+
+**Where the patch does not go.** The patch helps an export with heavy sharing (3SUM #384: the solution export stalled
+for more than 5 h without it, and took 322 s with it). It costs memory: the exporter needs 25-38% more on ordinary
+exports (desktop, all of Init, Std and Lean). A profile whose Lean unit already runs at the memory cap stays without it
+(Lead, 2026-12-19). The critical-line zeros smoke on `tools-v4.33.0-rc2.json` with the patch (issue #407, run
+50528792841, verifier `96dfabe`) passed, but its export took 728 s with a peak of 14.59 GB and 19.25 GB of swap, against
+395 s, 12.43 GB and 16.79 GB for the same proof on the old tools (issue #364, run 49195099783); its Lean unit is at 100%
+of the cap without page cache. So that file keeps only the natlit patches. If the next smoke's export is not back near
+395 s and 12.4 GB, the natlit patches come off that file too, so that it is exactly as before.
 `tools-v4.36.0.json` (task 66e56b49) has the natlit patches and the hash-consing patch from the start. Build evidence for
 v4.36.0 (desktop, 2026-12-19, the same method): every step passed, and all of Init (347,772,063 bytes), Init with
 `--export-mdata` (350,035,369 bytes), the fixture (859,612 bytes), all of Std (557,816,663 bytes) and all of Lean
