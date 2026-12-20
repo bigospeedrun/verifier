@@ -133,6 +133,66 @@ hash-consing patch, the nanoda thread and stack patch (`patches/comparator-nanod
 (`patches/comparator-flush-replay-marker.patch`, Known limits, the `-mid` bundle). Without that flush, or an
 in-core tool that flushes the marker itself, the `-mid` bundle is never written and a runner lost in the replay
 leaves the `-pre` bundle only.
+The first slice of the move is in the next section (In-core check): it keeps our lean4export and its natlit patches,
+and writes the `-mid` record itself before the Lean kernel unit starts.
+
+## In-core check
+
+A tools file with `"checker": "incore"` (task 49290141, Lead GO 2026-12-20) has no Comparator, nanoda or landrun.
+The Lean check is then Lean's own `lake comparator --challenge-from-export C --solution-from-export S` (Lean v4.35.0
+and later), split in two units so that each has its own 14G cap. In one process, `lake` keeps the memory of the two
+parsed exports while `leanchecker` runs: on GRH (run 49831583523) that was 6.94 GB next to leanchecker's 6.70 GB, with
+about 3.7 GB left under the cap, and a desktop test showed that lake does not give that memory back (2026-12-20).
+`profiles/tools-incore-v4.35.0.json` is the only in-core file; it has the lean4export pin and the two natlit patches of
+`tools-v4.35.0.json`. Its only board is grh-measure. Slice 1 runs only on a `github-split` profile with
+`"nanoda": false`, and an in-core file may have no other keys: prepare and setup refuse anything else.
+
+**Setup.** Our lean4export at its pin with its patches, built alone (`tools/lean4export`), and NatTest as before.
+`bos-compare` (`scripts/incore/BosCompare.lean`) is built against the toolchain's own Lake library. It is upstream
+`verifyCompare` (`lake/Lake/CLI/Check.lean`, `verifyMatch`): it parses both exports with `LeanExport.parseStream`, then
+calls `compareAt` with the theorem names and permitted axioms, the definition names and `primitiveTargets`, then
+`checkAxioms`, in that order, and it prints upstream's `error: ...` line when it rejects. Its copy of
+`primitiveTargets` must be the toolchain's: setup compares the lines of the list with the toolchain's `Check.lean`
+source, byte for byte, and stops when they differ or when the source is not there. Then the differential self-test
+(`incore-selftest.json`): fixtures in `tests/lean/incore`, exported by our lean4export as in a real check, go through
+upstream `lake comparator --challenge-from-export --solution-from-export --inadvisably-no-sandbox` and through
+bos-compare + `leanchecker --silent --from-export`. The good proof must pass both; a wrong statement, an extra axiom,
+a sorry, a changed definition and a changed primitive (`Nat.add` with another reducibility height, made from the good
+export) must fail bos-compare with upstream's error line; a theorem with another theorem's proof (made from the good
+export) must pass bos-compare and fail leanchecker, as it fails upstream. Any difference stops setup. On the desktop
+(Lean v4.35.0, 2026-12-20) the setup steps took about 25 s and all 7 cases gave upstream's verdict.
+
+**The check: four units** (`verifier.verify_incore`), each a `launch_github` unit with its own caps in the offline
+sandbox, in this order. A unit that is missing or does not exit 0 fails the whole check; no unit is skipped.
+
+1. `incore-challenge`: build the challenge (its old `.olean` removed first, as before) and export it with our
+   lean4export to `/tmp/challenge.export`. The controller then moves the file out of the scratch folder into
+   `exports/`, which no unit can write, and records its sha256. The export names are upstream's export targets
+   (the Quot constants when `Quot.sound` is permitted, the theorems, the axioms, `primitiveTargets`, the definitions).
+2. `incore-solution`: build the solution (a no-op after the split restore) and export it the same way. The export
+   file is opened with `O_EXCL | O_NOFOLLOW`, and the controller moves only a regular file.
+3. `compare`: bos-compare on the two exports.
+4. `lean`: `leanchecker --silent --from-export` on the solution export, with `LEAN_ABORT_ON_PANIC=1`, as upstream runs
+   it. The controller writes `lean-partial.json` (the `-mid` bundle) just before this unit starts.
+
+Units 3 and 4 get a new empty scratch folder each and the exports folder read-only, and the controller checks the
+sha256 of both exports before and after each of them: a changed export fails the check (`export_changed`). The
+compare unit and the Lean kernel unit together are the upstream comparator, and no submission code runs in them.
+All four units have the swap of the Lean unit, and its reserve weights where the profile has `large_check_swap`.
+
+**The receipt.** `kernels.lean` has `checker: incore`, the outcome, `summary` (which units ran, in plain words, and
+that compare + lean together are the upstream comparator), `units` (one record per unit with its own peaks and log),
+`export_sha256`, the highest peaks and the summed wall time; the resource report lists each unit. The outcome
+(`verdicts.incore_outcome`): passed only when all four units ran in order with exit 0 and both exports are
+unchanged; an oom-kill, timeout or disk stop of any unit is incomplete; a statement or definition mismatch comes only
+from the compare unit's log (`statement_mismatch`, as before) and a compile error only from the solution export's
+log; a failed Lean kernel unit is `pending_review` (`ambiguous_failure`), not rejected, because a leanchecker crash
+must not read as a final rejection; the summary then says that the statement already matched.
+
+**Not in slice 1:** nanoda (a nanoda unit on the solution export), the plain `github` runner (Lake worker retries in
+the export units), and the check chain (`CHAIN_TOOLCHAIN` stays v4.34.1). The in-core tools ignore our nanoda thread
+and stack patch and the replay-marker flush patch: the in-core check does not need the flush, because the replay is
+its own unit.
 
 ## What the workflow checks
 

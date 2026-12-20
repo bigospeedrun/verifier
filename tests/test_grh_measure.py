@@ -76,7 +76,9 @@ PROFILE_REPO = 'https://github.com/leanprover-community/riemann-hypothesis'
 class ProfileTests(unittest.TestCase):
     def test_the_pins_are_the_ones_we_already_have(self):
         self.assertEqual(PROFILE['lean_toolchain'], 'leanprover/lean4:v4.35.0')
-        self.assertEqual(PROFILE['tools_file'], 'profiles/tools-v4.35.0.json')
+        # Task 49290141 slice 1: GRH is the first board on the in-core check (its tools file is tools-v4.35.0.json's
+        # lean4export pin and patches, without Comparator; test_incore.py).
+        self.assertEqual(PROFILE['tools_file'], 'profiles/tools-incore-v4.35.0.json')
         # The GRH repository's own lake-manifest.json at 2d39be8e is equal, package for package, to this file, so
         # the run needs no new pin. Checked against the clone on 2026-12-14 (Mathlib 56a00585).
         self.assertEqual(PROFILE['manifest_file'], 'profiles/factoring-lake-manifest.json')

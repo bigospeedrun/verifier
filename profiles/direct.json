@@ -352,7 +352,7 @@
     "challenge_sha256": "30531cf8decf6fee4399d9345d011ce6370de1ae0e54bbe7eab615d430ae6a39",
     "lean_toolchain": "leanprover/lean4:v4.35.0",
     "manifest_file": "profiles/factoring-lake-manifest.json",
-    "tools_file": "profiles/tools-v4.35.0.json",
+    "tools_file": "profiles/tools-incore-v4.35.0.json",
     "solution_module": "Main",
     "source_roots": [
       "Lib",

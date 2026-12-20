@@ -4,6 +4,10 @@ import re
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
+def compile_diagnostics(output):
+    return re.findall(r"^error: ((?!(?:VerifierChallenge|VerifierAudit)\.lean:)[A-Za-z_][A-Za-z0-9_]*(?:/[A-Za-z_][A-Za-z0-9_]*)*\.lean:\d+:\d+: (?:Type mismatch|Application type mismatch|unsolved goals|Unknown identifier|Unknown constant|unknown identifier|unknown constant|unexpected token|unexpected end of input|Tactic|tactic|failed to synthesize|failed to compile definition|Invalid field)[^\n]*)", output, re.M)
+
+
 def kernel_outcome(kernel, code, output, systemd_result='', guard_stop=None):
     required = ['Lean default kernel accepts the solution', 'Your solution is okay!']
     if kernel == 'nanoda':
@@ -21,7 +25,7 @@ def kernel_outcome(kernel, code, output, systemd_result='', guard_stop=None):
         return {'status': 'incomplete', 'reason': 'out_of_memory' if systemd_result == 'oom-kill' else 'timeout'}
     # A nonzero Lean build with a located elaboration/parser diagnostic is a
     # source failure. Host resource evidence above always takes precedence.
-    diagnostics = re.findall(r"^error: ((?!(?:VerifierChallenge|VerifierAudit)\.lean:)[A-Za-z_][A-Za-z0-9_]*(?:/[A-Za-z_][A-Za-z0-9_]*)*\.lean:\d+:\d+: (?:Type mismatch|Application type mismatch|unsolved goals|Unknown identifier|Unknown constant|unknown identifier|unknown constant|unexpected token|unexpected end of input|Tactic|tactic|failed to synthesize|failed to compile definition|Invalid field)[^\n]*)", output, re.M)
+    diagnostics = compile_diagnostics(output)
     if kernel in ['lean', 'challenge', 'export'] and code != 0 and 'error: build failed' in output and diagnostics:
         return {'status': 'rejected', 'reason': 'lean_compile_error',
                 'diagnostic': diagnostics[0][:500]}
@@ -42,6 +46,45 @@ def kernel_outcome(kernel, code, output, systemd_result='', guard_stop=None):
         return {'status': 'pending_review', 'reason': 'statement_mismatch', 'theorem': changed.group(1), 'mismatch': 'definition'}
     return {'status': 'pending_review', 'reason': 'ambiguous_failure' if code else 'missing_acceptance'}
 
+
+
+# The units of the in-core check (verifier.verify_incore, docs/execution.md, In-core check), in their run order.
+INCORE_UNITS = ['incore-challenge', 'incore-solution', 'compare', 'lean']
+
+
+def incore_outcome(units, texts, exports_unchanged):
+    """The outcome of the in-core check from its units' records (in run order) and logs. It passes only when all four
+    units ran, in order, each with exit 0 and systemd result success, and both exports kept their sha256 from the
+    export units to the end (exports_unchanged). A unit that is missing or failed fails the whole check: never a skip.
+    Only the compare unit's log (bos-compare: no submission code runs in that unit) can give statement_mismatch, and only
+    the solution export unit's log a compile error. A failed Lean kernel unit stays pending_review: a leanchecker crash
+    must not read as a final rejection."""
+    names = [u.get('unit') for u in units]
+    for u in units:
+        if u.get('guard_stop'):
+            return {'status': 'incomplete', 'reason': 'disk_limit'}
+        if u.get('systemd_result') in ['oom-kill', 'timeout']:
+            return {'status': 'incomplete', 'reason': 'out_of_memory' if u['systemd_result'] == 'oom-kill' else 'timeout'}
+    if not exports_unchanged:
+        return {'status': 'pending_review', 'reason': 'export_changed'}
+    if (names == INCORE_UNITS and all(u.get('exit_code') == 0 and u.get('systemd_result') == 'success' for u in units)):
+        return {'status': 'passed', 'reason': 'incore_acceptance'}
+    failed = next((u for u in units if u.get('exit_code') != 0 or u.get('systemd_result') != 'success'), None)
+    if failed is None:
+        return {'status': 'pending_review', 'reason': 'missing_unit'}
+    text = texts.get(failed.get('unit'), '')
+    if failed.get('unit') == 'incore-solution' and 'error: build failed' in text:
+        diagnostics = compile_diagnostics(text)
+        if diagnostics:
+            return {'status': 'rejected', 'reason': 'lean_compile_error', 'diagnostic': diagnostics[0][:500]}
+    if failed.get('unit') == 'compare':
+        mismatch = re.search(r"^error: Challenge and solution theorem statement do not match: '([A-Za-z_][A-Za-z0-9_.]{0,99})'$", text, re.M)
+        if mismatch:
+            return {'status': 'pending_review', 'reason': 'statement_mismatch', 'theorem': mismatch.group(1)}
+        changed = re.search(r"^error: Const does not match between challenge and target '([A-Za-z_][A-Za-z0-9_.]{0,99})'$", text, re.M)
+        if changed:
+            return {'status': 'pending_review', 'reason': 'statement_mismatch', 'theorem': changed.group(1), 'mismatch': 'definition'}
+    return {'status': 'pending_review', 'reason': 'ambiguous_failure'}
 
 def admission(receipt, names):
     audit = receipt.get('axiom_audit', {})

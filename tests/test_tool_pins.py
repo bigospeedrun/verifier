@@ -26,8 +26,9 @@ class ToolPinTests(unittest.TestCase):
     def test_every_profile_uses_a_tool_file_with_the_one_nanoda_pin(self):
         files = {p.get('tools_file', 'profiles/tools.json') for p in profiles()}
         self.assertEqual(files, {'profiles/tools.json', 'profiles/anthropic-tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-chain.json',
-                                 'profiles/tools-v4.33.0-rc2.json', 'profiles/tools-v4.36.0.json'})
-        for name in files:
+                                 'profiles/tools-v4.33.0-rc2.json', 'profiles/tools-v4.36.0.json', 'profiles/tools-incore-v4.35.0.json'})
+        # An in-core tools file builds no Comparator, nanoda or landrun (test_incore.py).
+        for name in files - {'profiles/tools-incore-v4.35.0.json'}:
             pins = json.loads((v.ROOT / name).read_text())
             self.assertEqual(pins['nanoda'], NANODA, name)
             self.assertTrue(all(v.SHA.fullmatch(pins[k]) for k in ['comparator', 'lean4export', 'landrun', 'nanoda']), name)
@@ -64,7 +65,9 @@ class ToolPinTests(unittest.TestCase):
                          {'leanprover/lean4:v4.36.0'})
         # tools-v4.35.0.json (grh-measure): the patched build and its NatTest passed on Lean v4.35.0 only (desktop,
         # 2026-12-19; also on v4.33.0-rc2 for the file that has dropped them since).
-        for name, toolchain in [('profiles/tools-v4.35.0.json', 'leanprover/lean4:v4.35.0')]:
+        # tools-incore-v4.35.0.json (task 49290141) has the same lean4export pin and patches.
+        for name, toolchain in [('profiles/tools-v4.35.0.json', 'leanprover/lean4:v4.35.0'),
+                                ('profiles/tools-incore-v4.35.0.json', 'leanprover/lean4:v4.35.0')]:
             self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == name}, {toolchain}, name)
 
     def test_the_hash_consing_patch_is_on_every_tool_file_after_the_natlit_patches(self):

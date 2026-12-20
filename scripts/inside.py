@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 work = Path(sys.argv[1])
@@ -22,7 +23,7 @@ if phase.endswith('-exec'):
     # `lake env` prepends its toolchain bin to PATH. Restore the reviewed
     # adapter only after Lake has supplied LEAN_PATH and other package paths.
     kernel = phase.removesuffix('-exec')
-    if kernel not in ['lean', 'nanoda', 'challenge', 'export']:
+    if kernel not in ['lean', 'nanoda', 'challenge', 'export', 'incore-challenge', 'incore-solution']:
         raise ValueError('invalid kernel phase')
     env = dict(os.environ, LEAN_NUM_THREADS='4')
     env['PATH'] = str(work / 'control/bin') + ':' + env['PATH']
@@ -42,6 +43,22 @@ if phase.endswith('-exec'):
             if stack not in ['256\n', '1024\n', '4096\n']:
                 raise ValueError('invalid nanoda stack size')
             env['COMPARATOR_NANODA_STACK_MIB'] = stack.strip()
+    if kernel in ['incore-challenge', 'incore-solution']:
+        # An export unit of the in-core check (verifier.verify_incore): build the module as Comparator did (`lake` on PATH
+        # is the reviewed adapter), then our lean4export writes one new file in /tmp. O_EXCL and O_NOFOLLOW: a file or
+        # link that is already there stops the unit. The controller moves the file out of /tmp after the unit.
+        which = kernel.removeprefix('incore-')
+        config = json.loads((work / 'control/lean.json').read_text())
+        module = config['challenge_module' if which == 'challenge' else 'solution_module']
+        names = json.loads((work / 'control/export-names.json').read_text())
+        if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+            raise ValueError('invalid export names')
+        subprocess.run(['lake', 'build', module], env=env, check=True)
+        out = os.open(f'/tmp/{which}.export', os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        os.dup2(out, 1)
+        os.close(out)
+        exporter = os.environ['COMPARATOR_LEAN4EXPORT']
+        os.execve(exporter, [exporter, module, '--', *names], env)
     if kernel in ['challenge', 'export']:
         # A chain's export job (chain.py): the challenge build and export, in its own unit before any submission
         # build file is restored; then the solution build and export. Each writes one file in /tmp.

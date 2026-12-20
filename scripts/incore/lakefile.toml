@@ -1,0 +1,5 @@
+name = "bos-compare"
+
+[[lean_exe]]
+name = "bos-compare"
+root = "BosCompare"

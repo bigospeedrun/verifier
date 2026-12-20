@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""Task 49290141, slice 1 (Lead GO 2026-12-20, option A): the in-core check. Upstream `lake comparator --*-from-export` in
+two units with their own caps: bos-compare (scripts/incore/BosCompare.lean) and leanchecker. The Lead's conditions: the
+driver is upstream verifyCompare; our primitiveTargets copy is the toolchain's, exactly; both units read the same export
+bytes (sha256 pinned); a differential self-test; a missing or failed unit fails the whole check."""
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+import incore
+import verdicts
+import verifier as v
+
+OURS = (ROOT / incore.COMPARE_SOURCE).read_text()
+
+
+def upstream_text(lines):
+    """A Check.lean with upstream's shape around the given list lines."""
+    return '\n'.join(['def builtinTargets : M (Array Lean.Name) := do', '  return #[]', '',
+                      'def primitiveTargets : M (Array Lean.Name) := do',
+                      '  -- The challenge needs to have all the built-in constants of the kernel, as the',
+                      '  return #[', *lines, '  ]', '', 'def other : Nat := 1']) + '\n'
+
+
+class PrimitiveTests(unittest.TestCase):
+    def test_our_copy_against_the_same_list_gives_the_26_names(self):
+        names = incore.check_primitives(upstream_text(incore.our_primitive_lines(OURS)), OURS)
+        self.assertEqual(len(names), 26)
+        self.assertEqual(names[:2], ['Nat.add', 'Nat.sub'])
+        self.assertEqual(names[-1], 'outParam')
+        self.assertNotIn('Nat.zero', names)  # a commented line in upstream's list
+
+    def test_any_difference_fails_closed(self):
+        lines = incore.our_primitive_lines(OURS)
+        variants = [lines[:-1], lines + ['    ``Nat.log2,'], [lines[1], lines[0], *lines[2:]],
+                    ['    ``Nat.zero,' if l == '    -- ``Nat.zero,' else l for l in lines],
+                    [l.replace('``Nat.add,', '``Nat.add ,') for l in lines], [l + ' ' for l in lines]]
+        for variant in variants:
+            with self.assertRaises(ValueError):
+                incore.check_primitives(upstream_text(variant), OURS)
+
+    def test_a_source_without_the_definition_fails(self):
+        with self.assertRaises(ValueError):
+            incore.check_primitives('def other := 1\n', OURS)
+        with self.assertRaises(ValueError):
+            incore.upstream_primitive_lines('def primitiveTargets : M (Array Lean.Name) := do\n  return #[\n    ``Nat,\n')
+
+    def test_the_toolchain_source_when_it_is_here(self):
+        """The real v4.35.0 Check.lean, when a local toolchain has it (the runner checks it in every setup)."""
+        path = Path.home() / '.elan/toolchains/leanprover--lean4---v4.35.0' / incore.UPSTREAM_CHECK
+        if not path.is_file():
+            self.skipTest('no local Lean v4.35.0 toolchain')
+        self.assertEqual(len(incore.check_primitives(path.read_text(), OURS)), 26)
+
+
+class ExportNameTests(unittest.TestCase):
+    def test_the_order_is_upstream_compareIt(self):
+        cfg = {'theorem_names': ['A.t'], 'definition_names': ['A.d'], 'permitted_axioms': ['propext', 'Quot.sound']}
+        self.assertEqual(incore.export_names(cfg, ['Nat', 'List']),
+                         ['Quot', 'Quot.mk', 'Quot.lift', 'Quot.ind', 'A.t', 'propext', 'Quot.sound', 'Nat', 'List', 'A.d'])
+        cfg = {'theorem_names': ['A.t'], 'permitted_axioms': ['propext']}
+        self.assertEqual(incore.export_names(cfg, ['Nat']), ['A.t', 'propext', 'Nat'])
+
+
+EXPORT = '\n'.join(json.dumps(o, separators=(',', ':')) for o in [
+    {'meta': {'format': {'version': '3.1.0'}}},
+    {'in': 1, 'str': {'pre': 0, 'str': 'Nat'}}, {'in': 2, 'str': {'pre': 1, 'str': 'add'}},
+    {'in': 3, 'str': {'pre': 0, 'str': 'goal'}}, {'in': 4, 'str': {'pre': 0, 'str': 'other'}},
+    {'def': {'all': [2], 'hints': {'regular': 1}, 'levelParams': [], 'name': 2, 'safety': 'safe', 'type': 7, 'value': 8}},
+    {'thm': {'all': [4], 'levelParams': [], 'name': 4, 'type': 9, 'value': 10}},
+    {'thm': {'all': [3], 'levelParams': [], 'name': 3, 'type': 11, 'value': 12}}]) + '\n'
+
+
+class MutationTests(unittest.TestCase):
+    def test_changed_primitive_changes_only_the_hints_of_nat_add(self):
+        out = incore.changed_primitive(EXPORT).splitlines()
+        before = EXPORT.splitlines()
+        changed = [i for i in range(len(before)) if before[i] != out[i]]
+        self.assertEqual(changed, [5])
+        self.assertEqual(json.loads(out[5])['def']['hints'], {'regular': 2})
+
+    def test_kernel_reject_gives_goal_another_proof_and_keeps_its_statement(self):
+        out = incore.kernel_reject(EXPORT).splitlines()
+        goal = json.loads(out[7])['thm']
+        self.assertEqual((goal['type'], goal['value']), (11, 10))
+        self.assertEqual(out[:7], EXPORT.splitlines()[:7])
+
+    def test_error_line(self):
+        self.assertEqual(incore.error_line("WARNING: x\nerror: Illegal axiom detected: 'cheat'\n"), "error: Illegal axiom detected: 'cheat'")
+        self.assertIsNone(incore.error_line('Your solution is okay!\n'))
+
+
+def unit(name, code=0, result='success', guard=None):
+    return {'unit': name, 'exit_code': code, 'systemd_result': result, 'guard_stop': guard}
+
+
+class OutcomeTests(unittest.TestCase):
+    ALL = [unit(n) for n in verdicts.INCORE_UNITS]
+
+    def test_only_all_four_units_in_order_pass(self):
+        self.assertEqual(verdicts.incore_outcome(self.ALL, {}, True), {'status': 'passed', 'reason': 'incore_acceptance'})
+        for units in [self.ALL[:3], self.ALL[1:], [self.ALL[0], self.ALL[2], self.ALL[1], self.ALL[3]], self.ALL + [unit('lean')]]:
+            self.assertNotEqual(verdicts.incore_outcome(units, {}, True)['status'], 'passed')
+        self.assertEqual(verdicts.incore_outcome(self.ALL[:3], {}, True)['reason'], 'missing_unit')
+        self.assertEqual(verdicts.incore_outcome([*self.ALL[:3], unit('lean', 0, 'exit-code')], {}, True)['status'], 'pending_review')
+
+    def test_a_changed_export_never_passes(self):
+        self.assertEqual(verdicts.incore_outcome(self.ALL, {}, False), {'status': 'pending_review', 'reason': 'export_changed'})
+
+    def test_resources_come_first(self):
+        units = [unit('incore-challenge'), unit('incore-solution', 1, 'oom-kill')]
+        self.assertEqual(verdicts.incore_outcome(units, {}, True), {'status': 'incomplete', 'reason': 'out_of_memory'})
+        units = [*self.ALL[:3], unit('lean', 1, 'timeout')]
+        self.assertEqual(verdicts.incore_outcome(units, {}, True)['reason'], 'timeout')
+        units = [unit('incore-challenge', 1, 'success', 'disk space below 1 GiB')]
+        self.assertEqual(verdicts.incore_outcome(units, {}, True)['reason'], 'disk_limit')
+
+    def test_statement_mismatch_only_from_the_compare_log(self):
+        line = "error: Challenge and solution theorem statement do not match: 'Race.bound'\n"
+        units = [*self.ALL[:2], unit('compare', 1, 'exit-code')]
+        self.assertEqual(verdicts.incore_outcome(units, {'compare': line}, True),
+                         {'status': 'pending_review', 'reason': 'statement_mismatch', 'theorem': 'Race.bound'})
+        changed = "error: Const does not match between challenge and target 'Race.f'\n"
+        self.assertEqual(verdicts.incore_outcome(units, {'compare': changed}, True)['mismatch'], 'definition')
+        # The same line printed by a failed solution export (submission code may run there) is not a mismatch.
+        units = [unit('incore-challenge'), unit('incore-solution', 1, 'exit-code')]
+        self.assertEqual(verdicts.incore_outcome(units, {'incore-solution': line}, True)['reason'], 'ambiguous_failure')
+
+    def test_a_compile_error_only_from_the_solution_export(self):
+        text = 'error: Main.lean:3:4: unsolved goals\nerror: build failed\n'
+        units = [unit('incore-challenge'), unit('incore-solution', 1, 'exit-code')]
+        out = verdicts.incore_outcome(units, {'incore-solution': text}, True)
+        self.assertEqual((out['status'], out['reason']), ('rejected', 'lean_compile_error'))
+        units = [unit('incore-challenge', 1, 'exit-code')]
+        self.assertEqual(verdicts.incore_outcome(units, {'incore-challenge': text}, True)['reason'], 'ambiguous_failure')
+
+    def test_a_failed_kernel_unit_stays_pending_review(self):
+        units = [*self.ALL[:3], unit('lean', 1, 'exit-code')]
+        self.assertEqual(verdicts.incore_outcome(units, {'lean': 'error: (kernel) type mismatch\n'}, True),
+                         {'status': 'pending_review', 'reason': 'ambiguous_failure'})
+
+
+INCORE_PINS = {'checker': 'incore', 'lean4export': 'a' * 40, 'elan_version': 'v4.2.4', 'elan_tar_sha256': 'b' * 64}
+
+
+class ProfileTests(unittest.TestCase):
+    def check(self, profile, pins):
+        with patch.object(v, 'tool_pins', return_value=pins):
+            v.check_incore_profile(profile)
+
+    def test_the_in_core_file_and_its_scope(self):
+        good = {'runner': 'github-split', 'nanoda': False}
+        self.check(good, INCORE_PINS)
+        self.check({'runner': 'github'}, {'comparator': 'c' * 40})  # not in-core: nothing to check
+        for profile in [{'runner': 'github-split'}, {'runner': 'github', 'nanoda': False}, {'nanoda': False},
+                        {'runner': 'github-chain', 'nanoda': False}]:
+            with self.assertRaises(ValueError):
+                self.check(profile, INCORE_PINS)
+        for pins in [{**INCORE_PINS, 'checker': 'standalone'}, {**INCORE_PINS, 'comparator': 'c' * 40},
+                     {**INCORE_PINS, 'nanoda': 'd' * 40}, {**INCORE_PINS, 'comparator_nanoda_patches': []},
+                     {**INCORE_PINS, 'lean4export_identity_patches': []}, {k: x for k, x in INCORE_PINS.items() if k != 'lean4export'}]:
+            with self.assertRaises(ValueError):
+                self.check(good, pins)
+
+    def test_the_repository_file_and_its_one_board(self):
+        pins = json.loads((ROOT / 'profiles/tools-incore-v4.35.0.json').read_text())
+        v35 = json.loads((ROOT / 'profiles/tools-v4.35.0.json').read_text())
+        self.assertEqual(pins['checker'], 'incore')
+        self.assertEqual({k: pins[k] for k in ['lean4export', 'elan_version', 'elan_tar_sha256', 'lean4export_patches']},
+                         {k: v35[k] for k in ['lean4export', 'elan_version', 'elan_tar_sha256', 'lean4export_patches']})
+        direct = json.loads((ROOT / 'profiles/direct.json').read_text())
+        users = [name for name, p in direct.items() if p.get('tools_file') == 'profiles/tools-incore-v4.35.0.json']
+        self.assertEqual(users, ['grh-measure'])
+        v.check_incore_profile(direct['grh-measure'])
+        # Every fixture of the self-test is in the repository.
+        for name in incore.SELFTEST_SOURCES:
+            self.assertTrue((ROOT / 'tests/lean/incore' / (name + '.lean')).is_file(), name)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        self.work, self.art = Path(tmp.name) / 'bos-verifier', Path(tmp.name) / 'artifacts'
+        for d in [self.work / 'control', self.work / 'scratch', self.art]:
+            d.mkdir(parents=True)
+        for target, value in [('WORK', self.work), ('ART', self.art)]:
+            p = patch.object(v, target, value); p.start(); self.addCleanup(p.stop)
+        v.write_json(self.work / 'control/lean.json', {'challenge_module': 'VerifierChallenge', 'solution_module': 'Main',
+                                                       'theorem_names': ['Race.bound'], 'definition_names': [],
+                                                       'permitted_axioms': v.AXIOMS, 'enable_nanoda': False})
+        v.write_json(self.work / 'control/request.json', {'request': {'lean_toolchain': 'leanprover/lean4:v4.35.0'},
+                                                          'profile': {'runner': 'github-split', 'nanoda': False}})
+        v.save({'started_unix': time.time(), 'kernels': {}})
+        for name, value in [('incore_primitives', ['Nat']), ('kernel_swap_limit', 0)]:
+            p = patch.object(v, name, return_value=value); p.start(); self.addCleanup(p.stop)
+
+
+class VerifyIncoreTests(Base):
+    def run_units(self, fail=None, tamper=None, link=False, codes=None):
+        """verify_incore with a fake launch_github: the export units write their export, the others nothing."""
+        calls = []
+
+        def launch(name, args, deadline, mode='w'):
+            calls.append((name, args))
+            (self.art / f'{name}.log').write_text((codes or {}).get(name, ('', 0, 'success'))[0])
+            which = {'incore-challenge': 'challenge', 'incore-solution': 'solution'}.get(name)
+            if which:
+                out = self.work / 'scratch' / f'{which}.export'
+                if link and which == 'solution':
+                    os.symlink(self.work / 'control/lean.json', out)
+                else:
+                    out.write_text(f'{which} export\n')
+            if tamper == name:
+                (self.work / 'exports/solution.export').write_text('changed\n')
+            _, code, result = (codes or {}).get(name, ('', 0, 'success'))
+            return code, result, None, time.monotonic(), {'sampled_peak_cgroup_bytes': 5, 'memory_limit_bytes': 14 * 1024**3}
+        with patch.object(v, 'launch_github', side_effect=launch):
+            record = v.verify_incore(time.time() + 3600)
+        return record, calls
+
+    def test_four_units_in_order_and_the_check_passes(self):
+        record, calls = self.run_units()
+        self.assertEqual([c[0] for c in calls], ['incore-challenge', 'incore-solution', 'compare', 'lean'])
+        self.assertEqual((record['status'], record['reason'], record['exit_code']), ('passed', 'incore_acceptance', 0))
+        self.assertEqual([u['unit'] for u in record['units']], verdicts.INCORE_UNITS)
+        self.assertEqual(set(record['export_sha256']), {'challenge', 'solution'})
+        self.assertEqual(record['export_sha256']['solution'], v.digest(self.work / 'exports/solution.export'))
+        self.assertIn('together are the upstream comparator', record['summary'])
+        self.assertIn('incore-challenge (exit 0), incore-solution (exit 0), compare (exit 0), lean (exit 0)', record['summary'])
+        # compare and lean: a new scratch folder each, the exports read-only, and the commands of the design.
+        exports = str(self.work / 'exports')
+        windows = lambda args, n: [args[i:i + n] for i in range(len(args))]
+        for name, args in calls[2:]:
+            self.assertIn(['--ro-bind', exports, exports], windows(args, 3))
+            self.assertIn(['--bind', str(self.work / f'scratch-{name}'), '/tmp'], windows(args, 3))
+        self.assertEqual(calls[2][1][-4:], [str(v.incore_compare_binary()), str(self.work / 'control/lean.json'),
+                                            exports + '/challenge.export', exports + '/solution.export'])
+        self.assertEqual(calls[3][1][-6:], ['/usr/bin/env', 'LEAN_ABORT_ON_PANIC=1', str(v.toolchain_dir() / 'bin/leanchecker'),
+                                            '--silent', '--from-export', exports + '/solution.export'])
+        # The export units run inside.py with their phase, in the default sandbox (no exports folder).
+        self.assertEqual(calls[0][1][-1], 'incore-challenge')
+        self.assertNotIn(exports, calls[1][1])
+        # The names both exports include, and the '-mid' record before the kernel unit.
+        self.assertEqual(json.loads((self.work / 'control/export-names.json').read_text()),
+                         ['Quot', 'Quot.mk', 'Quot.lift', 'Quot.ind', 'Race.bound', *v.AXIOMS, 'Nat'])
+        partial = json.loads((self.art / v.LEAN_PARTIAL).read_text())
+        self.assertEqual((partial['stage'], [u['unit'] for u in partial['units']]), ('replay_started', verdicts.INCORE_UNITS[:3]))
+
+    def test_a_failed_unit_stops_the_check_and_no_later_unit_runs(self):
+        line = "error: Challenge and solution theorem statement do not match: 'Race.bound'\n"
+        record, calls = self.run_units(codes={'compare': (line, 1, 'exit-code')})
+        self.assertEqual([c[0] for c in calls], ['incore-challenge', 'incore-solution', 'compare'])
+        self.assertEqual((record['status'], record['reason'], record['theorem']), ('pending_review', 'statement_mismatch', 'Race.bound'))
+        self.assertFalse((self.art / v.LEAN_PARTIAL).exists())
+        self.assertIn('stopped at compare', record['summary'])
+
+    def test_a_failed_challenge_export_runs_nothing_after_it(self):
+        record, calls = self.run_units(codes={'incore-challenge': ('', 1, 'exit-code')})
+        self.assertEqual([c[0] for c in calls], ['incore-challenge'])
+        self.assertEqual((record['status'], record['exit_code']), ('pending_review', 1))
+        self.assertEqual(record['export_sha256'], {})
+
+    def test_a_failed_kernel_unit_says_that_the_statement_matched(self):
+        record, _ = self.run_units(codes={'lean': ('', 1, 'exit-code')})
+        self.assertEqual((record['status'], record['reason']), ('pending_review', 'ambiguous_failure'))
+        self.assertIn('the statement matches the challenge', record['summary'])
+
+    def test_a_changed_export_fails_the_check(self):
+        record, calls = self.run_units(tamper='compare')
+        self.assertEqual([c[0] for c in calls], ['incore-challenge', 'incore-solution', 'compare'])
+        self.assertEqual((record['status'], record['reason']), ('pending_review', 'export_changed'))
+
+    def test_a_link_in_place_of_an_export_fails_the_check(self):
+        record, calls = self.run_units(link=True)
+        self.assertEqual([c[0] for c in calls], ['incore-challenge', 'incore-solution'])
+        self.assertEqual(record['units'][-1]['export_error'], 'not a regular file')
+        self.assertNotEqual(record['status'], 'passed')
+        self.assertFalse((self.work / 'exports/solution.export').exists())
+
+    def test_an_export_already_there_stops_the_check(self):
+        (self.work / 'scratch/challenge.export').write_text('planted\n')
+        with self.assertRaises(ValueError):
+            self.run_units()
+
+    def test_an_oom_kill_is_incomplete_and_the_peaks_are_the_highest(self):
+        record, _ = self.run_units(codes={'incore-solution': ('', 1, 'oom-kill')})
+        self.assertEqual((record['status'], record['reason'], record['systemd_result']), ('incomplete', 'out_of_memory', 'oom-kill'))
+        self.assertEqual(record['sampled_peak_cgroup_bytes'], 5)
+
+    def test_verify_runs_the_in_core_check_for_the_lean_kernel(self):
+        rec = {'checker': 'incore', 'status': 'passed', 'reason': 'incore_acceptance', 'systemd_result': 'success'}
+        data = v.receipt(); data['axiom_audit'] = {'status': 'passed'}; data['kernels'] = {'lean': {}}; v.save(data)
+        with patch.object(v, 'sandbox_preflight'), patch.object(v, 'incore_check', return_value=True), \
+             patch.object(v, 'verify_incore', return_value=rec) as run:
+            v.verify(['lean'])
+        run.assert_called_once()
+        self.assertEqual(v.receipt()['kernels']['lean'], rec)
+        self.assertEqual(v.receipt()['status'], 'passed')
+
+    def test_the_resource_report_lists_each_unit(self):
+        record, _ = self.run_units()
+        names = [n for n, _ in v.resource_units({'kernels': {'lean': record}})]
+        self.assertEqual(names, ['lean', 'lean unit incore-challenge', 'lean unit incore-solution', 'lean unit compare', 'lean unit lean'])
+
+
+class SandboxTests(Base):
+    def test_exports_are_read_only_and_only_when_asked(self):
+        exports = self.work / 'exports'
+        args = v.sandbox_args(scratch=self.work / 'scratch-x', exports=exports)
+        self.assertIn(['--ro-bind', str(exports), str(exports)], [args[i:i + 3] for i in range(len(args))])
+        self.assertNotIn(str(exports), v.sandbox_args())
+
+    def test_the_exporter_alone_when_it_was_built_alone(self):
+        self.assertEqual(v.exporter_binary(), self.work / 'tools/comparator/.lake/packages/lean4export/.lake/build/bin/lean4export')
+        (self.work / 'tools/lean4export').mkdir(parents=True)
+        self.assertEqual(v.exporter_binary(), self.work / 'tools/lean4export/.lake/build/bin/lean4export')
+
+
+
+class InsideTests(Base):
+    """inside.py's export phases of the in-core check (the units incore-challenge and incore-solution)."""
+    class Exec(Exception):
+        pass
+
+    def inside(self, phase, extra_patches=()):
+        calls = []
+
+        def execve(path, args, env):
+            calls.append((path, args, env)); raise self.Exec()
+        with patch.object(sys, 'argv', ['inside.py', str(self.work), phase]), \
+             patch.object(os, 'execve', side_effect=execve), self.assertRaises(self.Exec):
+            for p in extra_patches:
+                p.start()
+            try:
+                runpy.run_path(str(ROOT / 'scripts/inside.py'), run_name='__main__')
+            finally:
+                for p in extra_patches:
+                    p.stop()
+        return calls
+
+    def test_the_outer_phase_removes_the_old_challenge_and_enters_lake_env(self):
+        challenge = self.work / 'stage/.lake/build/lib/lean/VerifierChallenge.olean'
+        challenge.parent.mkdir(parents=True); challenge.write_text('stale')
+        lake = str(self.work / 'tools/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake')
+        for phase in ['incore-challenge', 'incore-solution']:
+            calls = self.inside(phase)
+            self.assertEqual(calls[0][:2], (lake, [lake, 'env', '/usr/bin/python3', str(self.work / 'control/inside.py'),
+                                                   str(self.work), phase + '-exec']))
+        self.assertFalse(challenge.exists())
+
+    def test_the_exec_phase_builds_then_exports_into_a_new_file(self):
+        v.write_json(self.work / 'control/export-names.json', ['Race.bound', 'Nat'])
+        for phase, module, which in [('incore-challenge-exec', 'VerifierChallenge', 'challenge'),
+                                     ('incore-solution-exec', 'Main', 'solution')]:
+            runs, opens, dups = [], [], []
+
+            def fake_open(path, flags, mode=0o777):
+                opens.append((path, flags, mode)); return 99
+            with patch.dict(os.environ, {'COMPARATOR_LEAN4EXPORT': '/tools/lean4export', 'PATH': '/lake/bin:/usr/bin'}):
+                calls = self.inside(phase, [patch('subprocess.run', side_effect=lambda a, **k: runs.append((a, k['env']['PATH']))),
+                                            patch.object(os, 'open', side_effect=fake_open),
+                                            patch.object(os, 'dup2', side_effect=lambda a, b: dups.append((a, b))),
+                                            patch.object(os, 'close')])
+            self.assertEqual(runs, [(['lake', 'build', module], str(self.work / 'control/bin') + ':/lake/bin:/usr/bin')])
+            self.assertEqual(opens[0][0], f'/tmp/{which}.export')
+            self.assertEqual(opens[0][1] & (os.O_EXCL | os.O_NOFOLLOW | os.O_CREAT), os.O_EXCL | os.O_NOFOLLOW | os.O_CREAT)
+            self.assertEqual(dups, [(99, 1)])
+            self.assertEqual(calls[0][:2], ('/tools/lean4export', ['/tools/lean4export', module, '--', 'Race.bound', 'Nat']))
+
+    def test_bad_export_names_stop_the_unit(self):
+        v.write_json(self.work / 'control/export-names.json', ['Race.bound', 3])
+        with patch.object(sys, 'argv', ['inside.py', str(self.work), 'incore-solution-exec']), \
+             patch.dict(os.environ, {'COMPARATOR_LEAN4EXPORT': '/tools/lean4export'}), \
+             patch('subprocess.run') as run, patch.object(os, 'execve', side_effect=AssertionError('no execve')), \
+             self.assertRaises(ValueError):
+            runpy.run_path(str(ROOT / 'scripts/inside.py'), run_name='__main__')
+        run.assert_not_called()
+
+class SwapTests(unittest.TestCase):
+    def test_the_in_core_units_get_the_lean_units_swap_and_reserve(self):
+        with patch.dict(os.environ, {'BOS_SPLIT': 'true'}), patch.object(v, 'large_check_swap', return_value=False):
+            for name in verdicts.INCORE_UNITS:
+                self.assertEqual(v.kernel_swap_limit(name), v.SWAP_BYTES, name)
+                self.assertFalse(v.host_reserve(name), name)
+        with patch.dict(os.environ, {'BOS_SPLIT': 'true'}), patch.object(v, 'large_check_swap', return_value=True), \
+             patch.object(v, 'chain_swap_bytes', return_value=40 * 1024**3):
+            for name in verdicts.INCORE_UNITS:
+                self.assertEqual(v.kernel_swap_limit(name), 40 * 1024**3, name)
+                self.assertTrue(v.host_reserve(name), name)
+
+
+if __name__ == '__main__':
+    unittest.main()

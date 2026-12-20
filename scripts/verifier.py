@@ -17,7 +17,8 @@ import threading
 import time
 import urllib.parse
 from datetime import datetime, timezone
-from verdicts import admission, kernel_outcome, NANODA_STACK_MIB, nanoda_stack_overflow
+from verdicts import admission, incore_outcome, INCORE_UNITS, kernel_outcome, NANODA_STACK_MIB, nanoda_stack_overflow
+import incore
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'artifacts'
@@ -374,6 +375,7 @@ def prepare():
     check_large_check_swap(profile)
     check_nanoda_profile(profile)
     check_chain_profile(profile, request)
+    check_incore_profile(profile)
     WORK.mkdir(parents=True, exist_ok=False)
     (WORK / 'control').mkdir(); (WORK / 'tools').mkdir()
     write_json(WORK / 'control/request.json', {'request': request, 'profile': profile, 'names': names})
@@ -643,6 +645,129 @@ def build_comparator_tools(pins, tools, toolchain, lean, env):
         segment_self_test(tools, lean, env)
 
 
+# The in-core check (task 49290141, Lead GO 2026-12-20, option A; docs/execution.md, In-core check). A tools file with
+# "checker": "incore" has no Comparator: the check is Lean's own `lake comparator --challenge-from-export
+# --solution-from-export` (v4.35.0+), split in two units so that each has its own memory cap. Our lean4export (with its
+# reviewed patches) makes the two exports. Slice 1 runs only on a github-split profile with nanoda off.
+INCORE_TOOL_KEYS = {'checker', 'lean4export', 'elan_version', 'elan_tar_sha256', 'lean4export_patches'}
+INCORE_REQUIRED_KEYS = {'checker', 'lean4export', 'elan_version', 'elan_tar_sha256'}
+
+
+def tool_pins(profile):
+    return json.loads((ROOT / profile.get('tools_file', 'profiles/tools.json')).read_text())
+
+
+def check_incore_profile(profile):
+    """prepare (and setup again) refuse an in-core tools file with another checker value or any key outside
+    INCORE_TOOL_KEYS (a Comparator, nanoda or identity patch key would be ignored, so it must not be there), and an
+    in-core tools file on a profile that is not github-split with nanoda false."""
+    pins = tool_pins(profile)
+    if 'checker' not in pins:
+        return
+    if pins['checker'] != 'incore' or set(pins) - INCORE_TOOL_KEYS or not INCORE_REQUIRED_KEYS <= set(pins):
+        raise ValueError('an in-core tools file has checker "incore" and only the keys of the in-core check')
+    if profile.get('runner') != 'github-split' or profile.get('nanoda') is not False:
+        raise ValueError('the in-core check runs only on a github-split profile with nanoda false')
+
+
+def incore_check():
+    """True when this job's profile (control/request.json, written by prepare) uses an in-core tools file."""
+    profile = json.loads((WORK / 'control/request.json').read_text())['profile']
+    return tool_pins(profile).get('checker') == 'incore'
+
+
+def exporter_binary():
+    """Our lean4export: built alone for the in-core check, as a Comparator package otherwise."""
+    alone = WORK / 'tools/lean4export'
+    if alone.is_dir():
+        return alone / '.lake/build/bin/lean4export'
+    return WORK / 'tools/comparator/.lake/packages/lean4export/.lake/build/bin/lean4export'
+
+
+def incore_compare_binary():
+    return WORK / 'tools/bos-compare/.lake/build/bin/bos-compare'
+
+
+def incore_primitives():
+    """The names of primitiveTargets in our BosCompare.lean, after the exact compare with the toolchain's Check.lean."""
+    upstream = toolchain_dir() / incore.UPSTREAM_CHECK
+    if not upstream.is_file():
+        raise ValueError('the toolchain has no lake/Lake/CLI/Check.lean source: the in-core check cannot start')
+    return incore.check_primitives(upstream.read_text(), (ROOT / incore.COMPARE_SOURCE).read_text())
+
+
+def build_incore_tools(pins, tools, toolchain, lean, env):
+    """Setup of the in-core check: our lean4export alone at its pin with its reviewed patches (NatTest as before), and
+    bos-compare built from scripts/incore against the toolchain's own Lake library. Then the self-tests: our copy of
+    primitiveTargets is the toolchain's, and our two units give upstream's verdict on every fixture."""
+    exporter = tools / 'lean4export'
+    clone('https://github.com/leanprover/lean4export.git', pins['lean4export'], exporter, 'tool-exporter')
+    apply_exporter_patches(pins, exporter)
+    (exporter / 'lean-toolchain').write_text(toolchain + '\n')
+    command([lean / 'lake', 'build', 'lean4export'], 'build-exporter', exporter, env)
+    if pins.get('lean4export_patches'):
+        exporter_self_test(exporter, tools / 'nattest', lean, env)
+    incore_primitives()
+    compare = tools / 'bos-compare'
+    compare.mkdir()
+    for name in ['BosCompare.lean', 'lakefile.toml']:
+        shutil.copyfile(ROOT / 'scripts/incore' / name, compare / name)
+    (compare / 'lean-toolchain').write_text(toolchain + '\n')
+    command([lean / 'lake', 'build', 'bos-compare'], 'build-bos-compare', compare, env)
+    incore_self_test(lean, env)
+
+
+def incore_self_test(lean, env):
+    """Trusted, before any submission code: upstream `lake comparator --challenge-from-export --solution-from-export
+    --inadvisably-no-sandbox` and our compare unit + Lean kernel unit give the same verdict on each fixture
+    (incore.SELFTEST_CASES), exports made by our lean4export as in a real check. A rejection by the compare step must
+    print upstream's error line, byte for byte. Any difference stops setup."""
+    folder = WORK / 'control/incore-selftest'; folder.mkdir()
+    empty = folder / 'empty'; empty.mkdir()
+    for name in incore.SELFTEST_SOURCES:
+        shutil.copyfile(ROOT / 'tests/lean/incore' / (name + '.lean'), folder / (name + '.lean'))
+    config = {'challenge_module': 'Challenge', 'solution_module': 'Good', 'theorem_names': ['goal'],
+              'definition_names': [], 'permitted_axioms': AXIOMS}
+    write_json(folder / 'config.json', config)
+    names = incore.export_names(config, incore_primitives())
+    test_env = dict(env, LEAN_PATH=f'{toolchain_dir() / "lib/lean"}:{folder}')
+    for name in incore.SELFTEST_SOURCES:
+        command([lean / 'lean', '-o', folder / (name + '.olean'), folder / (name + '.lean')], 'incore-selftest-lean-' + name,
+                folder, test_env)
+        with (folder / (name + '.export')).open('wb') as out:
+            subprocess.run([str(exporter_binary()), name, '--', *names], cwd=folder, env=test_env, stdout=out, check=True)
+    good = (folder / 'Good.export').read_text()
+    (folder / 'ChangedPrimitive.export').write_text(incore.changed_primitive(good))
+    (folder / 'KernelReject.export').write_text(incore.kernel_reject(good))
+    results = {}
+    for case, expected in incore.SELFTEST_CASES:
+        solution = folder / (case + '.export')
+        up = subprocess.run([str(lean / 'lake'), 'comparator', '--config', str(folder / 'config.json'),
+                             '--challenge-from-export', str(folder / 'Challenge.export'), '--solution-from-export', str(solution),
+                             '--inadvisably-no-sandbox'], cwd=empty, env=env, capture_output=True, text=True, timeout=600)
+        c1 = subprocess.run([str(incore_compare_binary()), str(folder / 'config.json'), str(folder / 'Challenge.export'),
+                             str(solution)], cwd=empty, env=env, capture_output=True, text=True, timeout=600)
+        c2 = subprocess.run([str(lean / 'leanchecker'), '--silent', '--from-export', str(solution)], cwd=empty,
+                            env=dict(env, LEAN_ABORT_ON_PANIC='1'), capture_output=True, text=True,
+                            timeout=600) if c1.returncode == 0 else None
+        ours = 'accept' if c1.returncode == 0 and c2.returncode == 0 else 'compare' if c1.returncode != 0 else 'kernel'
+        row = {'upstream_exit': up.returncode, 'compare_exit': c1.returncode,
+               'leanchecker_exit': c2.returncode if c2 else None, 'expected': expected, 'ours': ours,
+               'upstream_error': incore.error_line(up.stdout + up.stderr), 'compare_error': incore.error_line(c1.stdout + c1.stderr)}
+        results[case] = row
+        upstream_verdict = 'accept' if up.returncode == 0 else 'reject'
+        # Exit 2 (upstream) is 'could not start', never a verdict; bos-compare uses the same codes.
+        if (ours != expected or upstream_verdict != ('accept' if expected == 'accept' else 'reject')
+                or up.returncode not in [0, 1] or c1.returncode not in [0, 1]):
+            write_json(ART / 'incore-selftest.json', results)
+            raise ValueError(f'in-core self-test: {case} gave upstream exit {up.returncode} and ours {ours}, expected {expected}')
+        if expected == 'compare' and (row['compare_error'] is None or row['compare_error'] != row['upstream_error']):
+            write_json(ART / 'incore-selftest.json', results)
+            raise ValueError(f'in-core self-test: {case}: the compare error line is not upstream\'s')
+    write_json(ART / 'incore-selftest.json', results)
+    print('in-core self-test: all cases give upstream\'s verdict', flush=True)
+
+
 def setup():
     profile = json.loads((WORK / 'control/request.json').read_text())['profile']
     pins = json.loads((ROOT / profile.get('tools_file', 'profiles/tools.json')).read_text())
@@ -670,12 +795,16 @@ def setup():
     if not (lean / 'lean').is_file():
         raise ValueError('reviewed toolchain layout is unavailable')
     env['PATH'] = str(lean) + ':' + env['PATH']
-    build_comparator_tools(pins, tools, request['lean_toolchain'], lean, env)
-    exporter = tools / 'comparator/.lake/packages/lean4export'
-    clone('https://github.com/ammkrn/nanoda_lib.git', pins['nanoda'], tools / 'nanoda', 'tool-nanoda')
-    command(['cargo', 'build', '--release', '--locked', '-j', '2'], 'build-nanoda', tools / 'nanoda', env)
-    clone('https://github.com/Zouuup/landrun.git', pins['landrun'], tools / 'landrun', 'tool-landrun')
-    command(['go', 'build', '-o', str(tools / 'landrun/landrun'), 'cmd/landrun/main.go'], 'build-landrun', tools / 'landrun', env)
+    if pins.get('checker') == 'incore':
+        # The in-core check (docs/execution.md, In-core check): no Comparator, nanoda or landrun.
+        check_incore_profile(profile)
+        build_incore_tools(pins, tools, request['lean_toolchain'], lean, env)
+    else:
+        build_comparator_tools(pins, tools, request['lean_toolchain'], lean, env)
+        clone('https://github.com/ammkrn/nanoda_lib.git', pins['nanoda'], tools / 'nanoda', 'tool-nanoda')
+        command(['cargo', 'build', '--release', '--locked', '-j', '2'], 'build-nanoda', tools / 'nanoda', env)
+        clone('https://github.com/Zouuup/landrun.git', pins['landrun'], tools / 'landrun', 'tool-landrun')
+        command(['go', 'build', '-o', str(tools / 'landrun/landrun'), 'cmd/landrun/main.go'], 'build-landrun', tools / 'landrun', env)
     cache = WORK / 'cache'; cache.mkdir()
     (cache / 'lakefile.toml').write_text(lakefile([], profile.get('manifest_file', 'profiles/lake-manifest.json')))
     (cache / 'lean-toolchain').write_text(request['lean_toolchain'] + '\n')
@@ -705,9 +834,13 @@ def setup():
              '-DSOLUTION_MODULE=' + json.dumps(profile['solution_module']),
              ROOT / 'scripts/lake-shim.c', '-o', bin_dir / 'lake'], 'build-lake-adapter')
     shutil.copyfile(ROOT / 'scripts/inside.py', WORK / 'control/inside.py')
-    binaries = {'lean': lean / 'lean', 'comparator': tools / 'comparator/.lake/build/bin/comparator',
-                'lean4export': exporter / '.lake/build/bin/lean4export',
-                'nanoda': tools / 'nanoda/target/release/nanoda_bin', 'landrun': tools / 'landrun/landrun'}
+    if pins.get('checker') == 'incore':
+        binaries = {'lean': lean / 'lean', 'lean4export': exporter_binary(), 'bos-compare': incore_compare_binary(),
+                    'leanchecker': lean / 'leanchecker'}
+    else:
+        binaries = {'lean': lean / 'lean', 'comparator': tools / 'comparator/.lake/build/bin/comparator',
+                    'lean4export': exporter_binary(),
+                    'nanoda': tools / 'nanoda/target/release/nanoda_bin', 'landrun': tools / 'landrun/landrun'}
     write_json(ART / 'tool-sha256.json', {name: digest(path) for name, path in binaries.items()})
     # Compile only our Lake configuration before making its cache immutable.
     # `lean --version` elaborates no submission source. This stays offline.
@@ -721,9 +854,10 @@ def toolchain_dir():
     return WORK / 'tools/elan/toolchains' / request['lean_toolchain'].replace('/', '--').replace(':', '---')
 
 
-def sandbox_args(config_write=False, scratch=None):
+def sandbox_args(config_write=False, scratch=None, exports=None):
     """scratch: the folder that the sandbox sees as /tmp (default WORK/scratch). A segmented check gets a new empty one
-    (chain.py), so that nothing an earlier unit of the job left there reaches it."""
+    (chain.py), so that nothing an earlier unit of the job left there reaches it. exports: a folder bound read-only at its
+    own path (the in-core check's compare and Lean kernel units, verify_incore)."""
     tools, stage, control = WORK / 'tools', WORK / 'stage', WORK / 'control'
     lean = toolchain_dir()
     args = ['/usr/bin/bwrap', '--unshare-all', '--die-with-parent', '--new-session',
@@ -737,11 +871,13 @@ def sandbox_args(config_write=False, scratch=None):
             '--bind', str(scratch or WORK / 'scratch'), '/tmp', '--chdir', str(stage), '--clearenv']
     if config_write:
         args += ['--bind', str(stage / '.lake/config'), str(stage / '.lake/config')]
+    if exports:
+        args += ['--ro-bind', str(exports), str(exports)]
     if Path('/etc/alternatives/which').exists():
         args += ['--ro-bind', '/etc/alternatives/which', '/etc/alternatives/which']
     env = {'PATH': f'{control}/bin:{lean}/bin:/usr/bin:/bin', 'HOME': '/tmp', 'TMPDIR': '/tmp',
            'LEAN_NUM_THREADS': '4', 'COMPARATOR_LANDRUN': str(tools / 'landrun/landrun'),
-           'COMPARATOR_LEAN4EXPORT': str(tools / 'comparator/.lake/packages/lean4export/.lake/build/bin/lean4export'),
+           'COMPARATOR_LEAN4EXPORT': str(exporter_binary()),
            'COMPARATOR_NANODA': str(tools / 'nanoda/target/release/nanoda_bin')}
     for k, v in env.items(): args += ['--setenv', k, v]
     return args
@@ -828,9 +964,10 @@ def kernel_swap_limit(kernel):
     # A split profile with large_check_swap (critical-line zeros, verifier#264 smoke v2, run 48396510876: the Lean unit
     # peaked at 14.8 GB RAM with the 16 GiB swap full and was oom-killed at 598 s; nanoda too, at 4, 2 and 1 threads):
     # the check job's lean and nanoda units get a chain unit's swap, sized from the free disk.
-    if split and kernel in ['lean', 'nanoda'] and large_check_swap():
+    # The units of the in-core check (verify_incore) get the swap of the Lean unit: together they are its check.
+    if split and kernel in ['lean', 'nanoda', *INCORE_UNITS] and large_check_swap():
         return chain_swap_bytes()
-    if kernel == 'nanoda' or (kernel == 'lean' and split):
+    if kernel == 'nanoda' or (kernel in ['lean', *INCORE_UNITS] and split):
         return SWAP_BYTES
     # A chain (chain.py): the export unit holds the whole export in memory, and a check unit replays it.
     if kernel in ['export', 'check']:
@@ -863,7 +1000,7 @@ def host_reserve_applied(cgroup):
 
 def host_reserve(kernel):
     """True for the units that kernel_swap_limit gives the large swap of a large_check_swap profile."""
-    return os.environ.get('BOS_SPLIT') == 'true' and kernel in ['lean', 'nanoda'] and large_check_swap()
+    return os.environ.get('BOS_SPLIT') == 'true' and kernel in ['lean', 'nanoda', *INCORE_UNITS] and large_check_swap()
 
 def check_large_check_swap(profile):
     """prepare refuses a large_check_swap that is not true, or on a profile that does not run split."""
@@ -1067,7 +1204,7 @@ def launch_github(kernel, command_args, deadline, log_mode='w'):
             # The unit may use the whole file that is active (a later unit of a job keeps the first one's file).
             swap_limit = prepare_kernel_swap(swap_limit)
         except NoSwapDisk:
-            if kernel not in ['lean', 'export', 'check']:
+            if kernel not in ['lean', 'export', 'check', *INCORE_UNITS]:
                 raise
             # The split Lean check ran without swap before 9ea7a5a; a small proof does not need it.
             print('kernel swap: not enough disk, lean runs without swap', flush=True)
@@ -1104,7 +1241,7 @@ def launch_github(kernel, command_args, deadline, log_mode='w'):
                 except (FileNotFoundError, ValueError): pass
             if reserve and (applied is None or applied['oom_score_adj'] is None):
                 applied = host_reserve_applied(memory.parent)
-            if kernel == 'lean':
+            if kernel in ['lean', *INCORE_UNITS]:
                 try:  # a measurement only: no error in it may stop this loop and its disk guard
                     sample_processes(memory.with_name('cgroup.procs'), time.monotonic() - start, peak, swap_peak, phases)
                 except Exception:
@@ -1156,6 +1293,13 @@ def verify(kernels=None):
             if kernel == 'nanoda':
                 data['kernels']['nanoda'] = {'status': 'incomplete', 'reason': 'total_deadline'}
             save(data); return
+        if kernel == 'lean' and incore_check():
+            record = verify_incore(deadline)
+            data = receipt(); data['kernels']['lean'] = record; save(data)
+            print(f'lean: {record["status"]} (in-core check)', flush=True)
+            if record.get('guard_stop') or record.get('systemd_result') in ['oom-kill', 'timeout']:
+                break
+            continue
         command_args = sandbox_args() + ['/usr/bin/python3', str(WORK / 'control/inside.py'), str(WORK), kernel]
         log = ART / f'{kernel}.log'
         if kernel == 'audit':
@@ -1245,6 +1389,107 @@ def verify(kernels=None):
     data['status'] = ('passed' if all(v['status'] == 'passed' for v in data['kernels'].values())
                       and data['axiom_audit']['status'] == 'passed' else 'not_verified')
     save(data)
+
+
+
+INCORE_SUMMARY = ('In-core check: Lean\'s own `lake comparator --challenge-from-export --solution-from-export` in two units. '
+                  'Units: {ran}. The compare unit (bos-compare: parse both exports, compare the statements and the '
+                  'definitions they use, check the axioms) and the Lean kernel unit (leanchecker on the solution export) '
+                  'together are the upstream comparator. {state}')
+
+
+def incore_summary(units, outcome):
+    ran = ', '.join(f"{u['unit']} (exit {u['exit_code']})" for u in units) or 'none'
+    if outcome['status'] == 'passed':
+        state = 'All four units passed.'
+    elif [u['unit'] for u in units][-1:] == ['lean'] and units[-1]['exit_code'] != 0 and outcome['reason'] == 'ambiguous_failure':
+        state = ('The compare unit passed, so the statement matches the challenge and the axioms are permitted; the Lean '
+                 'kernel unit did not accept the solution.')
+    else:
+        state = f"The check stopped at {units[-1]['unit'] if units else 'the start'}; a later unit did not run."
+    return INCORE_SUMMARY.format(ran=ran, state=state)
+
+
+def verify_incore(deadline):
+    """The in-core check (docs/execution.md, In-core check), in four units, each a launch_github unit (own caps) in our
+    offline sandbox: incore-challenge (build and export the challenge), incore-solution (build, a no-op after the split
+    restore, and export the solution), compare (bos-compare on the two exports) and lean (leanchecker on the solution
+    export). After each export unit, the controller moves its export out of the scratch folder into WORK/exports, which
+    no unit can write, and records its sha256. compare and lean get a new empty scratch folder and the exports read-only;
+    the sha256 of both exports is checked before and after each of them. A unit that is missing, did not exit 0, or an
+    export that changed, fails the whole check (verdicts.incore_outcome). Returns the kernels.lean record."""
+    exports = WORK / 'exports'
+    exports.mkdir()
+    config = json.loads((WORK / 'control/lean.json').read_text())
+    write_json(WORK / 'control/export-names.json', incore.export_names(config, incore_primitives()))
+    (WORK / 'control/lake-workers.txt').write_text(f'{first_lake_workers(receipt())}\n')
+    units, texts, hashes = [], {}, {}
+
+    def unchanged():
+        return all(digest(exports / f'{which}.export') == sha for which, sha in hashes.items())
+
+    def run(name, args):
+        if time.time() >= deadline:
+            return False
+        code, systemd_result, guard_stop, start, usage = launch_github(name, args, deadline)
+        units.append({'unit': name, 'exit_code': code, 'systemd_result': systemd_result,
+                      'wall_seconds': round(time.monotonic() - start, 3), **usage, 'guard_stop': guard_stop,
+                      'log': name + '.log'})
+        texts[name] = (ART / f'{name}.log').read_text(errors='replace')
+        return code == 0 and systemd_result == 'success' and not guard_stop
+
+    ok, intact = True, True
+    for name, which in [('incore-challenge', 'challenge'), ('incore-solution', 'solution')]:
+        out = WORK / 'scratch' / f'{which}.export'
+        if out.exists() or out.is_symlink():
+            raise ValueError(f'{which}.export exists before its export unit')
+        ok = run(name, sandbox_args() + ['/usr/bin/python3', str(WORK / 'control/inside.py'), str(WORK), name])
+        if not ok:
+            break
+        if not stat.S_ISREG(os.lstat(out).st_mode):
+            units[-1]['exit_code'] = units[-1]['exit_code'] or 1
+            units[-1]['export_error'] = 'not a regular file'
+            ok = False
+            break
+        os.replace(out, exports / f'{which}.export')
+        hashes[which] = digest(exports / f'{which}.export')
+    compare_args = [str(incore_compare_binary()), str(WORK / 'control/lean.json'),
+                    str(exports / 'challenge.export'), str(exports / 'solution.export')]
+    kernel_args = ['/usr/bin/env', 'LEAN_ABORT_ON_PANIC=1', str(toolchain_dir() / 'bin/leanchecker'), '--silent',
+                   '--from-export', str(exports / 'solution.export')]
+    for name, command_args in [('compare', compare_args), ('lean', kernel_args)]:
+        if not ok:
+            break
+        intact = unchanged()
+        if not intact:
+            break
+        scratch = WORK / f'scratch-{name}'
+        scratch.mkdir()
+        if name == 'lean':
+            # The '-mid' bundle (verify_lean_start): the replay starts now, in its own unit.
+            write_lean_partial({'stage': 'replay_started', 'checker': 'incore', 'units': units})
+        ok = run(name, sandbox_args(scratch=scratch, exports=exports) + command_args)
+        intact = unchanged()
+        if not intact:
+            break
+    outcome = incore_outcome(units, texts, intact)
+    last = units[-1] if units else {}
+    record = {'checker': 'incore', **outcome, 'summary': incore_summary(units, outcome),
+              'exit_code': 0 if outcome['status'] == 'passed' else (last.get('exit_code') or 1),
+              'systemd_result': last.get('systemd_result', ''),
+              'wall_seconds': round(sum(u['wall_seconds'] for u in units), 3),
+              'guard_stop': next((u['guard_stop'] for u in units if u.get('guard_stop')), None),
+              'units': units, 'export_sha256': hashes, 'log': 'lean.log'}
+    for key in ['sampled_peak_cgroup_bytes', 'sampled_peak_swap_bytes', 'sampled_peak_tasks', 'sampled_peak_nocache_bytes']:
+        values = [u[key] for u in units if isinstance(u.get(key), int)]
+        if values:
+            record[key] = max(values)
+    for key in ['memory_limit_bytes', 'swap_limit_bytes', 'tasks_limit']:
+        if units and key in units[-1]:
+            record[key] = units[-1][key]
+    if time.time() >= deadline and len(units) < len(INCORE_UNITS) and outcome['status'] != 'passed':
+        record.update(status='incomplete', reason='total_deadline')
+    return record
 
 
 # The only toolchain of a github-chain profile: Comparator/Segment.lean copies Replay.lean of this release.
@@ -1753,6 +1998,10 @@ def resource_units(data):
         for segment in (result.get('segments_detail') or []) if isinstance(result, dict) else []:
             if isinstance(segment, dict):
                 units.append((f'{label(kernel)} segment {label(segment.get("leg"))}', segment))
+        # The in-core check (verify_incore): each of its units has its own caps.
+        for unit in (result.get('units') or []) if isinstance(result, dict) and result.get('checker') == 'incore' else []:
+            if isinstance(unit, dict):
+                units.append((f'{label(kernel)} unit {label(unit.get("unit"))}', unit))
     return units
 
 
