@@ -162,6 +162,16 @@ export) must fail bos-compare with upstream's error line; a theorem with another
 export) must pass bos-compare and fail leanchecker, as it fails upstream. Any difference stops setup. On the desktop
 (Lean v4.35.0, 2026-12-20) the setup steps took about 25 s and all 7 cases gave upstream's verdict.
 
+**Our exporter against upstream's** (slice 2, Reviewer note 1). Upstream `lake comparator` exports with the toolchain's
+bundled `leanexport`; the in-core check keeps our lean4export with its natlit patches, because the bundled exporter
+prints and parses a Nat literal in quadratic time (about 15 min for one 1.9 M-digit literal on the desktop, Gate 1 in
+the task notes). So the self-test first exports each fixture, and `BigLiteral.lean` (a 4,772-digit literal, so the natlit
+print patch runs), with both exporters, and stops setup unless the bytes are equal (`incore-selftest.json`, key
+`exporters`). Then the verdict cases above are also upstream's verdicts on upstream's own exports. Desktop evidence
+(Lean v4.35.0, 2026-12-20): our lean4export `5a9a355` + natlit and `leanexport` gave byte-identical exports of every
+fixture and of all of Init (345,690,182 bytes), all of Std (562,170,995 bytes) and all of Lean (741,729,630 bytes), at the
+same speed (Lean: 20.7 s against 21.2 s).
+
 **The check: four units** (`verifier.verify_incore`), each a `launch_github` unit with its own caps in the offline
 sandbox, in this order. A unit that is missing or does not exit 0 fails the whole check; no unit is skipped.
 
@@ -188,6 +198,11 @@ unchanged; an oom-kill, timeout or disk stop of any unit is incomplete; a statem
 from the compare unit's log (`statement_mismatch`, as before) and a compile error only from the solution export's
 log; a failed Lean kernel unit is `pending_review` (`ambiguous_failure`), not rejected, because a leanchecker crash
 must not read as a final rejection; the summary then says that the statement already matched.
+
+**The site** reads an in-core receipt like any other: the importer also requires the log of each unit in the archive,
+and the receipt page names the comparator built into Lean. Its tests use the receipt of the first in-core run, the
+GRH smoke (issue #413, run 50613272947: all four units passed, the highest at 46% of the cap). No open board uses the
+in-core check yet: the Lead picks the first one after slice 2, with a smoke on that board's own fixture.
 
 **Not in slice 1:** nanoda (a nanoda unit on the solution export), the plain `github` runner (Lake worker retries in
 the export units), and the check chain (`CHAIN_TOOLCHAIN` stays v4.34.1). The in-core tools ignore our nanoda thread

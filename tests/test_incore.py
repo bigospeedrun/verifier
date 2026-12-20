@@ -181,8 +181,11 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(users, ['grh-measure'])
         v.check_incore_profile(direct['grh-measure'])
         # Every fixture of the self-test is in the repository.
-        for name in incore.SELFTEST_SOURCES:
+        for name in incore.EXPORTER_SOURCES:
             self.assertTrue((ROOT / 'tests/lean/incore' / (name + '.lean')).is_file(), name)
+        # The exporter leg covers every verdict source and one large Nat literal (the natlit print patch).
+        self.assertEqual(incore.EXPORTER_SOURCES, incore.SELFTEST_SOURCES + ['BigLiteral'])
+        self.assertGreater(len((ROOT / 'tests/lean/incore/BigLiteral.lean').read_text()), 4000)
 
 
 class Base(unittest.TestCase):
@@ -310,6 +313,39 @@ class VerifyIncoreTests(Base):
         names = [n for n, _ in v.resource_units({'kernels': {'lean': record}})]
         self.assertEqual(names, ['lean', 'lean unit incore-challenge', 'lean unit incore-solution', 'lean unit compare', 'lean unit lean'])
 
+
+
+class SelfTestExporterTests(Base):
+    """The exporter leg of incore_self_test (slice 2, Reviewer note 1): our lean4export and the toolchain's leanexport must
+    write the same bytes for every fixture, or setup stops before any verdict case runs."""
+    def run_self_test(self, differ=None, exports=None):
+        exports = [] if exports is None else exports
+
+        def run(args, cwd=None, env=None, stdout=None, check=False, **kwargs):
+            exporter, name = Path(args[0]).name, args[1]
+            exports.append((exporter, name))
+            stdout.write((b'other ' if exporter == 'leanexport' and name == differ else b'same ') + name.encode())
+            return None
+        with patch.object(v, 'command'), patch.object(v.subprocess, 'run', side_effect=run):
+            v.incore_self_test(Path('/toolchain/bin'), {})
+        return exports
+
+    def test_a_difference_stops_setup_and_names_the_fixture(self):
+        with self.assertRaises(ValueError) as stop:
+            self.run_self_test(differ='BigLiteral')
+        self.assertIn('BigLiteral', str(stop.exception))
+        report = json.loads((self.art / 'incore-selftest.json').read_text())['exporters']
+        self.assertNotEqual(report['BigLiteral']['sha256'], report['BigLiteral']['leanexport_sha256'])
+        self.assertEqual(report['Good']['sha256'], report['Good']['leanexport_sha256'])
+
+    def test_both_exporters_run_on_every_source(self):
+        exports = []
+        # The fake exports are not NDJSON, so the mutation step after the exporter leg stops the run.
+        with self.assertRaises(json.JSONDecodeError):
+            self.run_self_test(exports=exports)
+        names = [n for e, n in exports if e == 'lean4export']
+        self.assertEqual(names, incore.EXPORTER_SOURCES)
+        self.assertEqual([n for e, n in exports if e == 'leanexport'], incore.EXPORTER_SOURCES)
 
 class SandboxTests(Base):
     def test_exports_are_read_only_and_only_when_asked(self):

@@ -724,22 +724,31 @@ def incore_self_test(lean, env):
     print upstream's error line, byte for byte. Any difference stops setup."""
     folder = WORK / 'control/incore-selftest'; folder.mkdir()
     empty = folder / 'empty'; empty.mkdir()
-    for name in incore.SELFTEST_SOURCES:
+    for name in incore.EXPORTER_SOURCES:
         shutil.copyfile(ROOT / 'tests/lean/incore' / (name + '.lean'), folder / (name + '.lean'))
     config = {'challenge_module': 'Challenge', 'solution_module': 'Good', 'theorem_names': ['goal'],
               'definition_names': [], 'permitted_axioms': AXIOMS}
     write_json(folder / 'config.json', config)
     names = incore.export_names(config, incore_primitives())
     test_env = dict(env, LEAN_PATH=f'{toolchain_dir() / "lib/lean"}:{folder}')
-    for name in incore.SELFTEST_SOURCES:
+    # The exporter leg: our lean4export and the toolchain's bundled leanexport (upstream's exporter) must write the same
+    # bytes for every source, so the verdicts below are also upstream's verdicts on upstream's own exports.
+    exporters = {}
+    for name in incore.EXPORTER_SOURCES:
         command([lean / 'lean', '-o', folder / (name + '.olean'), folder / (name + '.lean')], 'incore-selftest-lean-' + name,
                 folder, test_env)
-        with (folder / (name + '.export')).open('wb') as out:
-            subprocess.run([str(exporter_binary()), name, '--', *names], cwd=folder, env=test_env, stdout=out, check=True)
+        for path, exporter in [(folder / (name + '.export'), exporter_binary()), (folder / (name + '.leanexport'), lean / 'leanexport')]:
+            with path.open('wb') as out:
+                subprocess.run([str(exporter), name, '--', *names], cwd=folder, env=test_env, stdout=out, check=True)
+        exporters[name] = {'bytes': (folder / (name + '.export')).stat().st_size, 'sha256': digest(folder / (name + '.export')),
+                           'leanexport_sha256': digest(folder / (name + '.leanexport'))}
+        if exporters[name]['sha256'] != exporters[name]['leanexport_sha256']:
+            write_json(ART / 'incore-selftest.json', {'exporters': exporters})
+            raise ValueError(f'in-core self-test: our lean4export and leanexport differ on {name}')
     good = (folder / 'Good.export').read_text()
     (folder / 'ChangedPrimitive.export').write_text(incore.changed_primitive(good))
     (folder / 'KernelReject.export').write_text(incore.kernel_reject(good))
-    results = {}
+    results = {'exporters': exporters}
     for case, expected in incore.SELFTEST_CASES:
         solution = folder / (case + '.export')
         up = subprocess.run([str(lean / 'lake'), 'comparator', '--config', str(folder / 'config.json'),
@@ -765,7 +774,7 @@ def incore_self_test(lean, env):
             write_json(ART / 'incore-selftest.json', results)
             raise ValueError(f'in-core self-test: {case}: the compare error line is not upstream\'s')
     write_json(ART / 'incore-selftest.json', results)
-    print('in-core self-test: all cases give upstream\'s verdict', flush=True)
+    print('in-core self-test: our exports equal leanexport\'s, and all cases give upstream\'s verdict', flush=True)
 
 
 def setup():

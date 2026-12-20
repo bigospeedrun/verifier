@@ -83,6 +83,9 @@ def export_names(config, primitives):
 SELFTEST_CASES = [('Good', 'accept'), ('WrongStatement', 'compare'), ('ExtraAxiom', 'compare'), ('Sorry', 'compare'),
                   ('ChangedDependency', 'compare'), ('ChangedPrimitive', 'compare'), ('KernelReject', 'kernel')]
 SELFTEST_SOURCES = ['Challenge', 'Good', 'WrongStatement', 'ExtraAxiom', 'Sorry', 'ChangedDependency']
+# The exporter leg (slice 2, Reviewer note 1): every source, and a large Nat literal, exported by our lean4export and by
+# the toolchain's bundled leanexport (what upstream `lake comparator` exports with) must give the same bytes.
+EXPORTER_SOURCES = SELFTEST_SOURCES + ['BigLiteral']
 
 
 def _names(objs):
