@@ -34,7 +34,8 @@
     "bound_kind": "exponent",
     "maximum": "2",
     "upstream_commit": "e1a4e6508154ea59f030480661590a9fe3018011",
-    "runner": "github-split"
+    "runner": "github-split",
+    "nanoda_threads_start": 2
   },
   "apsp": {
     "challenge_file": "challenges/3sum-apsp/EndStatement.lean",
@@ -51,7 +52,8 @@
     ],
     "bound_kind": "exponent",
     "maximum": "3",
-    "upstream_commit": "e1a4e6508154ea59f030480661590a9fe3018011"
+    "upstream_commit": "e1a4e6508154ea59f030480661590a9fe3018011",
+    "nanoda_threads_start": 1
   },
   "average-sensitivity": {
     "challenge_file": "challenges/average-sensitivity/VerifierStatement.lean",
@@ -68,7 +70,8 @@
     ],
     "bound_kind": "coefficient",
     "maximum": "8",
-    "upstream_commit": "1581d4cbdd69a0faf34b2089614fe2a814316a6a"
+    "upstream_commit": "1581d4cbdd69a0faf34b2089614fe2a814316a6a",
+    "nanoda_threads_start": 1
   },
   "catalan": {
     "challenge_file": "challenges/catalan/Statement.lean",
@@ -218,7 +221,8 @@
           "PrimeNumberTheoremAnd"
         ]
       }
-    ]
+    ],
+    "nanoda_threads_start": 1
   },
   "3sat": {
     "challenge_file": "challenges/3sat/VerifierStatement.lean",

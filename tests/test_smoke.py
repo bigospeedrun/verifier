@@ -895,3 +895,27 @@ class GrhMeasureSmokeTests(SubsetSumSmokeTests):
         with self.assertRaises(ValueError):
             self.dispatch(self.issue(),actor='someone-else')
         self.assertFalse(Path('requests').exists())
+
+
+class ThreeSumNanodaSmokeTests(SubsetSumSmokeTests):
+    """Task bf4c5245: the 3SUM proof of verifier #393, rerun test_only and silent on a maintainer test issue, to measure
+    nanoda on the patched anthropic-tools Comparator."""
+    def issue(self,labels=('test',),**fields):
+        from test_submissions import issue
+        problem,bound,repo,commit=smoke.TS_FIXTURE
+        item=issue(95,**{'problem':problem,'bound':bound,'commit':commit,**fields})
+        item['body']=item['body'].replace('https://github.com/example/proof',repo)
+        return dict(item,labels=[{'name':name} for name in labels])
+
+    def test_fixture(self):
+        self.assertEqual(smoke.TS_FIXTURE,('3sum','986309958007636821540212360570578176215/542229570997246866534720640876570865493',
+                                           'https://github.com/LSpinoti/3sum-bound','ed5aa45c3e3636a1e04d7ddba72863fae1351e86'))
+        self.assertEqual(smoke.SILENT[smoke.TS_TAG],smoke.TS_FIXTURE)
+
+    def test_dispatch_selects_one_silent_issue_entry(self):
+        selected=self.dispatch(self.issue())
+        self.assertEqual(smoke.fixture(selected['submission']),smoke.TS_FIXTURE)
+        self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,smoke.TS_TAG,'smoke'))
+        self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
+        self.assertIn('matrix='+s.canonical({'include':[{'issue_number':95,'login':'submitter','route':'issue','split':True}]}),
+                      (self.tmp/'output').read_text())

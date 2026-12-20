@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import verifier as v
+import verdicts
 
 NANODA = '8de7e0c4ed3052745a7f8725164efd9e76d84c56'
 
@@ -122,6 +123,40 @@ class ToolPinTests(unittest.TestCase):
                      'profiles/tools-v4.36.0.json']:
             self.assertNotIn('comparator_patches', json.loads((v.ROOT / name).read_text()), name)
 
+    def test_the_3927ad3_nanoda_patch(self):
+        """Task bf4c5245 (Lead GO B+, 2026-12-20): Comparator 3927ad3 (anthropic-tools.json: 3sum, apsp, average-sensitivity,
+        prime-gaps) wrote no num_threads and no stack_size_bytes, so nanoda ran one worker with a 32 MiB stack, and with
+        enable_nanoda it replayed the solution in the Lean kernel a second time after nanoda (about 148 min on #393). The
+        patch reads the thread count and the stack from the controller's variables and, only when nanoda is enabled, runs
+        no Lean replay and prints the marker that kernel_outcome reads instead. Without nanoda (the Lean unit), runKernel
+        always runs."""
+        pins = json.loads((v.ROOT / 'profiles/anthropic-tools.json').read_text())
+        self.assertEqual(pins['comparator'], '3927ad383f208ae977c340a91c48ac9b497d2097')
+        items = pins['comparator_nanoda_patches']
+        self.assertEqual([x['file'] for x in items], ['patches/comparator-3927ad3-nanoda.patch'])
+        self.assertEqual(v.digest(v.ROOT / items[0]['file']), items[0]['sha256'])
+        text = (v.ROOT / items[0]['file']).read_text()
+        added = [l[1:] for l in text.splitlines() if l.startswith('+') and not l.startswith('+++')]
+        removed = [l[1:] for l in text.splitlines() if l.startswith('-') and not l.startswith('---')]
+        self.assertEqual([l for l in text.splitlines() if l.startswith('diff --git')], ['diff --git a/Main.lean b/Main.lean'])
+        # The only removed line is the unconditional second replay; it comes back only in the else branch of the nanoda test.
+        self.assertEqual(removed, ['  result := result <|> (← runKernel solution)'])
+        code = [l for l in added if l.strip() and not l.strip().startswith('--')]
+        self.assertEqual(code[-3:], ['    IO.println "BOS nanoda unit: no second Lean kernel replay (the Lean unit runs it)"', '  else',
+                                     '    result := result <|> (← runKernel solution)'])
+        self.assertIn(f'    IO.println "{verdicts.NANODA_NO_SECOND_REPLAY}"', added)
+        self.assertEqual(sum('runKernel' in l for l in code), 1)
+        self.assertIn('      ("num_threads", nanodaThreads),', added)
+        self.assertIn('      ("stack_size_bytes", nanodaStackBytes),', added)
+        self.assertEqual([text.count(f'+      | some "{n}" => {n}') for n in v.NANODA_STACK_MIB], [1, 1, 1])
+        self.assertEqual([text.count(f'+      | some "{n}" => {n}') for n in [2, 3, 4]], [1, 1, 1])
+        self.assertIn('+      | _ => 1', text)  # unset keeps nanoda's own default: one worker
+        # Per board start (Lead): 3sum at 2 threads, the other three at 1 (as before). The 4, 2, 1 retry stays.
+        direct = json.loads((v.ROOT / 'profiles/direct.json').read_text())
+        users = {k: p.get('nanoda_threads_start') for k, p in direct.items()
+                 if isinstance(p, dict) and p.get('tools_file') == 'profiles/anthropic-tools.json'}
+        self.assertEqual(users, {'3sum': 2, 'apsp': 1, 'average-sensitivity': 1, 'prime-gaps': 1})
+
     def test_the_nanoda_thread_patch_is_pinned_for_the_two_comparators_that_hard_code_four_threads(self):
         """Task be5e47b3: Comparator d03acab and e3dcf30 (profiles/tools.json, tools-v4.35.0.json) write "num_threads": 4 for
         nanoda; the patch reads COMPARATOR_NANODA_THREADS. The older Comparator pins (anthropic-tools.json,
@@ -132,8 +167,9 @@ class ToolPinTests(unittest.TestCase):
             self.assertEqual(items[0]['file'], 'patches/comparator-nanoda-threads.patch', name)
             self.assertEqual(len(items), 2, name)
             self.assertEqual(v.digest(v.ROOT / items[0]['file']), items[0]['sha256'], name)
-        for name in ['profiles/anthropic-tools.json', 'profiles/tools-v4.33.0-rc2.json', 'profiles/tools-chain.json']:
+        for name in ['profiles/tools-v4.33.0-rc2.json', 'profiles/tools-chain.json']:
             self.assertNotIn('comparator_nanoda_patches', json.loads((v.ROOT / name).read_text()), name)
+        # anthropic-tools.json (Comparator 3927ad3) has its own patch since task bf4c5245 (test_the_3927ad3_nanoda_patch).
         text = (v.ROOT / 'patches/comparator-nanoda-threads.patch').read_text()
         self.assertEqual((text.count('+      | some "1" => 1'), text.count('-      ("num_threads", 4),')), (1, 1))
         # verifier#226: the same patch passes nanoda's worker stack size, from COMPARATOR_NANODA_STACK_MIB (verifier.py NANODA_STACK_MIB).
@@ -178,6 +214,42 @@ class ToolPinTests(unittest.TestCase):
         self.assertEqual(lines[at - 3], '   IO.println "Running Lean default kernel on solution."')
         self.assertIn('def runBuiltinKernel', lines[at - 4])
         self.assertEqual(v.REPLAY_MARKER, b'\nRunning Lean default kernel on solution.\n')
+
+
+
+class NoSecondReplayTests(unittest.TestCase):
+    """Task bf4c5245 (Lead: the Lean unit always runs its own replay; no receipt can lack a Lean kernel replay)."""
+    ACCEPT = ('Running nanoda kernel on solution\nnanoda kernel num_threads: 2\nnanoda kernel stack_size_bytes: 268435456\n'
+              'Nanoda kernel accepts the solution\n' + verdicts.NANODA_NO_SECOND_REPLAY + '\nYour solution is okay!\n')
+
+    def test_the_nanoda_unit_passes_without_a_second_replay_only_with_the_marker(self):
+        self.assertEqual(verdicts.kernel_outcome('nanoda', 0, self.ACCEPT), {'status': 'passed', 'reason': 'comparator_acceptance'})
+        no_marker = self.ACCEPT.replace(verdicts.NANODA_NO_SECOND_REPLAY + '\n', '')
+        self.assertNotEqual(verdicts.kernel_outcome('nanoda', 0, no_marker)['status'], 'passed')
+        # An unpatched Comparator (its second replay) still passes as before.
+        old = no_marker.replace('Your solution', 'Running Lean default kernel on solution.\nLean default kernel accepts the solution\nYour solution')
+        self.assertEqual(verdicts.kernel_outcome('nanoda', 0, old)['status'], 'passed')
+        self.assertNotEqual(verdicts.kernel_outcome('nanoda', 1, self.ACCEPT)['status'], 'passed')
+
+    def test_the_lean_unit_never_passes_on_the_marker(self):
+        # The marker (or nanoda's lines) cannot stand in for the Lean kernel's own acceptance in the Lean unit.
+        self.assertNotEqual(verdicts.kernel_outcome('lean', 0, self.ACCEPT)['status'], 'passed')
+        lean = 'Running Lean default kernel on solution.\nLean default kernel accepts the solution\nYour solution is okay!\n'
+        self.assertEqual(verdicts.kernel_outcome('lean', 0, lean)['status'], 'passed')
+        self.assertNotEqual(verdicts.kernel_outcome('lean', 0, lean.replace('Lean default kernel accepts the solution\n', ''))['status'], 'passed')
+        # So a passed receipt still needs kernels.lean passed from the Lean unit (admission), whatever nanoda says.
+        receipt = {'axiom_audit': {'status': 'passed', 'reported_axioms': {'Race.bound': ['propext']}},
+                   'theorems': {'Race.bound': {'reported_axioms': ['propext'], 'lean_kernel': 'pending_review', 'nanoda_kernel': 'passed'}},
+                   'kernels': {'lean': {'status': 'pending_review'}, 'nanoda': {'status': 'passed'}}}
+        self.assertEqual(verdicts.admission(receipt, ['Race.bound']), ('not_verified', 'lean_not_passed'))
+
+    def test_a_3927ad3_stack_overflow_starts_a_larger_stack(self):
+        # 3927ad3 runs nanoda under landrun and reports "Child exited with 134" (Main.lean runNanoda), not "nanoda exited".
+        text = ("Running nanoda kernel on solution\nthread 'thread_1' (3054) has overflowed its stack\n"
+                'fatal runtime error: stack overflow, aborting\nNanoda kernel rejected the solution\n'
+                + verdicts.NANODA_NO_SECOND_REPLAY + '\nuncaught exception: Child exited with 134\n')
+        self.assertTrue(verdicts.nanoda_stack_overflow('exit-code', text))
+        self.assertFalse(verdicts.nanoda_stack_overflow('exit-code', text.replace('with 134', 'with 1')))
 
 
 if __name__ == '__main__':

@@ -271,13 +271,21 @@ GRH_REPO = 'https://github.com/leanprover-community/riemann-hypothesis'
 GRH_COMMIT = '2d39be8e0f21c2e58b067f6e70e6d21dc63a4c99'
 GRH_FIXTURE = ('grh-measure', '1', GRH_REPO, GRH_COMMIT)
 GRH_TAG = 'grh-measure-2d39be8-v1'
+# The 3SUM nanoda smoke (task bf4c5245, Lead GO B+ 2026-12-20): LSpinoti's 3SUM proof of verifier #393 (run 50029619219:
+# Lean 151 min, then nanoda cut at the deadline after 178 min), rerun test_only on the patched anthropic-tools Comparator
+# (nanoda at 2 threads, no second Lean replay). It measures nanoda's time and peak; the row of #393 does not change.
+TS_REPO = 'https://github.com/LSpinoti/3sum-bound'
+TS_COMMIT = 'ed5aa45c3e3636a1e04d7ddba72863fae1351e86'
+TS_BOUND = '986309958007636821540212360570578176215/542229570997246866534720640876570865493'
+TS_FIXTURE = ('3sum', TS_BOUND, TS_REPO, TS_COMMIT)
+TS_TAG = '3sum-393-ed5aa45-v1'
 # Smokes that post nothing and run only on a maintainer test issue.
 SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SS_TAG: SS_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATIONS,
           HB_TAG: HB_FIXTURE, **HB_MUTATIONS, SSSP_TAG: SSSP_FIXTURE, **SSSP_MUTATIONS, PG_TAG: PG_FIXTURE, **PG_MUTATIONS,
           SAT_TAG: SAT_FIXTURE, **SAT_MUTATIONS, UDG_TAG: UDG_FIXTURE, **UDG_MUTATIONS,
           MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS,
           CLZ_TAG: CLZ_FIXTURE, **CLZ_MUTATIONS, CT_TAG: CT_FIXTURE, **CT_MUTATIONS,
-          GRH_TAG: GRH_FIXTURE, UC_TAG: UC_FIXTURE, **UC_MUTATIONS}
+          GRH_TAG: GRH_FIXTURE, UC_TAG: UC_FIXTURE, **UC_MUTATIONS, TS_TAG: TS_FIXTURE}
 
 
 def fixture(sub):

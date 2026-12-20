@@ -8,10 +8,18 @@ def compile_diagnostics(output):
     return re.findall(r"^error: ((?!(?:VerifierChallenge|VerifierAudit)\.lean:)[A-Za-z_][A-Za-z0-9_]*(?:/[A-Za-z_][A-Za-z0-9_]*)*\.lean:\d+:\d+: (?:Type mismatch|Application type mismatch|unsolved goals|Unknown identifier|Unknown constant|unknown identifier|unknown constant|unexpected token|unexpected end of input|Tactic|tactic|failed to synthesize|failed to compile definition|Invalid field)[^\n]*)", output, re.M)
 
 
+NANODA_NO_SECOND_REPLAY = 'BOS nanoda unit: no second Lean kernel replay (the Lean unit runs it)'
+
+
 def kernel_outcome(kernel, code, output, systemd_result='', guard_stop=None):
     required = ['Lean default kernel accepts the solution', 'Your solution is okay!']
     if kernel == 'nanoda':
         required += ['nanoda kernel accepts the solution']
+        # Task bf4c5245 (patches/comparator-3927ad3-nanoda.patch, anthropic-tools.json): that Comparator runs no second
+        # Lean replay in the nanoda unit and prints NANODA_NO_SECOND_REPLAY instead. The Lean unit still needs the Lean
+        # line above (its config has enable_nanoda false, so its Comparator always replays).
+        if NANODA_NO_SECOND_REPLAY.lower() in output.lower():
+            required.remove('Lean default kernel accepts the solution')
     if kernel in ['challenge', 'export']:
         # A chain's export units (chain.py): Comparator built and exported the challenge, or the solution; it ran no
         # comparison and no kernel. Their failures read like those of the Lean check.
@@ -284,7 +292,7 @@ def nanoda_stack_overflow(systemd_result, text):
     output: a forged line only starts one more attempt with a larger stack (or allows one requeue), never a result
     (kernel_outcome reads no such line)."""
     return (systemd_result == 'exit-code' and re.search(r"^thread '[^'\n]*' \(\d+\) has overflowed its stack$", text, re.M) is not None
-            and re.search(r'^uncaught exception: nanoda exited with 134$', text, re.M) is not None)
+            and re.search(r'^uncaught exception: (?:nanoda|Child) exited with 134$', text, re.M) is not None)
 
 
 

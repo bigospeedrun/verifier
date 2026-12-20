@@ -922,8 +922,9 @@ LAKE_WORKERS = (4, 3, 2, 1)
 # Lake workers. Every attempt repeats the export and the Lean replay, so a retry starts only when the time left is at least
 # the wall time of the attempt that was killed (a retry that cannot end would hold the queue lease to the deadline). A
 # submission never sets it: the controller writes control/nanoda-threads.txt, outside the submission's writable namespace.
-# Only the Comparator pins with the patch read it (tools.json and tools-v4.35.0.json: key comparator_nanoda_patches); the
-# older pins (anthropic-tools.json, tools-v4.33.0-rc2.json) give nanoda no num_threads, which means one worker already.
+# Only the Comparator pins with the patch read it (key comparator_nanoda_patches: tools.json, tools-v4.35.0.json,
+# tools-v4.36.0.json, and since task bf4c5245 anthropic-tools.json with its own 3927ad3 patch); tools-v4.33.0-rc2.json
+# gives nanoda no num_threads, which means one worker.
 # The profile's nanoda_threads_start (a reviewed file, like lake_workers_start) starts the sequence lower: for a maintainer
 # smoke run, or for a board whose nanoda keeps being killed. Any other value starts at 4.
 NANODA_THREADS = (4, 2, 1)

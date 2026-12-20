@@ -1,0 +1,52 @@
+diff --git a/Main.lean b/Main.lean
+index 37063f8..53d5906 100644
+--- a/Main.lean
++++ b/Main.lean
+@@ -154,10 +154,30 @@ def runNanoda (solutionExport : String) : M (Option String) := do
+   IO.println "Running nanoda kernel on solution"
+   IO.FS.withTempFile fun config configPath => do
+     let legalAxioms ← getLegalAxioms
++    -- Big O Speedrun patch (bigospeedrun/verifier, task bf4c5245): this Comparator writes no num_threads and no
++    -- stack_size_bytes, so nanoda ran one worker with its 32 MiB stack. The verifier sets COMPARATOR_NANODA_THREADS
++    -- (1 to 4) and COMPARATOR_NANODA_STACK_MIB (256, 1024 or 4096) from files that only the controller writes, as
++    -- patches/comparator-nanoda-threads.patch does for the newer Comparator. Unset or any other value keeps nanoda's
++    -- defaults (one worker, 32 MiB). Both are printed, so the receipt's log shows them.
++    let nanodaThreads : Nat := match (← IO.getEnv "COMPARATOR_NANODA_THREADS") with
++      | some "2" => 2
++      | some "3" => 3
++      | some "4" => 4
++      | _ => 1
++    IO.println s!"nanoda kernel num_threads: {nanodaThreads}"
++    let nanodaStackMiB : Nat := match (← IO.getEnv "COMPARATOR_NANODA_STACK_MIB") with
++      | some "256" => 256
++      | some "1024" => 1024
++      | some "4096" => 4096
++      | _ => 32
++    let nanodaStackBytes : Nat := nanodaStackMiB * 1024 * 1024
++    IO.println s!"nanoda kernel stack_size_bytes: {nanodaStackBytes}"
+     config.putStr <| Lean.Json.compress <| Lean.Json.mkObj [
+       ("use_stdin", true),
+       ("permitted_axioms", .arr <| legalAxioms.map (.str ∘ Lean.Name.toString)),
+       ("unpermitted_axiom_hard_error", true),
++      ("num_threads", nanodaThreads),
++      ("stack_size_bytes", nanodaStackBytes),
+       ("nat_extension", true),
+       ("string_extension", true),
+     ]
+@@ -261,9 +281,15 @@ def verifyMatch (challengeExport : String) (solutionExport : String) :
+   IO.ofExcept <| Comparator.compareAt challenge solution targets definitionNames (← primitiveTargets)
+   IO.ofExcept <| Comparator.checkAxioms solution theoremNames definitionNames (← getLegalAxioms)
+   let mut result := none
++  -- Big O Speedrun patch (bigospeedrun/verifier, task bf4c5245): with nanoda enabled, the Lean kernel replay does not
++  -- run here. The verifier runs nanoda in its own unit after the Lean unit, which ran this Comparator with
++  -- enable_nanoda false and so always replays the solution in the Lean kernel (runKernel). Upstream replayed it a
++  -- second time in the nanoda unit (about 148 min on a 3SUM proof).
+   if ← getNanodaEnabled then
+     result := result <|> (← runNanoda solutionExport)
+-  result := result <|> (← runKernel solution)
++    IO.println "BOS nanoda unit: no second Lean kernel replay (the Lean unit runs it)"
++  else
++    result := result <|> (← runKernel solution)
+   if let some error := result then
+     throw <| IO.userError error
+ 

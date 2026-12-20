@@ -20,5 +20,11 @@
       "file": "patches/lean4export-expr-hashcons.patch",
       "sha256": "e6989f990da1daa8f92b66d0ca54833239e6925bd2ea8b92c5b490ce1db301ba"
     }
+  ],
+  "comparator_nanoda_patches": [
+    {
+      "file": "patches/comparator-3927ad3-nanoda.patch",
+      "sha256": "81fa44bd61e372ef166a3bb42335603814bc9dbc9f8d766b21629779def0b9a1"
+    }
   ]
 }

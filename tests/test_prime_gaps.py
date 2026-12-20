@@ -145,6 +145,10 @@ class ProfileTests(unittest.TestCase):
                 lake = (root / 'work/stage/lakefile.toml').read_text()
                 self.assertIn('maxSynthPendingDepth = 3', lake)
                 self.assertIn('rev = "0df444a360eaa60ab8c11dca51a86af692955474"', lake)
+                # Task bf4c5245: the Lean unit's config never enables nanoda, so its Comparator (3927ad3 with the
+                # anthropic-tools patch) always runs the Lean kernel replay; only the nanoda unit's config enables it.
+                self.assertIs(json.loads((root / 'work/control/lean.json').read_text())['enable_nanoda'], False)
+                self.assertIs(json.loads((root / 'work/control/nanoda.json').read_text())['enable_nanoda'], True)
 
     def test_a_large_or_oddly_named_data_file_is_refused(self):
         request = s.make_request(s.validate_submission(submission()))

@@ -336,9 +336,23 @@ It is an operation-count theorem, not a bit-complexity claim.
   `dft` starts at 2 (task bfb78433): on the verifier#208 proof, a test_only rerun (run 46169957487) peaked at 13.86 GB
   without page cache (92% of the cap) from 4 threads and at 9.46 GB (63%) from 2 threads; nanoda took 122 and 134 min.
   `nanoda.attempts` records `nanoda_threads` of each attempt; the receipt has the last as `nanoda_threads`. A nanoda unit that
-  dies of memory or time is still incomplete, which never stops Lean Verified. The pins of `anthropic-tools.json` and
-  `tools-v4.33.0-rc2.json` (3SUM, prime gaps, APSP, average sensitivity) write no `num_threads`, so nanoda already runs
-  one worker there. A chain runs no nanoda, and neither does a profile with `"nanoda": false` (critical-line zeros
+  dies of memory or time is still incomplete, which never stops Lean Verified. The pin of `tools-v4.33.0-rc2.json`
+  writes no `num_threads`, so nanoda runs one worker there (that profile has nanoda off). `anthropic-tools.json` (3SUM,
+  prime gaps, APSP, average sensitivity; Comparator `3927ad3`) has its own patch since task bf4c5245 (Lead GO B+,
+  2026-12-20), `patches/comparator-3927ad3-nanoda.patch` under the same key: its Comparator wrote no `num_threads` and
+  no `stack_size_bytes` (nanoda ran one worker with a 32 MiB stack, and the thread and stack retries did nothing), and
+  with `enable_nanoda` it replayed the solution in the Lean kernel a second time after nanoda (on #393, run
+  50029619219, the Lean unit's replay took about 148 min, and the nanoda unit was cut at the deadline after 178 min).
+  The patch reads `COMPARATOR_NANODA_THREADS` (2, 3 or 4; anything else keeps nanoda's one worker) and
+  `COMPARATOR_NANODA_STACK_MIB` (256, 1024 or 4096; anything else keeps 32 MiB) and prints both; with `enable_nanoda` it
+  runs no second Lean replay and prints `BOS nanoda unit: no second Lean kernel replay (the Lean unit runs it)`, which
+  `verdicts.kernel_outcome` then accepts in place of the Lean kernel's line for the nanoda unit only. The Lean unit's
+  config always has `enable_nanoda` false, so its Comparator always replays, and Lean Verified still needs the Lean
+  unit's own acceptance. 3SUM starts at 2 threads (`nanoda_threads_start`, Lead: an oom-kill late in a multi-hour
+  nanoda run would throw hours away); APSP, average sensitivity and prime gaps start at 1, as before. Its stack
+  overflow ends with `uncaught exception: Child exited with 134` (landrun), which `nanoda_stack_overflow` also reads.
+  Smokes (Lead): `smoke.TS_FIXTURE` (#393's 3SUM proof, silent, test_only) for nanoda's time and peak at 2 threads, and
+  the average-sensitivity fixture (`smoke.AS_FIXTURE`) for no verdict change on a short unit. A chain runs no nanoda, and neither does a profile with `"nanoda": false` (critical-line zeros
   only, `not_run_profile`).
 - **nanoda stack** (verifier#226). nanoda runs each checking worker with `stack_size_bytes` from its config (32 MiB by
   default), so `RUST_MIN_STACK` and `ulimit -s` do not change it. The same patch reads `COMPARATOR_NANODA_STACK_MIB`
@@ -1064,7 +1078,8 @@ axioms); the control and m1-m5 were refused at the axiom audit on `sorryAx`
   continues on error and reports through `pr_submissions`, with no `-pre` bundle) and the
   `github-chain` profiles.
 - Nanoda can end incomplete (time or memory limit); that does not prevent Lean
-  Verified. Comparator replays the proof again in the nanoda pass. In the smoke,
+  Verified. Comparator replays the proof again in the nanoda pass (except Comparator `3927ad3` with its patch, task
+  bf4c5245). In the smoke,
   nanoda passed in 9164 s with a peak of 11.69 GB of the 14 GiB limit, and 25
   minutes of the deadline were left.
 

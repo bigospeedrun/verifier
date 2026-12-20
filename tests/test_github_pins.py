@@ -661,7 +661,8 @@ class IdentityPatchSetupTests(Base):
             exports.append((label, str(exporter), list(args), str(cwd)))
             return digests(label)
 
-        patched = {ROOT / x['file']: x['sha256'] for x in self.pins['lean4export_patches'] + self.pins['lean4export_identity_patches']}
+        patched = {ROOT / x['file']: x['sha256'] for x in self.pins['lean4export_patches'] + self.pins['lean4export_identity_patches']
+                   + self.pins.get('comparator_nanoda_patches', [])}
         with patch.object(v, 'command', side_effect=command), patch.object(v, 'clone', side_effect=clone), \
              patch.object(v, 'require_runner_image'), patch.object(v, 'require_bwrap_profile'), \
              patch.object(v, 'export_digest', side_effect=export_digest), \
@@ -679,6 +680,8 @@ class IdentityPatchSetupTests(Base):
         order = ['tool-exporter-patch-check-lean4export-pr52-natlit-print', 'tool-exporter-patch-lean4export-pr52-natlit-print',
                  'tool-exporter-patch-check-lean4export-natlit-parse', 'tool-exporter-patch-lean4export-natlit-parse',
                  'tool-exporter-identity-patch-check-lean4export-expr-hashcons', 'tool-exporter-identity-patch-lean4export-expr-hashcons',
+                 # Task bf4c5245: anthropic-tools.json patches its Comparator 3927ad3 (nanoda threads, stack, no second replay).
+                 'tool-comparator-nanoda-patch-check-comparator-3927ad3-nanoda', 'tool-comparator-nanoda-patch-comparator-3927ad3-nanoda',
                  'build-comparator', 'build-nattest', 'nattest', 'build-exporter-reference', 'build-identity-fixture']
         self.assertEqual(labels[labels.index(order[0]):end], order)
         byname = {s[0]: s for s in steps}
