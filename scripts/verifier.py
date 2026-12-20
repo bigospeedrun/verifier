@@ -1552,17 +1552,24 @@ def verify_incore_nanoda(deadline):
     folder and the exports read-only; the sha256 is checked before and after each attempt. The controller writes the
     config (control/nanoda-incore.json, read-only in the sandbox) as Comparator did, with the thread count and stack size of
     the attempt: an oom-kill starts again with fewer threads, a stack overflow with a larger stack, under the same time rule
-    as before (NANODA_THREADS, NANODA_STACK_MIB). Returns the kernels.nanoda record."""
+    as before (NANODA_THREADS, NANODA_STACK_MIB). It runs only when the Lean check passed. Returns the kernels.nanoda
+    record, with export_unchanged (the outcome of a resource stop does not show an export change)."""
     exports = WORK / 'exports'
     solution = exports / 'solution.export'
-    pinned = (receipt()['kernels'].get('lean') or {}).get('export_sha256', {}).get('solution')
+    lean = receipt()['kernels'].get('lean') or {}
+    # Reviewer note a (slice 2): nanoda runs only after the Lean check passed, so a receipt never shows nanoda passed
+    # next to a rejected or failed Lean check.
+    if lean.get('status') != 'passed':
+        return {'checker': 'incore', 'status': 'incomplete', 'reason': 'lean_not_passed'}
+    pinned = lean.get('export_sha256', {}).get('solution')
     if not pinned or not solution.is_file() or solution.is_symlink():
         return {'checker': 'incore', 'status': 'incomplete', 'reason': 'no_solution_export'}
     nanoda = WORK / 'tools/nanoda/target/release/nanoda_bin'
     threads, stack = first_nanoda_threads(receipt()), NANODA_STACK_MIB[0]
-    log, attempts, offset = ART / 'nanoda.log', [], 0
+    log, attempts, offset, unchanged = ART / 'nanoda.log', [], 0, True
     while True:
         if digest(solution) != pinned:
+            unchanged = False
             outcome = incore_nanoda_outcome(1, '', None, '', False)
             break
         write_json(WORK / 'control/nanoda-incore.json', {
@@ -1581,7 +1588,8 @@ def verify_incore_nanoda(deadline):
             f.seek(offset); text = f.read().decode(errors='replace')
         attempts.append({'exit_code': code, 'systemd_result': systemd_result, 'wall_seconds': round(time.monotonic() - start, 3),
                          **usage, 'guard_stop': guard_stop, 'nanoda_threads': threads, 'nanoda_stack_mib': stack})
-        outcome = incore_nanoda_outcome(code, systemd_result, guard_stop, text, digest(solution) == pinned)
+        unchanged = digest(solution) == pinned
+        outcome = incore_nanoda_outcome(code, systemd_result, guard_stop, text, unchanged)
         if systemd_result == 'oom-kill' and threads != NANODA_THREADS[-1]:
             threads = NANODA_THREADS[NANODA_THREADS.index(threads) + 1]
             why = f'oom-kill, the check starts again with {threads} nanoda threads'
@@ -1599,7 +1607,7 @@ def verify_incore_nanoda(deadline):
     record = {'checker': 'incore', **outcome, 'exit_code': last.get('exit_code', 1),
               'systemd_result': last.get('systemd_result', ''),
               'wall_seconds': round(sum(a['wall_seconds'] for a in attempts), 3), 'guard_stop': last.get('guard_stop'),
-              'attempts': attempts, 'log': 'nanoda.log',
+              'attempts': attempts, 'log': 'nanoda.log', 'export_unchanged': unchanged,
               'nanoda_threads': last.get('nanoda_threads', threads), 'nanoda_stack_mib': last.get('nanoda_stack_mib', stack),
               'summary': ('In-core check: nanoda, a proof checker written separately from Lean, on the solution export that '
                           f"the Lean check used (sha256 {pinned[:12]}). {len(attempts)} attempt(s); outcome {outcome['status']}.")}

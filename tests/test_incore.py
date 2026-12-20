@@ -356,12 +356,14 @@ class NanodaTests(Base):
         (self.work / 'exports').mkdir()
         (self.work / 'exports/solution.export').write_text('solution export\n')
         data = v.receipt()
-        data['kernels'] = {'lean': {'export_sha256': {'solution': v.digest(self.work / 'exports/solution.export')}}}
+        data['kernels'] = {'lean': {'status': 'passed', 'export_sha256': {'solution': v.digest(self.work / 'exports/solution.export')}}}
         v.save(data)
 
     def run_nanoda(self, results, tamper_at=None):
         """results: (log text, exit code, systemd result) per attempt."""
         calls, configs = [], []
+        for scratch in self.work.glob('scratch-nanoda-*'):  # a test may run the unit more than once
+            scratch.rmdir()
 
         def launch(name, args, deadline, mode='w'):
             i = len(calls)
@@ -417,9 +419,26 @@ class NanodaTests(Base):
         self.assertEqual((record['status'], record['reason'], len(calls)), ('pending_review', 'export_changed', 0))
 
     def test_no_pinned_export_runs_nothing(self):
-        data = v.receipt(); data['kernels'] = {'lean': {'status': 'pending_review'}}; v.save(data)
+        data = v.receipt(); data['kernels'] = {'lean': {'status': 'passed'}}; v.save(data)
         record, calls, _ = self.run_nanoda([('', 0, 'success')])
         self.assertEqual((record['status'], record['reason'], calls), ('incomplete', 'no_solution_export', []))
+
+    def test_runs_only_after_the_lean_check_passed(self):
+        # Reviewer note a: verify_incore pins the export hash also when compare or leanchecker failed.
+        for status in ['rejected', 'pending_review', 'incomplete', None]:
+            data = v.receipt(); data['kernels']['lean']['status'] = status; v.save(data)
+            record, calls, _ = self.run_nanoda([('', 0, 'success')])
+            self.assertEqual((record['status'], record['reason'], calls), ('incomplete', 'lean_not_passed', []))
+
+    def test_export_unchanged_is_on_the_record(self):
+        record, _, _ = self.run_nanoda([('', 0, 'success')])
+        self.assertIs(record['export_unchanged'], True)
+        # Reviewer note b: a resource stop on the last attempt keeps its reason, and the record still shows the change.
+        record, calls, _ = self.run_nanoda([('', 137, 'oom-kill')] * 3, tamper_at=2)
+        self.assertEqual((record['status'], record['reason'], len(calls)), ('incomplete', 'out_of_memory', 3))
+        self.assertIs(record['export_unchanged'], False)
+        record, calls, _ = self.run_nanoda([('', 0, 'success')])
+        self.assertEqual((record['reason'], record['export_unchanged'], len(calls)), ('export_changed', False, 0))
 
     def test_verify_runs_the_in_core_nanoda_unit(self):
         rec = {'checker': 'incore', 'status': 'passed', 'reason': 'nanoda_acceptance', 'nanoda_threads': 4, 'nanoda_stack_mib': 256}

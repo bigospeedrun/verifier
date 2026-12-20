@@ -222,8 +222,11 @@ the attempt (the two fields of our Comparator nanoda patch): an oom-kill starts 
 stack overflow with a larger stack (256, 1024, 4096 MiB), under the same time rule as before. We keep
 `unpermitted_axiom_hard_error: true` as before (upstream's in-core comparator sets false). The outcome
 (`verdicts.incore_nanoda_outcome`) stays advisory: exit 0 passes, nanoda's own `self.def_eq(u, v)` assertion is a
-rejection as before, a resource stop is incomplete, anything else is `pending_review`. With no pinned solution export
-(the Lean check stopped before it), nanoda is incomplete (`no_solution_export`). Desktop evidence (nanoda `8de7e0c4`, the
+rejection as before, a resource stop is incomplete, anything else is `pending_review`. The unit runs only when the Lean
+check passed; otherwise nanoda is incomplete (`lean_not_passed`), so a receipt never shows nanoda passed next to a
+rejected Lean check (Reviewer note, slice 2). With no pinned solution export, nanoda is incomplete
+(`no_solution_export`). The record's `export_unchanged` says if the solution export kept its sha256 to the end, also
+when the last attempt ended with an oom-kill or a timeout (that outcome is incomplete, not `export_changed`). Desktop evidence (nanoda `8de7e0c4`, the
 self-test fixture exports, 2026-12-20): with this config at 4 threads / 256 MiB and at 1 thread / 4096 MiB, the good proof
 and `BigLiteral` exit 0; the kernel-reject fixture exits 101 with `assertion failed: self.def_eq(u, v)`; the sorry fixture
 exits 1 with `export file declares unpermitted axiom "sorryAx"` (`pending_review`; the compare step already rejects it).
