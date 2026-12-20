@@ -24,11 +24,5 @@
       "file": "patches/comparator-flush-replay-marker.patch",
       "sha256": "3a100b4a8d73c9d83f5d4dbc01aecc28318af25c40b06f161fd20ceda6f54c81"
     }
-  ],
-  "lean4export_identity_patches": [
-    {
-      "file": "patches/lean4export-expr-hashcons.patch",
-      "sha256": "e6989f990da1daa8f92b66d0ca54833239e6925bd2ea8b92c5b490ce1db301ba"
-    }
   ]
 }
