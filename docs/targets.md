@@ -459,7 +459,8 @@ on a fixture of hhmm-umr's proof (see [the runs](execution.md#union-closed-sets-
 job, about 25 minutes.
 
 Issue route only. Use Lean `leanprover/lean4:v4.36.0` and the Mathlib pin in `profiles/v4.36.0-lake-manifest.json`
-(`fc4f59e5`, tag `v4.36.0`); the tools are `profiles/tools-v4.36.0.json`. The trusted statement is
+(`fc4f59e5`, tag `v4.36.0`); the tools are `profiles/tools-incore-v4.36.0.json` (the in-core check, since 2026-12-20; before,
+`profiles/tools-v4.36.0.json`). The trusted statement is
 `challenges/other-union-closed/Statement.lean`, namespace `BigOSpeedrun.UnionClosed`: `IsUnionClosed` of
 google-deepmind/formal-conjectures (`836bc681`, `FormalConjectures/Wikipedia/UnionClosed.lean`), in our namespace. It
 imports `Mathlib`. Copy it byte for byte into your sources (for example `Submission/UnionClosedStatement.lean`) and

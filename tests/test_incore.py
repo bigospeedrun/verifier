@@ -187,6 +187,17 @@ class ProfileTests(unittest.TestCase):
         users = [name for name, p in direct.items() if p.get('tools_file') == 'profiles/tools-incore-v4.35.0.json']
         self.assertEqual(users, ['grh-measure'])
         v.check_incore_profile(direct['grh-measure'])
+        # union-closed (Lead pick, 2026-12-20): the pins of tools-v4.36.0.json, which it used before, and its nanoda pin
+        # (its nanoda pass is on).
+        pins = json.loads((ROOT / 'profiles/tools-incore-v4.36.0.json').read_text())
+        v36 = json.loads((ROOT / 'profiles/tools-v4.36.0.json').read_text())
+        self.assertEqual(pins, {'checker': 'incore', **{k: v36[k] for k in ['lean4export', 'elan_version', 'elan_tar_sha256',
+                                                                              'lean4export_patches', 'nanoda']}})
+        users = [name for name, p in direct.items() if p.get('tools_file') == 'profiles/tools-incore-v4.36.0.json']
+        self.assertEqual(users, ['union-closed'])
+        self.assertEqual(direct['union-closed']['lean_toolchain'], 'leanprover/lean4:v4.36.0')
+        self.assertNotIn('nanoda', direct['union-closed'])
+        v.check_incore_profile(direct['union-closed'])
         # Every fixture of the self-test is in the repository.
         for name in incore.EXPORTER_SOURCES:
             self.assertTrue((ROOT / 'tests/lean/incore' / (name + '.lean')).is_file(), name)

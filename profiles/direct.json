@@ -390,7 +390,7 @@
     "challenge_sha256": "66d507372afec69741288791440c92e7dab186f51b9a8830a986e0eeea81ede8",
     "lean_toolchain": "leanprover/lean4:v4.36.0",
     "manifest_file": "profiles/v4.36.0-lake-manifest.json",
-    "tools_file": "profiles/tools-v4.36.0.json",
+    "tools_file": "profiles/tools-incore-v4.36.0.json",
     "solution_module": "Submission",
     "source_roots": [
       "Submission"

@@ -26,10 +26,16 @@ class ToolPinTests(unittest.TestCase):
     def test_every_profile_uses_a_tool_file_with_the_one_nanoda_pin(self):
         files = {p.get('tools_file', 'profiles/tools.json') for p in profiles()}
         self.assertEqual(files, {'profiles/tools.json', 'profiles/anthropic-tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-chain.json',
-                                 'profiles/tools-v4.33.0-rc2.json', 'profiles/tools-v4.36.0.json', 'profiles/tools-incore-v4.35.0.json'})
-        # An in-core tools file builds no Comparator, nanoda or landrun (test_incore.py).
-        for name in files - {'profiles/tools-incore-v4.35.0.json'}:
+                                 'profiles/tools-v4.33.0-rc2.json', 'profiles/tools-incore-v4.35.0.json',
+                                 'profiles/tools-incore-v4.36.0.json'})
+        # tools-v4.36.0.json has no board since union-closed moved to the in-core check (task 49290141); it stays for a
+        # rollback (one profile line).
+        for name in files | {'profiles/tools-v4.36.0.json'}:
             pins = json.loads((v.ROOT / name).read_text())
+            if pins.get('checker') == 'incore':
+                # An in-core tools file builds no Comparator or landrun; nanoda only for a board with nanoda on (test_incore.py).
+                self.assertEqual(pins.get('nanoda', NANODA), NANODA, name)
+                continue
             self.assertEqual(pins['nanoda'], NANODA, name)
             self.assertTrue(all(v.SHA.fullmatch(pins[k]) for k in ['comparator', 'lean4export', 'landrun', 'nanoda']), name)
 
@@ -44,7 +50,8 @@ class ToolPinTests(unittest.TestCase):
         for name, pin in [('profiles/tools.json', '076e8e57707e813375e8f9da8bf989799ace9680'),
                           ('profiles/anthropic-tools.json', '15f6055e299ad5b89345e533cc2192f4cc00f659'),
                           ('profiles/tools-v4.36.0.json', '5a9a355dc6c5fd82b69058d433e2ae2e8dfbf8fe'),
-                          ('profiles/tools-v4.35.0.json', '5a9a355dc6c5fd82b69058d433e2ae2e8dfbf8fe')]:
+                          ('profiles/tools-v4.35.0.json', '5a9a355dc6c5fd82b69058d433e2ae2e8dfbf8fe'),
+                          ('profiles/tools-incore-v4.36.0.json', '5a9a355dc6c5fd82b69058d433e2ae2e8dfbf8fe')]:
             pins = json.loads((v.ROOT / name).read_text())
             self.assertEqual(pins['lean4export'], pin, name)
             self.assertEqual([x['file'] for x in pins['lean4export_patches']],
@@ -61,13 +68,15 @@ class ToolPinTests(unittest.TestCase):
         self.assertTrue((v.ROOT / 'tests/lean/NatTest.lean').is_file())
         # Task 66e56b49: tools-v4.36.0.json (union-closed) patches lean4export 5a9a355, whose Export.lean is the one of
         # 076e8e5. The patched build and its NatTest passed on Lean v4.36.0 only (desktop, 2026-12-19).
-        self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == 'profiles/tools-v4.36.0.json'},
-                         {'leanprover/lean4:v4.36.0'})
+        self.assertLessEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == 'profiles/tools-v4.36.0.json'},
+                             {'leanprover/lean4:v4.36.0'})
         # tools-v4.35.0.json (grh-measure): the patched build and its NatTest passed on Lean v4.35.0 only (desktop,
         # 2026-12-19; also on v4.33.0-rc2 for the file that has dropped them since).
         # tools-incore-v4.35.0.json (task 49290141) has the same lean4export pin and patches.
+        # tools-incore-v4.36.0.json (union-closed, task 49290141) too, on the build of tools-v4.36.0.json.
         for name, toolchain in [('profiles/tools-v4.35.0.json', 'leanprover/lean4:v4.35.0'),
-                                ('profiles/tools-incore-v4.35.0.json', 'leanprover/lean4:v4.35.0')]:
+                                ('profiles/tools-incore-v4.35.0.json', 'leanprover/lean4:v4.35.0'),
+                                ('profiles/tools-incore-v4.36.0.json', 'leanprover/lean4:v4.36.0')]:
             self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == name}, {toolchain}, name)
 
     def test_the_hash_consing_patch_is_on_every_tool_file_after_the_natlit_patches(self):
@@ -92,7 +101,7 @@ class ToolPinTests(unittest.TestCase):
         for name, toolchain in [('profiles/anthropic-tools.json', 'leanprover/lean4:v4.33.1'),
                                 ('profiles/tools-chain.json', 'leanprover/lean4:v4.34.1'),
                                 ('profiles/tools-v4.36.0.json', 'leanprover/lean4:v4.36.0')]:
-            self.assertEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == name}, {toolchain}, name)
+            self.assertLessEqual({p['lean_toolchain'] for p in profiles() if p.get('tools_file') == name}, {toolchain}, name)
         # It edits Export.lean only.
         text = (v.ROOT / 'patches/lean4export-expr-hashcons.patch').read_text()
         self.assertEqual([line for line in text.splitlines() if line.startswith('diff --git')], ['diff --git a/Export.lean b/Export.lean'])

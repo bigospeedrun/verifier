@@ -107,7 +107,7 @@ class ProfileTests(unittest.TestCase):
     def test_the_direct_profile(self):
         self.assertEqual((DIRECT['challenge_file'], DIRECT['lean_toolchain'], DIRECT['manifest_file'], DIRECT['tools_file']),
                          ('challenges/other-union-closed/Statement.lean', 'leanprover/lean4:v4.36.0',
-                          'profiles/v4.36.0-lake-manifest.json', 'profiles/tools-v4.36.0.json'))
+                          'profiles/v4.36.0-lake-manifest.json', 'profiles/tools-incore-v4.36.0.json'))
         self.assertEqual((DIRECT['solution_module'], DIRECT['source_roots'], DIRECT['theorem_names']),
                          ('Submission', ['Submission'], ['Race.bound']))
         self.assertEqual((DIRECT['bound_kind'], DIRECT['maximum']), ('frequency', '1/2'))
@@ -134,7 +134,9 @@ class ProfileTests(unittest.TestCase):
         self.assertIn(f'rev = "{MATHLIB}"', v.lakefile(['Submission'], DIRECT['manifest_file']))
 
     def test_the_tools_are_the_v4_35_pins_with_the_patches_of_tools_json(self):
-        tools = json.loads((v.ROOT / DIRECT['tools_file']).read_text())
+        # The standalone tools file, kept for a rollback since the board moved to tools-incore-v4.36.0.json (task
+        # 49290141; test_incore.py holds that file to these pins).
+        tools = json.loads((v.ROOT / 'profiles/tools-v4.36.0.json').read_text())
         v35 = json.loads((v.ROOT / 'profiles/tools-v4.35.0.json').read_text())
         plain = json.loads((v.ROOT / 'profiles/tools.json').read_text())
         # Comparator e3dcf30 (archived upstream; its last commit) and the lean4export of its own lake-manifest, 5a9a355.

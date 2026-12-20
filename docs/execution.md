@@ -143,12 +143,18 @@ The Lean check is then Lean's own `lake comparator --challenge-from-export C --s
 and later), split in two units so that each has its own 14G cap. In one process, `lake` keeps the memory of the two
 parsed exports while `leanchecker` runs: on GRH (run 49831583523) that was 6.94 GB next to leanchecker's 6.70 GB, with
 about 3.7 GB left under the cap, and a desktop test showed that lake does not give that memory back (2026-12-20).
-`profiles/tools-incore-v4.35.0.json` is the only in-core file; it has the lean4export pin and the two natlit patches of
-`tools-v4.35.0.json`. Its only board is grh-measure. The in-core check runs on a `github-split` or plain `github`
-profile, never in a check chain; a profile with the nanoda pass on needs a `nanoda` pin in its in-core file; and an
-in-core file may have no other keys (`checker`, `lean4export`, `lean4export_patches`, `nanoda`, the elan pins): prepare
-and setup refuse anything else. No open board moves to the in-core check until the Lead picks one, with a smoke on that
-board's own fixture.
+`profiles/tools-incore-v4.35.0.json` has the lean4export pin and the two natlit patches of `tools-v4.35.0.json`. Its
+only board is grh-measure. `profiles/tools-incore-v4.36.0.json` has the lean4export, elan and nanoda pins and the two
+natlit patches of `tools-v4.36.0.json`. Its only board is union-closed (the Lead's pick for the first open board,
+2026-12-20: its standalone Comparator `e3dcf30` is the last one, and the board had no submission yet). Desktop run of
+setup's in-core path for that profile (our code and the self-test fixtures only, 2026-12-20): lean4export build, NatTest,
+primitiveTargets, bos-compare, the exporter leg (all 7 sources byte-equal to v4.36.0's `leanexport`), the 7 verdict
+cases equal to upstream, and the nanoda build passed in 37 s.
+`tools-v4.36.0.json` stays for a rollback (one profile line). The in-core check runs on a `github-split` or plain
+`github` profile, never in a check chain; a profile with the nanoda pass on needs a `nanoda` pin in its in-core file;
+and an in-core file may have no other keys (`checker`, `lean4export`, `lean4export_patches`, `nanoda`, the elan pins):
+prepare and setup refuse anything else. Another board moves only on the Lead's pick, with a smoke on that board's own
+fixture.
 
 **Setup.** Our lean4export at its pin with its patches, built alone (`tools/lean4export`), and NatTest as before.
 `bos-compare` (`scripts/incore/BosCompare.lean`) is built against the toolchain's own Lake library. It is upstream
