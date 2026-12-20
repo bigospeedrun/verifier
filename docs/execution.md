@@ -54,13 +54,13 @@ files apply cleanly to `15f6055`. We built them as setup does, with Comparator `
 `tools-v4.36.0.json` (union-closed, task
 66e56b49) patches lean4export `5a9a355`, the revision in Comparator `e3dcf30`'s own lake-manifest, whose `Export.lean` is
 the one of `076e8e5`, with the same two files; the patched build and NatTest passed on Lean v4.36.0 on the desktop
-(2026-12-19), and a test holds that every board on that file uses Lean v4.36.0. Since 2026-12-19 the last two tool
-files have them too: `tools-v4.35.0.json` (grh-measure and the maintainer-only integer-factoring profile, Lean v4.35.0)
-patches the same lean4export `5a9a355`, and `tools-v4.33.0-rc2.json` (critical-line zeros and its maintainer profile,
-Lean v4.33.0-rc2) patches lean4export `9fb131b`, which differs from `15f6055` only in `lean-toolchain`. Both files apply
-cleanly to both pins, and both Comparators (`e3dcf30`, `7892797`) import `Export.Parse` and pin that lean4export in their
-own lake-manifest. The patched build and NatTest passed on each of the two toolchains on the desktop (2026-12-19), and a
-test holds each file to its toolchain. When upstream merges both PRs,
+(2026-12-19), and a test holds that every board on that file uses Lean v4.36.0. Since 2026-12-19 `tools-v4.35.0.json`
+(grh-measure and the maintainer-only integer-factoring profile, Lean v4.35.0) has them too, on the same lean4export
+`5a9a355`; the patched build and NatTest passed on Lean v4.35.0 on the desktop, and a test holds that file to v4.35.0.
+`tools-v4.33.0-rc2.json` (critical-line zeros and its maintainer profile, lean4export `9fb131b`) had them from verifier
+`96dfabe` until its confirm smoke (issue #410): it has no lean4export patches again, exactly as before (see Hash-consed
+lean4export, Where the patch does not go). The two files apply cleanly to `9fb131b` and the patched build and NatTest
+passed on Lean v4.33.0-rc2 on the desktop (2026-12-19), for a later return. When upstream merges both PRs,
 move the pins past them and delete the patches, the `lean4export_patches` entries and the self-test.
 
 ## Hash-consed lean4export
@@ -111,8 +111,11 @@ exports (desktop, all of Init, Std and Lean). A profile whose Lean unit already 
 (Lead, 2026-12-19). The critical-line zeros smoke on `tools-v4.33.0-rc2.json` with the patch (issue #407, run
 50528792841, verifier `96dfabe`) passed, but its export took 728 s with a peak of 14.59 GB and 19.25 GB of swap, against
 395 s, 12.43 GB and 16.79 GB for the same proof on the old tools (issue #364, run 49195099783); its Lean unit is at 100%
-of the cap without page cache. So that file keeps only the natlit patches. If the next smoke's export is not back near
-395 s and 12.4 GB, the natlit patches come off that file too, so that it is exactly as before. The GRH smoke on
+of the cap without page cache. So that file kept only the natlit patches. Its confirm smoke with the natlit patches alone
+(issue #410, run 50573296310, verifier `136b8c4`) passed, but its export took 628 s with a peak of 13.58 GB and 16.10 GB
+of swap, and its Lean unit 3,497 s: not back near #364's 395 s and 12.43 GB. So the natlit patches came off that file
+too, and it is exactly as before (Lead, 2026-12-19). These are single runs and GitHub runners vary (#410's Lean unit
+without the hash-consing patch was longer than #407's with it); the decision keeps the last measured state. The GRH smoke on
 `tools-v4.35.0.json` with the patch (issue #409, run 50558592681, verifier `96dfabe`) passed faster (export 435 s against
 477 s, Lean unit 2,539 s against 3,096 s for issue #386, run 49754436802, which had no lean4export patches), but its peak
 at the end of the export rose from 12.41 to 13.79 GB, its swap from 4.21 to 5.89 GB, and its no-cache peak from 94% to
