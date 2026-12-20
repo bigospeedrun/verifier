@@ -204,7 +204,9 @@ that compare + lean together are the upstream comparator), `units` (one record p
 `export_sha256`, the highest peaks and the summed wall time; the resource report lists each unit. The outcome
 (`verdicts.incore_outcome`): passed only when all four units ran in order with exit 0 and both exports are
 unchanged; an oom-kill, timeout or disk stop of any unit is incomplete; a statement or definition mismatch comes only
-from the compare unit's log (`statement_mismatch`, as before) and a compile error only from the solution export's
+from the compare unit's log (`statement_mismatch`, as before), and so does upstream's axiom check ("Illegal axiom
+detected: 'X'" gives `pending_review` `illegal_axiom` with `axiom` X, the status class of the standalone path; the axiom
+audit then decides the final result; Lead, 2026-12-20); a compile error comes only from the solution export's
 log; a failed Lean kernel unit is `pending_review` (`ambiguous_failure`), not rejected, because a leanchecker crash
 must not read as a final rejection; the summary then says that the statement already matched.
 

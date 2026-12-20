@@ -56,7 +56,8 @@ def incore_outcome(units, texts, exports_unchanged):
     """The outcome of the in-core check from its units' records (in run order) and logs. It passes only when all four
     units ran, in order, each with exit 0 and systemd result success, and both exports kept their sha256 from the
     export units to the end (exports_unchanged). A unit that is missing or failed fails the whole check: never a skip.
-    Only the compare unit's log (bos-compare: no submission code runs in that unit) can give statement_mismatch, and only
+    Only the compare unit's log (bos-compare: no submission code runs in that unit) can give statement_mismatch or
+    illegal_axiom (naming the axiom), and only
     the solution export unit's log a compile error. A failed Lean kernel unit stays pending_review: a leanchecker crash
     must not read as a final rejection."""
     names = [u.get('unit') for u in units]
@@ -84,6 +85,11 @@ def incore_outcome(units, texts, exports_unchanged):
         changed = re.search(r"^error: Const does not match between challenge and target '([A-Za-z_][A-Za-z0-9_.]{0,99})'$", text, re.M)
         if changed:
             return {'status': 'pending_review', 'reason': 'statement_mismatch', 'theorem': changed.group(1), 'mismatch': 'definition'}
+        # Lead, 2026-12-20: upstream's axiom check is a definite result, not an ambiguous one. Same status class as the
+        # standalone path (pending_review); the axiom audit then decides the final result, as before.
+        axiom = re.search(r"^error: Illegal axiom detected: '([A-Za-z_][A-Za-z0-9_.]{0,99})'$", text, re.M)
+        if axiom:
+            return {'status': 'pending_review', 'reason': 'illegal_axiom', 'axiom': axiom.group(1)}
     return {'status': 'pending_review', 'reason': 'ambiguous_failure'}
 
 def admission(receipt, names):

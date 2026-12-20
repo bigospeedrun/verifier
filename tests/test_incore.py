@@ -134,6 +134,21 @@ class OutcomeTests(unittest.TestCase):
         units = [unit('incore-challenge'), unit('incore-solution', 1, 'exit-code')]
         self.assertEqual(verdicts.incore_outcome(units, {'incore-solution': line}, True)['reason'], 'ambiguous_failure')
 
+    def test_an_illegal_axiom_only_from_the_compare_log(self):
+        # The compare error lines of the self-test's Sorry and ExtraAxiom cases (desktop, Lean v4.36.0 and v4.35.0,
+        # 2026-12-20), and union-closed smoke S3 (control-sorry). Lead, 2026-12-20: never ambiguous_failure.
+        units = [*self.ALL[:2], unit('compare', 1, 'exit-code')]
+        for name in ['sorryAx', 'cheat']:
+            line = f"error: Illegal axiom detected: '{name}'\n"
+            self.assertEqual(verdicts.incore_outcome(units, {'compare': line}, True),
+                             {'status': 'pending_review', 'reason': 'illegal_axiom', 'axiom': name})
+        out = verdicts.incore_outcome(units, {'compare': "error: Illegal axiom detected: 'sorryAx'\n"}, True)
+        self.assertIn('an axiom that is not permitted: sorryAx.', v.incore_summary(units, out))
+        # The same line from the solution export unit (submission code may run there) is not a result.
+        units = [unit('incore-challenge'), unit('incore-solution', 1, 'exit-code')]
+        self.assertEqual(verdicts.incore_outcome(units, {'incore-solution': "error: Illegal axiom detected: 'sorryAx'\n"}, True)['reason'],
+                         'ambiguous_failure')
+
     def test_a_compile_error_only_from_the_solution_export(self):
         text = 'error: Main.lean:3:4: unsolved goals\nerror: build failed\n'
         units = [unit('incore-challenge'), unit('incore-solution', 1, 'exit-code')]

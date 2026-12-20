@@ -1429,6 +1429,8 @@ def incore_summary(units, outcome):
     elif [u['unit'] for u in units][-1:] == ['lean'] and units[-1]['exit_code'] != 0 and outcome['reason'] == 'ambiguous_failure':
         state = ('The compare unit passed, so the statement matches the challenge and the axioms are permitted; the Lean '
                  'kernel unit did not accept the solution.')
+    elif outcome['reason'] == 'illegal_axiom':
+        state = f"The compare unit found an axiom that is not permitted: {outcome['axiom']}. A later unit did not run."
     else:
         state = f"The check stopped at {units[-1]['unit'] if units else 'the start'}; a later unit did not run."
     return INCORE_SUMMARY.format(ran=ran, state=state)
