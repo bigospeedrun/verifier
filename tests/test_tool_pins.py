@@ -157,6 +157,34 @@ class ToolPinTests(unittest.TestCase):
                  if isinstance(p, dict) and p.get('tools_file') == 'profiles/anthropic-tools.json'}
         self.assertEqual(users, {'3sum': 2, 'apsp': 1, 'average-sensitivity': 1, 'prime-gaps': 1})
 
+    def test_the_no_second_replay_patch(self):
+        """Task 0319641f (Lead GO, 2026-12-20, the same conditions as bf4c5245): Comparator d03acab and e3dcf30 (the same
+        Main.lean) ran every external kernel (nanoda) and then always runBuiltinKernel, so the nanoda unit replayed the
+        solution in the Lean kernel a second time. The patch, last under comparator_nanoda_patches, runs runBuiltinKernel
+        only when no external kernel is configured (the Lean unit: enable_nanoda false) and prints the marker that
+        kernel_outcome reads for the nanoda unit otherwise. Thread counts are unchanged."""
+        text = (v.ROOT / 'patches/comparator-no-second-replay.patch').read_text()
+        self.assertEqual([l for l in text.splitlines() if l.startswith('diff --git')], ['diff --git a/Main.lean b/Main.lean'])
+        added = [l[1:] for l in text.splitlines() if l.startswith('+') and not l.startswith('+++')]
+        removed = [l[1:] for l in text.splitlines() if l.startswith('-') and not l.startswith('---')]
+        self.assertEqual(removed, ['  for (kernelName, kernelCommand) in ← getExternalKernels do',
+                                   '  result := result <|> (← runBuiltinKernel solution)'])
+        code = [l for l in added if l.strip() and not l.strip().startswith('--')]
+        self.assertEqual(code, ['  let externalKernels ← getExternalKernels',
+                                '  for (kernelName, kernelCommand) in externalKernels do',
+                                '  if externalKernels.isEmpty then',
+                                '    result := result <|> (← runBuiltinKernel solution)',
+                                '  else',
+                                f'    IO.println "{verdicts.NANODA_NO_SECOND_REPLAY}"'])
+        # The Lean unit's config has no external kernel: prepare writes enable_nanoda false and no external_kernels.
+        self.assertNotIn('external_kernels', (v.ROOT / 'scripts/verifier.py').read_text())
+        # No thread count changes with it: the profiles on these tools files keep their nanoda_threads_start.
+        direct = json.loads((v.ROOT / 'profiles/direct.json').read_text())
+        starts = {k: p.get('nanoda_threads_start') for k, p in direct.items() if isinstance(p, dict)
+                  and p.get('tools_file', 'profiles/tools.json') in ['profiles/tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-v4.36.0.json']
+                  and 'nanoda_threads_start' in p}
+        self.assertEqual(starts, {'dft': 2})
+
     def test_the_nanoda_thread_patch_is_pinned_for_the_two_comparators_that_hard_code_four_threads(self):
         """Task be5e47b3: Comparator d03acab and e3dcf30 (profiles/tools.json, tools-v4.35.0.json) write "num_threads": 4 for
         nanoda; the patch reads COMPARATOR_NANODA_THREADS. The older Comparator pins (anthropic-tools.json,
@@ -165,7 +193,7 @@ class ToolPinTests(unittest.TestCase):
         for name in ['profiles/tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-v4.36.0.json']:
             items = json.loads((v.ROOT / name).read_text())['comparator_nanoda_patches']
             self.assertEqual(items[0]['file'], 'patches/comparator-nanoda-threads.patch', name)
-            self.assertEqual(len(items), 2, name)
+            self.assertEqual(len(items), 3, name)  # threads, replay-marker flush, no second replay (task 0319641f)
             self.assertEqual(v.digest(v.ROOT / items[0]['file']), items[0]['sha256'], name)
         for name in ['profiles/tools-v4.33.0-rc2.json', 'profiles/tools-chain.json']:
             self.assertNotIn('comparator_nanoda_patches', json.loads((v.ROOT / name).read_text()), name)
@@ -190,7 +218,8 @@ class ToolPinTests(unittest.TestCase):
         for name in ['profiles/tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-v4.36.0.json']:
             items = json.loads((v.ROOT / name).read_text())['comparator_nanoda_patches']
             self.assertEqual([x['file'] for x in items], ['patches/comparator-nanoda-threads.patch',
-                                                          'patches/comparator-flush-replay-marker.patch'], name)
+                                                          'patches/comparator-flush-replay-marker.patch',
+                                                          'patches/comparator-no-second-replay.patch'], name)
             self.assertEqual(v.digest(v.ROOT / items[1]['file']), items[1]['sha256'], name)
         # The build covers v4.34.1 only: a board on another toolchain must not reach this tools file unbuilt. A profile
         # with no tools_file takes tools.json too (verifier.setup: profile.get('tools_file', 'profiles/tools.json');

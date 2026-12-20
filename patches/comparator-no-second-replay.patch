@@ -1,0 +1,24 @@
+diff --git a/Main.lean b/Main.lean
+index 92aab2b..9d6ebe7 100644
+--- a/Main.lean
++++ b/Main.lean
+@@ -319,9 +319,17 @@ def verifyMatch (challengeExport : String) (solutionExport : String) :
+   IO.ofExcept <| Comparator.compareAt challenge solution targets definitionNames (← primitiveTargets)
+   IO.ofExcept <| Comparator.checkAxioms solution theoremNames definitionNames (← getLegalAxioms)
+   let mut result := none
+-  for (kernelName, kernelCommand) in ← getExternalKernels do
++  let externalKernels ← getExternalKernels
++  for (kernelName, kernelCommand) in externalKernels do
+     result := result <|> (← runExternalKernel kernelName kernelCommand solutionExport)
+-  result := result <|> (← runBuiltinKernel solution)
++  -- Big O Speedrun patch (bigospeedrun/verifier, task 0319641f): with an external kernel (the verifier's nanoda unit),
++  -- the Lean kernel replay does not run here. The verifier's Lean unit runs this Comparator with no external kernel
++  -- (enable_nanoda false), so it always replays the solution in the Lean kernel (runBuiltinKernel). Upstream replayed
++  -- it a second time in the nanoda unit.
++  if externalKernels.isEmpty then
++    result := result <|> (← runBuiltinKernel solution)
++  else
++    IO.println "BOS nanoda unit: no second Lean kernel replay (the Lean unit runs it)"
+   if let some error := result then
+     throw <| IO.userError error
+ 

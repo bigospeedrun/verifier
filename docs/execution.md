@@ -352,8 +352,16 @@ It is an operation-count theorem, not a bit-complexity claim.
   nanoda run would throw hours away); APSP, average sensitivity and prime gaps start at 1, as before. Its stack
   overflow ends with `uncaught exception: Child exited with 134` (landrun), which `nanoda_stack_overflow` also reads.
   Smokes (Lead): `smoke.TS_FIXTURE` (#393's 3SUM proof, silent, test_only) for nanoda's time and peak at 2 threads, and
-  the average-sensitivity fixture (`smoke.AS_FIXTURE`) for no verdict change on a short unit. A chain runs no nanoda, and neither does a profile with `"nanoda": false` (critical-line zeros
-  only, `not_run_profile`).
+  the average-sensitivity fixture (`smoke.AS_FIXTURE`) for no verdict change on a short unit. Results (verifier
+  `7ecd7a97`): #419 average-sensitivity passed, nanoda 49 s (93-119 s before); #420 passed, nanoda finished at 2 threads
+  in 3,179 s at 8.15 GB without page cache (54% of the cap), no swap, and the verify job ended after 234 of its 335 min.
+  The same skip for Comparator `d03acab` and `e3dcf30` (`tools.json`, `tools-v4.35.0.json`, `tools-v4.36.0.json`; the
+  same `Main.lean`) is `patches/comparator-no-second-replay.patch` (task 0319641f), the last entry of their
+  `comparator_nanoda_patches`: those Comparators ran every external kernel (nanoda) and then always
+  `runBuiltinKernel`; with the patch, `runBuiltinKernel` runs only when no external kernel is configured (the Lean unit,
+  `enable_nanoda` false), and the nanoda unit prints the same marker. Thread counts do not change with it.
+  A chain runs no nanoda, and neither does a profile with `"nanoda": false` (critical-line zeros only,
+  `not_run_profile`).
 - **nanoda stack** (verifier#226). nanoda runs each checking worker with `stack_size_bytes` from its config (32 MiB by
   default), so `RUST_MIN_STACK` and `ulimit -s` do not change it. The same patch reads `COMPARATOR_NANODA_STACK_MIB`
   (256, 1024 or 4096; anything else keeps 32 MiB), writes it into the nanoda config and prints
@@ -1078,8 +1086,7 @@ axioms); the control and m1-m5 were refused at the axiom audit on `sorryAx`
   continues on error and reports through `pr_submissions`, with no `-pre` bundle) and the
   `github-chain` profiles.
 - Nanoda can end incomplete (time or memory limit); that does not prevent Lean
-  Verified. Comparator replays the proof again in the nanoda pass (except Comparator `3927ad3` with its patch, task
-  bf4c5245). In the smoke,
+  Verified. Before tasks bf4c5245 and 0319641f, Comparator replayed the proof again in the nanoda pass. In the smoke,
   nanoda passed in 9164 s with a peak of 11.69 GB of the 14 GiB limit, and 25
   minutes of the deadline were left.
 

@@ -605,6 +605,9 @@ class SetupPinTests(Base):
             # Task 49290141: the replay-marker flush, after the nanoda patch, under the same key (Lead wide GO, 2026-12-16).
             ('tool-comparator-nanoda-patch-check-comparator-flush-replay-marker', ['git', '-C', f'{T}/comparator', 'apply', '--check', str(ROOT / 'patches/comparator-flush-replay-marker.patch')], None, {}),
             ('tool-comparator-nanoda-patch-comparator-flush-replay-marker', ['git', '-C', f'{T}/comparator', 'apply', str(ROOT / 'patches/comparator-flush-replay-marker.patch')], None, {}),
+            # Task 0319641f: no second Lean replay in the nanoda unit, last, under the same key.
+            ('tool-comparator-nanoda-patch-check-comparator-no-second-replay', ['git', '-C', f'{T}/comparator', 'apply', '--check', str(ROOT / 'patches/comparator-no-second-replay.patch')], None, {}),
+            ('tool-comparator-nanoda-patch-comparator-no-second-replay', ['git', '-C', f'{T}/comparator', 'apply', str(ROOT / 'patches/comparator-no-second-replay.patch')], None, {}),
             ('build-comparator', [f'{L}/lake', 'build', 'lean4export', 'comparator'], f'{T}/comparator', built),
             ('build-nattest', [f'{L}/lake', 'build', 'nattest'], f'{T}/nattest', built),
             ('nattest', [f'{T}/nattest/.lake/build/bin/nattest'], f'{T}/nattest', built),
