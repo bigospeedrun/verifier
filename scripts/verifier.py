@@ -17,7 +17,8 @@ import threading
 import time
 import urllib.parse
 from datetime import datetime, timezone
-from verdicts import admission, incore_outcome, INCORE_UNITS, kernel_outcome, NANODA_STACK_MIB, nanoda_stack_overflow
+from verdicts import (admission, incore_nanoda_outcome, incore_nanoda_stack_overflow, incore_outcome, INCORE_UNITS,
+                      kernel_outcome, NANODA_STACK_MIB, nanoda_stack_overflow)
 import incore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -649,7 +650,7 @@ def build_comparator_tools(pins, tools, toolchain, lean, env):
 # "checker": "incore" has no Comparator: the check is Lean's own `lake comparator --challenge-from-export
 # --solution-from-export` (v4.35.0+), split in two units so that each has its own memory cap. Our lean4export (with its
 # reviewed patches) makes the two exports. Slice 1 runs only on a github-split profile with nanoda off.
-INCORE_TOOL_KEYS = {'checker', 'lean4export', 'elan_version', 'elan_tar_sha256', 'lean4export_patches'}
+INCORE_TOOL_KEYS = {'checker', 'lean4export', 'elan_version', 'elan_tar_sha256', 'lean4export_patches', 'nanoda'}
 INCORE_REQUIRED_KEYS = {'checker', 'lean4export', 'elan_version', 'elan_tar_sha256'}
 
 
@@ -660,14 +661,17 @@ def tool_pins(profile):
 def check_incore_profile(profile):
     """prepare (and setup again) refuse an in-core tools file with another checker value or any key outside
     INCORE_TOOL_KEYS (a Comparator, nanoda or identity patch key would be ignored, so it must not be there), and an
-    in-core tools file on a profile that is not github-split with nanoda false."""
+    in-core tools file on a chain profile, or on a profile with the nanoda pass on when the file has no nanoda pin
+    (slice 2: the plain github runner and the nanoda unit)."""
     pins = tool_pins(profile)
     if 'checker' not in pins:
         return
     if pins['checker'] != 'incore' or set(pins) - INCORE_TOOL_KEYS or not INCORE_REQUIRED_KEYS <= set(pins):
         raise ValueError('an in-core tools file has checker "incore" and only the keys of the in-core check')
-    if profile.get('runner') != 'github-split' or profile.get('nanoda') is not False:
-        raise ValueError('the in-core check runs only on a github-split profile with nanoda false')
+    if profile.get('runner', 'github') not in ['github', 'github-split']:
+        raise ValueError('the in-core check runs only on a github or github-split profile, not in a check chain')
+    if profile.get('nanoda') is not False and 'nanoda' not in pins:
+        raise ValueError('an in-core tools file needs the nanoda pin for a profile with the nanoda pass on')
 
 
 def incore_check():
@@ -808,6 +812,9 @@ def setup():
         # The in-core check (docs/execution.md, In-core check): no Comparator, nanoda or landrun.
         check_incore_profile(profile)
         build_incore_tools(pins, tools, request['lean_toolchain'], lean, env)
+        if 'nanoda' in pins:
+            clone('https://github.com/ammkrn/nanoda_lib.git', pins['nanoda'], tools / 'nanoda', 'tool-nanoda')
+            command(['cargo', 'build', '--release', '--locked', '-j', '2'], 'build-nanoda', tools / 'nanoda', env)
     else:
         build_comparator_tools(pins, tools, request['lean_toolchain'], lean, env)
         clone('https://github.com/ammkrn/nanoda_lib.git', pins['nanoda'], tools / 'nanoda', 'tool-nanoda')
@@ -845,7 +852,8 @@ def setup():
     shutil.copyfile(ROOT / 'scripts/inside.py', WORK / 'control/inside.py')
     if pins.get('checker') == 'incore':
         binaries = {'lean': lean / 'lean', 'lean4export': exporter_binary(), 'bos-compare': incore_compare_binary(),
-                    'leanchecker': lean / 'leanchecker'}
+                    'leanchecker': lean / 'leanchecker',
+                    **({'nanoda': tools / 'nanoda/target/release/nanoda_bin'} if 'nanoda' in pins else {})}
     else:
         binaries = {'lean': lean / 'lean', 'comparator': tools / 'comparator/.lake/build/bin/comparator',
                     'lean4export': exporter_binary(),
@@ -1302,6 +1310,13 @@ def verify(kernels=None):
             if kernel == 'nanoda':
                 data['kernels']['nanoda'] = {'status': 'incomplete', 'reason': 'total_deadline'}
             save(data); return
+        if kernel == 'nanoda' and incore_check():
+            record = verify_incore_nanoda(deadline)
+            data = receipt(); data['kernels']['nanoda'] = record
+            data['nanoda_threads'] = record.get('nanoda_threads'); data['nanoda_stack_mib'] = record.get('nanoda_stack_mib')
+            save(data)
+            print(f'nanoda: {record["status"]} (in-core check)', flush=True)
+            continue
         if kernel == 'lean' and incore_check():
             record = verify_incore(deadline)
             data = receipt(); data['kernels']['lean'] = record; save(data)
@@ -1437,14 +1452,42 @@ def verify_incore(deadline):
     def unchanged():
         return all(digest(exports / f'{which}.export') == sha for which, sha in hashes.items())
 
-    def run(name, args):
+    def run(name, args, retry_build=False):
+        """One unit. retry_build (the solution export unit): an oom-kill during the build starts the unit again with the
+        next Lake worker count, as the Lean unit of the standalone check does (LAKE_WORKERS, build_unfinished); Lake keeps
+        each finished module. Its record then has the attempts."""
         if time.time() >= deadline:
             return False
-        code, systemd_result, guard_stop, start, usage = launch_github(name, args, deadline)
-        units.append({'unit': name, 'exit_code': code, 'systemd_result': systemd_result,
-                      'wall_seconds': round(time.monotonic() - start, 3), **usage, 'guard_stop': guard_stop,
-                      'log': name + '.log'})
-        texts[name] = (ART / f'{name}.log').read_text(errors='replace')
+        workers = LAKE_WORKERS[LAKE_WORKERS.index(first_lake_workers(receipt())):] if retry_build else [None]
+        log, attempts, offset = ART / f'{name}.log', [], 0
+        for jobs in workers:
+            if attempts:
+                subprocess.run(['sudo', 'systemctl', 'reset-failed', 'bos-verifier-' + name], check=False,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                with log.open('a') as f:
+                    f.write(f'VERIFIER {name}: oom-kill during the build, the unit starts again with {jobs} Lake workers\n')
+                offset = log.stat().st_size
+                stale = WORK / 'scratch/solution.export'
+                if stale.exists() or stale.is_symlink():
+                    stale.unlink()  # never follows a link
+            if jobs is not None:
+                (WORK / 'control/lake-workers.txt').write_text(f'{jobs}\n')
+            code, systemd_result, guard_stop, start, usage = launch_github(name, args, deadline, 'a' if attempts else 'w')
+            with log.open('rb') as f:
+                f.seek(offset); text = f.read().decode(errors='replace')
+            attempts.append({'exit_code': code, 'systemd_result': systemd_result, 'wall_seconds': round(time.monotonic() - start, 3),
+                             **usage, 'guard_stop': guard_stop, **({'lake_jobs': jobs} if jobs is not None else {})})
+            if jobs is not None:
+                data = receipt(); data['lake_workers'] = jobs; save(data)
+            if (systemd_result != 'oom-kill' or guard_stop or not build_unfinished(text) or jobs == workers[-1]
+                    or time.time() >= deadline):
+                break
+        record = {'unit': name, **attempts[-1], 'log': name + '.log'}
+        if len(attempts) > 1:
+            record['wall_seconds'] = round(sum(a['wall_seconds'] for a in attempts), 3)
+            record['attempts'] = attempts
+        units.append(record)
+        texts[name] = text
         return code == 0 and systemd_result == 'success' and not guard_stop
 
     ok, intact = True, True
@@ -1452,7 +1495,8 @@ def verify_incore(deadline):
         out = WORK / 'scratch' / f'{which}.export'
         if out.exists() or out.is_symlink():
             raise ValueError(f'{which}.export exists before its export unit')
-        ok = run(name, sandbox_args() + ['/usr/bin/python3', str(WORK / 'control/inside.py'), str(WORK), name])
+        ok = run(name, sandbox_args() + ['/usr/bin/python3', str(WORK / 'control/inside.py'), str(WORK), name],
+                 retry_build=name == 'incore-solution')
         if not ok:
             break
         if not stat.S_ISREG(os.lstat(out).st_mode):
@@ -1498,6 +1542,74 @@ def verify_incore(deadline):
             record[key] = units[-1][key]
     if time.time() >= deadline and len(units) < len(INCORE_UNITS) and outcome['status'] != 'passed':
         record.update(status='incomplete', reason='total_deadline')
+    return record
+
+
+
+def verify_incore_nanoda(deadline):
+    """The advisory nanoda pass of the in-core check (slice 2, docs/execution.md, In-core check): our pinned nanoda_bin on
+    the solution export that the Lean stage pinned (kernels.lean.export_sha256), in its own unit with a new empty scratch
+    folder and the exports read-only; the sha256 is checked before and after each attempt. The controller writes the
+    config (control/nanoda-incore.json, read-only in the sandbox) as Comparator did, with the thread count and stack size of
+    the attempt: an oom-kill starts again with fewer threads, a stack overflow with a larger stack, under the same time rule
+    as before (NANODA_THREADS, NANODA_STACK_MIB). Returns the kernels.nanoda record."""
+    exports = WORK / 'exports'
+    solution = exports / 'solution.export'
+    pinned = (receipt()['kernels'].get('lean') or {}).get('export_sha256', {}).get('solution')
+    if not pinned or not solution.is_file() or solution.is_symlink():
+        return {'checker': 'incore', 'status': 'incomplete', 'reason': 'no_solution_export'}
+    nanoda = WORK / 'tools/nanoda/target/release/nanoda_bin'
+    threads, stack = first_nanoda_threads(receipt()), NANODA_STACK_MIB[0]
+    log, attempts, offset = ART / 'nanoda.log', [], 0
+    while True:
+        if digest(solution) != pinned:
+            outcome = incore_nanoda_outcome(1, '', None, '', False)
+            break
+        write_json(WORK / 'control/nanoda-incore.json', {
+            'use_stdin': False, 'export_file_path': str(solution), 'permitted_axioms': AXIOMS,
+            'unpermitted_axiom_hard_error': True, 'num_threads': threads, 'stack_size_bytes': stack * 1024 * 1024,
+            'nat_extension': True, 'string_extension': True})
+        scratch = WORK / f'scratch-nanoda-{len(attempts) + 1}'
+        scratch.mkdir()
+        if attempts:
+            subprocess.run(['sudo', 'systemctl', 'reset-failed', 'bos-verifier-nanoda'], check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        code, systemd_result, guard_stop, start, usage = launch_github(
+            'nanoda', sandbox_args(scratch=scratch, exports=exports) + [str(nanoda), str(WORK / 'control/nanoda-incore.json')],
+            deadline, 'a' if attempts else 'w')
+        with log.open('rb') as f:
+            f.seek(offset); text = f.read().decode(errors='replace')
+        attempts.append({'exit_code': code, 'systemd_result': systemd_result, 'wall_seconds': round(time.monotonic() - start, 3),
+                         **usage, 'guard_stop': guard_stop, 'nanoda_threads': threads, 'nanoda_stack_mib': stack})
+        outcome = incore_nanoda_outcome(code, systemd_result, guard_stop, text, digest(solution) == pinned)
+        if systemd_result == 'oom-kill' and threads != NANODA_THREADS[-1]:
+            threads = NANODA_THREADS[NANODA_THREADS.index(threads) + 1]
+            why = f'oom-kill, the check starts again with {threads} nanoda threads'
+        elif incore_nanoda_stack_overflow(systemd_result, text) and stack != NANODA_STACK_MIB[-1]:
+            stack = NANODA_STACK_MIB[NANODA_STACK_MIB.index(stack) + 1]
+            why = f'stack overflow, the check starts again with a {stack} MiB nanoda stack'
+        else:
+            break
+        if guard_stop or deadline - time.time() < attempts[-1]['wall_seconds'] or outcome['reason'] == 'export_changed':
+            break
+        with log.open('a') as f:
+            f.write(f'VERIFIER nanoda: {why}\n')
+        offset = log.stat().st_size
+    last = attempts[-1] if attempts else {}
+    record = {'checker': 'incore', **outcome, 'exit_code': last.get('exit_code', 1),
+              'systemd_result': last.get('systemd_result', ''),
+              'wall_seconds': round(sum(a['wall_seconds'] for a in attempts), 3), 'guard_stop': last.get('guard_stop'),
+              'attempts': attempts, 'log': 'nanoda.log',
+              'nanoda_threads': last.get('nanoda_threads', threads), 'nanoda_stack_mib': last.get('nanoda_stack_mib', stack),
+              'summary': ('In-core check: nanoda, a proof checker written separately from Lean, on the solution export that '
+                          f"the Lean check used (sha256 {pinned[:12]}). {len(attempts)} attempt(s); outcome {outcome['status']}.")}
+    for key in ['sampled_peak_cgroup_bytes', 'sampled_peak_swap_bytes', 'sampled_peak_tasks', 'sampled_peak_nocache_bytes']:
+        values = [a[key] for a in attempts if isinstance(a.get(key), int)]
+        if values:
+            record[key] = max(values)
+    for key in ['memory_limit_bytes', 'swap_limit_bytes', 'tasks_limit']:
+        if key in last:
+            record[key] = last[key]
     return record
 
 

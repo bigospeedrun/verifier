@@ -281,6 +281,30 @@ def nanoda_stack_overflow(systemd_result, text):
             and re.search(r'^uncaught exception: nanoda exited with 134$', text, re.M) is not None)
 
 
+
+def incore_nanoda_stack_overflow(systemd_result, text):
+    """The in-core nanoda unit (verifier.verify_incore_nanoda) runs nanoda_bin itself, with no Comparator around it: Rust's
+    stack-overflow line alone, on a failed unit, starts one more attempt with a larger stack. No submission code runs in
+    that unit; a forged line could only start one more attempt, never give a result."""
+    return (systemd_result in ['exit-code', 'signal', 'core-dump']
+            and re.search(r"^thread '[^'\n]*' \(\d+\) has overflowed its stack$", text, re.M) is not None)
+
+
+def incore_nanoda_outcome(code, systemd_result, guard_stop, text, export_unchanged):
+    """The outcome of the in-core nanoda unit (advisory, as before): exit 0 is acceptance; nanoda's own type-equality
+    assertion is a rejection, as kernel_outcome reads it from Comparator's log; resources give incomplete."""
+    if guard_stop:
+        return {'status': 'incomplete', 'reason': 'disk_limit'}
+    if systemd_result in ['oom-kill', 'timeout']:
+        return {'status': 'incomplete', 'reason': 'out_of_memory' if systemd_result == 'oom-kill' else 'timeout'}
+    if not export_unchanged:
+        return {'status': 'pending_review', 'reason': 'export_changed'}
+    if code == 0 and systemd_result == 'success':
+        return {'status': 'passed', 'reason': 'nanoda_acceptance'}
+    if code != 0 and 'assertion failed: self.def_eq(u, v)' in text:
+        return {'status': 'rejected', 'reason': 'nanoda_type_equality_rejection'}
+    return {'status': 'pending_review', 'reason': 'ambiguous_failure'}
+
 def nanoda_stack_candidate(receipt):
     """True when a final receipt is held only by its advisory nanoda check, which failed with no rejection on a stack smaller than
     the largest (a run before verifier#226 had nanoda's own 32 MiB): Lean kernel and axiom audit passed, nanoda pending_review

@@ -144,8 +144,11 @@ and later), split in two units so that each has its own 14G cap. In one process,
 parsed exports while `leanchecker` runs: on GRH (run 49831583523) that was 6.94 GB next to leanchecker's 6.70 GB, with
 about 3.7 GB left under the cap, and a desktop test showed that lake does not give that memory back (2026-12-20).
 `profiles/tools-incore-v4.35.0.json` is the only in-core file; it has the lean4export pin and the two natlit patches of
-`tools-v4.35.0.json`. Its only board is grh-measure. Slice 1 runs only on a `github-split` profile with
-`"nanoda": false`, and an in-core file may have no other keys: prepare and setup refuse anything else.
+`tools-v4.35.0.json`. Its only board is grh-measure. The in-core check runs on a `github-split` or plain `github`
+profile, never in a check chain; a profile with the nanoda pass on needs a `nanoda` pin in its in-core file; and an
+in-core file may have no other keys (`checker`, `lean4export`, `lean4export_patches`, `nanoda`, the elan pins): prepare
+and setup refuse anything else. No open board moves to the in-core check until the Lead picks one, with a smoke on that
+board's own fixture.
 
 **Setup.** Our lean4export at its pin with its patches, built alone (`tools/lean4export`), and NatTest as before.
 `bos-compare` (`scripts/incore/BosCompare.lean`) is built against the toolchain's own Lake library. It is upstream
@@ -204,10 +207,32 @@ and the receipt page names the comparator built into Lean. Its tests use the rec
 GRH smoke (issue #413, run 50613272947: all four units passed, the highest at 46% of the cap). No open board uses the
 in-core check yet: the Lead picks the first one after slice 2, with a smoke on that board's own fixture.
 
-**Not in slice 1:** nanoda (a nanoda unit on the solution export), the plain `github` runner (Lake worker retries in
-the export units), and the check chain (`CHAIN_TOOLCHAIN` stays v4.34.1). The in-core tools ignore our nanoda thread
-and stack patch and the replay-marker flush patch: the in-core check does not need the flush, because the replay is
-its own unit.
+**The plain github runner** (slice 2). Without the split build, the solution export unit builds the solution itself.
+An oom-kill during that build (fewer finished Lake chains in the unit's log than chain targets) starts the unit again
+with the next Lake worker count (4, 3, 2, 1), as the Lean unit of the standalone check does; Lake keeps each finished
+module, and the controller removes a partial `solution.export` before the next attempt. The record of that unit then
+has its `attempts`. The challenge export unit still runs before any submission code.
+
+**The nanoda unit** (slice 2). When the profile has the nanoda pass on, the verify job's nanoda step runs our pinned
+nanoda (`nanoda_bin`, the same pin as before, built in setup when the in-core file has a `nanoda` pin) on the solution
+export that the Lean stage pinned (`kernels.lean.export_sha256`), in its own unit with a new empty scratch folder and the
+exports read-only. The sha256 is checked before and after each attempt. The controller writes the config
+(`control/nanoda-incore.json`, read-only in the sandbox) as Comparator did, with the thread count and the stack size of
+the attempt (the two fields of our Comparator nanoda patch): an oom-kill starts again with fewer threads (4, 2, 1), a
+stack overflow with a larger stack (256, 1024, 4096 MiB), under the same time rule as before. We keep
+`unpermitted_axiom_hard_error: true` as before (upstream's in-core comparator sets false). The outcome
+(`verdicts.incore_nanoda_outcome`) stays advisory: exit 0 passes, nanoda's own `self.def_eq(u, v)` assertion is a
+rejection as before, a resource stop is incomplete, anything else is `pending_review`. With no pinned solution export
+(the Lean check stopped before it), nanoda is incomplete (`no_solution_export`). Desktop evidence (nanoda `8de7e0c4`, the
+self-test fixture exports, 2026-12-20): with this config at 4 threads / 256 MiB and at 1 thread / 4096 MiB, the good proof
+and `BigLiteral` exit 0; the kernel-reject fixture exits 101 with `assertion failed: self.def_eq(u, v)`; the sorry fixture
+exits 1 with `export file declares unpermitted axiom "sorryAx"` (`pending_review`; the compare step already rejects it).
+
+**Not in the in-core check yet:** the check chain (`CHAIN_TOOLCHAIN` stays v4.34.1, and prepare refuses an in-core
+file on a chain profile). The chain cuts the kernel replay into segments with our Comparator patch, whose
+`Segment.lean` is a copy of v4.34.1's `Replay.lean`; `leanchecker` has no segment mode. The in-core tools ignore our
+nanoda thread and stack patch (the nanoda unit sets those fields itself) and the replay-marker flush patch: the
+in-core check does not need the flush, because the replay is its own unit.
 
 ## What the workflow checks
 

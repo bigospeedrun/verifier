@@ -160,12 +160,19 @@ class ProfileTests(unittest.TestCase):
         good = {'runner': 'github-split', 'nanoda': False}
         self.check(good, INCORE_PINS)
         self.check({'runner': 'github'}, {'comparator': 'c' * 40})  # not in-core: nothing to check
-        for profile in [{'runner': 'github-split'}, {'runner': 'github', 'nanoda': False}, {'nanoda': False},
-                        {'runner': 'github-chain', 'nanoda': False}]:
+        # Slice 2: the plain github runner, and the nanoda pass when the file pins nanoda.
+        for profile in [{'runner': 'github', 'nanoda': False}, {'nanoda': False}]:
+            self.check(profile, INCORE_PINS)
+        for profile in [{'runner': 'github-split'}, {'runner': 'github'}, {}]:
+            self.check(profile, {**INCORE_PINS, 'nanoda': 'd' * 40})
+        for profile in [{'runner': 'github-split'}, {}, {'runner': 'github-chain', 'nanoda': False},
+                        {'runner': 'github-chain', 'nanoda': False, 'chain': {}}]:
             with self.assertRaises(ValueError):
                 self.check(profile, INCORE_PINS)
+        with self.assertRaises(ValueError):
+            self.check({'runner': 'github-chain'}, {**INCORE_PINS, 'nanoda': 'd' * 40})
         for pins in [{**INCORE_PINS, 'checker': 'standalone'}, {**INCORE_PINS, 'comparator': 'c' * 40},
-                     {**INCORE_PINS, 'nanoda': 'd' * 40}, {**INCORE_PINS, 'comparator_nanoda_patches': []},
+                     {**INCORE_PINS, 'landrun': 'd' * 40}, {**INCORE_PINS, 'comparator_nanoda_patches': []},
                      {**INCORE_PINS, 'lean4export_identity_patches': []}, {k: x for k, x in INCORE_PINS.items() if k != 'lean4export'}]:
             with self.assertRaises(ValueError):
                 self.check(good, pins)
@@ -202,14 +209,17 @@ class Base(unittest.TestCase):
         v.write_json(self.work / 'control/request.json', {'request': {'lean_toolchain': 'leanprover/lean4:v4.35.0'},
                                                           'profile': {'runner': 'github-split', 'nanoda': False}})
         v.save({'started_unix': time.time(), 'kernels': {}})
+        (self.work / 'control/chain-targets.txt').write_text('Main\n')
         for name, value in [('incore_primitives', ['Nat']), ('kernel_swap_limit', 0)]:
             p = patch.object(v, name, return_value=value); p.start(); self.addCleanup(p.stop)
 
 
 class VerifyIncoreTests(Base):
-    def run_units(self, fail=None, tamper=None, link=False, codes=None):
-        """verify_incore with a fake launch_github: the export units write their export, the others nothing."""
+    def run_units(self, fail=None, tamper=None, link=False, codes=None, solution_oom_times=0):
+        """verify_incore with a fake launch_github: the export units write their export, the others nothing.
+        solution_oom_times: the solution export unit is oom-killed during its build that many times first."""
         calls = []
+        ooms = {'left': solution_oom_times}
 
         def launch(name, args, deadline, mode='w'):
             calls.append((name, args))
@@ -224,6 +234,10 @@ class VerifyIncoreTests(Base):
             if tamper == name:
                 (self.work / 'exports/solution.export').write_text('changed\n')
             _, code, result = (codes or {}).get(name, ('', 0, 'success'))
+            if name == 'incore-solution' and ooms['left']:
+                ooms['left'] -= 1
+                (self.work / 'scratch/solution.export').unlink()
+                code, result = 137, 'oom-kill'
             return code, result, None, time.monotonic(), {'sampled_peak_cgroup_bytes': 5, 'memory_limit_bytes': 14 * 1024**3}
         with patch.object(v, 'launch_github', side_effect=launch):
             record = v.verify_incore(time.time() + 3600)
@@ -294,9 +308,28 @@ class VerifyIncoreTests(Base):
             self.run_units()
 
     def test_an_oom_kill_is_incomplete_and_the_peaks_are_the_highest(self):
-        record, _ = self.run_units(codes={'incore-solution': ('', 1, 'oom-kill')})
+        record, calls = self.run_units(codes={'incore-solution': ('', 1, 'oom-kill')})
         self.assertEqual((record['status'], record['reason'], record['systemd_result']), ('incomplete', 'out_of_memory', 'oom-kill'))
         self.assertEqual(record['sampled_peak_cgroup_bytes'], 5)
+        # An oom-kill during the build (no finished chain in the log) starts the unit again with fewer Lake workers.
+        self.assertEqual([c[0] for c in calls], ['incore-challenge'] + ['incore-solution'] * 4)
+        self.assertEqual([a['lake_jobs'] for a in record['units'][-1]['attempts']], [4, 3, 2, 1])
+        self.assertEqual(v.receipt()['lake_workers'], 1)
+
+    def test_an_oom_kill_after_the_build_is_not_retried(self):
+        done = 'VERIFIER source chain 0: Main\nVERIFIER source chain 0: exit=0 seconds=1.000\n'
+        record, calls = self.run_units(codes={'incore-solution': (done, 1, 'oom-kill')})
+        self.assertEqual([c[0] for c in calls], ['incore-challenge', 'incore-solution'])
+        self.assertNotIn('attempts', record['units'][-1])
+        self.assertEqual(record['reason'], 'out_of_memory')
+
+    def test_a_retry_after_the_build_passes_the_check(self):
+        record, calls = self.run_units(codes={}, solution_oom_times=2)
+        self.assertEqual([c[0] for c in calls], ['incore-challenge', 'incore-solution', 'incore-solution', 'incore-solution',
+                                                 'compare', 'lean'])
+        self.assertEqual(record['status'], 'passed')
+        self.assertEqual([a['lake_jobs'] for a in record['units'][1]['attempts']], [4, 3, 2])
+        self.assertEqual(record['units'][1]['exit_code'], 0)
 
     def test_verify_runs_the_in_core_check_for_the_lean_kernel(self):
         rec = {'checker': 'incore', 'status': 'passed', 'reason': 'incore_acceptance', 'systemd_result': 'success'}
@@ -314,6 +347,88 @@ class VerifyIncoreTests(Base):
         self.assertEqual(names, ['lean', 'lean unit incore-challenge', 'lean unit incore-solution', 'lean unit compare', 'lean unit lean'])
 
 
+
+
+class NanodaTests(Base):
+    """The in-core nanoda unit (slice 2): our nanoda_bin on the pinned solution export, advisory, with today's retry rules."""
+    def setUp(self):
+        super().setUp()
+        (self.work / 'exports').mkdir()
+        (self.work / 'exports/solution.export').write_text('solution export\n')
+        data = v.receipt()
+        data['kernels'] = {'lean': {'export_sha256': {'solution': v.digest(self.work / 'exports/solution.export')}}}
+        v.save(data)
+
+    def run_nanoda(self, results, tamper_at=None):
+        """results: (log text, exit code, systemd result) per attempt."""
+        calls, configs = [], []
+
+        def launch(name, args, deadline, mode='w'):
+            i = len(calls)
+            calls.append((name, args))
+            configs.append(json.loads((self.work / 'control/nanoda-incore.json').read_text()))
+            text, code, result = results[min(i, len(results) - 1)]
+            with (self.art / 'nanoda.log').open(mode) as f:
+                f.write(text)
+            if tamper_at == i:
+                (self.work / 'exports/solution.export').write_text('changed\n')
+            return code, result, None, time.monotonic(), {'sampled_peak_cgroup_bytes': 7}
+        with patch.object(v, 'launch_github', side_effect=launch), patch.object(v.subprocess, 'run'):
+            record = v.verify_incore_nanoda(time.time() + 3600)
+        return record, calls, configs
+
+    def test_acceptance_and_the_unit(self):
+        record, calls, configs = self.run_nanoda([('', 0, 'success')])
+        self.assertEqual((record['checker'], record['status'], record['reason']), ('incore', 'passed', 'nanoda_acceptance'))
+        exports = str(self.work / 'exports')
+        args = calls[0][1]
+        self.assertIn(['--ro-bind', exports, exports], [args[i:i + 3] for i in range(len(args))])
+        self.assertIn(['--bind', str(self.work / 'scratch-nanoda-1'), '/tmp'], [args[i:i + 3] for i in range(len(args))])
+        self.assertEqual(args[-2:], [str(self.work / 'tools/nanoda/target/release/nanoda_bin'), str(self.work / 'control/nanoda-incore.json')])
+        self.assertEqual(configs[0], {'use_stdin': False, 'export_file_path': exports + '/solution.export', 'permitted_axioms': v.AXIOMS,
+                                      'unpermitted_axiom_hard_error': True, 'num_threads': 4, 'stack_size_bytes': 256 * 1024 * 1024,
+                                      'nat_extension': True, 'string_extension': True})
+        self.assertIn('nanoda', record['summary'])
+
+    def test_oom_kills_lower_the_threads_and_stack_overflows_raise_the_stack(self):
+        overflow = "thread 'thread_2' (91) has overflowed its stack\nfatal runtime error: stack overflow\n"
+        record, calls, configs = self.run_nanoda([('', 137, 'oom-kill'), ('', 137, 'oom-kill'), (overflow, 134, 'exit-code'),
+                                                  (overflow, 134, 'exit-code'), ('', 0, 'success')])
+        self.assertEqual([(c['num_threads'], c['stack_size_bytes'] // 1024**2) for c in configs],
+                         [(4, 256), (2, 256), (1, 256), (1, 1024), (1, 4096)])
+        self.assertEqual(record['status'], 'passed')
+        self.assertEqual((record['nanoda_threads'], record['nanoda_stack_mib']), (1, 4096))
+        self.assertEqual(len(record['attempts']), 5)
+        self.assertIn('VERIFIER nanoda: stack overflow', (self.art / 'nanoda.log').read_text())
+
+    def test_a_rejection(self):
+        record, calls, _ = self.run_nanoda([('thread panicked: assertion failed: self.def_eq(u, v)\n', 101, 'exit-code')])
+        self.assertEqual((record['status'], record['reason'], len(calls)), ('rejected', 'nanoda_type_equality_rejection', 1))
+
+    def test_an_unknown_failure_stays_pending_review(self):
+        record, calls, _ = self.run_nanoda([('something else\n', 1, 'exit-code')])
+        self.assertEqual((record['status'], record['reason'], len(calls)), ('pending_review', 'ambiguous_failure', 1))
+
+    def test_a_changed_export_stops_and_never_passes(self):
+        record, calls, _ = self.run_nanoda([('', 0, 'success')], tamper_at=0)
+        self.assertEqual((record['status'], record['reason']), ('pending_review', 'export_changed'))
+        (self.work / 'exports/solution.export').write_text('changed before\n')
+        record, calls, _ = self.run_nanoda([('', 0, 'success')])
+        self.assertEqual((record['status'], record['reason'], len(calls)), ('pending_review', 'export_changed', 0))
+
+    def test_no_pinned_export_runs_nothing(self):
+        data = v.receipt(); data['kernels'] = {'lean': {'status': 'pending_review'}}; v.save(data)
+        record, calls, _ = self.run_nanoda([('', 0, 'success')])
+        self.assertEqual((record['status'], record['reason'], calls), ('incomplete', 'no_solution_export', []))
+
+    def test_verify_runs_the_in_core_nanoda_unit(self):
+        rec = {'checker': 'incore', 'status': 'passed', 'reason': 'nanoda_acceptance', 'nanoda_threads': 4, 'nanoda_stack_mib': 256}
+        data = v.receipt(); data['kernels']['lean']['status'] = 'passed'; data['axiom_audit'] = {'status': 'passed'}; v.save(data)
+        with patch.object(v, 'sandbox_preflight'), patch.object(v, 'incore_check', return_value=True), \
+             patch.object(v, 'verify_incore_nanoda', return_value=rec) as run:
+            v.verify(['nanoda'])
+        run.assert_called_once()
+        self.assertEqual(v.receipt()['kernels']['nanoda'], rec)
 
 class SelfTestExporterTests(Base):
     """The exporter leg of incore_self_test (slice 2, Reviewer note 1): our lean4export and the toolchain's leanexport must
