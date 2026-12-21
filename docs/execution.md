@@ -409,7 +409,8 @@ Add a build job to the PR route only when a real PR times out. A Catalan PR star
    deadline. A failed or partial build does not stop the job. The receipt
    records the exit code, the unit result and the sampled peak memory.
    Lake builds 4 modules at once (`LEAN_NUM_THREADS=4` for Lake), or the profile's
-   `lake_workers_start` (Catalan: 1; on verifier#187 the 4, 3 and 2 attempts cost 85 min, darkhipo). After an
+   `lake_workers_start` (Catalan: 1; on verifier#187 the 4, 3 and 2 attempts cost 85 min, darkhipo. 3SUM: 3 since
+   task 16c74d17; at 4 workers its build was oom-killed on #408, #420 and #421, about 19 min lost each time). After an
    `oom-kill`, the build continues in a new unit with 3, then 2, then 1
    modules at once, until it stops for another reason or the deadline comes.
    Lake keeps each finished module. The receipt records each attempt

@@ -35,6 +35,7 @@
     "maximum": "2",
     "upstream_commit": "e1a4e6508154ea59f030480661590a9fe3018011",
     "runner": "github-split",
+    "lake_workers_start": 3,
     "nanoda_threads_start": 2
   },
   "apsp": {
