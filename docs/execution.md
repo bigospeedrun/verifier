@@ -338,6 +338,8 @@ It is an operation-count theorem, not a bit-complexity claim.
   (4, 2 or 1, a reviewed file) starts lower, for a maintainer smoke run or a board whose nanoda keeps being killed.
   `dft` starts at 2 (task bfb78433): on the verifier#208 proof, a test_only rerun (run 46169957487) peaked at 13.86 GB
   without page cache (92% of the cap) from 4 threads and at 9.46 GB (63%) from 2 threads; nanoda took 122 and 134 min.
+  `profiles/dft233.json` (the `dft233` entrypoint of the dft smoke fixture) starts at 2 too (task ee96ac98): its smoke
+  #428 (run 50873969621) ran nanoda at 4 threads at 98.6% of the cap without page cache.
   `nanoda.attempts` records `nanoda_threads` of each attempt; the receipt has the last as `nanoda_threads`. A nanoda unit that
   dies of memory or time is still incomplete, which never stops Lean Verified. The pin of `tools-v4.33.0-rc2.json`
   writes no `num_threads`, so nanoda runs one worker there (that profile has nanoda off). `anthropic-tools.json` (3SUM,

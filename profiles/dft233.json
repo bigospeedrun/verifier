@@ -19,5 +19,6 @@
   ],
   "saving": "7547360/10000000000",
   "model": "OpenAI.PowerSaving.DFTProgram (exact scalar/index RAM; all positive lengths)",
-  "upstream_commit": "fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb"
+  "upstream_commit": "fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb",
+  "nanoda_threads_start": 2
 }

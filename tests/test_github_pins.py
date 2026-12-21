@@ -418,6 +418,12 @@ class VerifyPinTests(Base):
         profiles = json.loads((Path(__file__).resolve().parents[1] / 'profiles/direct.json').read_text())
         self.assertEqual(profiles['dft']['nanoda_threads_start'], 2)
         self.assertEqual(v.first_nanoda_threads({'profile': profiles['dft']}), 2)
+        # The dft233 entrypoint (the dft smoke fixture, smoke.TAG) loads profiles/dft233.json, not direct.json[dft]
+        # (submissions.selected_profile). Its smoke #428 (run 50873969621) ran nanoda at 4 threads at 98.6% of the cap
+        # without page cache; task ee96ac98 (Lead, 2026-12-21) gives it the board's start.
+        dft233 = json.loads((Path(__file__).resolve().parents[1] / 'profiles/dft233.json').read_text())
+        self.assertEqual(dft233['nanoda_threads_start'], 2)
+        self.assertEqual(v.first_nanoda_threads({'profile': dft233}), 2)
 
     def test_the_profile_can_start_nanoda_at_fewer_threads_and_a_bad_value_starts_at_4(self):
         done = 'VERIFIER source chain 0: exit=0 seconds=9.000\n'
