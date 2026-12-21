@@ -6,7 +6,7 @@ on:
       repo_url:
         description: Public GitHub submission repository URL
         required: true
-        default: https://github.com/chafreaky/wht-power-saving-lean
+        default: https://github.com/bigospeedrun/verifier-smoke-dft
         type: string
       commit:
         description: Full immutable submission commit SHA

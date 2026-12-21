@@ -185,19 +185,13 @@ class CatalanSmokeTests(unittest.TestCase):
 
 if __name__=='__main__':unittest.main()
 
-class SubsetSumSmokeTests(unittest.TestCase):
-    """The Subset Sum smoke before that problem opens (Lead, 2026-11-01): darkhipo's proof, cloned from its own repository
-    (issue #94), on a maintainer test issue only, test_only, never imported, nothing posted, no record gate."""
+class SilentSmokeBase:
+    """The shared parts of the silent smokes: a maintainer test issue only, test_only, never imported, nothing posted, no
+    record gate. Each subclass gives issue() for its fixture. (The Subset Sum smoke that started this class was removed in
+    task ee96ac98: darkhipo/subset-sum-mitm is gone and had no license, so no copy can replace it.)"""
     def setUp(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);self.tmp=Path(tmp.name)
         old=Path.cwd();os.chdir(self.tmp);self.addCleanup(os.chdir,old)
-
-    def issue(self,labels=('test',),**fields):
-        from test_submissions import issue
-        problem,bound,repo,commit=smoke.SS_FIXTURE
-        item=issue(95,**{'problem':problem,'bound':bound,'commit':commit,**fields})
-        item['body']=item['body'].replace('https://github.com/example/proof',repo)
-        return dict(item,labels=[{'name':name} for name in labels])
 
     def dispatch(self,item,actor='Submitter'):
         event=self.tmp/'event.json';event.write_text(json.dumps({'inputs':{'smoke_route':'issue','smoke_number':'95'}}))
@@ -205,23 +199,6 @@ class SubsetSumSmokeTests(unittest.TestCase):
                         GITHUB_OUTPUT=str(self.tmp/'output'),GITHUB_ACTOR=actor),patch.object(s,'api',return_value=item):
             self.assertTrue(smoke.dispatch(None))
         return json.loads(Path('requests/95.json').read_text())
-
-    def test_fixture(self):
-        self.assertEqual(smoke.SS_FIXTURE,('subset-sum','3/4','https://github.com/darkhipo/subset-sum-mitm',
-                                           '8b105f01848fc0e370abfa3a23ed5c3de463f321'))
-
-    def test_dispatch_selects_one_silent_issue_entry(self):
-        selected=self.dispatch(self.issue())
-        self.assertEqual(smoke.fixture(selected['submission']),smoke.SS_FIXTURE)
-        self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,smoke.SS_TAG,'smoke'))
-        self.assertTrue(selected['record_gate']['test_only'])
-        self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
-        self.assertEqual(selected['inputs']['challenge_file'],'challenges/subset-sum/Statement.lean')
-        self.assertIn('matrix='+s.canonical({'include':[{'issue_number':95,'login':'submitter','route':'issue'}]}),(self.tmp/'output').read_text())
-        for field,value in [('test_only',False),('live_smoke',smoke.CATALAN_TAG),('route','pull_request'),
-                            ('submission',dict(selected['submission'],bound='2/3'))]:
-            with self.subTest(field=field,value=value):
-                self.assertFalse(smoke.active(dict(selected,**{field:value})))
 
     def test_only_a_maintainer_test_issue_with_the_fixture_form(self):
         for item in [self.issue(labels=()),self.issue(bound='2/3'),self.issue(commit='b'*40)]:
@@ -232,7 +209,7 @@ class SubsetSumSmokeTests(unittest.TestCase):
         self.assertFalse(Path('requests').exists())
 
 
-class SnakySmokeTests(SubsetSumSmokeTests):
+class SnakySmokeTests(SilentSmokeBase, unittest.TestCase):
     """The Snaky smoke that must pass before that problem opens (Lead, 2026-11-02): darkhipo's proof of the bound 20,
     cloned from its own repository (issue #106), on a maintainer test issue only, test_only, silent, no record gate."""
     def issue(self,labels=('test',),**fields):
@@ -255,7 +232,7 @@ class SnakySmokeTests(SubsetSumSmokeTests):
         self.assertTrue(selected['record_gate']['test_only'])
         self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
         self.assertEqual(selected['inputs']['challenge_file'],'challenges/other-snaky/VerifierStatement.lean')
-        for field,value in [('test_only',False),('live_smoke',smoke.SS_TAG),('route','pull_request'),
+        for field,value in [('test_only',False),('live_smoke',smoke.UDG_TAG),('route','pull_request'),
                             ('submission',dict(selected['submission'],bound='19'))]:
             with self.subTest(field=field,value=value):
                 self.assertFalse(smoke.active(dict(selected,**{field:value})))
@@ -269,7 +246,7 @@ class SnakySmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class SnakyMutationTests(SubsetSumSmokeTests):
+class SnakyMutationTests(SilentSmokeBase, unittest.TestCase):
     """The Snaky runs that must fail before that problem opens (Lead, 2026-11-02, verifier #106): our own repository,
     proofs by sorry, each on a maintainer test issue only, test_only, silent, no record gate."""
     def issue(self,labels=('test',),tag='snaky-m2-cell-eca2430-v1',**fields):
@@ -297,7 +274,7 @@ class SnakyMutationTests(SubsetSumSmokeTests):
                 self.assertTrue(selected['record_gate']['test_only'])
                 self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
                 self.assertEqual(selected['inputs']['challenge_file'],'challenges/other-snaky/VerifierStatement.lean')
-                for field,value in [('test_only',False),('live_smoke',smoke.SS_TAG),('route','pull_request'),
+                for field,value in [('test_only',False),('live_smoke',smoke.UDG_TAG),('route','pull_request'),
                                     ('submission',dict(selected['submission'],bound='18'))]:
                     with self.subTest(field=field,value=value):
                         self.assertFalse(smoke.active(dict(selected,**{field:value})))
@@ -312,7 +289,7 @@ class SnakyMutationTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class DirectedSsspSmokeTests(SubsetSumSmokeTests):
+class DirectedSsspSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The directed SSSP runs before that problem opens (Nil's GO, 2026-11-03): our own scratch repository, one branch per
     case (Lead, 2026-11-03), on a maintainer test issue only, test_only, silent, no record gate."""
     TAGS = {smoke.SSSP_TAG: smoke.SSSP_FIXTURE, **smoke.SSSP_MUTATIONS}
@@ -346,7 +323,7 @@ class DirectedSsspSmokeTests(SubsetSumSmokeTests):
                 self.assertTrue(selected['record_gate']['test_only'])
                 self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
                 self.assertEqual(selected['inputs']['challenge_file'],'challenges/directed-sssp/VerifierStatement.lean')
-                for field,value in [('test_only',False),('live_smoke',smoke.SS_TAG),('route','pull_request'),
+                for field,value in [('test_only',False),('live_smoke',smoke.UDG_TAG),('route','pull_request'),
                                     ('submission',dict(selected['submission'],bound='n ; n log'))]:
                     with self.subTest(field=field,value=value):
                         self.assertFalse(smoke.active(dict(selected,**{field:value})))
@@ -399,7 +376,7 @@ class DirectedSsspSmokeTests(SubsetSumSmokeTests):
                 self.dispatch(dict(self.issue(),body=body))
 
 
-class PrimeGapsSmokeTests(SubsetSumSmokeTests):
+class PrimeGapsSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The prime gaps runs before that problem opens (task cbea6e9e): our own fixture repository, one branch per case,
     on a maintainer test issue only, test_only, silent, no record gate."""
     TAGS = {smoke.PG_TAG: smoke.PG_FIXTURE, **smoke.PG_MUTATIONS}
@@ -441,7 +418,7 @@ class PrimeGapsSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class UnitDistanceGridSmokeTests(SubsetSumSmokeTests):
+class UnitDistanceGridSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The unit-distance final grid runs before that problem opens (verifier #244): our own fixture repository, on a
     maintainer test issue only, test_only, silent, no record gate."""
     TAGS = {smoke.UDG_TAG: smoke.UDG_FIXTURE, **smoke.UDG_MUTATIONS}
@@ -481,7 +458,7 @@ class UnitDistanceGridSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class MatroidProphetSmokeTests(SubsetSumSmokeTests):
+class MatroidProphetSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The matroid prophet route runs before that problem opens (verifier #249): our own fixture repository, on a
     maintainer test issue only, test_only, silent, no record gate."""
     TAGS = {smoke.MP_TAG: smoke.MP_FIXTURE, **smoke.MP_MUTATIONS}
@@ -525,7 +502,7 @@ class MatroidProphetSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class VanDerWaerdenSmokeTests(SubsetSumSmokeTests):
+class VanDerWaerdenSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The van der Waerden route runs before that problem opens (verifier #259): our own fixture repository, on a
     maintainer test issue only, test_only, silent, no record gate. The statement mutation runs on a branch of it."""
     TAGS = {smoke.VDW_TAG: smoke.VDW_FIXTURE, **smoke.VDW_MUTATIONS}
@@ -572,7 +549,7 @@ class VanDerWaerdenSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class CriticalLineZerosSmokeTests(SubsetSumSmokeTests):
+class CriticalLineZerosSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The critical-line zeros route runs before that problem opens (verifier #264): our own fixture repository, on a
     maintainer test issue only, test_only, silent, no record gate. The statement mutation runs on a branch of it."""
     TAGS = {smoke.CLZ_TAG: smoke.CLZ_FIXTURE, **smoke.CLZ_MUTATIONS}
@@ -639,7 +616,7 @@ class CriticalLineZerosSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class ContingencyTablesSmokeTests(SubsetSumSmokeTests):
+class ContingencyTablesSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The contingency-tables route runs before that problem opens (verifier #321): our own fixture repository, one
     branch per case (main, control-sorry, m1-bound18, m2-idealU), on a maintainer test issue only, test_only, silent,
     no record gate. The route opened on 2026-12-14 after these runs passed (it stayed in submissions.CLOSED until then)."""
@@ -690,7 +667,7 @@ class ContingencyTablesSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class UnionClosedSmokeTests(SubsetSumSmokeTests):
+class UnionClosedSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The union-closed runs before that problem opens (task 66e56b49): our own fixture repository with hhmm-umr's proof
     (Apache-2.0) and our bridge, one branch per case (main, control-sorry, m2-isunionclosed, m3-hypothesis) and M1 at a
     bound above the proof, on a maintainer test issue only, test_only, silent, no record gate. The route opened on
@@ -743,7 +720,7 @@ class UnionClosedSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class ThreeSatSmokeTests(SubsetSumSmokeTests):
+class ThreeSatSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The 3-SAT runs before that problem opens (task 07840cc3, verifier #192): our own fixture repository, one branch per
     case, on a maintainer test issue only, test_only, silent, no record gate. They run on the check chain."""
     TAGS = {smoke.SAT_TAG: smoke.SAT_FIXTURE, **smoke.SAT_MUTATIONS}
@@ -786,7 +763,7 @@ class ThreeSatSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class HeilbronnSmokeTests(SubsetSumSmokeTests):
+class HeilbronnSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The Heilbronn runs before that problem opens (Lead, 2026-11-03, verifier #105): our own repository, on a
     maintainer test issue only, test_only, silent, no record gate. The smoke has the bound 0, which the public form refuses."""
     TAGS = {smoke.HB_TAG: smoke.HB_FIXTURE, **smoke.HB_MUTATIONS}
@@ -818,7 +795,7 @@ class HeilbronnSmokeTests(SubsetSumSmokeTests):
                 self.assertTrue(selected['record_gate']['test_only'])
                 self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
                 self.assertEqual(selected['inputs']['challenge_file'],'challenges/heilbronn-triangle/VerifierStatement.lean')
-                for field,value in [('test_only',False),('live_smoke',smoke.SS_TAG),('route','pull_request'),
+                for field,value in [('test_only',False),('live_smoke',smoke.UDG_TAG),('route','pull_request'),
                                     ('submission',dict(selected['submission'],bound='1/7'))]:
                     with self.subTest(field=field,value=value):
                         self.assertFalse(smoke.active(dict(selected,**{field:value})))
@@ -853,7 +830,7 @@ class HeilbronnSmokeTests(SubsetSumSmokeTests):
             self.assertEqual((self.tmp/'output').read_text(),'proceed=true\n')
 
 
-class GrhMeasureSmokeTests(SubsetSumSmokeTests):
+class GrhMeasureSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The GRH measuring run (Lead, 2026-12-14, verifier #327): leanprover-community/riemann-hypothesis at its own
     v4.35.0 commit, on a maintainer test issue only, test_only, silent, no record gate. Its key is CLOSED, so no
     issue or pull request of anyone else can select it, and it opens no route and gives no row."""
@@ -897,7 +874,7 @@ class GrhMeasureSmokeTests(SubsetSumSmokeTests):
         self.assertFalse(Path('requests').exists())
 
 
-class ThreeSumNanodaSmokeTests(SubsetSumSmokeTests):
+class ThreeSumNanodaSmokeTests(SilentSmokeBase, unittest.TestCase):
     """Task bf4c5245: the 3SUM proof of verifier #393, rerun test_only and silent on a maintainer test issue, to measure
     nanoda on the patched anthropic-tools Comparator."""
     def issue(self,labels=('test',),**fields):
@@ -919,3 +896,28 @@ class ThreeSumNanodaSmokeTests(SubsetSumSmokeTests):
         self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
         self.assertIn('matrix='+s.canonical({'include':[{'issue_number':95,'login':'submitter','route':'issue','split':True}]}),
                       (self.tmp/'output').read_text())
+
+
+class DeadFixtureTests(unittest.TestCase):
+    """Task ee96ac98 (Lead, 2026-12-21): chafreaky/wht-power-saving-lean and darkhipo/subset-sum-mitm are gone (404).
+    The dft smoke fetches the same commit from our unmodified mirror; the Subset Sum smoke is removed."""
+
+    def test_the_dft_smoke_uses_our_mirror_of_the_same_commit(self):
+        self.assertEqual((smoke.REPO, smoke.PIN, smoke.BOUND, smoke.TAG),
+                         ('https://github.com/bigospeedrun/verifier-smoke-dft', '837dc3130adc79f7b7ab4ddd56c15576bbd766b0',
+                          '47171/62500000', 'dft-837dc31-v1'))
+        sub = smoke.issue_submission({'schema_version': 1, 'problem': 'dft', 'bound': smoke.BOUND, 'repo_url': smoke.REPO,
+                                      'commit': smoke.PIN, 'authors': []})
+        self.assertEqual(sub['entrypoint'], 'dft233')
+        with self.assertRaises(ValueError):
+            smoke.issue_submission({'schema_version': 1, 'problem': 'dft', 'bound': smoke.BOUND, 'authors': [],
+                                    'repo_url': 'https://github.com/chafreaky/wht-power-saving-lean', 'commit': smoke.PIN})
+
+    def test_no_subset_sum_smoke_and_no_fixture_on_a_gone_repo(self):
+        self.assertFalse(hasattr(smoke, 'SS_FIXTURE') or hasattr(smoke, 'SS_TAG'))
+        self.assertNotIn('subset-sum', {f[0] for f in smoke.SILENT.values()})
+        gone = ('https://github.com/darkhipo/subset-sum-mitm', 'https://github.com/chafreaky/wht-power-saving-lean')
+        self.assertFalse([f for f in [smoke.AS_FIXTURE, *smoke.SILENT.values()] if f[2] in gone])
+        with self.assertRaises(ValueError):
+            smoke.issue_submission({'schema_version': 1, 'problem': 'subset-sum', 'bound': '3/4', 'authors': [],
+                                    'repo_url': gone[0], 'commit': '8b105f01848fc0e370abfa3a23ed5c3de463f321'})

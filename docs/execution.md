@@ -22,6 +22,9 @@ It checks `OAI.PowerSaving.transform_mainY` and
 `OAI.PowerSaving.convolution_mainY` at saving `7547360/10^10`.
 The dispatch defaults pin Chafik Boukhalfa's (`chafreaky`) [PR #2](https://github.com/jacobalansussman/wht-power-saving-lean/pull/2)
 head `837dc3130adc79f7b7ab4ddd56c15576bbd766b0`, observed 2026-10-10.
+The repository `chafreaky/wht-power-saving-lean` is gone (404 since 2026-12-20), so the dispatch default and the
+dft smoke (`smoke.REPO`) fetch the same commit from `https://github.com/bigospeedrun/verifier-smoke-dft`, our
+unmodified public mirror (Apache-2.0, LICENSE and NOTICE kept; task ee96ac98).
 A new challenge or toolchain requires a reviewed repository change.
 
 ## Patched lean4export
@@ -558,22 +561,17 @@ The smoke of 2026-10-27 (verifier 6032768): job 1 built in 6178 s with a peak of
 and the axiom audit ended 142 minutes after `prepare`, so 178 minutes of the
 320-minute deadline were left for nanoda.
 
-### Subset Sum smoke (maintainers only)
+### Subset Sum smoke (removed)
 
-Subset Sum opens only after this smoke passes (`submissions.CLOSED`). It runs
-the same way as the Catalan smoke, on one job (no split build). A maintainer
-opens a test issue with the form of `smoke.SS_FIXTURE`: problem `subset-sum`,
-repository URL `https://github.com/darkhipo/subset-sum-mitm`, commit
-`8b105f01848fc0e370abfa3a23ed5c3de463f321`, bound `3/4`, and the label `test`.
-Then dispatch **Verify direct submissions** with `smoke_route: issue` and that
-issue number. The run clones the repository of the author (verifier issue
-#94); do not copy its files into a `bigospeedrun` repository, because it has
-no license. It posts nothing. Read the artifacts.
+The Subset Sum smoke (`smoke.SS_FIXTURE`, darkhipo's proof of `3/4`, verifier issue #94) passed before that problem
+opened. Task ee96ac98 removed it: the repository `darkhipo/subset-sum-mitm` is gone (404 since 2026-12-20) and has
+no license, so no copy can replace it. The unit-distance-grid smoke is the short silent smoke on
+`profiles/tools.json` now.
 
 ### Snaky statement-mismatch runs (maintainers only)
 
 Snaky opened on 2026-11-03 after these runs and the Snaky smoke with a real proof
-(issue #113, run 41548037272). They run the same way as the Subset Sum smoke, one test
+(issue #113, run 41548037272). They run as a silent smoke (a test issue with the label `test`, then a dispatch), one test
 issue per entry of `smoke.SNAKY_MUTATIONS`, on the repository
 `https://github.com/bigospeedrun/verifier-smoke-snaky` (our own files; the
 proofs are `sorry`). Every run must be refused. Comparator compares the

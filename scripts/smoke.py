@@ -1,6 +1,6 @@
 """Maintainer-dispatched, non-importable smokes: the fixed historical DFT proof, the pinned average-sensitivity
-proof that had to pass before that problem opened (submissions.CLOSED), the Catalan split-build smoke, the Subset
-Sum smoke and the Snaky statement-mismatch runs. These silent smokes run only on a maintainer test issue (label
+proof that had to pass before that problem opened (submissions.CLOSED), the Catalan split-build smoke and the Snaky
+statement-mismatch runs. These silent smokes run only on a maintainer test issue (label
 'test') whose form is their fixture, and they post nothing."""
 from fractions import Fraction
 import json
@@ -10,7 +10,10 @@ import re
 import submissions as s
 
 PIN = '837dc3130adc79f7b7ab4ddd56c15576bbd766b0'
-REPO = 'https://github.com/chafreaky/wht-power-saving-lean'
+# Our unmodified public mirror of the same commit (task ee96ac98, Lead 2026-12-21): chafreaky/wht-power-saving-lean is gone
+# (404 since 2026-12-20). The commit came from jacobalansussman/wht-power-saving-lean (PR #2 head), Apache-2.0 with its
+# LICENSE and NOTICE, and all 396 files match source-sha256.json of run 38050668997.
+REPO = 'https://github.com/bigospeedrun/verifier-smoke-dft'
 BOUND = '47171/62500000'
 TAG = 'dft-837dc31-v1'
 # Anchen0823's public proof of BigOSpeedrun.AverageSensitivity.Bound (1881/500) (verifier PR #15), issue route only.
@@ -22,14 +25,6 @@ AS_TAG = 'avgsens-cb8c105-v1'
 CATALAN_FIXTURE = ('catalan', '1091', 'https://github.com/bigospeedrun/verifier-smoke-catalan',
                    'a3d48494df743e8dbf2dd5acb70dbe27759069e0')
 CATALAN_TAG = 'catalan-a3d4849-split-v1'
-# The Subset Sum smoke that must pass before that problem opens (Lead, 2026-11-01): darkhipo's public proof of the
-# bound 3/4 (verifier issue #94), cloned from its own repository as the issue source and never copied (it has no
-# license). Issue route only. The smoke is test_only, so it gives no row on the site. The pin is
-# 8b105f0, not 5d6d38f of the issue: 6c06520 removed 152 tracked .lake build files (never staged), and 8b105f0 adds
-# 'set_option autoImplicit true' to 16 modules (the smoke of 6c06520, run 41345507330, failed on autoImplicit = false).
-SS_FIXTURE = ('subset-sum', '3/4', 'https://github.com/darkhipo/subset-sum-mitm',
-              '8b105f01848fc0e370abfa3a23ed5c3de463f321')
-SS_TAG = 'subset-sum-8b105f0-v1'
 # Snaky runs that must FAIL before that problem opens (Lead, 2026-11-02, verifier #106): our own repository, proofs
 # by sorry. Comparator compares the statement before it checks axioms, so the control (an exact statement copy) must
 # fail on sorryAx, and each mutation of the copy, or the bound 19 for the theorem about 20, must fail as
@@ -280,7 +275,7 @@ TS_BOUND = '986309958007636821540212360570578176215/5422295709972468665347206408
 TS_FIXTURE = ('3sum', TS_BOUND, TS_REPO, TS_COMMIT)
 TS_TAG = '3sum-393-ed5aa45-v1'
 # Smokes that post nothing and run only on a maintainer test issue.
-SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SS_TAG: SS_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATIONS,
+SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATIONS,
           HB_TAG: HB_FIXTURE, **HB_MUTATIONS, SSSP_TAG: SSSP_FIXTURE, **SSSP_MUTATIONS, PG_TAG: PG_FIXTURE, **PG_MUTATIONS,
           SAT_TAG: SAT_FIXTURE, **SAT_MUTATIONS, UDG_TAG: UDG_FIXTURE, **UDG_MUTATIONS,
           MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS,
@@ -316,7 +311,7 @@ def issue_submission(sub):
 
 
 def silent(selected):
-    """The Catalan, Subset Sum, Snaky and Heilbronn smokes: no result comment, no Lean checkpoint comment, no label."""
+    """The silent smokes (SILENT): no result comment, no Lean checkpoint comment, no label."""
     return active(selected) and selected.get('live_smoke') in SILENT
 
 
