@@ -59,8 +59,11 @@ class FakeReader(d.Reader):
         notes = json.dumps({'withdrawn': withdrawn or {}}).encode()
         self.blobs[p.blob_sha(notes)] = notes
         self.notes_blob = p.blob_sha(notes)
-        self.board = json.dumps({'records': [{'id': 'direct-issue-19', 'authors': [{'name': issue_login}]}] if issue_login else []}).encode()
+        self.name_issue_authors([{'name': issue_login}] if issue_login else None)
         self.issue_login = None  # Set by a test to name the issue's submitter when no board row does.
+
+    def name_issue_authors(self, authors):
+        self.board = json.dumps({'records': [{'id': 'direct-issue-19', 'authors': authors}] if authors else []}).encode()
 
     def get(self, repo, path):
         if path in self.fail:
@@ -171,6 +174,33 @@ class DerivationTests(unittest.TestCase):
                 continue
             self.assertEqual(report['closest']['key'], 'direct-issue-19')
             self.assertEqual((report['closest']['author_known'], report['constants_only'], report['hold']), (held, True, held))
+
+    def test_the_profile_url_names_the_author_of_a_row_not_the_display_name(self):
+        # #432 (2026-12-23): the row of #408 names "Rasmus \u00d8stergaard", so the submitter's own #408 read as
+        # "of another author", and a constants-only improvement of it would have been held.
+        constants = copy(**{'Submission.lean': EARLIER['Submission.lean'].replace('30103', '30201')})
+        def report(authors, login, submitter=None):
+            reader = FakeReader({}, issue_files=EARLIER)
+            reader.name_issue_authors(authors)
+            reader.issue_login = submitter
+            found = run(reader, constants, login=login)
+            return found['status'], found['hold'], found.get('closest', {}).get('author_known')
+        own, held, unknown = ('no_match', False, None), ('computed', True, True), ('computed', False, False)
+        row = [{'name': 'Rasmus \u00d8stergaard', 'url': 'https://github.com/Rasmus-New'}]
+        self.assertEqual(report(row, 'Rasmus-New'), own)
+        self.assertEqual(report(row, 'ptweezy'), held)
+        # A login used as another account's display name does not make that login the author.
+        self.assertEqual(report([{'name': 'ptweezy', 'url': 'https://github.com/other'}], 'ptweezy'), held)
+        # A refile belongs to its credited author alone: the refiler's constants-only copy is still held.
+        self.assertEqual(report(row, 'refiler', submitter='refiler'), held)
+        # A display name without a GitHub profile leaves the author unknown: reported, never held.
+        self.assertEqual(report([{'name': 'Two Words', 'url': 'https://example.org/x'}], 'ptweezy'), unknown)
+        # Several authors: each one with a known login, and the submitter, own the row.
+        team = [{'name': 'A Lab', 'url': None}, {'name': '4latte', 'url': 'https://github.com/pompompur-in'}]
+        self.assertEqual(report(team, 'pompompur-in', submitter='emre'), own)
+        self.assertEqual(report(team, 'emre', submitter='emre'), own)
+        self.assertEqual(report(team, 'ptweezy', submitter='emre'), held)
+        self.assertEqual(report(team, 'ptweezy'), unknown)
 
     def test_a_deleted_issue_repository_is_skipped(self):
         import urllib.error

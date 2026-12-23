@@ -29,6 +29,8 @@ MAX_FILES = 5000  # Source files of one submission.
 HOLD_OVERLAP = Fraction(4, 5)
 SITE = 'bigospeedrun/site'
 SHA = re.compile('[0-9a-f]{40}')
+LOGIN = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}')
+PROFILE = re.compile(r'https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/?')
 CREDIT_FILES = ('README', 'NOTICE', 'AUTHORS', 'CREDITS', 'LICENSE', 'COPYING')
 CREDIT = re.compile(r'(?i)\b(?:authors?|copyright|credits?|written\s+by|contributed\s+by|maintainers?|thanks?)\b'
                     r'|(?<![\w.@])@[A-Za-z0-9][A-Za-z0-9-]{0,38}\b')
@@ -154,8 +156,19 @@ def credit_lines(rel, raw):
     return tokens, [line for line in found if line]
 
 
+def credited_login(author):
+    """The lowercase GitHub login of one author of a site row, or None. The profile URL decides: the name can be a
+    display name (#432, 2026-12-23: the display name on #408 did not match its author's own login)."""
+    url, name = author.get('url'), author.get('name')
+    profile = PROFILE.fullmatch(url) if isinstance(url, str) else None
+    if profile:
+        return profile[1].lower()
+    return name.lower() if isinstance(name, str) and LOGIN.fullmatch(name) else None
+
+
 def corpus(reader, problem):
-    """Verified submissions of the problem: [(key, url, (kind, folder name or login or None), files, repo)].
+    """Verified submissions of the problem: [(key, url, (kind, folder name or set of author logins), files, repo)].
+    A None in the set is an author whose login is unknown.
 
     The site's data/direct-submissions.json at its main commit lists every final Lean Verified
     outcome. A PR folder is read from verifier main in one tree; an issue source from its pinned
@@ -173,9 +186,8 @@ def corpus(reader, problem):
     board = {'records': []} if problem in s.OTHER else json.loads(s.site_snapshot(problem)[1])
     authors = {}
     for row in board['records']:
-        names = row.get('authors') or []
-        if row['id'].startswith('direct-issue-') and len(names) == 1 and isinstance(names[0].get('name'), str):
-            authors[row['id']] = names[0]['name'].lower()
+        if row['id'].startswith('direct-issue-') and row.get('authors'):
+            authors[row['id']] = [credited_login(a) for a in row['authors']]
     found, seen = [], set()
     folders = None
     for state in states.values():
@@ -214,18 +226,21 @@ def corpus(reader, problem):
             except urllib.error.HTTPError as error:
                 error.close()
                 continue
-            author = authors.get(key)
-            if author is None:
+            # A row with one author is that author's alone: the submitter of a refile is not an owner.
+            owners = set(authors.get(key, ()))
+            if len(authors.get(key, ())) != 1:
                 # No board row names the submitter (an Other bounds row has no board file): the issue does
                 # (#54, 2026-10-24: its closest source #49 had an unknown author, so it could not hold).
+                # A row with several authors belongs to each author with a known login and to the submitter.
                 try:
                     login = (reader.get(s.REPOSITORY, f'issues/{match[2]}').get('user') or {}).get('login')
                 except NotComputed:
                     raise
                 except Exception:
                     login = None  # An unreadable issue leaves the author unknown: reported, never held.
-                author = login.lower() if isinstance(login, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}', login) else None
-            found.append((key, f'https://github.com/{s.REPOSITORY}/issues/{match[2]}', ('login', author), files, repo))
+                owners.discard(None)
+                owners.add(login.lower() if isinstance(login, str) and LOGIN.fullmatch(login) else None)
+            found.append((key, f'https://github.com/{s.REPOSITORY}/issues/{match[2]}', ('login', owners), files, repo))
     return found
 
 
@@ -235,7 +250,9 @@ def other_author(author, login):
     kind, value = author
     if kind == 'folder':
         return not value.startswith(login + '-')
-    return None if value is None else value != login
+    if login in value:
+        return False
+    return None if None in value else True
 
 
 def pair(cand, pred):
