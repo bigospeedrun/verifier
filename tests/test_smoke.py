@@ -156,7 +156,7 @@ class CatalanSmokeTests(unittest.TestCase):
         for value,calls in [(selected,0),(dict(selected,live_smoke=smoke.TAG),1)]:
             raw=s.canonical(value).encode()
             with self.subTest(calls=calls),patch.dict(os.environ,GITHUB_EVENT_PATH=str(event)),patch.object(live.p,'api',side_effect=api),\
-                 patch.object(live.p,'validate_run_identity'),patch.object(live,'archive',return_value={'48.json':raw}) as archive,\
+                 patch.object(live.p,'validate_run_identity'),patch.object(live.p,'download_artifact',return_value={'48.json':raw}) as archive,\
                  patch.object(live,'publish_issue') as publish,patch.object(live.p,'label_review') as label,patch.object(live.time,'sleep'):
                 live.watch()
             self.assertEqual(publish.call_count,calls);label.assert_not_called()

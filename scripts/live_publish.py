@@ -8,12 +8,6 @@ import pr_submissions as p
 import submissions as s
 
 
-def archive(artifact):
-    p.validate_artifact_size(artifact)
-    raw=p.api(f"actions/artifacts/{artifact['id']}/zip",raw=True)
-    return p.read_archive(raw,artifact)
-
-
 def issue_final_available(run, number):
     """Read fresh run state, not the watcher's earlier artifact snapshot."""
     current = p.api(f"actions/runs/{run['id']}")
@@ -48,7 +42,7 @@ def no_checkpoint(item):
 
 
 def publish_issue(run, artifact):
-    files=archive(artifact)
+    files=p.download_artifact(artifact)
     selected=json.loads(files['selected-request.json'])
     receipt=json.loads(files['receipt.json'])
     number=selected['issue_number']
@@ -104,7 +98,12 @@ def watch():
             inputs=[a for a in artifacts if a['name']==f'direct-requests-{run_id}-{attempt}' and not a.get('expired')]
             if len(inputs)>1:raise ValueError('Duplicate selection artifact')
             if inputs:
-                selected=archive(inputs[0])
+                try:
+                    selected=p.download_artifact(inputs[0])
+                except p.ArtifactNotReady as exc:
+                    if run['status']=='completed':return
+                    print(exc,'- next try in 20 seconds',flush=True)
+                    time.sleep(20);continue
                 if len(selected)>10 or any(not re.fullmatch(r'[1-9][0-9]*\.json',k) for k in selected):
                     raise ValueError('Invalid selection artifact')
                 expected={int(k[:-5]) for k in selected}
@@ -120,6 +119,9 @@ def watch():
             try:
                 if match[1]=='pr-verification':p.publish_pr(artifact,stage='lean')
                 else:publish_issue(run,artifact)
+            except p.ArtifactNotReady as exc:
+                # Not seen and not done: the next poll reads it again. If the run completes first, the final report posts.
+                print(exc,'- the next poll tries again',flush=True);continue
             except (ValueError, KeyError) as exc:
                 print('Checkpoint requires review:', type(exc).__name__, flush=True)
                 p.label_review(int(match[2]),f'{run_id} {attempt}')

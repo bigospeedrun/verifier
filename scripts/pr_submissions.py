@@ -83,6 +83,23 @@ def validate_artifact_size(artifact):
         raise ValueError('Artifact API size is missing or exceeds limit')
 
 
+class ArtifactNotReady(Exception):
+    """GitHub lists the artifact, but its download answers 404."""
+
+
+def download_artifact(artifact):
+    """The checked files of an artifact. A new artifact is in the list before GitHub serves its download: four
+    watchers got a 404 one to three seconds after the upload (2026-11-26 to 2026-12-15, task 9c8e59ac)."""
+    validate_artifact_size(artifact)
+    try:
+        raw = api(f"actions/artifacts/{artifact['id']}/zip", raw=True)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise
+        raise ArtifactNotReady(f"Artifact {artifact['id']} is listed, but its download answers 404") from exc
+    return read_archive(raw, artifact)
+
+
 def digest(value):
     return hashlib.sha256(value).hexdigest()
 
@@ -530,9 +547,7 @@ def publish_pr(artifact_override=None, stage="final"):
         artifact = matches[0]
     else:
         artifact = artifact_override
-    validate_artifact_size(artifact)
-    raw = api(f"actions/artifacts/{artifact['id']}/zip", raw=True)
-    files = read_archive(raw, artifact)
+    files = download_artifact(artifact)
     request = json.loads(files['pr-request.json'])
     number = request['pr_number']
     if type(number) is not int or number <= 0:

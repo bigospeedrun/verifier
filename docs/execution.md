@@ -993,6 +993,9 @@ axioms); the control and m1-m5 were refused at the axiom audit on `sorryAx`
   So only the final report posts. At its deadline the watcher ends without an
   error (task 66e344fc). It does not wait for an issue on a check chain: a chain
   uploads no Lean checkpoint, so only the final report posts for it too.
+- GitHub lists a new artifact before its download answers (1 to 3 seconds, four 404s from
+  2026-11-26 to 2026-12-15). The watcher reads it again at the next poll. The final
+  publisher does not wait: it fails.
 - A watcher prints a heartbeat every 10 minutes ("watching run R attempt A for the Lean checkpoint of [N]; deadline
   T"), and its step is named "Watch for the Lean checkpoint ..." on an in_progress event (Lead, 2026-12-16: three
   silent watchers of #384, one per in_progress event, read as a hang for ~4 h). GitHub sends an in_progress event at

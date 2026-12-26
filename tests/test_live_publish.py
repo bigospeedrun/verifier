@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import urllib.error
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import live_publish as live
@@ -50,7 +51,7 @@ class EarlyPublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             old=Path.cwd();os.chdir(tmp)
             try:
-                with patch.dict(os.environ,GITHUB_SHA='a'*40,GITHUB_RUN_ID='456',GITHUB_RUN_ATTEMPT='2'),patch.object(live,'archive',return_value=files),patch.object(live.p,'api',side_effect=api):
+                with patch.dict(os.environ,GITHUB_SHA='a'*40,GITHUB_RUN_ID='456',GITHUB_RUN_ATTEMPT='2'),patch.object(live.p,'download_artifact',return_value=files),patch.object(live.p,'api',side_effect=api):
                     live.publish_issue(run,artifact)
                 value=json.loads(Path('published/direct-submission-42-lean.json').read_text())
                 self.assertEqual(value['receipt'],receipt)
@@ -81,7 +82,7 @@ class EarlyPublicationTests(unittest.TestCase):
                     if '/artifacts?' in path:return {'artifacts':[{'name':final}]}
                     self.fail('Unexpected API call: '+path)
                 try:
-                    with patch.dict(os.environ,GITHUB_SHA='a'*40,GITHUB_RUN_ID='456',GITHUB_RUN_ATTEMPT='2'),patch.object(live,'archive',return_value=files),patch.object(live.p,'api',side_effect=api):
+                    with patch.dict(os.environ,GITHUB_SHA='a'*40,GITHUB_RUN_ID='456',GITHUB_RUN_ATTEMPT='2'),patch.object(live.p,'download_artifact',return_value=files),patch.object(live.p,'api',side_effect=api):
                         live.publish_issue(run,artifact)
                     self.assertFalse(Path('published').exists())
                     self.assertTrue(all(data is None for _,data in calls))
@@ -117,7 +118,7 @@ class WatcherTests(unittest.TestCase):
             event=Path(tmp)/'event.json'
             event.write_text(json.dumps({'action':'in_progress','workflow_run':{'id':123,'run_attempt':1}}))
             with patch.dict(os.environ,GITHUB_EVENT_PATH=str(event)),patch.object(live.p,'api',side_effect=api),\
-                 patch.object(live.p,'validate_run_identity'),patch.object(live,'archive',return_value=files),\
+                 patch.object(live.p,'validate_run_identity'),patch.object(live.p,'download_artifact',return_value=files),\
                  patch.object(live.time,'sleep'),patch.object(live.time,'monotonic',side_effect=clock or [0]+[1]*50):
                 live.watch()
         return polls
@@ -156,5 +157,61 @@ class WatcherTests(unittest.TestCase):
 
     def test_completed_run_ends_watch(self):
         self.assertEqual(len(self.run_watch({208:self.submission('dft')},status='completed')),1)
+
+class NewArtifactTests(unittest.TestCase):
+    """Task 9c8e59ac: an artifact is in the list one to three seconds before its download answers."""
+    def watch(self,downloads,artifacts,statuses,kind='verifier-receipt-and-logs'):
+        """The watcher with the real download_artifact(): downloads maps an artifact id to its answers in order, None for a 404."""
+        from test_submissions import SubmissionTests
+        item=json.dumps(SubmissionTests().selected()).encode()
+        listed={1:{'id':1,'name':'direct-requests-123-1','size_in_bytes':9},
+                9:{'id':9,'name':f'{kind}-123-1-42-lean','size_in_bytes':9}}
+        polls=iter(statuses);reads=[];sleeps=[]
+        def api(path,data=None,raw=False):
+            self.assertIsNone(data)
+            if path=='actions/runs/123':return {'id':123,'run_attempt':1,'status':next(polls)}
+            if path=='actions/runs/123/artifacts?per_page=100':return {'artifacts':[listed[i] for i in artifacts]}
+            number=int(path.split('/')[2]);self.assertEqual((path,raw),(f'actions/artifacts/{number}/zip',True))
+            reads.append(number);answer=downloads[number].pop(0)
+            if answer is None:raise urllib.error.HTTPError(path,404,'Not Found',{},None)
+            if isinstance(answer,int):raise urllib.error.HTTPError(path,answer,'Error',{},None)
+            return answer
+        published=[]
+        def publish(run,artifact):published.append(live.p.download_artifact(artifact))
+        with tempfile.TemporaryDirectory() as tmp:
+            event=Path(tmp)/'event.json'
+            event.write_text(json.dumps({'action':'in_progress','workflow_run':{'id':123,'run_attempt':1}}))
+            with patch.dict(os.environ,GITHUB_EVENT_PATH=str(event)),patch.object(live.p,'api',side_effect=api),\
+                 patch.object(live.p,'validate_run_identity'),patch.object(live.p,'label_review') as label,\
+                 patch.object(live.p,'read_archive',side_effect=lambda raw,artifact:{'42.json':item} if artifact['id']==1 else raw),\
+                 patch.object(live,'publish_issue',side_effect=publish),\
+                 patch.object(live.p,'publish_pr',side_effect=lambda artifact,stage:publish(None,artifact)),\
+                 patch.object(live.time,'sleep',side_effect=sleeps.append):
+                live.watch()
+            label.assert_not_called()
+        return reads,published,sleeps
+
+    def test_a_new_checkpoint_is_read_again_at_the_next_poll(self):
+        for kind in ['verifier-receipt-and-logs','pr-verification']:
+            with self.subTest(kind=kind):
+                self.assertEqual(self.watch({1:[b'x'],9:[None,None,b'ok']},[1,9],['in_progress']*3,kind),([1,9,9,9],[b'ok'],[20,20]))
+
+    def test_a_new_selection_is_read_again_at_the_next_poll(self):
+        self.assertEqual(self.watch({1:[None,b'x'],9:[b'ok']},[1,9],['in_progress']*2),([1,1,9],[b'ok'],[20]))
+
+    def test_a_completed_run_ends_the_wait(self):
+        # The final report posts the result.
+        self.assertEqual(self.watch({1:[b'x'],9:[None,None]},[1,9],['in_progress','completed']),([1,9,9],[],[20]))
+        self.assertEqual(self.watch({1:[None]},[1],['completed']),([1],[],[]))
+
+    def test_another_http_error_still_fails(self):
+        for downloads in [{1:[403]},{1:[b'x'],9:[410]}]:
+            with self.subTest(downloads=downloads),self.assertRaises(urllib.error.HTTPError):
+                self.watch(downloads,[1,9],['in_progress'])
+
+    def test_the_final_publisher_still_fails_on_a_404(self):
+        with patch.object(live.p,'api',side_effect=urllib.error.HTTPError('zip',404,'Not Found',{},None)),\
+             self.assertRaisesRegex(live.p.ArtifactNotReady,'Artifact 9 is listed'):
+            live.p.download_artifact({'id':9,'size_in_bytes':9})
 
 if __name__=='__main__':unittest.main()
