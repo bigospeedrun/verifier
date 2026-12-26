@@ -870,6 +870,75 @@ class BuildPinTests(Base):
         self.assertEqual([a[-1] for a in launched], ['4', '3', '2', '1'])
         self.assertEqual(v.receipt()['build']['systemd_result'], 'oom-kill')
 
+    def chain_receipt(self, **extra):
+        data = v.receipt()
+        data['profile'] = {'runner': 'github-chain', 'lake_workers_start': 1, 'chain': {'max_build_jobs': 4}}
+        data.update(extra); v.save(data)
+
+    def test_a_chain_build_continues_once_with_swap_after_an_oom_kill_at_one_worker(self):
+        # Task 21644015 (Lead, 2026-12-26): verifier#322's chain build was oom-killed at one Lake worker after 35 min.
+        W = str(self.work)
+        weights = ['--property=CPUWeight=20', '--property=IOWeight=10', '--property=OOMScoreAdjust=500']
+        self.chain_receipt()
+        module = self.work / 'stage/.lake/build/lib/lean/Submission/A.olean'
+        module.parent.mkdir(parents=True); module.write_text('a finished module')
+        launched, runs = self.run_build(['oom-kill', 'success'], clock=lambda launched: 1000.0 + 2100 * len(launched))
+        # The same unit, build folder and worker count: Lake continues. The deadline does not move (320 min from the start).
+        self.assertEqual([a[-5:] for a in launched], [['/usr/bin/python3', f'{W}/control/inside.py', W, 'build', '1']] * 2)
+        self.assertEqual([[p.split('=')[2] for p in a if p.startswith(f'--property={key}=')] for a in launched
+                          for key in ['MemoryMax', 'MemorySwapMax', 'RuntimeMaxSec']],
+                         [['14G'], ['0'], ['19200'], ['14G'], [str(16 * 1024**3)], ['17100']])
+        self.assertEqual([[p for p in a if p in weights] for a in launched], [[], weights])
+        self.assertEqual(module.read_text(), 'a finished module')
+        self.assertEqual([a[2] for a in runs if a[0] == 'sudo'], ['show', 'reset-failed', 'show'])
+        self.assertEqual((self.art / 'build.log').read_text(),
+                         'attempt 1\nVERIFIER build: oom-kill, the build continues with 1 Lake workers and 16 GiB of swap\nattempt 2\n')
+        # The receipt says that swap was used, on the attempt and on the build.
+        record = v.receipt()['build']
+        self.assertEqual([(a['lake_jobs'], a.get('swap_retry'), a['swap_limit_bytes'], a['systemd_result']) for a in record['attempts']],
+                         [(1, None, 0, 'oom-kill'), (1, True, 16 * 1024**3, 'success')])
+        self.assertEqual((record['swap_retry'], record['swap_limit_bytes'], record['systemd_result']), (True, 16 * 1024**3, 'success'))
+        self.assertIn('build attempt 2 (1 Lake workers) (swap)', [name for name, _ in v.resource_units(v.receipt())])
+
+    def test_the_swap_build_runs_one_time(self):
+        self.chain_receipt()
+        for result in ['oom-kill', 'timeout', 'exit-code']:
+            with self.subTest(result=result):
+                launched, _ = self.run_build(['oom-kill', result])
+                self.assertEqual(len(launched), 2)
+                self.assertEqual(v.receipt()['build']['systemd_result'], result)
+        # A later build job of the chain that is oom-killed at one worker gets it too; its back-off comes first.
+        self.chain_receipt(unpack={'sha256': 'a' * 64}, build={'systemd_result': 'timeout', 'attempts': [{'lake_jobs': 2, 'systemd_result': 'timeout'}]})
+        launched, _ = self.run_build(['oom-kill'] * 3)
+        self.assertEqual([a[-1] for a in launched], ['2', '1', '1'])
+        self.assertEqual([a.get('swap_retry') for a in v.receipt()['build']['attempts']], [None, None, True])
+
+    def test_only_a_chain_build_gets_swap(self):
+        for profile in [None, {'runner': 'github-split', 'lake_workers_start': 1}, {'runner': 'github', 'lake_workers_start': 1}]:
+            with self.subTest(profile=profile):
+                data = v.receipt(); data['profile'] = profile; data.pop('build', None); v.save(data)
+                launched, _ = self.run_build(['oom-kill'] * 4)
+                self.assertEqual([a[-1] for a in launched], ['1'] if profile else ['4', '3', '2', '1'])
+                self.assertTrue(all('--property=MemorySwapMax=0' in a for a in launched))
+                self.assertNotIn('swap_retry', v.receipt()['build'])
+
+    def test_no_swap_build_after_the_deadline_a_guard_stop_or_without_a_swap_file(self):
+        self.chain_receipt()
+        launched, _ = self.run_build(['oom-kill'], clock=lambda launched: 1000.0 + 320 * 60 if launched else 1000.0)
+        self.assertEqual(len(launched), 1)
+        launched, _ = self.run_build(['oom-kill'], guard=lambda: 512 * 1024**2)
+        self.assertEqual(len(launched), 1)
+        # 10 GiB free: no room for the swap file. A swap command that fails: the same. The attempt so far stays in the receipt.
+        failures = [('disk', {'guard': lambda: 10 * 1024**3}, None), ('command', {}, RuntimeError('kernel-swap-enable failed with exit 1'))]
+        for name, options, error in failures:
+            with self.subTest(name=name):
+                real = v.prepare_kernel_swap
+                with patch.object(v, 'prepare_kernel_swap', side_effect=error or real):
+                    launched, _ = self.run_build(['oom-kill'], **options)
+                self.assertEqual(len(launched), 1)
+                record = v.receipt()['build']
+                self.assertEqual((record['systemd_result'], len(record['attempts'])), ('oom-kill', 1))
+
     def test_no_retry_after_another_failure_a_guard_stop_or_the_deadline(self):
         for result in ['exit-code', 'timeout']:
             launched, _ = self.run_build([result])

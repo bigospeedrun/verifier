@@ -105,6 +105,9 @@ def build_state(data):
         return 'done', None
     if last.get('guard_stop'):
         return 'stop', {'status': 'incomplete', 'reason': 'disk_limit'}
+    if last.get('swap_retry') and last.get('systemd_result') == 'timeout':
+        # The swap build runs one time (verifier.build; Lead, 2026-12-26). No later build job continues it.
+        return 'stop', {'status': 'incomplete', 'reason': 'build_swap_deadline'}
     if last.get('systemd_result') == 'timeout':
         return 'continue', None
     if last.get('systemd_result') == 'oom-kill':

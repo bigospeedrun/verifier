@@ -318,7 +318,7 @@ It is an operation-count theorem, not a bit-complexity claim.
 - One workflow runs at a time. New modules compile in dependency order using
   four Lean threads, nice 10, a 4-CPU quota and a 14 GiB RAM cgroup maximum. Builds and the Lean
   check of a one-job run have no swap, so an oom-kill during a build still restarts it with fewer Lake
-  workers. The nanoda phase, and the Lean check of a split run (its build is done in job 1), get 16 GiB of
+  workers (a chain's build gets swap for one last try, see Check chain). The nanoda phase, and the Lean check of a split run (its build is done in job 1), get 16 GiB of
   swap on the disposable VM: Comparator retains its parsed proof while the external kernel runs, and the
   builtin replay of one large declaration can pass the 14 GiB cap (verifier#187: one declaration took
   Comparator to 11.6 GB, unit peak 13.2 GB, 0.3 GB swap used). The swap file is on the runner's /mnt disk
@@ -995,7 +995,7 @@ axioms); the control and m1-m5 were refused at the axiom audit on `sorryAx`
   uploads no Lean checkpoint, so only the final report posts for it too.
 - GitHub lists a new artifact before its download answers (1 to 3 seconds, four 404s from
   2026-11-26 to 2026-12-15). The watcher reads it again at the next poll. The final
-  publisher does not wait: it fails.
+  publisher of a PR reads it again after 5, 15 and 30 seconds, and then fails.
 - A watcher prints a heartbeat every 10 minutes ("watching run R attempt A for the Lean checkpoint of [N]; deadline
   T"), and its step is named "Watch for the Lean checkpoint ..." on an in_progress event (Lead, 2026-12-16: three
   silent watchers of #384, one per in_progress event, read as a hang for ~4 h). GitHub sends an in_progress event at
@@ -1127,6 +1127,15 @@ submission file is built or loaded, so no tool comes from a job where submission
   that were in progress at its deadline. A job starts the next one only when its build
   reached the deadline (or the deadline cut the out-of-memory back-off), it made a new
   pack, and the caps allow it.
+  After an oom-kill at one Lake worker, the build continues one time with the swap file of a
+  chain unit (`verifier.chain_swap_bytes`), in the same job (task 21644015, Lead 2026-12-26;
+  verifier#322, run 48533342374, was oom-killed at one worker after 35 minutes). Lake keeps the
+  finished modules, the job deadline stays the same, and the unit has the CPU and I/O weights of
+  `verifier.host_reserve`. The receipt marks that attempt with `swap_retry`, with its swap limit
+  and sampled swap peak. It is the last build attempt of the chain: when it reaches the
+  deadline the chain ends `incomplete` (`build_swap_deadline`), and after another oom-kill
+  `incomplete` (`out_of_memory`). When the disk has no room for the swap file, the chain ends
+  `out_of_memory` as before.
 - **Export job.** It gates again (as a split run's check job). Before any submission build
   file is on the machine (the build folder is the empty one from `prepare`), it runs
   Comparator `--bos-export-challenge` in its own unit: the challenge build (it imports only

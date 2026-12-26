@@ -17,7 +17,7 @@ import threading
 import time
 import urllib.parse
 from datetime import datetime, timezone
-from verdicts import (admission, incore_nanoda_outcome, incore_nanoda_stack_overflow, incore_outcome, INCORE_UNITS,
+from verdicts import (admission, chain_receipt, incore_nanoda_outcome, incore_nanoda_stack_overflow, incore_outcome, INCORE_UNITS,
                       kernel_outcome, NANODA_STACK_MIB, nanoda_stack_overflow)
 import incore
 
@@ -977,7 +977,8 @@ def kernel_swap_limit(kernel):
     """MemorySwapMax of a check unit. nanoda: Comparator retains its parsed proof while the external kernel runs.
     lean, in a split run only: the build is done in job 1, and the builtin replay of one large declaration can pass
     the 14G cap (task b1457f08, verifier#187: one declaration took RSS to 11.6 GB, unit peak 13.2 GB, 0.3 GB swap).
-    Builds keep no swap, so an oom-kill during a build still restarts it with fewer Lake workers."""
+    Builds keep no swap, so an oom-kill during a build still restarts it with fewer Lake workers. Only a chain's build
+    gets swap, once, after an oom-kill at one Lake worker (build, swap_retry)."""
     split = os.environ.get('BOS_SPLIT') == 'true'
     # A split profile with large_check_swap (critical-line zeros, verifier#264 smoke v2, run 48396510876: the Lean unit
     # peaked at 14.8 GB RAM with the 16 GiB swap full and was oom-killed at 598 s; nanoda too, at 4, 2 and 1 threads):
@@ -1214,10 +1215,12 @@ def write_lean_partial(record):
     temporary.replace(ART / LEAN_PARTIAL)
 
 
-def launch_github(kernel, command_args, deadline, log_mode='w'):
-    """One systemd-run unit per stage with its own caps; returns exit code, unit result, guard stop, start, usage."""
-    swap_limit = kernel_swap_limit(kernel)
-    if swap_limit:
+def launch_github(kernel, command_args, deadline, log_mode='w', build_swap=0):
+    """One systemd-run unit per stage with its own caps; returns exit code, unit result, guard stop, start, usage.
+    build_swap: the bytes of the active swap file that a chain's swap build may use (build); that unit also leaves room for
+    the runner, as every unit that can swap for a long time (host_reserve)."""
+    swap_limit = build_swap or kernel_swap_limit(kernel)
+    if swap_limit and not build_swap:
         try:
             # The unit may use the whole file that is active (a later unit of a job keeps the first one's file).
             swap_limit = prepare_kernel_swap(swap_limit)
@@ -1228,7 +1231,7 @@ def launch_github(kernel, command_args, deadline, log_mode='w'):
             print('kernel swap: not enough disk, lean runs without swap', flush=True)
             swap_limit = 0
     unit = 'bos-verifier-' + kernel
-    reserve = host_reserve(kernel)  # once: it reads the receipt (Reviewer, 2026-12-15)
+    reserve = bool(build_swap) or host_reserve(kernel)  # once: it reads the receipt (Reviewer, 2026-12-15)
     remaining = max(1, int(deadline - time.time()))
     args = ['sudo', 'systemd-run', '--wait', '--pipe', '--unit=' + unit,
             '--uid=' + str(os.getuid()), '--gid=' + str(os.getgid()),
@@ -1709,31 +1712,55 @@ def build_allowed(rel, is_dir, roots):
     return rest[0] in roots
 
 
+def chain_build_swap():
+    """The bytes of an active swap file for a chain's swap build, or 0 when the disk or a swap command refuses it: the build
+    then ends out of memory, as without this try."""
+    try:
+        return prepare_kernel_swap(chain_swap_bytes())
+    except (RuntimeError, OSError) as exc:  # NoSwapDisk too
+        print(f'build: no swap file ({exc})', flush=True)
+        return 0
+
+
 def build():
     """Split job 1: one parallel Lake build of the solution in the sandbox. A failed or partial build is
-    not fatal: pack keeps what exists, and job 2 continues or fails as one job would."""
+    not fatal: pack keeps what exists, and job 2 continues or fails as one job would.
+    A check chain only (task 21644015, verifier#322, run 48533342374: oom-kill at one Lake worker after 35 min): after an
+    oom-kill at one Lake worker the build continues one time with the swap file, in the same job and to the same deadline.
+    The attempt has swap_retry true. It is the last one of the chain: chain.build_state never continues after it."""
     sandbox_preflight()
     deadline = receipt()['started_unix'] + DEADLINE_SECONDS - BUILD_PACK_SECONDS
     if receipt().get('test_only') is True and receipt().get('smoke_build_seconds'):
         deadline = min(deadline, receipt()['started_unix'] + receipt()['smoke_build_seconds'])
     attempts = []
-    for jobs in LAKE_WORKERS[LAKE_WORKERS.index(first_lake_workers(receipt())):]:
+
+    def attempt(jobs, swap=0):
         if attempts:
-            if time.time() >= deadline:
-                break
             # A failed transient unit stays loaded, and systemd-run refuses its name until it is reset.
             subprocess.run(['sudo', 'systemctl', 'reset-failed', 'bos-verifier-build'], check=False,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             with (ART / 'build.log').open('a') as log:
-                log.write(f'VERIFIER build: oom-kill, the build continues with {jobs} Lake workers\n')
+                log.write(f'VERIFIER build: oom-kill, the build continues with {jobs} Lake workers'
+                          + (f' and {swap // 1024**3} GiB of swap' if swap else '') + '\n')
         command_args = sandbox_args() + ['/usr/bin/python3', str(WORK / 'control/inside.py'), str(WORK), 'build', str(jobs)]
         code, systemd_result, guard_stop, start, usage = launch_github('build', command_args, deadline,
-                                                                       'a' if attempts else 'w')
-        attempts.append({'lake_jobs': jobs, 'exit_code': code, 'systemd_result': systemd_result,
+                                                                       'a' if attempts else 'w', swap)
+        attempts.append({'lake_jobs': jobs, **({'swap_retry': True} if swap else {}), 'exit_code': code, 'systemd_result': systemd_result,
                          'wall_seconds': round(time.monotonic() - start, 3), **usage, 'guard_stop': guard_stop})
-        print(f'build: {jobs} Lake workers, exit {code}, {systemd_result}', flush=True)
-        if systemd_result != 'oom-kill' or guard_stop:
+        print(f'build: {jobs} Lake workers{", swap" if swap else ""}, exit {code}, {systemd_result}', flush=True)
+        return systemd_result == 'oom-kill' and not guard_stop
+
+    for jobs in LAKE_WORKERS[LAKE_WORKERS.index(first_lake_workers(receipt())):]:
+        if attempts and time.time() >= deadline:
             break
+        if not attempt(jobs):
+            break
+    else:
+        # An oom-kill at one Lake worker: fewer workers cannot help.
+        if chain_receipt(receipt()) and time.time() < deadline:
+            swap = chain_build_swap()
+            if swap:
+                attempt(LAKE_WORKERS[-1], swap)
     # The top-level fields are those of the last attempt, with the total time and the highest samples. A build that
     # continues the one of an earlier job (unpack restored its record) keeps the records of the earlier jobs in order.
     data = receipt()
@@ -2115,6 +2142,7 @@ def resource_units(data):
         attempts = [a for a in value.get('attempts') or [] if isinstance(a, dict)] if isinstance(value, dict) else []
         if attempts:
             units.extend((f'{name} attempt {i + 1}' + (f' ({label(a["lake_jobs"])} Lake workers)' if name == 'build' and 'lake_jobs' in a else '')
+                          + (' (swap)' if name == 'build' and a.get('swap_retry') is True else '')
                           + (f' ({label(a["nanoda_threads"])} nanoda threads)' if name == 'nanoda' and 'nanoda_threads' in a else '')
                           # The first stack size is every run's own, so only a larger one is named.
                           + (f' ({label(a["nanoda_stack_mib"])} MiB nanoda stack)' if name == 'nanoda' and a.get('nanoda_stack_mib', NANODA_STACK_MIB[0]) != NANODA_STACK_MIB[0] else ''), a)

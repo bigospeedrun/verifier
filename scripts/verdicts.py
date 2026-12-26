@@ -181,6 +181,7 @@ KERNEL_REASONS = {
     'timeout': 'the Lean check ran out of time',
     'disk_limit': 'the Lean check reached its disk limit',
     'build_chain_cap': 'the Lean build did not finish within the job and hour limits of the check chain',
+    'build_swap_deadline': 'the Lean build ran out of memory with one Lake worker, and its one more try with swap reached the time limit of the job',
     'check_chain_cap': 'the kernel check did not finish within the job and hour limits of the check chain',
     'chain_coverage': 'the segments of the kernel check do not cover the proof once, in order',
     'no_segment_record': 'the kernel check of the check chain did not start. This is a verifier problem; a maintainer looks at it',

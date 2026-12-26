@@ -209,9 +209,29 @@ class NewArtifactTests(unittest.TestCase):
             with self.subTest(downloads=downloads),self.assertRaises(urllib.error.HTTPError):
                 self.watch(downloads,[1,9],['in_progress'])
 
-    def test_the_final_publisher_still_fails_on_a_404(self):
-        with patch.object(live.p,'api',side_effect=urllib.error.HTTPError('zip',404,'Not Found',{},None)),\
-             self.assertRaisesRegex(live.p.ArtifactNotReady,'Artifact 9 is listed'):
-            live.p.download_artifact({'id':9,'size_in_bytes':9})
+    def test_the_final_publisher_reads_again_three_times_and_then_fails(self):
+        def read(answers,stage='final'):
+            """publish_pr() up to its first use of the archive: (reads, sleeps, the error)."""
+            reads,sleeps=[],[]
+            def api(path,raw=False):
+                if not raw:return {'run_attempt':1}
+                reads.append(path);answer=answers.pop(0)
+                if answer!=200:raise urllib.error.HTTPError(path,answer,'Error',{},None)
+                return b'raw'
+            with tempfile.TemporaryDirectory() as tmp:
+                event=Path(tmp)/'event.json';event.write_text(json.dumps({'workflow_run':{'id':123,'run_attempt':1}}))
+                with patch.dict(os.environ,GITHUB_EVENT_PATH=str(event)),patch.object(live.p,'api',side_effect=api),\
+                     patch.object(live.p,'validate_run_identity'),patch.object(live.p.time,'sleep',side_effect=sleeps.append),\
+                     patch.object(live.p,'read_archive',return_value={'pr-request.json':b'{"pr_number": 0}'}):
+                    try:live.p.publish_pr({'id':9,'size_in_bytes':9},stage=stage)
+                    except Exception as exc:return len(reads),sleeps,str(exc)
+        self.assertEqual(read([404,404,404,200]),(4,[5,15,30],'Invalid PR number'))  # The archive was read.
+        self.assertEqual(read([404]*4),(4,[5,15,30],'Artifact 9 is listed, but its download answers 404'))
+        self.assertEqual(read([403]),(1,[],'HTTP Error 403: Error'))
+        self.assertEqual(read([404],'lean')[:2],(1,[]))
+
+    def test_a_new_artifact_is_not_a_review_case(self):
+        # The watcher gives a ValueError or KeyError a review label.
+        self.assertFalse(issubclass(live.p.ArtifactNotReady,(ValueError,KeyError)))
 
 if __name__=='__main__':unittest.main()

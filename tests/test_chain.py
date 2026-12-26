@@ -171,6 +171,23 @@ class BuildLegTests(LegBase):
         self.assertEqual(out['next'], 'false')
         self.assertEqual(state['outcome']['reason'], 'lean_compile_error')
 
+    def test_the_swap_build_is_the_last_one_of_the_chain(self):
+        # Task 21644015: verifier.build marks its one attempt with swap (swap_retry).
+        def leg(result, code, **extra):
+            data = self.data(result, code); data['build']['attempts'][-1].update(swap_retry=True, **extra)
+            return self.leg('build1', data)
+        out, state = leg('success', 0)
+        self.assertEqual((out['done'], out['next'], state['build']), ('true', 'false', 'done'))
+        for result, code, extra, reason in [('timeout', 1, {}, 'build_swap_deadline'), ('oom-kill', 137, {}, 'out_of_memory'),
+                                            ('oom-kill', 137, {'guard_stop': 'disk space below 1 GiB'}, 'disk_limit')]:
+            with self.subTest(reason=reason):
+                out, state = leg(result, code, **extra)
+                self.assertEqual((out['done'], out['next'], state['outcome']), ('false', 'false', {'status': 'incomplete', 'reason': reason}))
+        # The result comment names the memory and the deadline. It is not a time stop of the chain: no requeue rule reads it.
+        receipt = {'status': 'not_verified', 'profile': self.profile, 'kernels': {'lean': {'status': 'incomplete', 'reason': 'build_swap_deadline'}}}
+        self.assertIn('ran out of memory with one Lake worker', verdicts.reason_line(receipt, 'lean_incomplete'))
+        self.assertFalse(verdicts.timed_out(receipt) or verdicts.chain_stopped(receipt))
+
     def test_caps_and_no_new_pack(self):
         out, state = self.leg('build3', self.data('timeout', 1, unpack='u' * 64))
         self.assertEqual((out['next'], state['outcome']), ('false', {'status': 'incomplete', 'reason': 'build_chain_cap'}))

@@ -100,6 +100,20 @@ def download_artifact(artifact):
     return read_archive(raw, artifact)
 
 
+# The final publisher of a PR result has no next poll, and no other run posts that result: it waits this long before each new read.
+FINAL_DOWNLOAD_WAITS = (5, 15, 30)
+
+
+def download_final_artifact(artifact):
+    for wait in FINAL_DOWNLOAD_WAITS:
+        try:
+            return download_artifact(artifact)
+        except ArtifactNotReady as exc:
+            print(f'{exc} - next try in {wait} seconds', flush=True)
+            time.sleep(wait)
+    return download_artifact(artifact)
+
+
 def digest(value):
     return hashlib.sha256(value).hexdigest()
 
@@ -547,7 +561,8 @@ def publish_pr(artifact_override=None, stage="final"):
         artifact = matches[0]
     else:
         artifact = artifact_override
-    files = download_artifact(artifact)
+    # The watcher (stage lean) reads again at its next poll.
+    files = download_artifact(artifact) if stage == 'lean' else download_final_artifact(artifact)
     request = json.loads(files['pr-request.json'])
     number = request['pr_number']
     if type(number) is not int or number <= 0:
