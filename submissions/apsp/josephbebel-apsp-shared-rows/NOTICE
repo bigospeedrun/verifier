@@ -1,0 +1,50 @@
+Notice for submissions/apsp/josephbebel-apsp-shared-rows
+
+Big O Speedrun added this file after the proof check. The author, Joseph Bebel,
+gave these corrections on 2026-12-28 in a comment on the pull request:
+https://github.com/bigospeedrun/verifier/pull/444#issuecomment-8146273665
+They supplement the header of Submission.lean. Where a comment in the Lean files
+says something different, this notice applies. The proof files are the ones that
+were checked; they were not edited for this notice.
+
+Third-party files that were changed
+  Comments in the OAISpec files say "Only change: import OAI.X -> import
+  OAISpec.X". That is not complete. The files from these three sources were
+  changed:
+  - OAISpec: from https://github.com/openai/math (lean/OAI) at commit
+    0a7d702ba75db81ba09de7600adeefcd637588c1. Apache License, Version 2.0.
+    The upstream files have no copyright headers, so none were removed.
+  - HarfeFP: harfe's fixed-point theorems. MIT License.
+  - AsymptoticSpectrumDistance and LogEnclosure: by Jeroen Zuiddam.
+    Apache License, Version 2.0.
+  The changes are:
+  - The files were converted to the Lean module system ("module",
+    "public import" / "meta import", "@[expose] public section").
+  - In about 38 places in OAISpec, the word "private" was removed.
+  - Proof-shrink "set_option" lines were added.
+  - A few proofs were fixed for the Mathlib version of this submission, for
+    example Finset.prod_le_prod₀ became Finset.prod_le_prod.
+  No statement or proof idea of these authors was changed. Their credit and
+  license lines are kept.
+
+License texts
+  Comments in the Lean files refer to OAISpec/LICENSE and HarfeFP/LICENSE. These
+  files do not exist here, because a submission pull request can add only Lean
+  files and its manifest.
+  - Apache License, Version 2.0: the file LICENSE at the root of this repository.
+  - MIT License of harfe's code: the full notice is in the header of
+    Submission.lean.
+
+Sources and predecessors
+  - The paper of Huanyi Zhou is "Asymptotic Spectral Geometry and the Complexity
+    of Tensors", arXiv:2611.38525v3. It relies on OpenAI's manuscripts and Lean
+    library, which are credited above.
+  - The pull request says that every inherited credit line is kept. Two
+    paragraphs about earlier submissions are not in the header:
+    - #356 (xgbtxy, prepared with OpenAI Codex). No declaration that #356 added
+      is in this submission.
+    - #339 (Joseph Bebel), the description of its full-fold route. This
+      submission reuses a part of that development.
+  - #339 cited these sources: Essayag and Zabokritskiy, Liu, Uznański,
+    Majdoddin, shreshth-s/thin-matrix-results and JoshuaQFEX/apsp-bound. They
+    are cited, not claimed.
