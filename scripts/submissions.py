@@ -423,10 +423,11 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # BigOSpeedrun.UnionClosed.IsUnionClosed (issue #405, run 50512454444), and M3 (one more hypothesis, 2 <= #A) was
 # refused with statement_mismatch on Race.bound (issue #406, run 50513908471).
 # Matrix multiplication (Nil, Ask 7fbff652, 2026-12-31): the full running time behind n^(9/4), with the bounds of overhead.py.
-# 'matrix-multiplication' is closed until its maintainer runs pass. 'matrix-multiplication-cubic' is not a race and stays
-# closed: the same statement, parser and target at the exponent 3 of the school method, because nobody has a proof at 9/4
-# that could test the route. Only the pinned maintainer smokes run it (smoke.MM_FIXTURES, test_only), and it publishes nothing.
-CLOSED = {'grh-measure', 'matrix-multiplication', 'matrix-multiplication-cubic'}
+# 'matrix-multiplication' opened after its maintainer runs (issues #459 to #467, docs/execution.md).
+# They ran under 'matrix-multiplication-cubic', which is not a race and stays closed: the same statement, parser and target at
+# the exponent 3 of the school method, because nobody has a proof at 9/4 that could test the route. Only the pinned maintainer
+# smokes run it (smoke.MM_FIXTURES, test_only), and it publishes nothing.
+CLOSED = {'grh-measure', 'matrix-multiplication-cubic'}
 
 
 def form_error(body):

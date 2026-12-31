@@ -510,7 +510,8 @@ imports under `Submission/`, with imports renamed to `Submission.*`; the `Submis
 
 ## Matrix multiplication
 
-**Not open yet** (Nil, Ask 7fbff652, 2026-12-31): the maintainer runs come first.
+Open since 2026-12-31 (Nil, Ask 7fbff652), after the maintainer runs at the exponent 3
+(see [the runs](execution.md#matrix-multiplication-runs-maintainers-only)).
 
 Issue route only. Use Lean `leanprover/lean4:v4.34.1` and the pins of `profiles/lake-manifest.json` (Mathlib `d13f23b`). The board
 asks for the full running time behind `n^(9/4)`. The bound is `n^9/4` alone or with one factor, such as `n^9/4 log^1.5` or

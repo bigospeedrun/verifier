@@ -28,8 +28,8 @@ Choose either route. Both use the same statement, record gate, and proof checks.
 See [the problem guide](docs/targets.md) for the exact target and Lean version.
 
 Use `dft`, `3sum`, `apsp`, `subset-sum`, `3sat`, `average-sensitivity`, `catalan`, `snaky`,
-`heilbronn-triangle`, `prime-gaps`, `unit-distance-grid`, `matroid-prophet`, `van-der-waerden`, `critical-line-zeros`
-`contingency-tables` or `union-closed` for `problem`. Use an exact nonnegative rational for `bound`, with at most 40 digits in
+`heilbronn-triangle`, `prime-gaps`, `unit-distance-grid`, `matroid-prophet`, `van-der-waerden`, `critical-line-zeros`,
+`contingency-tables`, `union-closed` or `matrix-multiplication` for `problem`. Use an exact nonnegative rational for `bound`, with at most 40 digits in
 each integer (300 for `heilbronn-triangle`, 1300 for `matroid-prophet` and `van-der-waerden`). For DFT, the bound is the
 saving s in O(n (log n)^(1-s)); a larger saving is better. For 3SUM and APSP, it is
 the exponent r in O(n^r); smaller is better. For Subset Sum, it is the exponent α in
@@ -60,7 +60,9 @@ for p = 17; a smaller p is better, then a smaller A, 0 is refused, p is a whole 
 80000 d^17, and only the issue route takes it. For Frankl's union-closed sets conjecture (an Other bounds row), it
 is the constant c such that every union-closed family other than {∅} has an element in at least c times
 its number of sets; a larger c is better, 0 is refused, above 1/2 is refused (the claim is false there), and only the
-issue route takes it. The ranges are 0 ≤ s ≤ 1,
+issue route takes it. For matrix multiplication, it is not a rational: it is the full running time, written `n^9/4` alone or with
+one factor (such as `n^9/4 log^1.5`), a faster running time is better, and only the issue route takes it
+([the guide](challenges/matrix-multiplication/OVERHEAD.md) has all forms and their order). The ranges are 0 ≤ s ≤ 1,
 0 ≤ r ≤ 2 for 3SUM, 0 ≤ r ≤ 3 for APSP, 0 ≤ α ≤ 1 for Subset Sum, 0 ≤ α ≤ 100 for 3-SAT, 0 ≤ C ≤ 8 for
 average sensitivity, 0 ≤ μ ≤ 100000000 for Catalan, 0 ≤ n ≤ 100 for Snaky,
 0 < η ≤ 5/6 for Heilbronn, 0 ≤ B ≤ 100000 for prime gaps, 0 ≤ v ≤ 100 for the unit-distance final grid, 0 < c ≤ 1 for the matroid prophet, 0 < c ≤ 1000 for the van der Waerden numbers,

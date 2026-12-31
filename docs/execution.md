@@ -885,6 +885,43 @@ and `a89e270a` at `1197/3125` in M1):
 In M1, M2 and M3, nanoda stops on the same changed declaration, but its receipt says `ambiguous_failure`; the
 contingency-table mutations (#353, #354) and #379 show the same, so it is not new to this route.
 
+### Matrix multiplication runs (maintainers only)
+
+The `matrix-multiplication` route for the full running time behind n^(9/4) (Nil, Ask 7fbff652) opened after these runs. Nobody
+has a proof at n^(9/4), so they use the closed test key `matrix-multiplication-cubic`: the same statement, parser and target at the
+exponent 3, where the school method proves every bound. The runs use our own repository
+`https://github.com/bigospeedrun/verifier-smoke-matrix-multiplication`: `OverheadStatement.lean` byte for byte, `School.lean` (at
+most 2 n^3 operations for every n) and one `Race.bound` per branch. One test issue per entry of `smoke.MM_FIXTURES` and
+`smoke.MM_MUTATIONS`. They post nothing. Read the receipts.
+
+- the statement build (desktop, 2026-12-31, Lean `v4.34.1`, Mathlib `d13f23b`): all 407 generated targets that we tried (each of
+  the 203 shapes with two numbers, and the bound without a factor) compile at the exponent 9/4, and all 407 are proven at the
+  exponent 3;
+- each of the six smokes (one bound without a factor, one per family of factors, and one with `0+`) must pass, with only the three
+  axioms on `Race.bound`, and Comparator accepted by Lean and by nanoda;
+- M1 (`n^3 log^1.4` on the branch that proves `n^3 log^1.5`) must end with `statement_mismatch` on `Race.bound`;
+- the control (branch `control-sorry`: `Race.bound` by `sorry`) must fail the axiom audit on `sorryAx`;
+- M2 (branch `m2-free-products`: the statement copy counts a multiplication as free, and the proof still builds) must end with
+  `statement_mismatch` on a definition of the model.
+
+Results (verifier `69c186ff`, 2026-12-31):
+
+- the six smokes passed, each with only `propext`, `Classical.choice` and `Quot.sound` on `Race.bound`, and with
+  `comparator_acceptance` by Lean (33 to 40 s) and by nanoda (29 to 35 s), sampled peak at most 1.16 GB. A run took about 16 min in
+  two jobs, nearly all of it for the setup. The proofs are small, so a real proof takes longer:
+  - `n^3`: issue #459, run 52983822574, challenge `803333e8`
+  - `n^3 2^(0.1 log*)`: issue #460, run 52986189752, challenge `f7b805da`
+  - `n^3 loglog^2`: issue #461, run 52988580344, challenge `2121d298`
+  - `n^3 log^1.5`: issue #462, run 52991201768, challenge `63968f19`
+  - `n^3 2^(20 log^2/3 loglog^-1/3)`: issue #463, run 52993736050, challenge `da6719c9`
+  - `n^3 2^(0+ log/log*)`: issue #464, run 52996371833, challenge `fba6444a`
+- M1 (issue #465, run 52999047847, challenge `1ea1fdc6`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `Race.bound`, after a complete build and a passing axiom audit;
+- the control (issue #466, run 53002152538, challenge `63968f19`) ended `not_verified` (`axiom_audit_incomplete`), as designed: the
+  audit found `sorryAx` on `Race.bound`;
+- M2 (issue #467, run 53005442736, challenge `803333e8`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `OAI.MatrixMultiplication.Arithmetic.Gate.cost`, after a complete build and a passing axiom audit.
+
 ### Van der Waerden runs (maintainers only)
 
 The van der Waerden route (verifier #259) opened on 2026-12-08 after these runs passed. The author's package is in the

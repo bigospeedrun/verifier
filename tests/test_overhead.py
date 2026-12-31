@@ -171,11 +171,13 @@ class GateTests(unittest.TestCase):
             self.runs([('open', '9/4', 'strict-upper-bound', None, True)], 'n^9/4')
 
 
-class ClosedTests(unittest.TestCase):
-    def test_the_route_is_closed(self):
-        # Until the maintainer runs pass. The form does not offer it, and no issue can select it.
-        self.assertIn(KEY, s.CLOSED)
-        self.assertNotIn('matrix', (ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
+class OpenTests(unittest.TestCase):
+    def test_the_route_is_open_and_the_test_key_is_not(self):
+        self.assertNotIn(KEY, s.CLOSED)
+        self.assertIn(CUBIC, s.CLOSED)
+        form = (ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text()
+        self.assertIn('union-closed, matrix-multiplication]', form)
+        self.assertNotIn(CUBIC, form)
 
 
 if __name__ == '__main__':
