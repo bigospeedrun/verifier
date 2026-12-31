@@ -62,6 +62,20 @@ theorem Race.bound : BoundForEvery ((9 : ℝ) / 4) (logPower ((0 : ℝ) / 1) ((1
 `OverheadValidation.lean` is not trusted. It proves that the shapes are in the right order, that a smaller number or a smaller
 shape gives every weaker bound, and that every bound gives `n^(9/4 + ε)` for every `ε > 0`.
 
+## Which file to use in your proof
+
+- **Your proof does not import OpenAI's library:** copy `OverheadStatement.lean` byte for byte and import it.
+- **Your proof imports OpenAI's library** (`lean/OAI/LinearAlgebra/MatrixMultiplication/`): copy `OverheadForLibrary.lean` as it is and import
+  it. Do not use `OverheadStatement.lean` too, because both files and the library declare the same names. Do not copy our definitions from the
+  statement file by hand: Lean then builds a slightly different constant, and the check refuses a correct proof with "Const does not match".
+  Lean shows a warning about `complexAlpha._proof_1` in this file. You can ignore it.
+- **Take the library from [openai/math at fd4aeeb](https://github.com/openai/math/tree/fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb/lean/OAI/LinearAlgebra/MatrixMultiplication)**, the
+  version of our statement. The later version of 24 November 2026 defines the circuit model in another order, and the check refuses it for the same
+  reason. In this folder only `Model.lean` and `Arithmetic/Programs.lean` differ between the two versions.
+
+In both cases your theorem is `Race.bound` with the target above. Put every file under `Submission/` and change the imports to match.
+You can also use `OverheadValidation.lean` with the library: change its first line to import your copy of `OverheadForLibrary.lean`.
+
 ## Submit
 
 Use Lean `leanprover/lean4:v4.34.1` and the pins of `profiles/lake-manifest.json` (Mathlib `d13f23b`). Use the issue route: a

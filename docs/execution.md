@@ -287,6 +287,10 @@ text names another constant when the definitions before it differ. The GRH smoke
 that one definition; a copy of the whole `src/Statements.lean` gave an equal constant (desktop test 2026-12-15, Lean
 v4.34.1; repro in the BOS notes). An upstream `Challenge.lean` that imports its statement file never meets this. A race challenge is not affected:
 the submission's own statement file is a byte copy of our challenge file, so both sides have the same module order.
+That is true only for a full copy. A proof that imports OpenAI's library cannot use one (the names are declared twice), and a copy of our part
+alone is refused. Comparator on Nil's desktop, 2026-12-31, for the matrix multiplication statement: a full copy is accepted; our part copied
+next to OpenAI's `Model.lean` is refused on `logStar`; `OverheadForLibrary.lean`, which names OpenAI's helper constant for the real number 2,
+is accepted with `Model.lean` of openai/math fd4aeeb and refused on `Gate.cost` with the later one of 92b516e, which defines `cost` before `eval`.
 
 The trusted DFT statement is based on our saved OpenAI challenge, not the
 submission's challenge. It covers every positive length and every complex

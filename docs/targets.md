@@ -519,7 +519,8 @@ asks for the full running time behind `n^(9/4)`. The bound is `n^9/4` alone or w
 `python3 scripts/overhead.py "n^9/4 log^1.5"` prints the target of a bound. The trusted statement is
 `challenges/matrix-multiplication/OverheadStatement.lean`. Copy it byte for byte into your sources (for example
 `Submission/OverheadStatement.lean`) and import it; do not define its names again. It holds OpenAI's model file, so it has three
-`sorry` proofs, which `Race.bound` must not use. The target of `n^9/4 log^1.5` is:
+`sorry` proofs, which `Race.bound` must not use. A proof that imports OpenAI's library uses `OverheadForLibrary.lean` in its place
+([which file to use](../challenges/matrix-multiplication/OVERHEAD.md#which-file-to-use-in-your-proof)). The target of `n^9/4 log^1.5` is:
 
 ```lean
 import Submission.OverheadStatement

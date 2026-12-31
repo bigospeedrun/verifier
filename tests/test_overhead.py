@@ -102,6 +102,23 @@ class StatementTests(unittest.TestCase):
                          ['log', 'logLog', 'logLogLog', 'logStar', 'logPower', 'logOverLogLogLog', 'logOverLogStar', 'Attained',
                           'Bound', 'BoundForEvery'])
 
+    def test_the_library_file_has_the_same_definitions(self):
+        # OverheadForLibrary.lean is for a proof on OpenAI's library. It must be our part of the statement, with only the real number 2
+        # written as OpenAI's helper constant (docs/execution.md, copied statements). Comparator accepted it on 2026-12-31 (desktop).
+        namespace = 'namespace BigOSpeedrun.MatrixMultiplicationOverhead\n'
+        library = (FOLDER / 'OverheadForLibrary.lean').read_text()
+        head, ours = library.split(namespace)
+        self.assertEqual(re.findall(r'^import .*$', head, re.M), ['import OAI.LinearAlgebra.MatrixMultiplication.Model'])
+        two = re.findall(r'\n/-- The real number 2\..*?-/\nlocal notation "two" =>\n.*?\n.*?\n', ours, re.S)
+        self.assertEqual(len(two), 1)
+        self.assertTrue(two[0].endswith('\n  (@OfNat.ofNat ℝ (nat_lit 2)\n    (@instOfNatAtLeastTwo ℝ (nat_lit 2) Real.instNatCast '
+                                        'OAI.MatrixMultiplication.Arithmetic.complexAlpha._proof_1))\n'))
+        # A plain 2 in one of the definitions makes another helper constant, and Comparator refuses the proof.
+        code = re.sub(r'/--.*?-/', '', ours.replace(two[0], ''), flags=re.S)
+        self.assertNotRegex(code, r'(?<![\w.])2(?![\w.])')
+        ours = ours.replace(two[0], '').replace('Real.logb two', 'Real.logb 2').replace('two ^ (C * M n)', '(2 : ℝ) ^ (C * M n)')
+        self.assertEqual(ours, self.text.decode().split(namespace)[1])
+
     def test_the_profiles(self):
         self.assertEqual(PROFILES[KEY], PROFILES[CUBIC])
         self.assertEqual(PROFILES[KEY]['challenge_sha256'], hashlib.sha256(self.text).hexdigest())
