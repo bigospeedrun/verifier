@@ -406,5 +406,39 @@
     "bound_kind": "frequency",
     "maximum": "1/2",
     "upstream_commit": "836bc68103eb087a7f5c480da2d3be9f6392c6ff"
+  },
+  "matrix-multiplication": {
+    "challenge_file": "challenges/matrix-multiplication/OverheadStatement.lean",
+    "challenge_sha256": "c06e3d56a1a181ec2a39d317572e40c3e13437e5e5980369f23bd435c1fab63b",
+    "lean_toolchain": "leanprover/lean4:v4.34.1",
+    "manifest_file": "profiles/lake-manifest.json",
+    "tools_file": "profiles/tools.json",
+    "solution_module": "Submission",
+    "source_roots": [
+      "Submission"
+    ],
+    "theorem_names": [
+      "Race.bound"
+    ],
+    "bound_kind": "overhead",
+    "upstream_commit": "fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb",
+    "runner": "github-split"
+  },
+  "matrix-multiplication-cubic": {
+    "challenge_file": "challenges/matrix-multiplication/OverheadStatement.lean",
+    "challenge_sha256": "c06e3d56a1a181ec2a39d317572e40c3e13437e5e5980369f23bd435c1fab63b",
+    "lean_toolchain": "leanprover/lean4:v4.34.1",
+    "manifest_file": "profiles/lake-manifest.json",
+    "tools_file": "profiles/tools.json",
+    "solution_module": "Submission",
+    "source_roots": [
+      "Submission"
+    ],
+    "theorem_names": [
+      "Race.bound"
+    ],
+    "bound_kind": "overhead",
+    "upstream_commit": "fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb",
+    "runner": "github-split"
   }
 }

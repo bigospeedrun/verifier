@@ -508,4 +508,29 @@ imports under `Submission/`, with imports renamed to `Submission.*`; the `Submis
 `autoImplicit = false`. The Lean source must be under 150 MB in total. See
 [the statement README](../challenges/other-union-closed/README.md).
 
+## Matrix multiplication
+
+**Not open yet** (Nil, Ask 7fbff652, 2026-12-31): the maintainer runs come first.
+
+Issue route only. Use Lean `leanprover/lean4:v4.34.1` and the pins of `profiles/lake-manifest.json` (Mathlib `d13f23b`). The board
+asks for the full running time behind `n^(9/4)`. The bound is `n^9/4` alone or with one factor, such as `n^9/4 log^1.5` or
+`n^9/4 2^(3 log^1/2)`; [the guide](../challenges/matrix-multiplication/OVERHEAD.md) has all forms and their order, and
+`python3 scripts/overhead.py "n^9/4 log^1.5"` prints the target of a bound. The trusted statement is
+`challenges/matrix-multiplication/OverheadStatement.lean`. Copy it byte for byte into your sources (for example
+`Submission/OverheadStatement.lean`) and import it; do not define its names again. It holds OpenAI's model file, so it has three
+`sorry` proofs, which `Race.bound` must not use. The target of `n^9/4 log^1.5` is:
+
+```lean
+import Submission.OverheadStatement
+
+open BigOSpeedrun.MatrixMultiplicationOverhead
+
+theorem Race.bound : Bound ((9 : ℝ) / 4) (logPower ((0 : ℝ) / 1) ((1 : ℝ) / 1)) ((3 : ℝ) / 2) := by
+  -- Supply the proof.
+```
+
+The verifier stages no other library: put every other source that your proof imports under `Submission/`, also the Brouwer
+fixed-point library that OpenAI's proof uses, with imports renamed to `Submission.*`. The `Submission` root builds with
+`autoImplicit = false`. The Lean source must be under 150 MB in total.
+
 Integer multiplication has no trusted statement in this gate.

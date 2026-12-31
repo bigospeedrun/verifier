@@ -266,6 +266,28 @@ GRH_REPO = 'https://github.com/leanprover-community/riemann-hypothesis'
 GRH_COMMIT = '2d39be8e0f21c2e58b067f6e70e6d21dc63a4c99'
 GRH_FIXTURE = ('grh-measure', '1', GRH_REPO, GRH_COMMIT)
 GRH_TAG = 'grh-measure-2d39be8-v1'
+# The matrix multiplication runs before that problem opens (Nil, Ask 7fbff652, 2026-12-31), on our own repository
+# bigospeedrun/verifier-smoke-matrix-multiplication. Nobody has a proof at n^(9/4), so the runs use the closed test key
+# matrix-multiplication-cubic: the same statement, parser and target at n^3, where the school method proves every shape
+# (overhead.EXPONENTS; the site knows no such key). One branch per form must PASS with only propext, Classical.choice and
+# Quot.sound on Race.bound. M1 (n^3 log^1.4 on the branch that proves log^1.5) must end with statement_mismatch on Race.bound,
+# the control (Race.bound by sorry) at the axiom audit on sorryAx, and M2 (the statement copy counts a multiplication as
+# free, and the proof still builds) with statement_mismatch on the model.
+MM_REPO = 'https://github.com/bigospeedrun/verifier-smoke-matrix-multiplication'
+MM_KEY = 'matrix-multiplication-cubic'
+MM_FIXTURES = {
+    'matmul-cubic-attained-v1': (MM_KEY, 'n^3', MM_REPO, '5cf96e7f716ac7bbbc28ed175a55acbc3deda71e'),
+    'matmul-cubic-log-star-v1': (MM_KEY, 'n^3 2^(0.1 log*)', MM_REPO, 'ee4da4644e7a72fcf95935d671ea7369b9cea017'),
+    'matmul-cubic-loglog-power-v1': (MM_KEY, 'n^3 loglog^2', MM_REPO, 'aa337bd282c1941e48b5fe47fabb8bd78f6aba05'),
+    'matmul-cubic-log-power-v1': (MM_KEY, 'n^3 log^1.5', MM_REPO, '7bac5a4fbc9cf18343dd774440fba28f7662ae81'),
+    'matmul-cubic-shape-v1': (MM_KEY, 'n^3 2^(20 log^2/3 loglog^-1/3)', MM_REPO, '651035cec3029d0f2a4f2153ede3a6eea67a6124'),
+    'matmul-cubic-zero-plus-v1': (MM_KEY, 'n^3 2^(0+ log/log*)', MM_REPO, '5a953690c5780338da016b9791d8761ab38264fd'),
+}
+MM_MUTATIONS = {
+    'matmul-cubic-m1-log1.4-v1': (MM_KEY, 'n^3 log^1.4', MM_REPO, '7bac5a4fbc9cf18343dd774440fba28f7662ae81'),
+    'matmul-cubic-control-v1': (MM_KEY, 'n^3 log^1.5', MM_REPO, '7eac4fdd43356655f6ad04605bfe89dc16214830'),
+    'matmul-cubic-m2-free-products-v1': (MM_KEY, 'n^3', MM_REPO, '00772685a45297b272b6c783038df133d9fe2253'),
+}
 # The 3SUM nanoda smoke (task bf4c5245, Lead GO B+ 2026-12-20): LSpinoti's 3SUM proof of verifier #393 (run 50029619219:
 # Lean 151 min, then nanoda cut at the deadline after 178 min), rerun test_only on the patched anthropic-tools Comparator
 # (nanoda at 2 threads, no second Lean replay). It measures nanoda's time and peak; the row of #393 does not change.
@@ -280,7 +302,8 @@ SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATI
           SAT_TAG: SAT_FIXTURE, **SAT_MUTATIONS, UDG_TAG: UDG_FIXTURE, **UDG_MUTATIONS,
           MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS,
           CLZ_TAG: CLZ_FIXTURE, **CLZ_MUTATIONS, CT_TAG: CT_FIXTURE, **CT_MUTATIONS,
-          GRH_TAG: GRH_FIXTURE, UC_TAG: UC_FIXTURE, **UC_MUTATIONS, TS_TAG: TS_FIXTURE}
+          GRH_TAG: GRH_FIXTURE, UC_TAG: UC_FIXTURE, **UC_MUTATIONS, TS_TAG: TS_FIXTURE,
+          **MM_FIXTURES, **MM_MUTATIONS}
 
 
 def fixture(sub):

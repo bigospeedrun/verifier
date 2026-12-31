@@ -14,6 +14,7 @@ import urllib.error
 from http.client import IncompleteRead
 import time
 from datetime import datetime, timezone
+import overhead
 from verdicts import admission, compile_error_comment, deterministic_setup_failure, reason_line
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,6 +105,17 @@ def dft_k(submission):
 
 
 K_RELATIONS = ('attained', 'endpoint')
+
+
+MATRIX = 'matrix-multiplication'
+
+
+def overhead_key(row):
+    """Third key of a matrix-multiplication row or record, a smaller key first: the key of its overhead field, a bound text of
+    overhead.py. A row with no field proves n^(9/4+e) for every e > 0 only; it ranks after every row with one."""
+    if row.get('overhead') is None:
+        return len(overhead.SHAPES) + 1, Fraction(0)
+    return overhead.parse(MATRIX, row['overhead'])
 
 
 def dft_key(row):
@@ -288,6 +300,10 @@ def validate_submission(value):
     elif dft_k(value) is not None:
         # A k bound "loglogpow:K" or "loglogpow:K+" (KPOW); the text is already the normal form.
         bound, bound_text = None, value['bound']
+    elif value['problem'] in overhead.EXPONENTS:
+        # "n^9/4" with at most one factor (overhead.parse); the text is already the one spelling of its key.
+        overhead.parse(value['problem'], value['bound'])
+        bound, bound_text = None, value['bound']
     elif value['problem'] == CT:
         # "A" or "A*d^p" (ct_bound); the text is already the normal form. The range ends at (CT_DEGREE, maximum).
         p, a = ct_bound(value['bound'])
@@ -338,7 +354,8 @@ MODEL_IDS = {'dft': 'exact-dft/uniform-exact-arithmetic', '3sum': '3sum/word-ram
              '3sat': '3sat/randomized-bit-model', 'unit-distance-grid': 'other/unit-distance-grid',
              'matroid-prophet': 'other/matroid-prophet', 'van-der-waerden': 'other/van-der-waerden',
              'critical-line-zeros': 'other/critical-line-zeros', 'contingency-tables': 'other/contingency-tables',
-             'union-closed': 'other/union-closed'}
+             'union-closed': 'other/union-closed',
+             'matrix-multiplication': 'matrix-multiplication/arithmetic-circuit-complex'}
 # Other bounds rows with a trusted statement: the record gate reads the row, not a board file.
 OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime-gaps', 'unit-distance-grid', 'matroid-prophet',
          'van-der-waerden', 'critical-line-zeros', 'contingency-tables', 'union-closed'}
@@ -405,7 +422,11 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # sorryAx (issue #404, run 50511482700), M2 (a changed IsUnionClosed) was refused with statement_mismatch on
 # BigOSpeedrun.UnionClosed.IsUnionClosed (issue #405, run 50512454444), and M3 (one more hypothesis, 2 <= #A) was
 # refused with statement_mismatch on Race.bound (issue #406, run 50513908471).
-CLOSED = {'grh-measure'}
+# Matrix multiplication (Nil, Ask 7fbff652, 2026-12-31): the full running time behind n^(9/4), with the bounds of overhead.py.
+# 'matrix-multiplication' is closed until its maintainer runs pass. 'matrix-multiplication-cubic' is not a race and stays
+# closed: the same statement, parser and target at the exponent 3 of the school method, because nobody has a proof at 9/4
+# that could test the route. Only the pinned maintainer smokes run it (smoke.MM_FIXTURES, test_only), and it publishes nothing.
+CLOSED = {'grh-measure', 'matrix-multiplication', 'matrix-multiplication-cubic'}
 
 
 def form_error(body):
@@ -593,6 +614,9 @@ def challenge_source(submission):
         args = ' '.join(f'(({e.numerator} : ℚ) / {e.denominator})' for e in parse_sssp(submission['bound']))
         target = f'theorem Race.bound : BigOSpeedrun.DirectedSSSP.Bound {args} := by\n  sorry\n'
         return base + '\n-- Big O Speedrun exact-bound target; generated from validated integers.\n' + target
+    if submission['problem'] in overhead.EXPONENTS:
+        return (base + '\n-- Big O Speedrun exact-bound target; generated from the parsed bound.\n'
+                + overhead.target(submission['problem'], submission['bound']))
     rate = dft_rate(submission)
     if rate is not None:
         # The statement of the maintainer check of verifier#237 (challenges/dft/Quant237.lean on the branch
@@ -872,6 +896,8 @@ def range_end(problem):
     stepping stone). The profile maximum, or 0 where a higher saving is better (HIGHER)."""
     if problem in HIGHER:
         return Fraction(0)
+    if problem == MATRIX:
+        return overhead.EXPONENTS[MATRIX]  # with no overhead: below every bound that the form takes (overhead_key)
     return Fraction(json.loads((ROOT / 'profiles/direct.json').read_text())[problem]['maximum'])
 
 
@@ -952,14 +978,17 @@ def current_record(problem, issue_url):
     # Mirrors the site comparison (site data/direct_import.py open_rank): exact score
     # first, and an open endpoint is weaker than an attained value at the same score. On dft a rate row (RATE) is
     # better than an open 1/2 with no C, and a smaller C rounded up to 4 decimals is better; a k row (KPOW) is better
-    # than both, a smaller exact K is better, and at an equal K attained before endpoint (dft_key).
-    key = lambda r: (Fraction(r['score']), open_rank(problem) if r.get('score_relation') == 'strict-upper-bound' else 0,
-                     dft_key(r) if problem == 'dft' else (0, 0))
+    # than both, a smaller exact K is better, and at an equal K attained before endpoint (dft_key). On matrix-multiplication
+    # the third key is the overhead (overhead_key).
+    third = {'dft': dft_key, MATRIX: overhead_key}.get(problem, lambda r: (0, 0))
+    key = lambda r: (Fraction(r['score']), open_rank(problem) if r.get('score_relation') == 'strict-upper-bound' else 0, third(r))
     best = (max if problem in HIGHER else min)(records, key=key)
     leaders = [r for r in records if key(r) == key(best)]
     # The record gives the third key of the leaders (the rounded C, or the exact K and its relation), as the site's
     # current_record_gate.
     extra = dft_key_fields(key(best)[2]) if problem == 'dft' else {}
+    if problem == MATRIX and best.get('overhead') is not None:
+        extra = {'overhead': best['overhead']}
     return {'schema_version': 1, 'score': str(Fraction(best['score'])), **extra,
             'score_relation': best.get('score_relation', 'attained'),
             'leader_ids': sorted(r['id'] for r in leaders),
@@ -1019,6 +1048,13 @@ def qualifies_for_run(submission, record):
         if candidate == current:
             return record.get('any_lean_verified_at_bound') is False
         return candidate < current
+    if submission['problem'] == MATRIX:
+        # The exponent, then the overhead (overhead_key): every row and every bound of this board is an attained value.
+        if record['score_relation'] != 'attained':
+            raise ValueError('Current record has another relation')
+        candidate = (overhead.EXPONENTS[MATRIX], overhead.parse(MATRIX, submission['bound']))
+        current = (Fraction(record['score']), overhead_key(record))
+        return record.get('any_lean_verified_at_bound') is False if candidate == current else candidate < current
     rate, k = dft_rate(submission), dft_k(submission)
     if rate is not None:
         candidate = (RATE_SCORE, open_rank('dft'), (1, -rate_rounded(rate)))
@@ -1048,7 +1084,8 @@ BOARDS = {'dft': ('Exact discrete Fourier transform', 'exact-dft'), '3sum': ('3S
           'van-der-waerden': ('Van der Waerden numbers', 'other/van-der-waerden'),
           'critical-line-zeros': ('Zeta zeros on the critical line', 'other/critical-line-zeros'),
           'contingency-tables': ('Contingency-table sampling', 'other/contingency-tables'),
-          'union-closed': ("Frankl's union-closed sets conjecture", 'other/union-closed')}
+          'union-closed': ("Frankl's union-closed sets conjecture", 'other/union-closed'),
+          'matrix-multiplication': ('Matrix multiplication', 'matrix-multiplication')}
 
 
 def board_line(problem):

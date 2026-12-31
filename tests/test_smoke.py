@@ -720,6 +720,49 @@ class UnionClosedSmokeTests(SilentSmokeBase, unittest.TestCase):
         self.assertFalse(Path('requests').exists())
 
 
+class MatrixMultiplicationSmokeTests(SilentSmokeBase, unittest.TestCase):
+    """The matrix multiplication runs before that problem opens (Nil, Ask 7fbff652): our own fixture repository, one branch per
+    bound form and mutation, under the closed test key at the exponent 3, on a maintainer test issue only."""
+    TAGS = {**smoke.MM_FIXTURES, **smoke.MM_MUTATIONS}
+
+    def issue(self,labels=('test',),tag='matmul-cubic-log-power-v1',**fields):
+        from test_submissions import issue
+        problem,bound,repo,commit=self.TAGS[tag]
+        item=issue(95,**{'problem':problem,'bound':bound,'commit':commit,**fields})
+        item['body']=item['body'].replace('https://github.com/example/proof',repo)
+        return dict(item,labels=[{'name':name} for name in labels])
+
+    def test_fixtures(self):
+        self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
+        self.assertEqual({(p,r) for p,_,r,_ in self.TAGS.values()},{('matrix-multiplication-cubic','https://github.com/bigospeedrun/verifier-smoke-matrix-multiplication')})
+        self.assertIn(smoke.MM_KEY,s.CLOSED)
+        # Every form of a bound has a run that must pass, each on its own commit.
+        passing=[b for _,b,_,_ in smoke.MM_FIXTURES.values()]
+        self.assertEqual(passing,['n^3','n^3 2^(0.1 log*)','n^3 loglog^2','n^3 log^1.5','n^3 2^(20 log^2/3 loglog^-1/3)','n^3 2^(0+ log/log*)'])
+        self.assertEqual(len({c for *_,c in smoke.MM_FIXTURES.values()}),6)
+        self.assertEqual(smoke.MM_MUTATIONS['matmul-cubic-m1-log1.4-v1'][3],smoke.MM_FIXTURES['matmul-cubic-log-power-v1'][3])
+        for *_,commit in self.TAGS.values():
+            self.assertRegex(commit,'^[0-9a-f]{40}$')
+
+    def test_dispatch_selects_one_silent_issue_entry(self):
+        for tag,pinned in self.TAGS.items():
+            with self.subTest(tag=tag):
+                selected=self.dispatch(self.issue(tag=tag))
+                self.assertEqual(smoke.fixture(selected['submission']),pinned)
+                self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,tag,'smoke'))
+                self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
+                self.assertEqual(selected['inputs']['challenge_file'],'challenges/matrix-multiplication/OverheadStatement.lean')
+
+    def test_only_a_maintainer_test_issue_with_a_fixture_form(self):
+        for item in [self.issue(labels=()),self.issue(bound='n^3 log^1.6'),self.issue(commit='b'*40),self.issue(bound='n^9/4 log^1.5'),
+                     self.issue(problem='matrix-multiplication'),self.issue(problem='matrix-multiplication',bound='n^9/4 log^1.5')]:
+            with self.subTest(body=item['body'][:200],labels=item['labels']),self.assertRaises(ValueError):
+                self.dispatch(item)
+        with self.assertRaises(ValueError):
+            self.dispatch(self.issue(),actor='someone-else')
+        self.assertFalse(Path('requests').exists())
+
+
 class ThreeSatSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The 3-SAT runs before that problem opens (task 07840cc3, verifier #192): our own fixture repository, one branch per
     case, on a maintainer test issue only, test_only, silent, no record gate. They run on the check chain."""
@@ -847,9 +890,9 @@ class GrhMeasureSmokeTests(SilentSmokeBase, unittest.TestCase):
         self.assertEqual(smoke.GRH_FIXTURE,('grh-measure','1',self.REPO,'2d39be8e0f21c2e58b067f6e70e6d21dc63a4c99'))
         self.assertEqual(smoke.GRH_TAG,'grh-measure-2d39be8-v1')
         self.assertEqual(smoke.SILENT[smoke.GRH_TAG],smoke.GRH_FIXTURE)
-        # The only key of a smoke that is closed to everyone else is grh-measure (union-closed opened on 2026-12-19).
+        # The keys of a smoke that are closed to everyone else: this one and the matrix multiplication test key.
         self.assertIn('grh-measure',s.CLOSED)
-        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure'})
+        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure',smoke.MM_KEY})
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         selected=self.dispatch(self.issue())
