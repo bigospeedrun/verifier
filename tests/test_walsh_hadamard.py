@@ -121,10 +121,9 @@ class RouteTests(unittest.TestCase):
             record = s.other_record(KEY, 'u1')     # a Claimed row never gates
             self.assertEqual((record['score'], record['any_lean_verified_at_bound']), ('3/2', False))
 
-    def test_the_route_is_closed(self):
-        # Until the maintainer runs pass (smoke.WH_FIXTURE, smoke.WH_MUTATIONS). The form does not offer it.
-        self.assertIn(KEY, s.CLOSED)
-        self.assertNotIn('walsh', (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
+    def test_the_route_is_open(self):
+        self.assertNotIn(KEY, s.CLOSED)
+        self.assertIn(f'matrix-multiplication, {KEY}]', (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
         self.assertEqual(smoke.WH_KEY, KEY)
         self.assertEqual(s.board_line(KEY), 'Depth-two Walsh-Hadamard transform board: https://bigospeedrun.com/other/' + KEY)
 

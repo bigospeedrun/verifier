@@ -891,9 +891,8 @@ contingency-table mutations (#353, #354) and #379 show the same, so it is not ne
 
 ### Depth-two Walsh-Hadamard runs (maintainers only)
 
-The `walsh-hadamard-depth-two` route (Nil and Lead, 2026-12-31) stays in `submissions.CLOSED` until these runs end as designed. They use our
-own repository `https://github.com/bigospeedrun/verifier-smoke-walsh-hadamard`. One test issue per entry of `smoke.WH_FIXTURE` and
-`smoke.WH_MUTATIONS`. They post nothing. Read the receipts.
+The `walsh-hadamard-depth-two` route (Nil and Lead, 2026-12-31) opened after these runs. They use our own repository
+`https://github.com/bigospeedrun/verifier-smoke-walsh-hadamard`. One test issue per entry of `smoke.WH_FIXTURE` and `smoke.WH_MUTATIONS`. They post nothing. Read the receipts.
 
 - the statement build (desktop, 2026-12-31, Lean `v4.34.1`, Mathlib `d13f23b`): `Statement.lean`, `Validation.lean`, the generated
   challenge at 3/2 and 7/5 and all four branches build; the results use only `propext`, `Classical.choice` and `Quot.sound`;
@@ -907,6 +906,19 @@ own repository `https://github.com/bigospeedrun/verifier-smoke-walsh-hadamard`. 
 - M3 (branch `m3-constant`: the constant can depend on `n`, which makes the bound empty, and the proof builds) must end with
   `statement_mismatch` on `BigOSpeedrun.WalshHadamard.BoundOver`. A build failure in M1, M2 or M3 is not the reason we look for;
 - a bound below 1, or 3/2 and above, needs no run: the form refuses it (offline tests).
+
+Results (verifier `301d6d5a`, 2027-01-01):
+
+- the smoke (issue #485, run 53202748866, challenge `04848c7d`) passed: only `propext`, `Classical.choice` and `Quot.sound` on `Race.bound`,
+  `comparator_acceptance` by Lean (46 s) and by nanoda (30 s), sampled peak 1.32 GB. The proof is small, so a real proof takes longer;
+- M1 (issue #486, run 53203876397, challenge `93639883`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `Race.bound`, after a complete build and a passing axiom audit;
+- the control (issue #487, run 53205152474, challenge `04848c7d`) ended `not_verified` (`axiom_audit_incomplete`), as designed: the audit found
+  `sorryAx` on `Race.bound`;
+- M2 (issue #488, run 53206285345, challenge `04848c7d`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `BigOSpeedrun.WalshHadamard.DepthTwo`, after a complete build and a passing axiom audit;
+- M3 (issue #489, run 53207444389, challenge `04848c7d`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `BigOSpeedrun.WalshHadamard.BoundOver`, after a complete build and a passing axiom audit.
 
 ### Sidorenko runs (maintainers only)
 

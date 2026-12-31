@@ -510,7 +510,8 @@ imports under `Submission/`, with imports renamed to `Submission.*`; the `Submis
 
 ## Depth-two Walsh-Hadamard transform
 
-**Not open yet** (Nil and Lead, 2026-12-31): the maintainer runs come first.
+Open since 2027-01-01 (Nil and Lead, 2026-12-31), after the maintainer runs
+(see [the runs](execution.md#depth-two-walsh-hadamard-runs-maintainers-only)).
 
 Issue route only. Use Lean `leanprover/lean4:v4.34.1` and the pins of `profiles/lake-manifest.json` (Mathlib `d13f23b`). The trusted
 statement is `challenges/other-walsh-hadamard-depth-two/Statement.lean`, namespace `BigOSpeedrun.WalshHadamard`; it imports `Mathlib`. Copy

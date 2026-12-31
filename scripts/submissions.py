@@ -430,11 +430,11 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # They ran under 'matrix-multiplication-cubic', which is not a race and stays closed: the same statement, parser and target at
 # the exponent 3 of the school method, because nobody has a proof at 9/4 that could test the route. Only the pinned maintainer
 # smokes run it (smoke.MM_FIXTURES, test_only), and it publishes nothing.
-# The depth-two Walsh-Hadamard transform (Nil and Lead, 2026-12-31) is closed until its maintainer runs pass
-# (smoke.WH_FIXTURE, smoke.WH_MUTATIONS).
+# The depth-two Walsh-Hadamard transform (Nil and Lead, 2026-12-31) opened after its maintainer runs (issues #485 to #489,
+# docs/execution.md): our 3/2 proof passed, so PROVED below has its ground, and the four changed runs were refused as designed.
 # The Sidorenko constant (verifier #478, Lead 2027-01-01) is closed until its maintainer runs pass (smoke.SI_FIXTURE,
 # smoke.SI_MUTATIONS).
-CLOSED = {'grh-measure', 'matrix-multiplication-cubic', 'walsh-hadamard-depth-two', 'sidorenko'}
+CLOSED = {'grh-measure', 'matrix-multiplication-cubic', 'sidorenko'}
 
 
 def form_error(body):
