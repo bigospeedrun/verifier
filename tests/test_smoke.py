@@ -720,6 +720,48 @@ class UnionClosedSmokeTests(SilentSmokeBase, unittest.TestCase):
         self.assertFalse(Path('requests').exists())
 
 
+class WalshHadamardSmokeTests(SilentSmokeBase, unittest.TestCase):
+    """The Walsh-Hadamard runs before that problem opens (Nil and Lead, 2026-12-31): our own 3/2 proof, one branch per mutation, and
+    M1 at a bound below the proof, on a maintainer test issue only, test_only, silent, no record gate."""
+    TAGS = {smoke.WH_TAG: smoke.WH_FIXTURE, **smoke.WH_MUTATIONS}
+    REPO = 'https://github.com/bigospeedrun/verifier-smoke-walsh-hadamard'
+
+    def issue(self,labels=('test',),tag=None,**fields):
+        from test_submissions import issue
+        problem,bound,repo,commit=self.TAGS[tag or smoke.WH_TAG]
+        item=issue(95,**{'problem':problem,'bound':bound,'commit':commit,**fields})
+        item['body']=item['body'].replace('https://github.com/example/proof',repo)
+        return dict(item,labels=[{'name':name} for name in labels])
+
+    def test_fixture(self):
+        self.assertEqual({(p,r) for p,_,r,_ in self.TAGS.values()},{(smoke.WH_KEY,self.REPO)})
+        self.assertEqual([b for _,b,_,_ in self.TAGS.values()],['3/2','7/5','3/2','3/2','3/2'])
+        commits=[c for *_,c in self.TAGS.values()]
+        self.assertEqual((commits[1],len(set(commits))),(commits[0],4))   # M1 is another bound on the passing commit
+        self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
+        # The passing proof is the one that the form names when it refuses 3/2.
+        from fractions import Fraction
+        self.assertEqual(s.PROVED[smoke.WH_KEY],Fraction(smoke.WH_FIXTURE[1]))
+
+    def test_dispatch_selects_one_silent_issue_entry(self):
+        for tag,pinned in self.TAGS.items():
+            with self.subTest(tag=tag):
+                selected=self.dispatch(self.issue(tag=tag))
+                self.assertEqual(smoke.fixture(selected['submission']),pinned)
+                self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,tag,'smoke'))
+                self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
+                self.assertEqual(selected['inputs']['challenge_file'],'challenges/other-walsh-hadamard-depth-two/Statement.lean')
+
+    def test_only_a_maintainer_test_issue_with_the_fixture_form(self):
+        for item in [self.issue(labels=()),self.issue(bound='4/3'),self.issue(commit='b'*40),self.issue(bound='3/4'),
+                     self.issue(bound='2'),self.issue(tag='walsh-hadamard-m2-count-v1',bound='7/5')]:
+            with self.subTest(body=item['body'][:200],labels=item['labels']),self.assertRaises(ValueError):
+                self.dispatch(item)
+        with self.assertRaises(ValueError):
+            self.dispatch(self.issue(),actor='someone-else')
+        self.assertFalse(Path('requests').exists())
+
+
 class MatrixMultiplicationSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The matrix multiplication runs before that problem opens (Nil, Ask 7fbff652): our own fixture repository, one branch per
     bound form and mutation, under the closed test key at the exponent 3, on a maintainer test issue only."""
@@ -890,9 +932,10 @@ class GrhMeasureSmokeTests(SilentSmokeBase, unittest.TestCase):
         self.assertEqual(smoke.GRH_FIXTURE,('grh-measure','1',self.REPO,'2d39be8e0f21c2e58b067f6e70e6d21dc63a4c99'))
         self.assertEqual(smoke.GRH_TAG,'grh-measure-2d39be8-v1')
         self.assertEqual(smoke.SILENT[smoke.GRH_TAG],smoke.GRH_FIXTURE)
-        # The keys of a smoke that are closed to everyone else: this one and the matrix multiplication test key.
+        # The keys of a smoke that are closed to everyone else: this one, the matrix multiplication test key, and a route that
+        # is not open yet.
         self.assertIn('grh-measure',s.CLOSED)
-        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure',smoke.MM_KEY})
+        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure',smoke.MM_KEY,smoke.WH_KEY})
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         selected=self.dispatch(self.issue())

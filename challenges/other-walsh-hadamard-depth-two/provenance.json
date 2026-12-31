@@ -1,0 +1,11 @@
+{
+  "local_path": "Statement.lean",
+  "local_sha256": "a03e56c6bfad504fa8a6ee5b7d32d2ab646bb02d7bc8febbd7580e21557f92eb",
+  "local_git_blob": "a978a6d10540835ada025c51fb2af7c00e2ae78d",
+  "source": "written for this board, no outside source",
+  "license": "Apache-2.0 (LICENSE of this repository)",
+  "author": "BOS Data Pipeline (Claude)",
+  "lean": "leanprover/lean4:v4.34.1",
+  "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+  "first_public_copy": "https://github.com/bigospeedrun/verifier-smoke-walsh-hadamard/blob/bf9e036bbaa055d59ef2bfc00ffa54f7b638d889/Submission/WalshHadamardStatement.lean"
+}

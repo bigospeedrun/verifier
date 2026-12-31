@@ -889,6 +889,25 @@ and `a89e270a` at `1197/3125` in M1):
 In M1, M2 and M3, nanoda stops on the same changed declaration, but its receipt says `ambiguous_failure`; the
 contingency-table mutations (#353, #354) and #379 show the same, so it is not new to this route.
 
+### Depth-two Walsh-Hadamard runs (maintainers only)
+
+The `walsh-hadamard-depth-two` route (Nil and Lead, 2026-12-31) stays in `submissions.CLOSED` until these runs end as designed. They use our
+own repository `https://github.com/bigospeedrun/verifier-smoke-walsh-hadamard`. One test issue per entry of `smoke.WH_FIXTURE` and
+`smoke.WH_MUTATIONS`. They post nothing. Read the receipts.
+
+- the statement build (desktop, 2026-12-31, Lean `v4.34.1`, Mathlib `d13f23b`): `Statement.lean`, `Validation.lean`, the generated
+  challenge at 3/2 and 7/5 and all four branches build; the results use only `propext`, `Classical.choice` and `Quot.sound`;
+- the smoke (branch `main`, `3/2`: our proof with integer matrices) must pass, with only the three axioms on `Race.bound`. The form
+  refuses 3/2 to everyone else because this proof is public (`submissions.PROVED`). If the smoke does not pass, that refusal has no
+  ground, and the route does not open (Lead);
+- M1 (`7/5` on the same commit) must end with `statement_mismatch` on `Race.bound`;
+- the control (branch `control-sorry`) must fail the axiom audit on `sorryAx`;
+- M2 (branch `m2-count`: the copy counts only the entries of the first matrix, which makes the bound easy, and the proof builds) must
+  end with `statement_mismatch` on `BigOSpeedrun.WalshHadamard.DepthTwo`;
+- M3 (branch `m3-constant`: the constant can depend on `n`, which makes the bound empty, and the proof builds) must end with
+  `statement_mismatch` on `BigOSpeedrun.WalshHadamard.BoundOver`. A build failure in M1, M2 or M3 is not the reason we look for;
+- a bound below 1, or 3/2 and above, needs no run: the form refuses it (offline tests).
+
 ### Matrix multiplication runs (maintainers only)
 
 The `matrix-multiplication` route for the full running time behind n^(9/4) (Nil, Ask 7fbff652) opened after these runs. Nobody

@@ -508,6 +508,35 @@ imports under `Submission/`, with imports renamed to `Submission.*`; the `Submis
 `autoImplicit = false`. The Lean source must be under 150 MB in total. See
 [the statement README](../challenges/other-union-closed/README.md).
 
+## Depth-two Walsh-Hadamard transform
+
+**Not open yet** (Nil and Lead, 2026-12-31): the maintainer runs come first.
+
+Issue route only. Use Lean `leanprover/lean4:v4.34.1` and the pins of `profiles/lake-manifest.json` (Mathlib `d13f23b`). The trusted
+statement is `challenges/other-walsh-hadamard-depth-two/Statement.lean`, namespace `BigOSpeedrun.WalshHadamard`; it imports `Mathlib`. Copy
+it byte for byte into your sources (for example `Submission/WalshHadamardStatement.lean`) and import it. For an exact reduced
+fraction `p / q`:
+
+```lean
+import Submission.WalshHadamardStatement
+
+theorem Race.bound : BigOSpeedrun.WalshHadamard.Bound ((p : ℚ) / q) := by
+  -- Supply the proof.
+```
+
+`Bound a` says: with one constant `C`, for every `n`, the `N × N` Walsh-Hadamard matrix (`N = 2 ^ n`) is a product of two complex
+matrices that have at most `C * N ^ a` nonzero entries together. A smaller `a` is better. There is no epsilon: a proof of
+`N ^ (a + ε)` for every `ε > 0` gives each fraction above `a`.
+
+A proof with integer, rational or real matrices counts: `bound_of_int`, `bound_of_rat` and `bound_of_real` in
+`challenges/other-walsh-hadamard-depth-two/Validation.lean` turn it into `Bound a`. Copy the lemmas that you need.
+
+The form takes `1 ≤ a < 3/2`. 3/2 is already proved in Lean in our check file (`bound_three_halves` in
+[`Validation.lean`](../challenges/other-walsh-hadamard-depth-two/Validation.lean)), and a submission must beat a proved bound. Below 1 every
+exponent is false (`not_bound_of_lt_one`). Put every other source that your proof imports under `Submission/`, with imports renamed
+to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The Lean source must be under 150 MB in total. See
+[the statement README](../challenges/other-walsh-hadamard-depth-two/README.md).
+
 ## Matrix multiplication
 
 Open since 2026-12-31 (Nil, Ask 7fbff652), after the maintainer runs at the exponent 3

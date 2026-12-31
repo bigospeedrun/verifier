@@ -253,6 +253,25 @@ UC_MUTATIONS = {
     'union-closed-m2-isunionclosed-5c02846-v1': ('union-closed', UC_BOUND, UC_REPO, UC_M2_COMMIT),
     'union-closed-m3-hypothesis-00abe89-v1': ('union-closed', UC_BOUND, UC_REPO, UC_M3_COMMIT),
 }
+# The Walsh-Hadamard runs before that problem opens (Nil and Lead, 2026-12-31), on our own repository
+# bigospeedrun/verifier-smoke-walsh-hadamard. main is our proof of the classic exponent 3/2 with integer matrices
+# (Validation.lean's bound_three_halves and bound_of_int), on an exact statement copy. The form refuses 3/2 because this proof is
+# public (submissions.PROVED); only this pinned smoke runs at it. It must PASS with only propext, Classical.choice and Quot.sound
+# on Race.bound; if it does not, the refusal has no ground and the route does not open (Lead). M1 (7/5 on main) must end with
+# statement_mismatch on Race.bound, the control (Race.bound by sorry) at the axiom audit on sorryAx, M2 (the copy counts only the
+# entries of A, and a short proof of 3/2 builds) with statement_mismatch on DepthTwo, and M3 (the copy's constant can depend on
+# n, and a short proof builds) with statement_mismatch on BoundOver.
+WH_KEY = 'walsh-hadamard-depth-two'
+WH_REPO = 'https://github.com/bigospeedrun/verifier-smoke-walsh-hadamard'
+WH_COMMIT = 'bf9e036bbaa055d59ef2bfc00ffa54f7b638d889'
+WH_FIXTURE = (WH_KEY, '3/2', WH_REPO, WH_COMMIT)
+WH_TAG = 'walsh-hadamard-bf9e036-v1'
+WH_MUTATIONS = {
+    'walsh-hadamard-m1-bound7-5-v1': (WH_KEY, '7/5', WH_REPO, WH_COMMIT),
+    'walsh-hadamard-control-v1': (WH_KEY, '3/2', WH_REPO, '31062d89205e56e59a0d076fe53259b437dc87e1'),
+    'walsh-hadamard-m2-count-v1': (WH_KEY, '3/2', WH_REPO, 'cc81cbf011cbec29fab17f11fbe0a95542b44ccc'),
+    'walsh-hadamard-m3-constant-v1': (WH_KEY, '3/2', WH_REPO, '6199867960692946e9a5cd0383397097e9213526'),
+}
 # The GRH measuring run (Lead, 2026-12-14, verifier #327): leanprover-community/riemann-hypothesis at 2d39be8e
 # (Apache-2.0, Lean v4.35.0, 803 files, about 477k lines; the proof is Levent Alpoge's, with Claude), checked as its own
 # submission against challenges/grh-measure/Statement.lean. It opens no route and gives no row: the key
@@ -305,7 +324,7 @@ SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATI
           MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS,
           CLZ_TAG: CLZ_FIXTURE, **CLZ_MUTATIONS, CT_TAG: CT_FIXTURE, **CT_MUTATIONS,
           GRH_TAG: GRH_FIXTURE, UC_TAG: UC_FIXTURE, **UC_MUTATIONS, TS_TAG: TS_FIXTURE,
-          **MM_FIXTURES, **MM_MUTATIONS}
+          **MM_FIXTURES, **MM_MUTATIONS, WH_TAG: WH_FIXTURE, **WH_MUTATIONS}
 
 
 def fixture(sub):

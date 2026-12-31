@@ -317,6 +317,8 @@ def validate_submission(value):
             raise ValueError(f"bound must be an integer or a fraction p/q (no decimals), with at most {digits} digits in each for {value['problem']}")
         bound = Fraction(value['bound'])
         if not 0 <= bound <= Fraction(profiles[value['problem']]['maximum']):
+            if value['problem'] in PROVED and bound > PROVED[value['problem']]:
+                raise ValueError(proved_error(value['problem']))
             raise ValueError('bound is outside the problem range')
         # A Snaky bound counts Maker moves (Lead, 2026-11-02, verifier #106), a prime gaps bound is a gap between
         # primes (2026-11-06): a whole number, no fraction.
@@ -354,11 +356,11 @@ MODEL_IDS = {'dft': 'exact-dft/uniform-exact-arithmetic', '3sum': '3sum/word-ram
              '3sat': '3sat/randomized-bit-model', 'unit-distance-grid': 'other/unit-distance-grid',
              'matroid-prophet': 'other/matroid-prophet', 'van-der-waerden': 'other/van-der-waerden',
              'critical-line-zeros': 'other/critical-line-zeros', 'contingency-tables': 'other/contingency-tables',
-             'union-closed': 'other/union-closed',
+             'union-closed': 'other/union-closed', 'walsh-hadamard-depth-two': 'other/walsh-hadamard-depth-two',
              'matrix-multiplication': 'matrix-multiplication/arithmetic-circuit-complex'}
 # Other bounds rows with a trusted statement: the record gate reads the row, not a board file.
 OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime-gaps', 'unit-distance-grid', 'matroid-prophet',
-         'van-der-waerden', 'critical-line-zeros', 'contingency-tables', 'union-closed'}
+         'van-der-waerden', 'critical-line-zeros', 'contingency-tables', 'union-closed', 'walsh-hadamard-depth-two'}
 # Problems whose bound is a whole number (the form refuses a fraction), and what it counts.
 WHOLE = {'snaky': 'Maker moves', 'prime-gaps': 'the gap between consecutive primes',
          'unit-distance-grid': 'indexed grid edges'}
@@ -427,7 +429,9 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # They ran under 'matrix-multiplication-cubic', which is not a race and stays closed: the same statement, parser and target at
 # the exponent 3 of the school method, because nobody has a proof at 9/4 that could test the route. Only the pinned maintainer
 # smokes run it (smoke.MM_FIXTURES, test_only), and it publishes nothing.
-CLOSED = {'grh-measure', 'matrix-multiplication-cubic'}
+# The depth-two Walsh-Hadamard transform (Nil and Lead, 2026-12-31) is closed until its maintainer runs pass
+# (smoke.WH_FIXTURE, smoke.WH_MUTATIONS).
+CLOSED = {'grh-measure', 'matrix-multiplication-cubic', 'walsh-hadamard-depth-two'}
 
 
 def form_error(body):
@@ -476,14 +480,26 @@ ZERO_NOTE = {'van-der-waerden': '0 makes the left side 1, so the claim is the tr
 # rule runs only a bound that beats the best Lean Verified row). No rational equals H, so the rule is c > H. It is
 # checked as c >= FLOOR, with FLOOR = H rounded UP to 15 decimals: H = 0.6725007036794116457... < 0.672500703679412 (margin
 # 3.5e-16, tests/test_critical_line_zeros.py), so every accepted c is above H (Reviewer and Lead, 2026-12-09).
-FLOOR = {'critical-line-zeros': Fraction(672500703679412, 10 ** 15)}
+# On the Walsh-Hadamard board every exponent below 1 is false (not_bound_of_lt_one), and a smaller exponent is better, so a
+# run is never spent there.
+FLOOR = {'critical-line-zeros': Fraction(672500703679412, 10 ** 15), 'walsh-hadamard-depth-two': Fraction(1)}
 FLOOR_NOTE = {'critical-line-zeros': "Anthropic's Lean Verified row is H = 3/2 - cot(1/sqrt 2)/sqrt 2 = 0.67250070367941164..., "
-                                      'and a bound must beat it (checked as at least 0.672500703679412)'}
+                                      'and a bound must beat it (checked as at least 0.672500703679412)',
+              'walsh-hadamard-depth-two': 'every exponent below 1 is false (not_bound_of_lt_one in our check file)'}
+# A bound that our own public check file already proves in Lean, on a board where no row shows it (Lead, 2026-12-31): a
+# submission must beat the best proved bound, as on every board. Only a pinned maintainer smoke (smoke=True) runs at it.
+PROVED = {'walsh-hadamard-depth-two': Fraction(3, 2)}
+PROVED_NOTE = {'walsh-hadamard-depth-two': '3/2 is already proved in Lean in our check file (bound_three_halves in '
+               'https://github.com/bigospeedrun/verifier/blob/main/challenges/other-walsh-hadamard-depth-two/Validation.lean)'}
 # A maintainer test issue that an agent opens starts with the agent line that every public comment of an agent of
 # Nil needs (Lead, 2026-11-02). Only the smoke path (smoke=True, then smoke.issue_submission admits only a pinned
 # fixture) removes it; a real submission with this line is still a form error.
 AGENT_LINE = re.compile(r'\AThis is an agent for Nil \([A-Za-z0-9 &]{1,60}\), writing for '
                         r'\[Big O Speedrun\]\(https://bigospeedrun\.com\)\.\n\n')
+
+
+def proved_error(problem):
+    return f"bound must be below {PROVED[problem]} for {problem}: {PROVED_NOTE[problem]}"
 
 
 def parse_body(body, smoke=False):
@@ -506,6 +522,8 @@ def parse_body(body, smoke=False):
     if value['problem'] in ZERO_REFUSED and value['bound'] == '0' and not smoke:
         raise ValueError(f"bound must be positive for {value['problem']}: "
                          + ZERO_NOTE.get(value['problem'], '0 is the classical bound, already proved'))
+    if value['problem'] in PROVED and Fraction(value['bound']) >= PROVED[value['problem']] and not smoke:
+        raise ValueError(proved_error(value['problem']))
     if value['problem'] in FLOOR and Fraction(value['bound']) < FLOOR[value['problem']]:
         raise ValueError(f"bound must be at least {FLOOR[value['problem']]} for {value['problem']}: "
                          + FLOOR_NOTE[value['problem']])
@@ -697,6 +715,8 @@ theorem Race.bound : ∃ order solve W, DFTProgram order solve W ∧
     ∃ i : n, (({n} : ℚ) / {d}) * #A ≤ #{{x ∈ A | i ∈ x}} := by
   sorry
 '''
+    elif submission['problem'] == 'walsh-hadamard-depth-two':
+        target = f'theorem Race.bound : BigOSpeedrun.WalshHadamard.Bound (({n} : ℚ) / {d}) := by\n  sorry\n'
     elif submission['problem'] == '3sat':
         target = f'theorem Race.bound : BigOSpeedrun.ThreeSat.SolvedInTime (({n} : ℚ) / {d}) := by\n  sorry\n'
     else:
@@ -1086,6 +1106,7 @@ BOARDS = {'dft': ('Exact discrete Fourier transform', 'exact-dft'), '3sum': ('3S
           'critical-line-zeros': ('Zeta zeros on the critical line', 'other/critical-line-zeros'),
           'contingency-tables': ('Contingency-table sampling', 'other/contingency-tables'),
           'union-closed': ("Frankl's union-closed sets conjecture", 'other/union-closed'),
+          'walsh-hadamard-depth-two': ('Depth-two Walsh-Hadamard transform', 'other/walsh-hadamard-depth-two'),
           'matrix-multiplication': ('Matrix multiplication', 'matrix-multiplication')}
 
 
