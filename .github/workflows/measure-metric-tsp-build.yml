@@ -1,0 +1,29 @@
+name: Compile our metric TSP statement and its checks (branch only)
+# Lead 2027-01-01: challenges/other-metric-tsp of 9037cd35 on both pinned Lean versions, before the statement gets its own branch.
+# Our files only: no submission and no proof of an author. It posts nothing, reads no secret, takes no lease, and never runs on main.
+on:
+  push:
+    branches: [measure/metric-tsp-build]
+permissions: {}
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - toolchain: leanprover/lean4:v4.34.1
+            manifest: profiles/lake-manifest.json
+            tools: profiles/tools.json
+          - toolchain: leanprover/lean4:v4.36.0
+            manifest: profiles/v4.36.0-lake-manifest.json
+            tools: profiles/tools-v4.36.0.json
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: bash measure/metric-tsp/build.sh "${{ matrix.toolchain }}" "${{ matrix.manifest }}" "${{ matrix.tools }}"
