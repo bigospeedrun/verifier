@@ -895,7 +895,8 @@ The `matrix-multiplication` route for the full running time behind n^(9/4) (Nil,
 has a proof at n^(9/4), so they use the closed test key `matrix-multiplication-cubic`: the same statement, parser and target at the
 exponent 3, where the school method proves every bound. The runs use our own repository
 `https://github.com/bigospeedrun/verifier-smoke-matrix-multiplication`: `OverheadStatement.lean` byte for byte, `School.lean` (at
-most 2 n^3 operations for every n) and one `Race.bound` per branch. One test issue per entry of `smoke.MM_FIXTURES` and
+most 2 n^3 operations for every n) and one `Race.bound` per branch. The branch `library` has OpenAI's `Model.lean` and our
+`OverheadForLibrary.lean` in place of `OverheadStatement.lean`. One test issue per entry of `smoke.MM_FIXTURES` and
 `smoke.MM_MUTATIONS`. They post nothing. Read the receipts.
 
 - the statement build (desktop, 2026-12-31, Lean `v4.34.1`, Mathlib `d13f23b`): all 407 generated targets that we tried (each of
@@ -903,6 +904,8 @@ most 2 n^3 operations for every n) and one `Race.bound` per branch. One test iss
   exponent 3;
 - each of the six smokes (one bound without a factor, one per family of factors, and one with `0+`) must pass, with only the three
   axioms on `Race.bound`, and Comparator accepted by Lean and by nanoda;
+- the library smoke (branch `library`, the bound with `0+`), added after the other runs, must pass in the same way: it shows that a
+  proof on OpenAI's library passes this route without a full copy of the statement;
 - M1 (`n^3 log^1.4` on the branch that proves `n^3 log^1.5`) must end with `statement_mismatch` on `Race.bound`;
 - the control (branch `control-sorry`: `Race.bound` by `sorry`) must fail the axiom audit on `sorryAx`;
 - M2 (branch `m2-free-products`: the statement copy counts a multiplication as free, and the proof still builds) must end with

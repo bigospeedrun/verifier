@@ -736,10 +736,10 @@ class MatrixMultiplicationSmokeTests(SilentSmokeBase, unittest.TestCase):
         self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
         self.assertEqual({(p,r) for p,_,r,_ in self.TAGS.values()},{('matrix-multiplication-cubic','https://github.com/bigospeedrun/verifier-smoke-matrix-multiplication')})
         self.assertIn(smoke.MM_KEY,s.CLOSED)
-        # Every form of a bound has a run that must pass, each on its own commit.
+        # Every form of a bound has a run that must pass, each on its own commit. The last one has OverheadForLibrary.lean.
         passing=[b for _,b,_,_ in smoke.MM_FIXTURES.values()]
-        self.assertEqual(passing,['n^3','n^3 2^(0.1 log*)','n^3 loglog^2','n^3 log^1.5','n^3 2^(20 log^2/3 loglog^-1/3)','n^3 2^(0+ log/log*)'])
-        self.assertEqual(len({c for *_,c in smoke.MM_FIXTURES.values()}),6)
+        self.assertEqual(passing,['n^3','n^3 2^(0.1 log*)','n^3 loglog^2','n^3 log^1.5','n^3 2^(20 log^2/3 loglog^-1/3)','n^3 2^(0+ log/log*)','n^3 2^(0+ log/log*)'])
+        self.assertEqual(len({c for *_,c in smoke.MM_FIXTURES.values()}),7)
         self.assertEqual(smoke.MM_MUTATIONS['matmul-cubic-m1-log1.4-v1'][3],smoke.MM_FIXTURES['matmul-cubic-log-power-v1'][3])
         for *_,commit in self.TAGS.values():
             self.assertRegex(commit,'^[0-9a-f]{40}$')

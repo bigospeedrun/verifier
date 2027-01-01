@@ -282,6 +282,8 @@ MM_FIXTURES = {
     'matmul-cubic-log-power-v1': (MM_KEY, 'n^3 log^1.5', MM_REPO, '7bac5a4fbc9cf18343dd774440fba28f7662ae81'),
     'matmul-cubic-shape-v1': (MM_KEY, 'n^3 2^(20 log^2/3 loglog^-1/3)', MM_REPO, '651035cec3029d0f2a4f2153ede3a6eea67a6124'),
     'matmul-cubic-zero-plus-v1': (MM_KEY, 'n^3 2^(0+ log/log*)', MM_REPO, '5a953690c5780338da016b9791d8761ab38264fd'),
+    # The same bound in the form of a proof on OpenAI's library: Model.lean and OverheadForLibrary.lean, no full statement copy.
+    'matmul-cubic-library-v1': (MM_KEY, 'n^3 2^(0+ log/log*)', MM_REPO, '62415398fdb320beb032d27f2a202f84025f17aa'),
 }
 MM_MUTATIONS = {
     'matmul-cubic-m1-log1.4-v1': (MM_KEY, 'n^3 log^1.4', MM_REPO, '7bac5a4fbc9cf18343dd774440fba28f7662ae81'),
