@@ -49,6 +49,31 @@ The trusted target describes the claim to prove. It must not include an assumed
 proof of the submitted bound. Permitted proof axioms are `propext`,
 `Classical.choice`, and `Quot.sound` only.
 
+## Dump before the first run
+
+Comparator compares whole constants, not the text. Lean gives a name to each proof that it generates, and uses that proof
+again inside the same file only. So the same definition can give another constant in the statement than in a solution file
+that imports the definitions above it.
+
+- A definition in our block has no real literal that needs a proof. Write `((2 : ℕ) : ℝ)`, not `(2 : ℝ)` or `Real.log 2`.
+  The literals 0 and 1 need no proof. This applies to each type where a literal from 2 up needs `Nat.AtLeastTwo`.
+- Before the first run, dump the constants of the statement and of the solution file, and compare them:
+
+  ```sh
+  python3 scripts/statement_dump.py lean Statement BigOSpeedrun Race > DumpStatement.lean
+  python3 scripts/statement_dump.py lean OwnBound BigOSpeedrun Race > DumpOwnBound.lean
+  # run both with lean, then:
+  python3 scripts/statement_dump.py compare DumpStatement.out DumpOwnBound.out --only Race.bound
+  ```
+
+- Build the solution file with the import lines of the author's tree, in the same order, and a stub of the author's theorem.
+  A test with the full Mathlib does not show a missing import. Do not run the author's code for this test.
+- Read `receipt.json` after the run. A test-only run shows "success" on GitHub also when its status is `not_verified`.
+
+We met this fault three times: GRH (smokes #373 and #382), matrix multiplication (found on the desktop, 2026-12-31) and the
+own exact DFT bounds (runs 53141006966 and 53141012012, 2027-01-01). [execution.md](execution.md) has the details: search for
+`_proof_1`.
+
 ## Review before merge
 
 Maintainers review the mathematical statement against the site model, the cost
