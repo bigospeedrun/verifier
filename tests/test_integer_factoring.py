@@ -79,7 +79,8 @@ class AutoImplicitTests(unittest.TestCase):
         self.assertEqual(sorted(p.get('challenge_file') for p in profiles if isinstance(p, dict) and 'auto_implicit' in p),
                          sorted([PROFILE['challenge_file'], 'challenges/integer-factoring-sqrtlog/Challenge.lean',
                                  'challenges/critical-line-zeros/Challenge.lean',
-                                 'challenges/integer-multiplication/NearSquareRootMultiplicationUniformBound.lean']))
+                                 'challenges/integer-multiplication/NearSquareRootMultiplicationUniformBound.lean',
+                                 'challenges/integer-multiplication/FactorChallenge.lean']))
 
 
 class RequestTests(unittest.TestCase):

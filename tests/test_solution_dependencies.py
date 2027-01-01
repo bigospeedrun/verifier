@@ -91,6 +91,31 @@ class SolutionDependencyTests(unittest.TestCase):
         self.assertEqual(request['inputs']['challenge_file'], profile['challenge_file'])
         self.assertEqual(request['inputs']['theorem_names'], 'uniform_bound')
 
+    def test_integer_multiplication_factor_profile(self):
+        # Step B (Lead 2026-12-31): Max Petersen's explicit rate against our own statement. The challenge is OpenAI's file, byte for byte,
+        # our definitions and one target. The submission is our short file in this repository; every other source and every setting is the
+        # one of the run of 14 December (test_integer_multiplication_mvp593_rerun_profile).
+        profile = json.loads((v.ROOT / 'profiles/integer-multiplication-factor.json').read_text())
+        before = json.loads((v.ROOT / 'profiles/integer-multiplication-mvp593.json').read_text())
+        own = {'challenge_file', 'challenge_sha256', 'theorem_names', 'source_subdir', 'score_relation', 'overhead'}
+        self.assertEqual({k: x for k, x in profile.items() if k not in own}, {k: x for k, x in before.items() if k not in own})
+        challenge = (v.ROOT / profile['challenge_file']).read_bytes()
+        self.assertEqual(v.digest(v.ROOT / profile['challenge_file']), profile['challenge_sha256'])
+        cut = challenge.index(b'\nend OAI\n') + len(b'\nend OAI\n')
+        self.assertEqual(hashlib.sha256(challenge[:cut]).hexdigest(), profile['upstream_challenge_sha256'])
+        self.assertEqual(challenge[cut:].count(b'sorry'), 1)
+        target = ('theorem Race.bound : BigOSpeedrun.IntegerMultiplication.BoundForSome ((1 : ℝ) / 2)\n'
+                  '    (BigOSpeedrun.IntegerMultiplication.logLogPower ((5 : ℝ) / 6) ((1 : ℝ) / 3)) :=')
+        self.assertTrue(challenge.decode().endswith(target + ' by\n  sorry\n'))
+        folder = v.ROOT / profile['source_subdir']
+        self.assertEqual(sorted(str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file()),
+                         ['Submission.lean', 'Submission/SavingForLibrary.lean'])
+        self.assertIn(target, (folder / 'Submission.lean').read_text())
+        request = json.loads((v.ROOT / 'measure/integer-multiplication-factor-request.json').read_text())
+        self.assertTrue(request['test_only'])
+        self.assertEqual(request['inputs']['repo_url'], 'https://github.com/bigospeedrun/verifier')
+        self.assertEqual((request['inputs']['challenge_file'], request['inputs']['theorem_names']), (profile['challenge_file'], 'Race.bound'))
+
     def test_matrix_profile_enables_only_nine_fourths(self):
         profile = json.loads((v.ROOT / 'profiles/matrix-nine-fourths.json').read_text())
         self.assertEqual(profile['theorem_names'], ['OAI.MatrixMultiplication.complex_omega_le_nine_quarters'])
