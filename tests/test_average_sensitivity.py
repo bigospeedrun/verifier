@@ -120,6 +120,7 @@ class ClosedTests(unittest.TestCase):
             old = Path.cwd(); os.chdir(tmp)
             try:
                 with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp) / 'output')), patch.object(queue_lease, 'acquire', return_value=lease), \
+                     patch.object(queue_lease, 'admitted_at', return_value=False), \
                      patch.object(s, 'api', side_effect=lambda p, data=None: [issue()] if p.startswith('issues?') else []), \
                      patch.object(s, 'acknowledge'), patch.object(s, 'release'), \
                      patch.object(s, 'current_record', side_effect=AssertionError('no gate read for a closed problem')), \
@@ -155,6 +156,7 @@ class OpenTests(unittest.TestCase):
             old = Path.cwd(); os.chdir(tmp)
             try:
                 with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp) / 'output')), patch.object(queue_lease, 'acquire', return_value=lease), \
+                     patch.object(queue_lease, 'admitted_at', return_value=False), \
                      patch.object(s, 'api', side_effect=lambda p, data=None: [issue()] if p.startswith('issues?') else []), \
                      patch.object(s, 'acknowledge'), patch.object(s, 'release'), patch.object(s, 'current_record', return_value=gate), \
                      patch.object(derivation.Reader, 'get', side_effect=derivation.NotComputed('offline')):

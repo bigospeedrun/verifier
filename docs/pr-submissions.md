@@ -83,8 +83,10 @@ update. Concurrent sibling updates cannot both win. The selector takes over
 only after the prior owner attempt is complete. It admits one batch with at
 most nine distinct logins, covering both routes. The manual verifier uses this
 same lease. Explicit maintainer smoke uses a separate `automation/smoke-queue`
-lease, with one smoke at a time and no public-account slot. Nine plus one preserves
-the total cap of ten proof jobs. Proof preflight rechecks ownership, including the attempt, so an
+lease, with one smoke at a time and no public-account slot. Check chains use a third
+lease, `automation/chain-queue` (task 3b9a57cf, 2027-01-01), with one chain at a time: a chain runs for
+10 to 30 hours, and no other submission must wait for it. Nine plus one plus one makes
+the total cap of eleven proof jobs. Proof preflight rechecks ownership, including the attempt, so an
 old individual-job rerun cannot reuse admission. Rerun the whole workflow to
 acquire a new lease. No trusted workflow uses an Actions concurrency group
 that fork YAML can name or cancel.
@@ -104,6 +106,15 @@ issue normalized/raw-body hashes or PR head SHA. Lookups fetch exactly that
 file at the immutable state commit; they never enumerate a growing ledger.
 Each update uses the prior tree and adds one file, preserving previous keys.
 There is no eviction that could make an old failed proof runnable again.
+
+The main scan (minutes 17 and 47, each issue event and each dispatch) handles every issue and PR, but an issue that
+runs on a check chain and qualifies for a run gets no reservation and no comment there. The chain scan (minutes 2 and 32)
+takes the chain lease and looks only at such issues. It has its own cursor and its own `admitted/` records. Before
+a scan checks the record of the board for an issue, it also reads the admission record of the same key in the tree of the other
+lease. There are two reasons. A changed profile or a new pin can move a source between the two: an old record there stops the run.
+And the board can move while a chain runs: the main scan must not close the issue of a running chain as Claimed-only. Both trees can hold a manual hold of an issue. The
+requeue takes the lease whose tree has the record. `queue_lease.lease_ref` gives the lease that a proof job must own; it comes
+from the trusted profile, never from the request. The chain run is a run of the same workflow file, with the same jobs and artifacts.
 
 Comment markers are display data, not proof deduplication authority. A marker
 hidden after hundreds of comments cannot cause a repeat proof job. Reservation

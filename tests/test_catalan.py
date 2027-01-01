@@ -88,7 +88,7 @@ class OpenTests(unittest.TestCase):
         form = (ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text()
         self.assertIn('options: [dft, 3sum, apsp, average-sensitivity, catalan, subset-sum, snaky, heilbronn-triangle, directed-sssp, prime-gaps, 3sat, unit-distance-grid, matroid-prophet, van-der-waerden, critical-line-zeros, contingency-tables, union-closed, matrix-multiplication, walsh-hadamard-depth-two, sidorenko]', form)
 
-    def select(self, item):
+    def select(self, item, queue='chain'):
         import queue_lease
         import derivation
         lease = Mock(state={'page': 1, 'offset': 0}, admitted=Mock(return_value=False))
@@ -97,7 +97,8 @@ class OpenTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             old = Path.cwd(); os.chdir(tmp)
             try:
-                with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp) / 'output')), patch.object(queue_lease, 'acquire', return_value=lease), \
+                with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp) / 'output'), BOS_QUEUE=queue), \
+                     patch.object(queue_lease, 'acquire', return_value=lease), patch.object(queue_lease, 'admitted_at', return_value=False), \
                      patch.object(s, 'api', side_effect=lambda p, data=None: [item] if p.startswith('issues?') else []), \
                      patch.object(s, 'acknowledge'), patch.object(s, 'release'), patch.object(s, 'current_record', return_value=gate), \
                      patch.object(derivation.Reader, 'get', side_effect=derivation.NotComputed('offline')):

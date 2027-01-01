@@ -30,7 +30,7 @@ BUILD_LEGS = ['build1', 'build2', 'build3', 'build4']
 CHECK_LEGS = ['check1', 'check2', 'check3', 'check4', 'check5', 'check6']
 LEGS = BUILD_LEGS + ['export'] + CHECK_LEGS
 # Caps a profile may lower (profile 'chain'): the jobs that the workflow declares, and the hours from the start of
-# build1 after which no new job starts. queue_lease has no time expiry: a chain holds the queue for all its time.
+# build1 after which no new job starts. queue_lease has no time expiry: a chain holds the chain lease for all its time.
 MAX_HOURS = 30
 EXPORT_ARTIFACT = v.ROOT / 'export-artifact'
 EXPORT_FILES = {'solution': 'solution.export.zst', 'challenge': 'challenge.export.zst'}
@@ -306,7 +306,7 @@ def leg():
                 pack, result, outcome = '', 'stop', {'status': 'incomplete', 'reason': 'build_not_run'}
             state.update(build=result, outcome=outcome)
             out['done'] = 'true' if result == 'done' and pack else 'false'
-            # No job starts after max_hours, the export job too (Integrations N1): a chain holds the queue lease
+            # No job starts after max_hours, the export job too (Integrations N1): a chain holds the chain lease
             # for at most max_hours plus one job.
             if out['done'] == 'true' and not within_hours(started, profile):
                 out['done'] = 'false'

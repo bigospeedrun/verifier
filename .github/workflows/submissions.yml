@@ -4,6 +4,8 @@ on:
     types: [opened, edited, reopened]
   schedule:
     - cron: '17,47 * * * *'
+    # The chain scan: only check chains (runner github-chain), with their own queue lease (task 3b9a57cf).
+    - cron: '2,32 * * * *'
   workflow_dispatch:
     inputs:
       smoke_route:
@@ -73,6 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BOS_SMOKE_DISPATCH: '1'
+          BOS_QUEUE: ${{ github.event.schedule == '2,32 * * * *' && 'chain' || 'main' }}
         run: python3 scripts/submissions.py select
       - if: always() && steps.select.outputs.selected == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

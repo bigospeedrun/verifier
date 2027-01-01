@@ -1317,7 +1317,7 @@ submission file is built or loaded, so no tool comes from a job where submission
 - **Caps.** The profile's `chain` object: `max_build_jobs` (1 to 4) and `max_check_jobs` (1 to 6),
   default 1, and `max_hours` (at most 30, from the start of `build1`). No job starts when
   the job before it ends after `max_hours`; this includes the export job. The queue lease has
-  no time expiry, so a chain holds the queue for all its time: at most `max_hours` plus one
+  no time expiry, so a chain holds the chain lease (`automation/chain-queue`, not the lease of the other submissions) for all its time: at most `max_hours` plus one
   job (350 minutes), plus the queue wait of each job and the final and report jobs. A chain
   that reaches a cap ends `incomplete` (`build_chain_cap`, `check_chain_cap`), never rejected.
 - **Memory.** The peak of a segment is the high-water mark of the heaviest part of its range. It does

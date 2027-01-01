@@ -86,14 +86,14 @@ A prime gaps or critical-line zeros proof is large, so it runs in two jobs: a bu
 (see [the runs](docs/execution.md#simple-zeta-zeros-on-the-critical-line-runs-maintainers-only)). A Catalan proof runs on a chain of
 jobs ([check chain](docs/execution.md#check-chain-for-proofs-that-need-more-than-one-job)). This has three
 effects. The bot posts only the final result, not an earlier Lean checkpoint
-comment. The run holds the verifier queue for its full time, up to about 12 hours.
-Nanoda can end incomplete (time or memory limit); that does not prevent Lean
+comment. The run takes up to about 12 hours. Chains have their own queue: one chain runs at a time, and the other
+submissions do not wait for it. Nanoda can end incomplete (time or memory limit); that does not prevent Lean
 Verified. To convert an existing proof repository, see
 [the Catalan section of the problem guide](docs/targets.md#catalans-constant).
 A 3-SAT proof runs on the check chain: up to four build jobs, then the kernel check in up to five
 segments ([the 3-SAT section of the problem guide](docs/targets.md#3-sat)).
 
-The verifier runs up to nine public submissions and one maintainer test in parallel,
+The verifier runs up to nine public submissions, one check chain and one maintainer test in parallel,
 with one queued public run per GitHub account. A run starts only for a bound that beats the best Lean Verified result on the board. An equal bound does not run. A Claimed result does not block a run.
 While a board has no Lean Verified result, every bound in its range runs, even one worse than the classic bound:
 the best Lean Verified bound is listed as a stepping stone. Only a Lean Verified result may be worse than the classic bound;

@@ -277,7 +277,7 @@ class RecordGateTests(unittest.TestCase):
                 old = Path.cwd(); os.chdir(tmp)
                 try:
                     with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp) / 'output')), \
-                         patch.object(queue_lease, 'acquire', return_value=lease), \
+                         patch.object(queue_lease, 'acquire', return_value=lease), patch.object(queue_lease, 'admitted_at', return_value=False), \
                          patch.object(s, 'api', side_effect=lambda p, data=None: [item] if p.startswith('issues?') else []), \
                          patch.object(s, 'acknowledge'), patch.object(s, 'release'), \
                          patch.object(s, 'site_snapshot', return_value=('c' * 40, json.dumps(data).encode())), \

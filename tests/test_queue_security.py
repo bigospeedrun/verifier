@@ -151,7 +151,7 @@ class QueueSecurityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             old=Path.cwd();os.chdir(tmp)
             try:
-                with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(q,'acquire',return_value=lease),patch.object(s,'api',side_effect=lambda path:[issue()] if path.startswith('issues?') else []),patch.object(s,'current_record',return_value={'score':'1/2000','score_relation':'attained'}),self.assertRaisesRegex(ValueError,'CAS failed'):
+                with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(q,'acquire',return_value=lease),patch.object(q,'admitted_at',return_value=False),patch.object(s,'api',side_effect=lambda path:[issue()] if path.startswith('issues?') else []),patch.object(s,'current_record',return_value={'score':'1/2000','score_relation':'attained'}),self.assertRaisesRegex(ValueError,'CAS failed'):
                     s.select()
                 self.assertFalse(Path('requests/42.json').exists())
                 self.assertNotIn('selected=true',Path('output').read_text())
@@ -171,31 +171,38 @@ if __name__=='__main__':unittest.main()
 
 
 class FakeGitHub:
-    """A tiny in-memory GitHub for the lease ref: commits (message, tree), trees (path -> text), runs and the issue."""
+    """A tiny in-memory GitHub for the lease refs (the chain ref does not exist until a test or a write makes it): commits (message, tree), trees (path -> text), runs and the issue."""
     def __init__(self, issue, old_run='555', old_attempt='1', owner_status='completed', record=True, old_head='b' * 40):
         from test_submissions import issue as make
         self.issue = issue
         self.trees = {'t0': {'queue.json': '{}\n'}}
         self.commits = {'c0': {'message': json.dumps({'schema_version': 1, 'page': 1, 'offset': 0, 'run_id': '444', 'run_attempt': '1'}), 'tree': 't0'}}
-        self.head, self.n = 'c0', 0
+        self.refs, self.n = {q.REF: 'c0'}, 0
         self.runs = {'444': {'status': owner_status, 'head_sha': 'd' * 40}, '999': {'status': 'completed', 'head_sha': 'a' * 40}, old_run: {'status': 'completed', 'head_sha': old_head}}
         self.key = q.admission_key(s.issue_request(issue, s.issue_input(issue)))
         if record:
             self.trees['t0'][q.admission_path(self.key)] = s.canonical({'schema_version': 1, 'key': self.key, 'run_id': old_run, 'run_attempt': old_attempt}) + '\n'
         self.writes = []
 
+    head = property(lambda self: self.refs[q.REF])
+
     def api(self, path, data=None, method=None):
         if path == f"issues/{self.issue['number']}":
             return self.issue
-        if path == 'git/ref/' + q.REF:
-            return {'object': {'sha': self.head}}
+        if path.startswith('git/ref/'):
+            if path[len('git/ref/'):] not in self.refs:
+                raise urllib.error.HTTPError('local', 404, 'missing', {}, None)
+            return {'object': {'sha': self.refs[path[len('git/ref/'):]]}}
+        if path == 'git/refs' and data['ref'][len('refs/'):] not in self.refs:
+            self.refs[data['ref'][len('refs/'):]] = data['sha']
+            return {}
         if path.startswith('git/commits/'):
             return {'message': self.commits[path.split('/')[-1]]['message'], 'tree': {'sha': self.commits[path.split('/')[-1]]['tree']}}
         if path.startswith('actions/runs/') and path.count('/') == 2:
             return self.runs[path.split('/')[-1]]
         if path == 'git/trees':
             self.n += 1
-            tree = dict(self.trees[data['base_tree']])
+            tree = dict(self.trees[data['base_tree']]) if 'base_tree' in data else {}
             for entry in data['tree']:
                 if entry.get('sha', 1) is None:
                     tree.pop(entry['path'], None)
@@ -208,9 +215,9 @@ class FakeGitHub:
             self.commits[f'c{self.n}'] = {'message': data['message'], 'tree': data['tree']}
             return {'sha': f'c{self.n}'}
         if path.startswith('git/refs/') and method == 'PATCH':
-            if data['force'] is not False or self.head != 'c%d' % (int(data['sha'][1:]) - 1) and False:
+            if data['force'] is not False:
                 raise AssertionError('the ref must move without force')
-            self.head = data['sha']
+            self.refs[path[len('git/refs/'):]] = data['sha']
             self.writes.append(data)
             return {}
         if path.startswith('contents/'):
@@ -470,7 +477,7 @@ class RequeueTests(unittest.TestCase):
                     if path.startswith('issues?'):
                         return [dict(item, labels=[])]
                     return []
-                with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp) / 'output')), patch.object(q, 'acquire', return_value=lease), \
+                with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp) / 'output')), patch.object(q, 'acquire', return_value=lease), patch.object(q, 'admitted_at', return_value=False), \
                         patch.object(s, 'api', side_effect=api), patch.object(s, 'current_record', return_value={'any_lean_verified_at_bound': False}), \
                         patch.object(s, 'qualifies_for_run', return_value=True), patch.object(s, 'acknowledge'), patch.object(s, 'release'), patch.object(derivation, 'safe_report', return_value={}), \
                         patch.object(derivation, 'safe_post'):

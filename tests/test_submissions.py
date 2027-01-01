@@ -307,7 +307,7 @@ class SubmissionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             old=Path.cwd();os.chdir(tmp)
             try:
-                with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(queue_lease,'acquire',return_value=Mock(state={'page':1,'offset':0},admitted=Mock(return_value=False))),patch.object(s,'current_record',return_value=record),patch.object(s,'api',side_effect=lambda p,data=None: posts.append(data) if data is not None else issues if p.startswith('issues?') else []),patch.object(s,'acknowledge'):
+                with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(queue_lease,'acquire',return_value=Mock(state={'page':1,'offset':0},admitted=Mock(return_value=False))),patch.object(queue_lease,'admitted_at',return_value=False),patch.object(s,'current_record',return_value=record),patch.object(s,'api',side_effect=lambda p,data=None: posts.append(data) if data is not None else issues if p.startswith('issues?') else []),patch.object(s,'acknowledge'):
                     s.select()
                 self.assertEqual(len(list(Path('requests').glob('*.json'))),9)
                 self.assertTrue(Path('requests/13.json').exists())
@@ -326,7 +326,7 @@ class SubmissionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             old=Path.cwd();os.chdir(tmp)
             try:
-                with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(queue_lease,'acquire',return_value=Mock(state={'page':1,'offset':0},admitted=Mock(return_value=False))),\
+                with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(queue_lease,'acquire',return_value=Mock(state={'page':1,'offset':0},admitted=Mock(return_value=False))),patch.object(queue_lease,'admitted_at',return_value=False),\
                      patch.object(s,'current_record',return_value={'score':'1/2000','score_relation':'attained'}),patch.object(s,'api',side_effect=api),patch.object(s,'acknowledge'):
                     s.select()
             finally:os.chdir(old)
@@ -343,7 +343,7 @@ class SubmissionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             old=Path.cwd();os.chdir(tmp)
             try:
-                with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(queue_lease,'acquire',return_value=Mock(state={'page':1,'offset':0},admitted=Mock(return_value=False))),\
+                with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(queue_lease,'acquire',return_value=Mock(state={'page':1,'offset':0},admitted=Mock(return_value=False))),patch.object(queue_lease,'admitted_at',return_value=False),\
                      patch.object(s,'current_record',return_value={'score':'1/2000','score_relation':'attained'}),patch.object(s,'api',side_effect=api2),patch.object(s,'acknowledge'):
                     s.select()
             finally:os.chdir(old)
@@ -358,7 +358,7 @@ class SubmissionTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 old=Path.cwd();os.chdir(tmp)
                 try:
-                    with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(queue_lease,'acquire',return_value=Mock(state={'page':1,'offset':0},admitted=Mock(return_value=False))),patch.object(s,'api',side_effect=lambda p:[item] if p.startswith('issues?') else [comment]),patch.object(s,'current_record',return_value={'score':'1/2000','score_relation':'attained'}):s.select()
+                    with patch.dict(os.environ,GITHUB_OUTPUT=str(Path(tmp)/'output')),patch.object(queue_lease,'acquire',return_value=Mock(state={'page':1,'offset':0},admitted=Mock(return_value=False))),patch.object(queue_lease,'admitted_at',return_value=False),patch.object(s,'api',side_effect=lambda p:[item] if p.startswith('issues?') else [comment]),patch.object(s,'current_record',return_value={'score':'1/2000','score_relation':'attained'}):s.select()
                     self.assertEqual(Path('requests/42.json').exists(),expected)
                 finally:os.chdir(old)
 
@@ -787,7 +787,7 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             old = Path.cwd(); os.chdir(tmp)
             try:
-                with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp)/'output')), patch.object(queue_lease, 'acquire', return_value=lease), \
+                with patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp)/'output')), patch.object(queue_lease, 'acquire', return_value=lease), patch.object(queue_lease, 'admitted_at', return_value=False), \
                      patch.object(s, 'current_record', return_value={'score': '1/2000', 'score_relation': 'attained'}), \
                      patch.object(s, 'api', side_effect=lambda p, data=None: [issue(5), issue(6, 'other')] if p.startswith('issues?') else []), \
                      patch.object(s, 'acknowledge'), patch.object(s, 'release'), patch.object(derivation, 'safe_report', side_effect=report):
