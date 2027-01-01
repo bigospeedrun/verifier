@@ -1,0 +1,34 @@
+{
+  "lean_toolchain": "leanprover/lean4:v4.34.1",
+  "challenge_file": "challenges/dft/OwnBound397.lean",
+  "challenge_sha256": "3bc81acb5bcc6b4765a16355e4b566666af38288b16a4626ef6189b6966aa284",
+  "manifest_file": "profiles/lake-manifest.json",
+  "tools_file": "profiles/tools.json",
+  "solution_module": "OwnBound",
+  "source_subdir": "measure/dft-own/397",
+  "theorem_names": [
+    "Race.own397"
+  ],
+  "source_roots": [
+    "OwnBound"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "model": "exact-dft/uniform-exact-arithmetic (OpenAI DFTProgram, all positive lengths)",
+  "upstream_commit": "fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb",
+  "runner": "github-split",
+  "nanoda_threads_start": 2,
+  "solution_dependencies": [
+    {
+      "repo_url": "https://github.com/LSpinoti/dft-bound",
+      "commit": "47896b07c31439b15792ca3e6d421cbc111782c2",
+      "source_roots": [
+        "Submission"
+      ],
+      "license": "Apache-2.0 (the author's repository)"
+    }
+  ]
+}
