@@ -68,6 +68,13 @@ that imports the definitions above it.
 
 - Build the solution file with the import lines of the author's tree, in the same order, and a stub of the author's theorem.
   A test with the full Mathlib does not show a missing import. Do not run the author's code for this test.
+- Build a statement, a stand-in for an author's file and an adapter on GitHub Actions only, on a `measure/*` branch. Never build
+  them on Nil's desktop, also not when you think that all text is ours (Lead, 2027-01-01): Lean can run code while it reads a
+  file, and a copied definition is outside text too. The desktop is for builds of Mathlib and of our own finished libraries
+  without outside text.
+- A definition that is copied from an outside file gets its credit, its source and its license in the header of our file.
+- Before you report that a folder has no outside text, compare it line by line with the outside files. Do not decide from
+  memory or from file names.
 - Read `receipt.json` after the run. A test-only run shows "success" on GitHub also when its status is `not_verified`.
 
 We met this fault three times: GRH (smokes #373 and #382), matrix multiplication (found on the desktop, 2026-12-31) and the
