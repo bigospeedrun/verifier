@@ -46,19 +46,23 @@ theorem Race.bound : BigOSpeedrun.IntegerMultiplication.Bound ((1 : ℝ) / 2) :=
 - `SavingStatement.lean` is the statement: OpenAI's file, byte for byte, and then our part in the namespace
   `BigOSpeedrun.IntegerMultiplication`. The two theorems with `sorry` in OpenAI's part are not targets, and `Race.bound` must
   not use them.
+- `SavingForLibrary.lean` has the same definitions for a proof that imports OpenAI's library. It is not trusted.
 - `SavingValidation.lean` is not trusted. You can copy it into your proof.
 
 All files use Lean `leanprover/lean4:v4.34.1` and Mathlib `d13f23b` (`profiles/lake-manifest.json`).
 
 ## Which file to import
 
-OpenAI's library (`lean/OAI/Computability/NearSquareRoot/` and the files that it imports) defines the same machine under the same
-names. If your proof already imports those files, do not import `SavingStatement.lean` as well: Lean then reports that a name is
-already declared. Instead:
+- **Your proof does not import OpenAI's library:** copy `SavingStatement.lean` byte for byte and import it.
+- **Your proof imports OpenAI's library** (`lean/OAI/Computability/NearSquareRoot/` and the files that it imports): copy `SavingForLibrary.lean`
+  as it is and import it. Do not use `SavingStatement.lean` too: the library declares the same machine under the same names, and Lean reports that a
+  name is already declared.
 
-1. Copy only our part of `SavingStatement.lean`, from the comment `Big O Speedrun: integer multiplication` to the end, into a new
-   file that imports Mathlib and OpenAI's files. Do not change the definitions.
-2. If you use `SavingValidation.lean`, change its first line, `import SavingStatement`, to import your new file.
+**Do not copy our definitions from the statement file by hand.** An earlier version of this page, of 31 December 2026, said that you can. That was
+wrong: Lean then builds a slightly different constant, and the check refuses a correct proof with "Const does not match". `SavingForLibrary.lean`
+avoids this. Lean shows a warning about `Goal._proof_1` in this file. You can ignore it. We tested the file with [openai/math at 92b516e](https://github.com/openai/math/tree/92b516ef8e2abf66c3db7aa31438d3010bc7956f/lean/OAI/Computability).
+
+If you use `SavingValidation.lean` with the library, change its first line, `import SavingStatement`, to import your copy of `SavingForLibrary.lean`.
 
 ## From OpenAI's statement to this one
 
@@ -72,6 +76,9 @@ If you prove OpenAI's `UniformWorstCaseSpec` with another time clause, `SavingVa
 theorem Race.bound : BigOSpeedrun.IntegerMultiplication.Bound ((1 : ℝ) / 2) :=
   BigOSpeedrun.IntegerMultiplication.bound_half_of_sqrt yourTheorem
 ```
+
+These steps start from `SpecWith`, which is OpenAI's statement with another time clause. So they still ask for linear space and for the exact
+largest halting time of each length. Our statement asks for neither. If your proof does not give them, prove `Bound` directly.
 
 ## License
 
