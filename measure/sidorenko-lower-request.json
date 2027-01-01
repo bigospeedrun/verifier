@@ -1,0 +1,1 @@
+{"inputs":{"challenge_file":"challenges/other-sidorenko/NotBoundFour.lean","commit":"2a7fe4e2f115aa116ad32e320f1c72d741c5e22a","lean_toolchain":"leanprover/lean4:v4.34.1","repo_url":"https://github.com/bigospeedrun/verifier","theorem_names":"Race.not_bound_four"},"test_only":true}
