@@ -1,0 +1,18 @@
+Sidorenko statement for Big O Speedrun
+
+Statement.lean, the four marked blocks before the `BigOSpeedrun` namespace
+  Definitions copied byte for byte from openai/math, each block marked with its
+  source file and line numbers (see provenance.json).
+  Copyright OpenAI. Licensed under the Apache License, Version 2.0 (LICENSE).
+  Source: https://github.com/openai/math
+  Commit: 0364b3e06d1c3b91010358658966a9ae79491f15
+
+Statement.lean, namespace BigOSpeedrun.Sidorenko, and SidorenkoForLibrary.lean
+  New parameterized target for https://bigospeedrun.com/other/sidorenko.
+  Licensed under the Apache License, Version 2.0 (LICENSE).
+  Prepared with assistance from Claude (Anthropic). It does not modify the
+  copied definitions, and OpenAI did not author it.
+
+Validation.lean
+  Checks of the statement, not part of the trusted target. Licensed under the
+  Apache License, Version 2.0. Prepared with assistance from Claude (Anthropic).

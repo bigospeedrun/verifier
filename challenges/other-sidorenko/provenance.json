@@ -1,0 +1,34 @@
+{
+  "source_repository": "https://github.com/openai/math",
+  "source_commit": "0364b3e06d1c3b91010358658966a9ae79491f15",
+  "source_author": "OpenAI",
+  "license": "Apache-2.0",
+  "files": [
+    {
+      "original_path": "lean/OAI/Combinatorics/Sidorenko/Orbits.lean",
+      "original_sha256": "f3c575cad19657928b330e218f5270d4f95b9a4c72741170ab9848f0554de162",
+      "lines_kept": [
+        "3, 739-740, 742-744"
+      ]
+    },
+    {
+      "original_path": "lean/OAI/Combinatorics/Sidorenko/Coercivity.lean",
+      "original_sha256": "4894b8d0e9fcab6854feac7bea99edfb3a4721b7a8d7c560f985a0b3a1ab2aec",
+      "lines_kept": [
+        "3, 530, 532, 534, 537-538"
+      ]
+    },
+    {
+      "original_path": "lean/OAI/Combinatorics/Sidorenko/Spans.lean",
+      "original_sha256": "c287e71ac3cc195736f020bf34556a355597ff6e806296cc917a5efe091273bb",
+      "lines_kept": [
+        "3, 384-391, 405-406",
+        "3, 472-478, 556-557, 646-647"
+      ]
+    }
+  ],
+  "statement_sha256": "3a8b920f0540d2397fd58b7a76ed8555536e0e88d6d6c4d7b97e0b6c8cfed98e",
+  "adapter_author": "BOS DFT Key with assistance from Claude (Anthropic)",
+  "lean": "leanprover/lean4:v4.34.1",
+  "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612"
+}
