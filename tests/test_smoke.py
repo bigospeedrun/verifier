@@ -915,6 +915,47 @@ class HeilbronnSmokeTests(SilentSmokeBase, unittest.TestCase):
             self.assertEqual((self.tmp/'output').read_text(),'proceed=true\n')
 
 
+class SidorenkoSmokeTests(SilentSmokeBase, unittest.TestCase):
+    """The Sidorenko runs before that problem opens (verifier #478, Lead 2027-01-01): OpenAI's own count on its library, and M1 at a bound
+    below it, on a maintainer test issue only, test_only, silent, no record gate."""
+    TAGS = {smoke.SI_TAG: smoke.SI_FIXTURE, **smoke.SI_MUTATIONS}
+    REPO = 'https://github.com/bigospeedrun/verifier-smoke-sidorenko'
+
+    def issue(self,labels=('test',),tag=None,**fields):
+        from test_submissions import issue
+        problem,bound,repo,commit=self.TAGS[tag or smoke.SI_TAG]
+        item=issue(96,**{'problem':problem,'bound':bound,'commit':commit,**fields})
+        item['body']=item['body'].replace('https://github.com/example/proof',repo)
+        return dict(item,labels=[{'name':name} for name in labels])
+
+    def test_fixture(self):
+        self.assertEqual({(p,r) for p,_,r,_ in self.TAGS.values()},{(smoke.SI_KEY,self.REPO)})
+        self.assertEqual([b for _,b,_,_ in self.TAGS.values()],['1641','1640','1641','1641','1641'])
+        commits=[c for *_,c in self.TAGS.values()]
+        self.assertEqual((commits[1],len(set(commits))),(commits[0],4))   # M1 is another bound on the passing commit
+        self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
+        # The passing proof is the one that the form names when it refuses 1641.
+        self.assertEqual(str(s.PROVED[smoke.SI_KEY]),smoke.SI_FIXTURE[1])
+
+    def test_dispatch_selects_one_silent_issue_entry(self):
+        for tag,pinned in self.TAGS.items():
+            with self.subTest(tag=tag):
+                selected=self.dispatch(self.issue(tag=tag))
+                self.assertEqual(smoke.fixture(selected['submission']),pinned)
+                self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,tag,'smoke'))
+                self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
+                self.assertEqual(selected['inputs']['challenge_file'],'challenges/other-sidorenko/Statement.lean')
+
+    def test_only_a_maintainer_test_issue_with_the_fixture_form(self):
+        for item in [self.issue(labels=()),self.issue(bound='26'),self.issue(commit='b'*40),self.issue(bound='0'),
+                     self.issue(tag='sidorenko-m2-constant-v1',bound='1640')]:
+            with self.subTest(body=item['body'][:200],labels=item['labels']),self.assertRaises(ValueError):
+                self.dispatch(item)
+        with self.assertRaises(ValueError):
+            self.dispatch(self.issue(),actor='someone-else')
+        self.assertFalse(Path('requests').exists())
+
+
 class GrhMeasureSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The GRH measuring run (Lead, 2026-12-14, verifier #327): leanprover-community/riemann-hypothesis at its own
     v4.35.0 commit, on a maintainer test issue only, test_only, silent, no record gate. Its key is CLOSED, so no
@@ -935,7 +976,7 @@ class GrhMeasureSmokeTests(SilentSmokeBase, unittest.TestCase):
         # The keys of a smoke that are closed to everyone else: this one, the matrix multiplication test key, and a route that
         # is not open yet.
         self.assertIn('grh-measure',s.CLOSED)
-        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure',smoke.MM_KEY,smoke.WH_KEY})
+        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure',smoke.MM_KEY,smoke.WH_KEY,smoke.SI_KEY})
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         selected=self.dispatch(self.issue())

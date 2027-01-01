@@ -908,6 +908,24 @@ own repository `https://github.com/bigospeedrun/verifier-smoke-walsh-hadamard`. 
   `statement_mismatch` on `BigOSpeedrun.WalshHadamard.BoundOver`. A build failure in M1, M2 or M3 is not the reason we look for;
 - a bound below 1, or 3/2 and above, needs no run: the form refuses it (offline tests).
 
+### Sidorenko runs (maintainers only)
+
+The `sidorenko` route (verifier #478, Lead 2027-01-01) stays in `submissions.CLOSED` until these runs end as designed. They use our own
+repository `https://github.com/bigospeedrun/verifier-smoke-sidorenko`. One test issue per entry of `smoke.SI_FIXTURE` and
+`smoke.SI_MUTATIONS`. They post nothing. Read the receipts.
+
+- the smoke (branch `main`, `1641`: OpenAI's own count on 16 files of its library, with `SidorenkoForLibrary.lean`) must pass, with only
+  `propext`, `Classical.choice` and `Quot.sound` on `Race.bound`. The form refuses 1641 to everyone else because this proof is public
+  (`submissions.PROVED`);
+- M1 (`1640` on the same commit) must end with `statement_mismatch` on `Race.bound`;
+- the control (branch `control-sorry`) must fail the axiom audit on `sorryAx`;
+- M2 (branch `m2-constant`: the constant can depend on the field and the space, which makes the bound easy, and the proof builds) must
+  end with `statement_mismatch` on `BigOSpeedrun.Sidorenko.Bound`;
+- M3 (branch `m3-empty-set`: OpenAI's `NonDirectPairProfile`, the set that the bound counts, is empty, and the proof builds) must end
+  with `statement_mismatch` on `OAI.SidorenkoCounterexample.NonDirectPairProfile`. A build failure in M1, M2 or M3 is not the reason we
+  look for;
+- 0, a fraction, and 1641 and above need no run: the form refuses them (offline tests).
+
 ### Matrix multiplication runs (maintainers only)
 
 The `matrix-multiplication` route for the full running time behind n^(9/4) (Nil, Ask 7fbff652) opened after these runs. Nobody

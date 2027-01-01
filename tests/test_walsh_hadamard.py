@@ -95,8 +95,8 @@ class RouteTests(unittest.TestCase):
                 s.parse_body(body(bad))
         # Only the pinned maintainer smoke reads 3/2; the other boards keep their range error.
         self.assertEqual(s.parse_body(body('3/2'), smoke=True)['bound'], '3/2')
-        self.assertEqual(set(s.PROVED), {KEY})
-        self.assertEqual(set(s.PROVED_NOTE), {KEY})
+        self.assertEqual(set(s.PROVED), {KEY, 'sidorenko'})
+        self.assertEqual(set(s.PROVED_NOTE), set(s.PROVED))
 
     def test_a_smaller_exponent_is_better(self):
         self.assertIn(KEY, s.OTHER)

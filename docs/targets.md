@@ -537,6 +537,37 @@ exponent is false (`not_bound_of_lt_one`). Put every other source that your proo
 to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The Lean source must be under 150 MB in total. See
 [the statement README](../challenges/other-walsh-hadamard-depth-two/README.md).
 
+## Sidorenko constant
+
+**Not open yet** (verifier #478, 2027-01-01): the maintainer runs come first.
+
+Issue route only. Use Lean `leanprover/lean4:v4.34.1` and the pins of `profiles/lake-manifest.json` (Mathlib `d13f23b`). The trusted
+statement is `challenges/other-sidorenko/Statement.lean`, namespace `BigOSpeedrun.Sidorenko`. For a whole number `n`:
+
+```lean
+import Submission.SidorenkoStatement
+
+theorem Race.bound : BigOSpeedrun.Sidorenko.Bound n := by
+  -- Supply the proof.
+```
+
+`Bound C` is the count of nondirect residual families in OpenAI's argument, with its exact scope: a finite field with `q` elements, `q` odd;
+a symplectic space of dimension `2 D` for every `D ≥ C`; intersection dimensions 0 or 2, and 0 outside the 28 pairs of separation count 1.
+The number of these families, times the center gain, is at most `A(D) q ^ (-D + C)` times the number of all families, where `A(D)` depends on `D`
+only. A smaller `C` is better. It does not say that a counterexample graph of some size exists.
+
+Use one of these two files, not both, because they declare the same names:
+
+- a proof without OpenAI's library copies `Statement.lean` byte for byte (for example to `Submission/SidorenkoStatement.lean`) and imports it;
+- a proof on OpenAI's library (`lean/OAI/Combinatorics/Sidorenko/` of openai/math at `0364b3e0`) adds
+  `challenges/other-sidorenko/SidorenkoForLibrary.lean`. Its theorem `bound_of_openai` takes a bound in OpenAI's notation.
+
+The form takes the whole numbers from 1 to 1640. 1641 is OpenAI's own count, already proved in Lean (`bound_1641` in
+[`SidorenkoForLibrary.lean`](../challenges/other-sidorenko/SidorenkoForLibrary.lean)), and a submission must beat a proved bound. 0 is
+false (`not_bound_zero`). With fractions, one proof would give an endless chain of smaller bounds with no new mathematics. Put every
+source under `Submission/`, with imports renamed to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The Lean
+source must be under 150 MB in total. See [the statement README](../challenges/other-sidorenko/README.md).
+
 ## Matrix multiplication
 
 Open since 2026-12-31 (Nil, Ask 7fbff652), after the maintainer runs at the exponent 3

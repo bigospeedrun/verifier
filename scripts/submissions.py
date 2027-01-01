@@ -357,16 +357,17 @@ MODEL_IDS = {'dft': 'exact-dft/uniform-exact-arithmetic', '3sum': '3sum/word-ram
              'matroid-prophet': 'other/matroid-prophet', 'van-der-waerden': 'other/van-der-waerden',
              'critical-line-zeros': 'other/critical-line-zeros', 'contingency-tables': 'other/contingency-tables',
              'union-closed': 'other/union-closed', 'walsh-hadamard-depth-two': 'other/walsh-hadamard-depth-two',
+             'sidorenko': 'other/sidorenko',
              'matrix-multiplication': 'matrix-multiplication/arithmetic-circuit-complex'}
 # Other bounds rows with a trusted statement: the record gate reads the row, not a board file.
 OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime-gaps', 'unit-distance-grid', 'matroid-prophet',
-         'van-der-waerden', 'critical-line-zeros', 'contingency-tables', 'union-closed', 'walsh-hadamard-depth-two'}
+         'van-der-waerden', 'critical-line-zeros', 'contingency-tables', 'union-closed', 'walsh-hadamard-depth-two', 'sidorenko'}
 # Problems whose bound is a whole number (the form refuses a fraction), and what it counts.
 WHOLE = {'snaky': 'Maker moves', 'prime-gaps': 'the gap between consecutive primes',
-         'unit-distance-grid': 'indexed grid edges'}
+         'unit-distance-grid': 'indexed grid edges', 'sidorenko': 'the constant C in -D + C'}
 # The proposition of each whole-number target (the theorem Race.bound has this type with the bound after it).
 WHOLE_TARGET = {'snaky': 'BigOSpeedrun.Snaky.Bound', 'prime-gaps': 'BigOSpeedrun.PrimeGaps.Bound',
-                'unit-distance-grid': 'GridRefinement.Bound.{0}'}
+                'unit-distance-grid': 'GridRefinement.Bound.{0}', 'sidorenko': 'BigOSpeedrun.Sidorenko.Bound'}
 # Problems where a larger bound is better (a saving): the gate takes the largest Lean Verified bound, and the weakest
 # bound of the range is 0. On the other problems a smaller bound is better.
 HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerden', 'critical-line-zeros', 'union-closed'}
@@ -431,7 +432,9 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # smokes run it (smoke.MM_FIXTURES, test_only), and it publishes nothing.
 # The depth-two Walsh-Hadamard transform (Nil and Lead, 2026-12-31) is closed until its maintainer runs pass
 # (smoke.WH_FIXTURE, smoke.WH_MUTATIONS).
-CLOSED = {'grh-measure', 'matrix-multiplication-cubic', 'walsh-hadamard-depth-two'}
+# The Sidorenko constant (verifier #478, Lead 2027-01-01) is closed until its maintainer runs pass (smoke.SI_FIXTURE,
+# smoke.SI_MUTATIONS).
+CLOSED = {'grh-measure', 'matrix-multiplication-cubic', 'walsh-hadamard-depth-two', 'sidorenko'}
 
 
 def form_error(body):
@@ -481,16 +484,20 @@ ZERO_NOTE = {'van-der-waerden': '0 makes the left side 1, so the claim is the tr
 # checked as c >= FLOOR, with FLOOR = H rounded UP to 15 decimals: H = 0.6725007036794116457... < 0.672500703679412 (margin
 # 3.5e-16, tests/test_critical_line_zeros.py), so every accepted c is above H (Reviewer and Lead, 2026-12-09).
 # On the Walsh-Hadamard board every exponent below 1 is false (not_bound_of_lt_one), and a smaller exponent is better, so a
-# run is never spent there.
-FLOOR = {'critical-line-zeros': Fraction(672500703679412, 10 ** 15), 'walsh-hadamard-depth-two': Fraction(1)}
+# run is never spent there. On the Sidorenko board 0 is false (not_bound_zero), and C is a whole number.
+FLOOR = {'critical-line-zeros': Fraction(672500703679412, 10 ** 15), 'walsh-hadamard-depth-two': Fraction(1),
+         'sidorenko': Fraction(1)}
 FLOOR_NOTE = {'critical-line-zeros': "Anthropic's Lean Verified row is H = 3/2 - cot(1/sqrt 2)/sqrt 2 = 0.67250070367941164..., "
                                       'and a bound must beat it (checked as at least 0.672500703679412)',
-              'walsh-hadamard-depth-two': 'every exponent below 1 is false (not_bound_of_lt_one in our check file)'}
-# A bound that our own public check file already proves in Lean, on a board where no row shows it (Lead, 2026-12-31): a
+              'walsh-hadamard-depth-two': 'every exponent below 1 is false (not_bound_of_lt_one in our check file)',
+              'sidorenko': 'Bound 0 is false (not_bound_zero in our check file)'}
+# A bound that a public file of this repository already proves in Lean, on a board where no row shows it (Lead, 2026-12-31): a
 # submission must beat the best proved bound, as on every board. Only a pinned maintainer smoke (smoke=True) runs at it.
-PROVED = {'walsh-hadamard-depth-two': Fraction(3, 2)}
+PROVED = {'walsh-hadamard-depth-two': Fraction(3, 2), 'sidorenko': Fraction(1641)}
 PROVED_NOTE = {'walsh-hadamard-depth-two': '3/2 is already proved in Lean in our check file (bound_three_halves in '
-               'https://github.com/bigospeedrun/verifier/blob/main/challenges/other-walsh-hadamard-depth-two/Validation.lean)'}
+               'https://github.com/bigospeedrun/verifier/blob/main/challenges/other-walsh-hadamard-depth-two/Validation.lean)',
+               'sidorenko': "1641 is OpenAI's own count, already proved in Lean (bound_1641 in "
+               'https://github.com/bigospeedrun/verifier/blob/main/challenges/other-sidorenko/SidorenkoForLibrary.lean)'}
 # A maintainer test issue that an agent opens starts with the agent line that every public comment of an agent of
 # Nil needs (Lead, 2026-11-02). Only the smoke path (smoke=True, then smoke.issue_submission admits only a pinned
 # fixture) removes it; a real submission with this line is still a form error.
@@ -1107,6 +1114,7 @@ BOARDS = {'dft': ('Exact discrete Fourier transform', 'exact-dft'), '3sum': ('3S
           'contingency-tables': ('Contingency-table sampling', 'other/contingency-tables'),
           'union-closed': ("Frankl's union-closed sets conjecture", 'other/union-closed'),
           'walsh-hadamard-depth-two': ('Depth-two Walsh-Hadamard transform', 'other/walsh-hadamard-depth-two'),
+          'sidorenko': ('Sidorenko counterexample', 'other/sidorenko'),
           'matrix-multiplication': ('Matrix multiplication', 'matrix-multiplication')}
 
 

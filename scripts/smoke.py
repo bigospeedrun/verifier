@@ -272,6 +272,25 @@ WH_MUTATIONS = {
     'walsh-hadamard-m2-count-v1': (WH_KEY, '3/2', WH_REPO, 'cc81cbf011cbec29fab17f11fbe0a95542b44ccc'),
     'walsh-hadamard-m3-constant-v1': (WH_KEY, '3/2', WH_REPO, '6199867960692946e9a5cd0383397097e9213526'),
 }
+# The Sidorenko runs before that problem opens (verifier #478, Lead 2027-01-01), on our own repository
+# bigospeedrun/verifier-smoke-sidorenko. main is OpenAI's own count C = 1641 on 16 files of its library (openai/math 0364b3e0, only the
+# import names changed) with our SidorenkoForLibrary.lean. The form refuses 1641 because this proof is public (submissions.PROVED);
+# only this pinned smoke runs at it. It must PASS with only propext, Classical.choice and Quot.sound on Race.bound. M1 (1640 on main)
+# must end with statement_mismatch on Race.bound, the control (Race.bound by sorry) at the axiom audit on sorryAx, M2 (the
+# constant A can depend on the field and the space, and the proof still builds) with statement_mismatch on
+# BigOSpeedrun.Sidorenko.Bound, and M3 (the copied NonDirectPairProfile is the empty set, and the proof still builds) with
+# statement_mismatch on OAI.SidorenkoCounterexample.NonDirectPairProfile.
+SI_KEY = 'sidorenko'
+SI_REPO = 'https://github.com/bigospeedrun/verifier-smoke-sidorenko'
+SI_COMMIT = '6c72f696fd04375aed967a7fa21bfbc154c55358'
+SI_FIXTURE = (SI_KEY, '1641', SI_REPO, SI_COMMIT)
+SI_TAG = 'sidorenko-6c72f69-v1'
+SI_MUTATIONS = {
+    'sidorenko-m1-bound1640-v1': (SI_KEY, '1640', SI_REPO, SI_COMMIT),
+    'sidorenko-control-v1': (SI_KEY, '1641', SI_REPO, 'ff6464ed0e957dfa612fe3d3d075eab5a605cb0a'),
+    'sidorenko-m2-constant-v1': (SI_KEY, '1641', SI_REPO, 'caad845f2533ae3b2a44c283d9871535584b7c7e'),
+    'sidorenko-m3-empty-set-v1': (SI_KEY, '1641', SI_REPO, '6ac091f817a5d4c4f771a726de7328deb99db7b8'),
+}
 # The GRH measuring run (Lead, 2026-12-14, verifier #327): leanprover-community/riemann-hypothesis at 2d39be8e
 # (Apache-2.0, Lean v4.35.0, 803 files, about 477k lines; the proof is Levent Alpoge's, with Claude), checked as its own
 # submission against challenges/grh-measure/Statement.lean. It opens no route and gives no row: the key
@@ -324,7 +343,7 @@ SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATI
           MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS,
           CLZ_TAG: CLZ_FIXTURE, **CLZ_MUTATIONS, CT_TAG: CT_FIXTURE, **CT_MUTATIONS,
           GRH_TAG: GRH_FIXTURE, UC_TAG: UC_FIXTURE, **UC_MUTATIONS, TS_TAG: TS_FIXTURE,
-          **MM_FIXTURES, **MM_MUTATIONS, WH_TAG: WH_FIXTURE, **WH_MUTATIONS}
+          **MM_FIXTURES, **MM_MUTATIONS, WH_TAG: WH_FIXTURE, **WH_MUTATIONS, SI_TAG: SI_FIXTURE, **SI_MUTATIONS}
 
 
 def fixture(sub):
