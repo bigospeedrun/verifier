@@ -55,7 +55,8 @@ class StatementTests(unittest.TestCase):
 
     def test_the_files_prove_what_the_form_says(self):
         self.assertIn('theorem not_bound_zero : ¬ Bound 0', VALIDATION)
-        self.assertIn('theorem bound_1641 : Bound 1641', LIBRARY)
+        for name in ['theorem bound_1641 : Bound 1641', 'theorem bound_of_weighted (C : ℕ) (A : ℕ → ℝ)', 'theorem bound_of_openai (C : ℕ) (c : ℝ)']:
+            self.assertEqual(LIBRARY.count(name), 1, name)
         self.assertNotIn('sorry', VALIDATION + LIBRARY)
 
 
@@ -74,7 +75,7 @@ class RouteTests(unittest.TestCase):
         for good in ['1', '26', '28', '1640']:
             self.assertEqual(s.parse_body(body(good))['bound'], good)
         for bad in ['53/2', '3281/2', '1/2']:
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'whole number of the constant C'):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, '^the constant C must be a whole number for sidorenko$'):
                 s.parse_body(body(bad))
         for bad in ['1641', '1642', '100000']:
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "1641 is OpenAI's own count, already proved in Lean") as caught:
@@ -110,10 +111,9 @@ class RouteTests(unittest.TestCase):
             record = s.other_record(KEY, 'u1')     # a Claimed row never gates
             self.assertEqual((record['score'], record['any_lean_verified_at_bound']), ('1641', False))
 
-    def test_the_route_is_closed(self):
-        # Until the maintainer runs pass (smoke.SI_FIXTURE, smoke.SI_MUTATIONS). The form does not offer it.
-        self.assertIn(KEY, s.CLOSED)
-        self.assertNotIn(KEY, (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
+    def test_the_route_is_open(self):
+        self.assertNotIn(KEY, s.CLOSED)
+        self.assertIn(f'walsh-hadamard-depth-two, {KEY}]', (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
         self.assertEqual(smoke.SI_KEY, KEY)
         self.assertEqual(s.board_line(KEY), 'Sidorenko counterexample board: https://bigospeedrun.com/other/' + KEY)
 

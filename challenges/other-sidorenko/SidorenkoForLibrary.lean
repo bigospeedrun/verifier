@@ -1,7 +1,7 @@
 import OAI.Combinatorics.Sidorenko.Spans
 
-/-! For a proof that imports OpenAI's library: our part of `Statement.lean`, word for word, then `bound_of_openai`, which takes a bound in
-OpenAI's notation. Not trusted, and not part of any target. Use this file or `Statement.lean`, not both: they declare the same names. -/
+/-! For a proof that imports OpenAI's library: our part of `Statement.lean`, word for word, then `bound_of_weighted` and
+`bound_of_openai`, which take a bound in OpenAI's notation. Not trusted, and not part of any target. Use this file or `Statement.lean`, not both: they declare the same names. -/
 
 /-! The Big O Speedrun target for the Sidorenko constant `C`, not a proof of a bound. This part is ours (prepared with assistance from
 Claude (Anthropic)); everything above is OpenAI's. -/
@@ -24,16 +24,15 @@ def Bound (C : ℕ) : Prop :=
       (Nat.card (NonDirectPairProfile ω h) : ℝ) * (Fintype.card K : ℝ) ^ (∑ e, h e) ≤
         A D * (Nat.card (SymplecticLagrangian ω) : ℝ) ^ 13 * (Fintype.card K : ℝ) ^ (-(D : ℝ) + C)
 
-/-- For a proof on OpenAI's library: a bound in its notation, with the constant `c * lagrangianConstant D ^ 13`, gives `Bound C`. -/
-theorem bound_of_openai (C : ℕ) (c : ℝ)
+/-- For a proof on OpenAI's library: a bound in its notation, with any constant `A D` that depends on `D` only, gives `Bound C`. -/
+theorem bound_of_weighted (C : ℕ) (A : ℕ → ℝ)
     (H : ∀ (K E : Type) [Field K] [Fintype K] [AddCommGroup E] [Module K E] [Finite E]
       (ω : LinearMap.BilinForm K E), (2 : K) ≠ 0 → ω.IsAlt → ω.Nondegenerate →
       ∀ D : ℕ, 2 * D = finrank K E → C ≤ D →
       ∀ h : Fin 33 → ℕ, (∀ e, h e = 0 ∨ h e = 2) → (∀ e, separationCount e = 1 ∨ h e = 0) →
         (Nat.card (NonDirectPairProfile ω h) : ℝ) * (Fintype.card K : ℝ) ^ ((2 / 3 : ℝ) * ∑ e : Fin 33, triangular (h e)) ≤
-          c * (lagrangianConstant D) ^ 13 * (Nat.card (SymplecticLagrangian ω) : ℝ) ^ 13 *
-            (Fintype.card K : ℝ) ^ (-(D : ℝ) + C)) : Bound C := by
-  refine ⟨fun D => c * (lagrangianConstant D) ^ 13, ?_⟩
+          A D * (Nat.card (SymplecticLagrangian ω) : ℝ) ^ 13 * (Fintype.card K : ℝ) ^ (-(D : ℝ) + C)) : Bound C := by
+  refine ⟨A, ?_⟩
   intro K E _ _ _ _ _ ω h2 ha hω D hD hCD h hh hs
   have hg : (2 / 3 : ℝ) * ∑ e, triangular (h e) = ((∑ e, h e : ℕ) : ℝ) := by
     rw [Finset.mul_sum, Nat.cast_sum]
@@ -42,6 +41,17 @@ theorem bound_of_openai (C : ℕ) (c : ℝ)
     rcases hh e with he | he <;> norm_num [he, triangular]
   have := H K E ω (by rwa [← one_add_one_eq_two]) ha hω D hD hCD h hh hs
   rwa [hg, Real.rpow_natCast] at this
+
+/-- The same with the constant `c * lagrangianConstant D ^ 13`, gives `Bound C`. -/
+theorem bound_of_openai (C : ℕ) (c : ℝ)
+    (H : ∀ (K E : Type) [Field K] [Fintype K] [AddCommGroup E] [Module K E] [Finite E]
+      (ω : LinearMap.BilinForm K E), (2 : K) ≠ 0 → ω.IsAlt → ω.Nondegenerate →
+      ∀ D : ℕ, 2 * D = finrank K E → C ≤ D →
+      ∀ h : Fin 33 → ℕ, (∀ e, h e = 0 ∨ h e = 2) → (∀ e, separationCount e = 1 ∨ h e = 0) →
+        (Nat.card (NonDirectPairProfile ω h) : ℝ) * (Fintype.card K : ℝ) ^ ((2 / 3 : ℝ) * ∑ e : Fin 33, triangular (h e)) ≤
+          c * (lagrangianConstant D) ^ 13 * (Nat.card (SymplecticLagrangian ω) : ℝ) ^ 13 *
+            (Fintype.card K : ℝ) ^ (-(D : ℝ) + C)) : Bound C :=
+  bound_of_weighted C (fun D => c * (lagrangianConstant D) ^ 13) H
 
 /-- OpenAI's own count, 1575 plus at most 66 of gain, in the board's form. An example for `bound_of_openai`. -/
 theorem bound_1641 : Bound 1641 := by

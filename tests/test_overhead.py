@@ -193,7 +193,7 @@ class OpenTests(unittest.TestCase):
         self.assertNotIn(KEY, s.CLOSED)
         self.assertIn(CUBIC, s.CLOSED)
         form = (ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text()
-        self.assertIn('union-closed, matrix-multiplication, walsh-hadamard-depth-two]', form)
+        self.assertIn('union-closed, matrix-multiplication, walsh-hadamard-depth-two, sidorenko]', form)
         self.assertNotIn(CUBIC, form)
 
 

@@ -927,8 +927,8 @@ Results (verifier `301d6d5a`, 2027-01-01):
 
 ### Sidorenko runs (maintainers only)
 
-The `sidorenko` route (verifier #478, Lead 2027-01-01) stays in `submissions.CLOSED` until these runs end as designed. They use our own
-repository `https://github.com/bigospeedrun/verifier-smoke-sidorenko`. One test issue per entry of `smoke.SI_FIXTURE` and
+The `sidorenko` route (verifier #478, Lead 2027-01-01) opened after these runs. They use our own repository
+`https://github.com/bigospeedrun/verifier-smoke-sidorenko`. One test issue per entry of `smoke.SI_FIXTURE` and
 `smoke.SI_MUTATIONS`. They post nothing. Read the receipts.
 
 - the smoke (branch `main`, `1641`: OpenAI's own count on 16 files of its library, with `SidorenkoForLibrary.lean`) must pass, with only
@@ -942,6 +942,19 @@ repository `https://github.com/bigospeedrun/verifier-smoke-sidorenko`. One test 
   with `statement_mismatch` on `OAI.SidorenkoCounterexample.NonDirectPairProfile`. A build failure in M1, M2 or M3 is not the reason we
   look for;
 - 0, a fraction, and 1641 and above need no run: the form refuses them (offline tests).
+
+Results (verifier `63a3fdab`, 2027-01-01):
+
+- the smoke (issue #490, run 53210821202, challenge `7b04a7aa`) passed: only `propext`, `Classical.choice` and `Quot.sound` on `Race.bound`,
+  `comparator_acceptance` by Lean (206 s) and by nanoda (46 s), sampled peak 2.12 GB;
+- M1 (issue #491, run 53212262889, challenge `19fea902`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `Race.bound`, after a complete build and a passing axiom audit;
+- the control (issue #492, run 53213944722, challenge `7b04a7aa`) ended `not_verified` (`axiom_audit_incomplete`), as designed: the audit found
+  `sorryAx` on `Race.bound`;
+- M2 (issue #493, run 53215654671, challenge `7b04a7aa`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `BigOSpeedrun.Sidorenko.Bound`, after a complete build and a passing axiom audit;
+- M3 (issue #494, run 53217238699, challenge `7b04a7aa`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `OAI.SidorenkoCounterexample.NonDirectPairProfile`, after a complete build and a passing axiom audit.
 
 ### Matrix multiplication runs (maintainers only)
 

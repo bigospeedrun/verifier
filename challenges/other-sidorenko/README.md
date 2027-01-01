@@ -53,7 +53,8 @@ Use one of these two files, not both. They declare the same names.
 
 - **A proof without OpenAI's library:** copy `Statement.lean` byte for byte into your sources, and import it where you state `Race.bound`.
 - **A proof on OpenAI's library:** keep `OAI/Combinatorics/Sidorenko/` as it is, apart from the import names, and add `SidorenkoForLibrary.lean`. Its theorem
-  `bound_of_openai` takes a bound in OpenAI's notation and gives `Bound C`. `bound_1641` in the same file is an example.
+  `bound_of_weighted` takes a bound in OpenAI's notation, with any constant that depends on `D` only, and gives `Bound C`. `bound_of_openai`
+  is the same for OpenAI's constant `c * lagrangianConstant D ^ 13`. `bound_1641` in the same file is an example.
 
 Put every source under `Submission/`, with imports renamed to `Submission.*`. The `Submission` root builds with
 `autoImplicit = false`, Lean `leanprover/lean4:v4.34.1` and the Mathlib pin in `profiles/lake-manifest.json`.

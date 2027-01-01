@@ -323,7 +323,7 @@ def validate_submission(value):
         # A Snaky bound counts Maker moves (Lead, 2026-11-02, verifier #106), a prime gaps bound is a gap between
         # primes (2026-11-06): a whole number, no fraction.
         if value['problem'] in WHOLE and bound.denominator != 1:
-            raise ValueError(f"bound must be a whole number of {WHOLE[value['problem']]} for {value['problem']}")
+            raise ValueError(WHOLE_ERROR.get(value['problem']) or f"bound must be a whole number of {WHOLE[value['problem']]} for {value['problem']}")
         bound_text = str(bound)
     if not isinstance(value['repo_url'], str) or not re.fullmatch(r'https://github\.com/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}', value['repo_url']):
         raise ValueError('repo_url must be a public GitHub repository URL without query or credentials')
@@ -365,6 +365,8 @@ OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime
 # Problems whose bound is a whole number (the form refuses a fraction), and what it counts.
 WHOLE = {'snaky': 'Maker moves', 'prime-gaps': 'the gap between consecutive primes',
          'unit-distance-grid': 'indexed grid edges', 'sidorenko': 'the constant C in -D + C'}
+# The refusal of a fraction where that sentence does not fit.
+WHOLE_ERROR = {'sidorenko': 'the constant C must be a whole number for sidorenko'}
 # The proposition of each whole-number target (the theorem Race.bound has this type with the bound after it).
 WHOLE_TARGET = {'snaky': 'BigOSpeedrun.Snaky.Bound', 'prime-gaps': 'BigOSpeedrun.PrimeGaps.Bound',
                 'unit-distance-grid': 'GridRefinement.Bound.{0}', 'sidorenko': 'BigOSpeedrun.Sidorenko.Bound'}
@@ -432,9 +434,9 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # smokes run it (smoke.MM_FIXTURES, test_only), and it publishes nothing.
 # The depth-two Walsh-Hadamard transform (Nil and Lead, 2026-12-31) opened after its maintainer runs (issues #485 to #489,
 # docs/execution.md): our 3/2 proof passed, so PROVED below has its ground, and the four changed runs were refused as designed.
-# The Sidorenko constant (verifier #478, Lead 2027-01-01) is closed until its maintainer runs pass (smoke.SI_FIXTURE,
-# smoke.SI_MUTATIONS).
-CLOSED = {'grh-measure', 'matrix-multiplication-cubic', 'sidorenko'}
+# The Sidorenko constant (verifier #478, Lead 2027-01-01) opened after its maintainer runs (issues #490 to #494,
+# docs/execution.md): OpenAI's count 1641 passed, so PROVED below has its ground, and the four changed runs were refused as designed.
+CLOSED = {'grh-measure', 'matrix-multiplication-cubic'}
 
 
 def form_error(body):

@@ -540,7 +540,8 @@ to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The
 
 ## Sidorenko constant
 
-**Not open yet** (verifier #478, 2027-01-01): the maintainer runs come first.
+Open since 2027-01-02 (verifier #478), after the maintainer runs
+(see [the runs](execution.md#sidorenko-runs-maintainers-only)).
 
 Issue route only. Use Lean `leanprover/lean4:v4.34.1` and the pins of `profiles/lake-manifest.json` (Mathlib `d13f23b`). The trusted
 statement is `challenges/other-sidorenko/Statement.lean`, namespace `BigOSpeedrun.Sidorenko`. For a whole number `n`:
@@ -561,7 +562,8 @@ Use one of these two files, not both, because they declare the same names:
 
 - a proof without OpenAI's library copies `Statement.lean` byte for byte (for example to `Submission/SidorenkoStatement.lean`) and imports it;
 - a proof on OpenAI's library (`lean/OAI/Combinatorics/Sidorenko/` of openai/math at `0364b3e0`) adds
-  `challenges/other-sidorenko/SidorenkoForLibrary.lean`. Its theorem `bound_of_openai` takes a bound in OpenAI's notation.
+  `challenges/other-sidorenko/SidorenkoForLibrary.lean`. Its theorem `bound_of_weighted` takes a bound in OpenAI's notation with
+  any constant that depends on `D` only, and `bound_of_openai` takes one with the constant `c * lagrangianConstant D ^ 13`.
 
 The form takes the whole numbers from 1 to 1640. 1641 is OpenAI's own count, already proved in Lean (`bound_1641` in
 [`SidorenkoForLibrary.lean`](../challenges/other-sidorenko/SidorenkoForLibrary.lean)), and a submission must beat a proved bound. 0 is
