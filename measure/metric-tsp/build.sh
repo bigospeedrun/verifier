@@ -19,19 +19,21 @@ cp "$root/$manifest" lake-manifest.json
 elan toolchain install "$toolchain"
 lake exe cache get
 cmp lake-manifest.json "$root/$manifest"
-base=$(lake env printenv LEAN_PATH)
+base=$(lake env printenv LEAN_PATH | tr ':' '\n' | while read -r p; do realpath -m "$p"; done | paste -sd:)
 
 compile() {  # compile DIR FILE...
   local dir=$1 f s; shift
   for f in "$@"; do
     s=$SECONDS
-    LEAN_PATH=$base:$dir lean -DautoImplicit=false -o "$dir/$f.olean" "$dir/$f.lean" > "$dir/$f.out" 2>&1 || { cat "$dir/$f.out"; echo "FAILED $f"; exit 1; }
+    # Lean wants the file inside the folder in which it starts; that folder needs the toolchain file.
+    (cd "$dir" && LEAN_PATH=$base:$dir lean -DautoImplicit=false -o "$f.olean" "$f.lean") > "$dir/$f.out" 2>&1 || { cat "$dir/$f.out"; echo "FAILED $f"; exit 1; }
     echo "OK $f $((SECONDS - s)) s"
     [[ $f == Dump ]] || cat "$dir/$f.out"
   done
 }
 
 mkdir "$work/full" "$work/short"
+echo "$toolchain" | tee "$work/full/lean-toolchain" > "$work/short/lean-toolchain"
 cp "$src"/*.lean "$root"/measure/metric-tsp/*.lean "$work/full/"
 python3 "$root/scripts/statement_dump.py" lean Race BigOSpeedrun Race > "$work/full/Dump.lean"
 cp "$work"/full/{Race,Dump}.lean "$work/short/"
