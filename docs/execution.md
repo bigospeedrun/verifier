@@ -344,6 +344,11 @@ It is an operation-count theorem, not a bit-complexity claim.
   without page cache (92% of the cap) from 4 threads and at 9.46 GB (63%) from 2 threads; nanoda took 122 and 134 min.
   `profiles/dft233.json` (the `dft233` entrypoint of the dft smoke fixture) starts at 2 too (task ee96ac98): its smoke
   #428 (run 50873969621) ran nanoda at 4 threads at 98.6% of the cap without page cache.
+  Since task 4fe72dc6 (Lead, 2027-01-01), all tries of nanoda together have an own time limit: 3 times the time of the Lean check of the
+  same run, at least 60 minutes (`NANODA_LEAN_FACTOR`, `NANODA_MIN_SECONDS`), and never more than the job. A stop by this limit has the
+  reason `timeout`, and so has a stack overflow when no time is left for the next stack size: nanoda gave no verdict, and the proof stays
+  Lean Verified. `kernels.nanoda.own_limit_seconds` is the limit. First case: #474 (run 53161025528), Lean 21 min, then 4 tries of
+  nanoda in 125 min, all out of stack or memory. With the limit, nanoda stops after the second try, at 36 min.
   `nanoda.attempts` records `nanoda_threads` of each attempt; the receipt has the last as `nanoda_threads`. A nanoda unit that
   dies of memory or time is still incomplete, which never stops Lean Verified. The pin of `tools-v4.33.0-rc2.json`
   writes no `num_threads`, so nanoda runs one worker there (that profile has nanoda off). `anthropic-tools.json` (3SUM,

@@ -92,12 +92,13 @@ class VerifyPinTests(Base):
                                         ('kernel-swap-permissions', ['sudo', 'chmod', '600', swap]),
                                         ('kernel-swap-format', ['sudo', 'mkswap', swap]),
                                         ('kernel-swap-enable', ['sudo', 'swapon', swap])])
-        for args, kernel, swap_limit in zip(launched, ['lean', 'audit', 'nanoda'], ['0', '0', str(16 * 1024**3)]):
+        # nanoda has its own limit: 60 min after this short Lean check (task 4fe72dc6).
+        for args, kernel, swap_limit, seconds in zip(launched, ['lean', 'audit', 'nanoda'], ['0', '0', str(16 * 1024**3)], [20100, 20100, 3600]):
             self.assertEqual(args, ['sudo', 'systemd-run', '--wait', '--pipe', '--unit=bos-verifier-' + kernel,
                                     '--uid=' + uid, '--gid=' + gid,
                                     '--property=RestrictAddressFamilies=~AF_UNIX', '--property=Nice=10',
                                     '--property=CPUQuota=400%', '--property=MemoryMax=14G', '--property=MemorySwapMax=' + swap_limit,
-                                    '--property=RuntimeMaxSec=20100', '--property=TasksMax=4096',
+                                    f'--property=RuntimeMaxSec={seconds}', '--property=TasksMax=4096',
                                     *self.sandbox(), '/usr/bin/python3', f'{W}/control/inside.py', W, kernel])
         self.assertEqual(runs, [['sudo', 'systemctl', 'show', 'bos-verifier-' + k, '--property=Result', '--value']
                                 for k in ['lean', 'audit', 'nanoda']])
@@ -411,6 +412,75 @@ class VerifyPinTests(Base):
         with patch.object(v.time, 'monotonic', lambda: next(clock)):
             self.run_verify(['nanoda'], [(done + overflow, 'exit-code'), (done + ACCEPT, 'success')])
         self.assertEqual(self.stacks, ['256'], 'the first attempt took 30000 s, more than the deadline leaves')
+
+    def timed_nanoda(self, lean_seconds, results, job_seconds=None):
+        """v.verify(['nanoda']) on a clock that only the attempts move. results: (log text, systemd result, seconds). An attempt that
+        would pass its stop time is stopped there, as systemd does. Returns the nanoda record and the time left at each start."""
+        data = v.receipt(); data['started_unix'] = 1000.0
+        data['kernels'] = {'lean': {'status': 'passed', **({} if lean_seconds is None else {'wall_seconds': lean_seconds})},
+                           'nanoda': {'status': 'not_started'}}
+        v.save(data)
+        (self.work / 'control/chain-targets.txt').write_text('Submission\n')
+        clock, left, results = [1000.0 + (v.DEADLINE_SECONDS - job_seconds if job_seconds else 0)], [], list(results)
+
+        def launch(kernel, args, deadline, log_mode='w', build_swap=0):
+            text, result, seconds = results.pop(0)
+            left.append(round(deadline - clock[0])); start = clock[0]
+            if seconds > deadline - clock[0]:
+                text, result, seconds = '', 'timeout', deadline - clock[0]
+            clock[0] += seconds
+            with (self.art / f'{kernel}.log').open(log_mode) as log: log.write(text)
+            return 0 if result == 'success' else 1, result, None, start, {}
+        with patch.object(v, 'launch_github', side_effect=launch), patch.object(v, 'sandbox_preflight'), patch.object(v, 'incore_check', return_value=False), \
+             patch.object(v.time, 'time', lambda: clock[0]), patch.object(v.time, 'monotonic', lambda: clock[0]), patch.object(v.subprocess, 'run'):
+            v.verify(['nanoda'])
+        return v.receipt()['kernels']['nanoda'], left
+
+    def test_all_tries_of_nanoda_share_one_own_time_limit(self):
+        # Task 4fe72dc6 (Lead, 2027-01-01): 3 times the Lean time, at least 60 min, all tries together; then reason timeout.
+        overflow = ("VERIFIER source chain 0: exit=0 seconds=9.000\nnanoda kernel num_threads: 2\n\nthread 'thread_1' (3054) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+                    'nanoda kernel rejected the solution\nuncaught exception: nanoda exited with 134\n')
+        # #474 (run 53161025528): Lean 1,235 s; nanoda 394 s, 1,779 s, 1,909 s and 3,424 s. The third try cannot end in time.
+        record, left = self.timed_nanoda(1235, [(overflow, 'exit-code', 394), (overflow, 'exit-code', 1779)])
+        self.assertEqual(left, [3705, 3311])
+        self.assertEqual((record['status'], record['reason'], record['own_limit_seconds'], len(record['attempts'])), ('incomplete', 'timeout', 3705, 2))
+        # One long try is stopped at the limit; a short Lean check gives 60 min; the job's own deadline stays above all.
+        record, left = self.timed_nanoda(2000, [('', 'success', 9000)])
+        self.assertEqual((left, record['reason'], record['wall_seconds']), ([6000], 'timeout', 6000))
+        record, left = self.timed_nanoda(100, [(ACCEPT, 'success', 3500)])
+        self.assertEqual((left, record['status'], record['own_limit_seconds']), ([3600], 'passed', 3600))
+        record, left = self.timed_nanoda(3000, [('', 'success', 9000)], job_seconds=2000)
+        self.assertEqual((left, record['reason']), ([2000], 'timeout'))
+        # An oom-kill keeps its own reason, also when no time is left for fewer threads.
+        record, _ = self.timed_nanoda(1235, [('VERIFIER source chain 0: exit=0 seconds=9.000\n', 'oom-kill', 2000)])
+        self.assertEqual((record['status'], record['reason'], len(record['attempts'])), ('incomplete', 'out_of_memory', 1))
+        # No Lean time in the receipt: no own limit.
+        record, left = self.timed_nanoda(None, [(ACCEPT, 'success', 9000)])
+        self.assertEqual((left, record['status'], 'own_limit_seconds' in record), ([v.DEADLINE_SECONDS], 'passed', False))
+
+    def test_the_time_limit_never_hides_a_rejection_or_another_failure(self):
+        done = 'VERIFIER source chain 0: exit=0 seconds=9.000\n'
+        overflow = "thread 'thread_1' (3054) has overflowed its stack\nuncaught exception: nanoda exited with 134\n"
+        rejection = 'Nanoda kernel rejected the solution\nassertion failed: self.def_eq(u, v)\n'
+        for text in [done + rejection, done + rejection + overflow]:
+            record, _ = self.timed_nanoda(1235, [(text, 'exit-code', 3000)])
+            self.assertEqual((record['status'], record['reason']), ('rejected', 'nanoda_type_equality_rejection'))
+        # Also when time is left for the next stack size: a second try could be cut and hide the rejection.
+        record, left = self.timed_nanoda(1235, [(done + rejection + overflow, 'exit-code', 1700)])
+        self.assertEqual((record['status'], record['reason'], len(left)), ('rejected', 'nanoda_type_equality_rejection', 1))
+        record, _ = self.timed_nanoda(1235, [(done + 'uncaught exception: something else\n', 'exit-code', 3000)])
+        self.assertEqual((record['status'], record['reason']), ('pending_review', 'ambiguous_failure'))
+        # An overflow at the largest stack had its chance: it stays for a maintainer, as before.
+        record, _ = self.timed_nanoda(1235, [(done + overflow, 'exit-code', 100)] * 3)
+        self.assertEqual((record['status'], record['reason'], len(record['attempts'])), ('pending_review', 'ambiguous_failure', 3))
+
+    def test_a_stop_by_the_own_limit_keeps_the_proof_lean_verified(self):
+        import verdicts
+        names = ['Race.bound']; axioms = ['propext']
+        receipt = {'axiom_audit': {'status': 'passed', 'reported_axioms': {'Race.bound': axioms}}, 'verification_stage': 'final',
+                   'kernels': {'lean': {'status': 'passed'}, 'nanoda': {'status': 'incomplete', 'reason': 'timeout', 'own_limit_seconds': 3705}},
+                   'theorems': {'Race.bound': {'reported_axioms': axioms, 'lean_kernel': 'passed', 'nanoda_kernel': 'incomplete'}}}
+        self.assertEqual(verdicts.admission(receipt, names), ('passed', 'lean_and_axiom_passed_nanoda_incomplete'))
 
     def test_dft_starts_nanoda_at_2_threads(self):
         # Task bfb78433 (run 46169957487, verifier#208 rerun): nanoda peaked at 13.86 GB without page cache (92%)

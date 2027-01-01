@@ -429,6 +429,30 @@ class NanodaTests(Base):
         self.assertEqual(len(record['attempts']), 5)
         self.assertIn('VERIFIER nanoda: stack overflow', (self.art / 'nanoda.log').read_text())
 
+    def test_all_tries_share_the_own_time_limit(self):
+        # Task 4fe72dc6: the same limit as the standalone path, on a clock that only the attempts move.
+        overflow = "thread 'thread_2' (91) has overflowed its stack\nfatal runtime error: stack overflow\n"
+        for lean, runs, left, want in [(1235, [(overflow, 134, 'exit-code', 394), (overflow, 134, 'exit-code', 1779)], [3705, 3311], ('incomplete', 'timeout')),
+                                       (1235, [('', 137, 'oom-kill', 2000)], [3705], ('incomplete', 'out_of_memory')),
+                                       (1235, [('assertion failed: self.def_eq(u, v)\n' + overflow, 134, 'exit-code', 3000)], [3705], ('rejected', 'nanoda_type_equality_rejection')),
+                                       (1235, [('assertion failed: self.def_eq(u, v)\n' + overflow, 134, 'exit-code', 1700)], [3705], ('rejected', 'nanoda_type_equality_rejection')),
+                                       (100, [('', 0, 'success', 3000)], [3600], ('passed', 'nanoda_acceptance'))]:
+            data = v.receipt(); data['kernels']['lean']['wall_seconds'] = lean; v.save(data)
+            for scratch in self.work.glob('scratch-nanoda-*'):
+                scratch.rmdir()
+            clock, seen, todo = [1000.0], [], list(runs)
+
+            def launch(name, args, deadline, mode='w'):
+                text, code, result, seconds = todo.pop(0)
+                seen.append(round(deadline - clock[0])); start = clock[0]; clock[0] += seconds
+                with (self.art / 'nanoda.log').open(mode) as f: f.write(text)
+                return code, result, None, start, {}
+            with patch.object(v, 'launch_github', side_effect=launch), patch.object(v.subprocess, 'run'), \
+                 patch.object(v.time, 'time', lambda: clock[0]), patch.object(v.time, 'monotonic', lambda: clock[0]):
+                record = v.verify_incore_nanoda(1000.0 + 20000)
+            self.assertEqual((seen, (record['status'], record['reason'])), (left, want))
+            self.assertEqual(record['own_limit_seconds'], max(3600, 3 * lean))
+
     def test_a_rejection(self):
         record, calls, _ = self.run_nanoda([('thread panicked: assertion failed: self.def_eq(u, v)\n', 101, 'exit-code')])
         self.assertEqual((record['status'], record['reason'], len(calls)), ('rejected', 'nanoda_type_equality_rejection', 1))

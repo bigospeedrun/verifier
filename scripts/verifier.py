@@ -936,6 +936,29 @@ NANODA_THREADS = (4, 2, 1)
 # thread count, under the same time rule as the thread retry.
 
 
+# The own time limit of the advisory nanoda check (task 4fe72dc6, Lead 2027-01-01): all its tries together get 3 times the time of
+# the Lean check of the same run, at least 60 minutes, and never more than the job. First case: #474 (run 53161025528), where
+# nanoda ran out of stack or memory 4 times in 125 minutes and held the queue, after a Lean check of 21 minutes.
+NANODA_LEAN_FACTOR, NANODA_MIN_SECONDS = 3, 3600
+
+
+def nanoda_deadline(data, deadline):
+    """(the time at which nanoda must stop, its own limit in seconds). With no Lean time in the receipt there is no own limit."""
+    wall = ((data.get('kernels') or {}).get('lean') or {}).get('wall_seconds')
+    if type(wall) not in [int, float] or not 0 <= wall < float('inf'):
+        return deadline, None
+    limit = round(max(NANODA_MIN_SECONDS, NANODA_LEAN_FACTOR * wall))
+    return min(deadline, time.time() + limit), limit
+
+
+def nanoda_no_time_left(outcome, overflow):
+    """A stack overflow on a stack smaller than the largest, and no time for the next try: no verdict on the proof, so the
+    outcome is a timeout (advisory, the proof stays Lean Verified). A rejection stays a rejection."""
+    if overflow and outcome == {'status': 'pending_review', 'reason': 'ambiguous_failure'}:
+        return {'status': 'incomplete', 'reason': 'timeout'}
+    return outcome
+
+
 def first_nanoda_threads(data):
     profile = data.get('profile')
     start = profile.get('nanoda_threads_start') if isinstance(profile, dict) else None
@@ -1337,7 +1360,9 @@ def verify(kernels=None):
             # The shim reads the Lake worker count (lake-shim.c). Start at the count of the last build attempt.
             workers = LAKE_WORKERS[LAKE_WORKERS.index(first_lake_workers(data)):]
             attempts, offset = [], 0
+            stop, limit, out_of_time = deadline, None, False
             if kernel == 'nanoda':
+                stop, limit = nanoda_deadline(data, deadline)
                 first_threads = first_nanoda_threads(data)
                 (WORK / 'control/nanoda-threads.txt').write_text(f'{first_threads}\n')
                 (WORK / 'control/nanoda-stack.txt').write_text(f'{NANODA_STACK_MIB[0]}\n')
@@ -1349,7 +1374,7 @@ def verify(kernels=None):
                         f.write(f'VERIFIER {kernel}: oom-kill during the build, the check starts again with {jobs} Lake workers\n')
                     offset = log.stat().st_size
                 (WORK / 'control/lake-workers.txt').write_text(f'{jobs}\n')
-                code, systemd_result, guard_stop, start, usage = launch_github(kernel, command_args, deadline,
+                code, systemd_result, guard_stop, start, usage = launch_github(kernel, command_args, stop,
                                                                                'a' if attempts else 'w')
                 with log.open('rb') as f:
                     f.seek(offset); text = f.read().decode(errors='replace')
@@ -1358,22 +1383,29 @@ def verify(kernels=None):
                                  **({'nanoda_threads': first_threads, 'nanoda_stack_mib': NANODA_STACK_MIB[0]} if kernel == 'nanoda' else {})})
                 data = receipt(); data['lake_workers'] = jobs; save(data)
                 if (systemd_result != 'oom-kill' or guard_stop or not build_unfinished(text)
-                        or jobs == workers[-1] or time.time() >= deadline):
+                        or jobs == workers[-1] or time.time() >= stop):
                     break
             if kernel == 'nanoda':
                 # After the build: an oom-kill starts again with fewer threads (same stack), a stack overflow with a larger
                 # stack (same threads). Each list is walked once, so the attempts are bounded.
                 threads, stack = first_threads, NANODA_STACK_MIB[0]
                 while True:
+                    overflow = False
                     if systemd_result == 'oom-kill' and threads != NANODA_THREADS[-1]:
                         threads = NANODA_THREADS[NANODA_THREADS.index(threads) + 1]
                         why = f'oom-kill, the check starts again with {threads} nanoda threads'
-                    elif nanoda_stack_overflow(systemd_result, text) and stack != NANODA_STACK_MIB[-1]:
+                    elif (nanoda_stack_overflow(systemd_result, text) and stack != NANODA_STACK_MIB[-1]
+                          # A rejection is a result: no other try may replace it with a timeout.
+                          and kernel_outcome(kernel, code, text, systemd_result, guard_stop)['status'] != 'rejected'):
+                        overflow = True
                         stack = NANODA_STACK_MIB[NANODA_STACK_MIB.index(stack) + 1]
                         why = f'stack overflow, the check starts again with a {stack} MiB nanoda stack'
                     else:
                         break
-                    if guard_stop or build_unfinished(text) or deadline - time.time() < attempts[-1]['wall_seconds']:
+                    if guard_stop or build_unfinished(text):
+                        break
+                    if stop - time.time() < attempts[-1]['wall_seconds']:
+                        out_of_time = overflow
                         break
                     subprocess.run(['sudo', 'systemctl', 'reset-failed', 'bos-verifier-nanoda'], check=False,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1382,7 +1414,7 @@ def verify(kernels=None):
                     offset = log.stat().st_size
                     (WORK / 'control/nanoda-threads.txt').write_text(f'{threads}\n')
                     (WORK / 'control/nanoda-stack.txt').write_text(f'{stack}\n')
-                    code, systemd_result, guard_stop, start, usage = launch_github(kernel, command_args, deadline, 'a')
+                    code, systemd_result, guard_stop, start, usage = launch_github(kernel, command_args, stop, 'a')
                     with log.open('rb') as f:
                         f.seek(offset); text = f.read().decode(errors='replace')
                     attempts.append({'lake_jobs': attempts[-1]['lake_jobs'], 'exit_code': code, 'systemd_result': systemd_result,
@@ -1395,8 +1427,10 @@ def verify(kernels=None):
                   **usage, 'guard_stop': guard_stop, 'log': kernel + '.log'}
         if kernel != 'audit':
             # The outcome comes from the last attempt's part of the log only.
-            record.update(kernel_outcome(kernel, code, text, systemd_result, guard_stop))
+            record.update(nanoda_no_time_left(kernel_outcome(kernel, code, text, systemd_result, guard_stop), out_of_time))
             record['attempts'] = attempts
+            if limit:
+                record['own_limit_seconds'] = limit
             data = receipt(); data['kernels'][kernel] = record
         else:
             reported = {}
@@ -1573,6 +1607,7 @@ def verify_incore_nanoda(deadline):
     nanoda = WORK / 'tools/nanoda/target/release/nanoda_bin'
     threads, stack = first_nanoda_threads(receipt()), NANODA_STACK_MIB[0]
     log, attempts, offset, unchanged = ART / 'nanoda.log', [], 0, True
+    stop, limit = nanoda_deadline(receipt(), deadline)
     while True:
         if digest(solution) != pinned:
             unchanged = False
@@ -1589,22 +1624,27 @@ def verify_incore_nanoda(deadline):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         code, systemd_result, guard_stop, start, usage = launch_github(
             'nanoda', sandbox_args(scratch=scratch, exports=exports) + [str(nanoda), str(WORK / 'control/nanoda-incore.json')],
-            deadline, 'a' if attempts else 'w')
+            stop, 'a' if attempts else 'w')
         with log.open('rb') as f:
             f.seek(offset); text = f.read().decode(errors='replace')
         attempts.append({'exit_code': code, 'systemd_result': systemd_result, 'wall_seconds': round(time.monotonic() - start, 3),
                          **usage, 'guard_stop': guard_stop, 'nanoda_threads': threads, 'nanoda_stack_mib': stack})
         unchanged = digest(solution) == pinned
-        outcome = incore_nanoda_outcome(code, systemd_result, guard_stop, text, unchanged)
+        outcome, overflow = incore_nanoda_outcome(code, systemd_result, guard_stop, text, unchanged), False
         if systemd_result == 'oom-kill' and threads != NANODA_THREADS[-1]:
             threads = NANODA_THREADS[NANODA_THREADS.index(threads) + 1]
             why = f'oom-kill, the check starts again with {threads} nanoda threads'
-        elif incore_nanoda_stack_overflow(systemd_result, text) and stack != NANODA_STACK_MIB[-1]:
+        elif (outcome['status'] != 'rejected' and incore_nanoda_stack_overflow(systemd_result, text)
+              and stack != NANODA_STACK_MIB[-1]):
+            overflow = True
             stack = NANODA_STACK_MIB[NANODA_STACK_MIB.index(stack) + 1]
             why = f'stack overflow, the check starts again with a {stack} MiB nanoda stack'
         else:
             break
-        if guard_stop or deadline - time.time() < attempts[-1]['wall_seconds'] or outcome['reason'] == 'export_changed':
+        if guard_stop or outcome['reason'] == 'export_changed':
+            break
+        if stop - time.time() < attempts[-1]['wall_seconds']:
+            outcome = nanoda_no_time_left(outcome, overflow)
             break
         with log.open('a') as f:
             f.write(f'VERIFIER nanoda: {why}\n')
@@ -1614,6 +1654,7 @@ def verify_incore_nanoda(deadline):
               'systemd_result': last.get('systemd_result', ''),
               'wall_seconds': round(sum(a['wall_seconds'] for a in attempts), 3), 'guard_stop': last.get('guard_stop'),
               'attempts': attempts, 'log': 'nanoda.log', 'export_unchanged': unchanged,
+              **({'own_limit_seconds': limit} if limit else {}),
               'nanoda_threads': last.get('nanoda_threads', threads), 'nanoda_stack_mib': last.get('nanoda_stack_mib', stack),
               'summary': ('In-core check: nanoda, a proof checker written separately from Lean, on the solution export that '
                           f"the Lean check used (sha256 {pinned[:12]}). {len(attempts)} attempt(s); outcome {outcome['status']}.")}
