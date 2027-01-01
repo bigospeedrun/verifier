@@ -1,1 +1,1 @@
-{"inputs":{"challenge_file":"challenges/dft/OwnBound450.lean","commit":"376476e09842a510259e740b0e0713eb93871acb","lean_toolchain":"leanprover/lean4:v4.34.1","repo_url":"https://github.com/bigospeedrun/verifier","theorem_names":"Race.own450"},"test_only":true}
+{"inputs":{"challenge_file":"challenges/dft/OwnBound450.lean","commit":"bdd3bd9dd9c4dd1b45d0f21a415dc290cf02674f","lean_toolchain":"leanprover/lean4:v4.34.1","repo_url":"https://github.com/bigospeedrun/verifier","theorem_names":"Race.own450"},"test_only":true}
