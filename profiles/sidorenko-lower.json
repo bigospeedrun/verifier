@@ -1,0 +1,35 @@
+{
+  "lean_toolchain": "leanprover/lean4:v4.34.1",
+  "challenge_file": "challenges/other-sidorenko/NotBoundFour.lean",
+  "challenge_sha256": "4733d79b97ac672b6eff20e622081eebb2eec539bcfc6cccf0ca40ec9181466c",
+  "manifest_file": "profiles/lake-manifest.json",
+  "tools_file": "profiles/tools.json",
+  "solution_module": "NotBoundFour",
+  "source_subdir": "measure/sidorenko-lower",
+  "theorem_names": [
+    "Race.not_bound_four"
+  ],
+  "source_roots": [
+    "NotBoundFour"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "model": "other/sidorenko (the nondirect residual count on the 28 pairs, whole-number C)",
+  "upstream_commit": "0364b3e06d1c3b91010358658966a9ae79491f15",
+  "runner": "github-split",
+  "nanoda_threads_start": 2,
+  "solution_dependencies": [
+    {
+      "repo_url": "https://github.com/skudo492/sidorenko-residual-c5",
+      "commit": "d3b3faa9e1ede1a0b09d08043ff52a1ba33f20ec",
+      "source_subdir": "",
+      "source_roots": [
+        "Submission"
+      ],
+      "license": "Apache-2.0 (the author's repository)"
+    }
+  ]
+}
