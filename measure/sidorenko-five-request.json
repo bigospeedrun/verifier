@@ -1,0 +1,1 @@
+{"inputs":{"challenge_file":"challenges/other-sidorenko/BoundFive.lean","commit":"e17de9480d0a41c9fcd152f34a0dae5fde8008f5","lean_toolchain":"leanprover/lean4:v4.34.1","repo_url":"https://github.com/bigospeedrun/verifier","theorem_names":"Race.bound"},"test_only":true}
