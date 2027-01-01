@@ -27,7 +27,7 @@ class StatementTests(unittest.TestCase):
                                         'OAI.Computability.IntegerMultiplication.Goal._proof_1))\n'))
         ours = ours.replace(two[0], '')
         # The natural number in `z.length = 2 * n` needs no helper.
-        code = re.sub(r'/--.*?-/', '', ours, flags=re.S).replace('z.length = 2 * n', '')
+        code = re.sub(r'/-[-!].*?-/', '', ours, flags=re.S).replace('z.length = 2 * n', '')
         self.assertNotRegex(code, r'(?<![\w.])2(?![\w.])')
         ours = ours.replace('Real.logb two', 'Real.logb 2').replace('two ^ (C * M n)', '(2 : ℝ) ^ (C * M n)')
         self.assertEqual(ours, self.text.split(NAMESPACE)[1])

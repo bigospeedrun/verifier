@@ -181,4 +181,29 @@ def MultipliesIn (T : ℕ → ℝ) : Prop :=
 def Bound (κ : ℝ) : Prop :=
   ∃ D : ℝ, 0 < D ∧ MultipliesIn fun n => D * (n * log n ^ (1 - κ))
 
+/-! The full running time: a factor `2 ^ (C * M n)` behind `n * (log n) ^ (1 - κ)`. The three definitions above do not change. -/
+
+/-- `log log n`. It is at least 2 for every length. -/
+noncomputable def logLog (n : ℕ) : ℝ := Real.logb 2 (log n)
+
+/-- `log log log n`. It is at least 1 for every length. -/
+noncomputable def logLogLog (n : ℕ) : ℝ := Real.logb 2 (logLog n)
+
+/-- `(log log n) ^ a * (log log log n) ^ b`. -/
+noncomputable def logLogPower (a b : ℝ) (n : ℕ) : ℝ := logLog n ^ a * logLogLog n ^ b
+
+/-- At most `D * n * (log n) ^ (1 - κ) * 2 ^ (C * M n)` steps for every length `n ≥ 1`, with one constant `D` for all lengths.
+`C` can be negative: the factor then makes the bound better than `Bound κ`. -/
+def BoundWithFactor (κ : ℝ) (M : ℕ → ℝ) (C : ℝ) : Prop :=
+  ∃ D : ℝ, 0 < D ∧ MultipliesIn fun n => D * (n * log n ^ (1 - κ) * (2 : ℝ) ^ (C * M n))
+
+/-- The bound with every positive constant in place of `C`. The machine and the constant `D` may depend on `e`. -/
+def BoundForEvery (κ : ℝ) (M : ℕ → ℝ) : Prop :=
+  ∀ e : ℝ, 0 < e → BoundWithFactor κ M e
+
+/-- The bound with some positive constant in place of `C`, which the statement does not name: time
+`n * (log n) ^ (1 - κ) * 2 ^ O(M n)`. -/
+def BoundForSome (κ : ℝ) (M : ℕ → ℝ) : Prop :=
+  ∃ C : ℝ, 0 < C ∧ BoundWithFactor κ M C
+
 end BigOSpeedrun.IntegerMultiplication

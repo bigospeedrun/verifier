@@ -134,4 +134,39 @@ theorem bound_of_worstCaseSpec {κ : ℝ} (hκ : κ < 1 / 2) (h : UniformWorstCa
     _ ≤ n * (2 ^ (1 - κ) * log n ^ (1 - κ)) := mul_le_mul_of_nonneg_left a5 (Nat.cast_nonneg n)
     _ = _ := by ring
 
+/-! The factor behind `n * (log n) ^ (1 - κ)`: `C = 0` is `Bound κ`, a negative `C` is better, a smaller `C` is better. -/
+
+theorem boundWithFactor_zero (κ : ℝ) (M : ℕ → ℝ) : BoundWithFactor κ M 0 ↔ Bound κ := by
+  simp [BoundWithFactor, Bound]
+
+theorem BoundWithFactor.mono {κ : ℝ} {M : ℕ → ℝ} (hM : ∀ n, 0 ≤ M n) {C E : ℝ} (h : C ≤ E) :
+    BoundWithFactor κ M C → BoundWithFactor κ M E := by
+  rintro ⟨D, hD, H⟩
+  refine ⟨D, hD, H.mono fun n _ => ?_⟩
+  have h1 : (2 : ℝ) ^ (C * M n) ≤ (2 : ℝ) ^ (E * M n) :=
+    Real.rpow_le_rpow_of_exponent_le (by norm_num) (mul_le_mul_of_nonneg_right h (hM n))
+  have h2 : 0 < log n := by linarith [four_le_log n]
+  gcongr
+
+theorem bound_of_negative {κ : ℝ} {M : ℕ → ℝ} (hM : ∀ n, 0 ≤ M n) {C : ℝ} (hC : C ≤ 0) (h : BoundWithFactor κ M C) : Bound κ :=
+  (boundWithFactor_zero κ M).1 (h.mono hM hC)
+
+theorem BoundForEvery.some {κ : ℝ} {M : ℕ → ℝ} (h : BoundForEvery κ M) : BoundForSome κ M := ⟨1, one_pos, h 1 one_pos⟩
+
+/-- A shape that is small against `log log n` gives every worse power of the logarithm. -/
+theorem BoundForSome.bound {κ μ : ℝ} {M : ℕ → ℝ}
+    (hM : ∀ C : ℝ, 0 < C → ∃ K : ℝ, ∀ n, C * M n ≤ K + (κ - μ) * logLog n) (h : BoundForSome κ M) : Bound μ := by
+  obtain ⟨C, hC, D, hD, H⟩ := h
+  obtain ⟨K, hK⟩ := hM C hC
+  refine ⟨D * (2 : ℝ) ^ K, by positivity, H.mono fun n _ => ?_⟩
+  have h2 : 0 < log n := by linarith [four_le_log n]
+  have h3 : (2 : ℝ) ^ logLog n = log n := Real.rpow_logb (by norm_num) (by norm_num) h2
+  have h4 : (2 : ℝ) ^ (C * M n) ≤ (2 : ℝ) ^ K * log n ^ (κ - μ) := by
+    calc (2 : ℝ) ^ (C * M n) ≤ (2 : ℝ) ^ (K + (κ - μ) * logLog n) := Real.rpow_le_rpow_of_exponent_le (by norm_num) (hK n)
+      _ = (2 : ℝ) ^ K * log n ^ (κ - μ) := by
+        rw [Real.rpow_add (by norm_num), mul_comm (κ - μ), Real.rpow_mul (by norm_num), h3]
+  calc D * (n * log n ^ (1 - κ) * (2 : ℝ) ^ (C * M n)) ≤ D * (n * log n ^ (1 - κ) * ((2 : ℝ) ^ K * log n ^ (κ - μ))) := by gcongr
+    _ = D * (2 : ℝ) ^ K * (n * (log n ^ (1 - κ) * log n ^ (κ - μ))) := by ring
+    _ = _ := by rw [← Real.rpow_add h2]; ring_nf
+
 end BigOSpeedrun.IntegerMultiplication

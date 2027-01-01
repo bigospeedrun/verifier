@@ -38,6 +38,17 @@ In Lean, the target for `κ = 1/2` is:
 theorem Race.bound : BigOSpeedrun.IntegerMultiplication.Bound ((1 : ℝ) / 2) := by ...
 ```
 
+## A factor behind the power of the logarithm
+
+Results rank first by `κ`, then by the factor behind `n · (log n)^(1-κ)`. Three more definitions state such a factor, `2^(C · M(n))` with a shape `M`:
+
+- `BoundWithFactor κ M C`: time at most `D · n · (log n)^(1-κ) · 2^(C · M(n))`. `C` can be negative, which makes the bound better than `Bound κ`.
+- `BoundForEvery κ M`: this bound for every `C > 0`.
+- `BoundForSome κ M`: this bound for some `C > 0` that the statement does not name.
+
+For example, `BoundForSome ((1 : ℝ) / 2) (logLogPower ((5 : ℝ) / 6) ((1 : ℝ) / 3))` is the time
+`n √(log n) · 2^O((log log n)^(5/6) (log log log n)^(1/3))`. `Bound` and the target for the exact `O(n √(log n))` did not change.
+
 ## Files
 
 - `NearSquareRootMultiplication.lean` is OpenAI's file `lean/ComparatorChallenges/NearSquareRootMultiplication.lean` of
