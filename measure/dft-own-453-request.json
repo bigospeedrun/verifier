@@ -1,0 +1,1 @@
+{"inputs":{"challenge_file":"challenges/dft/OwnBound453.lean","commit":"376476e09842a510259e740b0e0713eb93871acb","lean_toolchain":"leanprover/lean4:v4.34.1","repo_url":"https://github.com/bigospeedrun/verifier","theorem_names":"Race.own453"},"test_only":true}
