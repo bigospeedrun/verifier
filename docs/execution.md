@@ -922,6 +922,8 @@ Results (verifier `69c186ff`, 2026-12-31):
   - `n^3 log^1.5`: issue #462, run 52991201768, challenge `63968f19`
   - `n^3 2^(20 log^2/3 loglog^-1/3)`: issue #463, run 52993736050, challenge `da6719c9`
   - `n^3 2^(0+ log/log*)`: issue #464, run 52996371833, challenge `fba6444a`
+- the library smoke (verifier `e91c7229`, issue #469, run 53063973799, challenge `fba6444a`) passed in the same way: the same three axioms,
+  and `comparator_acceptance` by Lean (47 s) and by nanoda (42 s), sampled peak 1.16 GB;
 - M1 (issue #465, run 52999047847, challenge `1ea1fdc6`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
   `statement_mismatch` on `Race.bound`, after a complete build and a passing axiom audit;
 - the control (issue #466, run 53002152538, challenge `63968f19`) ended `not_verified` (`axiom_audit_incomplete`), as designed: the
