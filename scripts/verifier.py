@@ -396,7 +396,8 @@ def prepare():
                 raise ValueError('solution compatibility patch digest mismatch')
             command(['git', '-C', location, 'apply', '--check', patch_file], f'solution-dependency-{index}-patch-check')
             command(['git', '-C', location, 'apply', patch_file], f'solution-dependency-{index}-patch')
-        sources.append((location, dep.get('source_subdir', ''), dep['source_roots'], [], set()))
+        # Branch only: cslib-frontier (169 MB) and formal-papers pass the 150 MB cap when a whole root is staged.
+        sources.append((location, dep.get('source_subdir', ''), dep['source_roots'], dep.get('source_prefixes', []), set()))
     data = receipt(); data['solution_dependencies'] = dependencies; save(data)
     stage = WORK / 'stage'; stage.mkdir()
     hashes, total = {}, 0

@@ -1,0 +1,158 @@
+{
+  "lean_toolchain": "leanprover/lean4:v4.36.0",
+  "challenge_file": "measure/metric-tsp-jafari/Challenge.lean",
+  "challenge_sha256": "9b7dc69c220e8428a810fb281b410461f6815a9a8226e8f01122ab86821cf63f",
+  "manifest_file": "profiles/v4.36.0-lake-manifest.json",
+  "tools_file": "profiles/tools-incore-v4.36.0.json",
+  "solution_module": "MetricTSP.Comparator.Solution",
+  "theorem_names": [
+    "MetricTSP.theorem_1_1"
+  ],
+  "source_roots": [
+    "MetricTSP"
+  ],
+  "source_lean_options": {
+    "autoImplicit": false,
+    "relaxedAutoImplicit": false,
+    "pp.unicode.fun": true
+  },
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "model": "measurement only: the author's own statement of Theorem 1.1 of arXiv:2007.01409v6, not the statement of a board",
+  "upstream_commit": "46e728bc332b8c1226ac46e453ef138f6aeef9f8",
+  "runner": "github-split",
+  "lake_workers_start": 3,
+  "solution_dependencies": [
+    {
+      "repo_url": "https://github.com/mahdi-jfri/WordRam",
+      "commit": "9807ba8397a431c7896e2528fe1852879f864113",
+      "source_subdir": "",
+      "source_roots": [
+        "WordRAM",
+        "WordRAMCslib"
+      ],
+      "license": "Apache-2.0 (the repository)",
+      "lean_options": {
+        "autoImplicit": false,
+        "relaxedAutoImplicit": false,
+        "pp.unicode.fun": true
+      }
+    },
+    {
+      "repo_url": "https://github.com/mahdi-jfri/tcs-formalizations",
+      "commit": "de5f8b803154097eba0df93ef1b5318edfb684fb",
+      "source_subdir": "",
+      "source_roots": [
+        "TSPGap"
+      ],
+      "license": "Apache-2.0 (the repository)",
+      "lean_options": {
+        "autoImplicit": true,
+        "relaxedAutoImplicit": false,
+        "pp.unicode.fun": true,
+        "maxSynthPendingDepth": 3
+      }
+    },
+    {
+      "repo_url": "https://github.com/google-deepmind/formal-papers",
+      "commit": "73c76b4ba5589d4214cc55baeacc7d3984d29c86",
+      "source_subdir": "",
+      "source_roots": [
+        "PaperLib"
+      ],
+      "license": "Apache-2.0 (the repository)",
+      "lean_options": {
+        "autoImplicit": false,
+        "relaxedAutoImplicit": false,
+        "pp.unicode.fun": true,
+        "maxSynthPendingDepth": 3
+      },
+      "source_prefixes": [
+        "PaperLib/Optimization/LinearProgramming"
+      ]
+    },
+    {
+      "repo_url": "https://github.com/google-deepmind/formal-papers-2020",
+      "commit": "85224ec4eabfb66abfce50d46517a452a2ebff06",
+      "source_subdir": "arxiv/2002.10627",
+      "source_roots": [
+        "Papers"
+      ],
+      "license": "Apache-2.0 (the repository)",
+      "lean_options": {
+        "autoImplicit": false,
+        "relaxedAutoImplicit": false,
+        "pp.unicode.fun": true,
+        "maxSynthPendingDepth": 3
+      }
+    },
+    {
+      "repo_url": "https://github.com/cslib-community/cslib-frontier",
+      "commit": "3edaa3ebf95cb6efbcf06b44c874b0aa74d90b6c",
+      "source_subdir": "",
+      "source_roots": [
+        "CslibFrontier"
+      ],
+      "license": "Apache-2.0 (the repository)",
+      "lean_options": {
+        "autoImplicit": false
+      },
+      "source_prefixes": [
+        "CslibFrontier/Algorithms/Ellipsoid",
+        "CslibFrontier/Algorithms/LinearAlgebra",
+        "CslibFrontier/Computability/Circuit",
+        "CslibFrontier/Computability/Complexity/AcceptCount.lean",
+        "CslibFrontier/Computability/Complexity/Classes",
+        "CslibFrontier/Computability/Complexity/Problems/Graph",
+        "CslibFrontier/Computability/Complexity/Problems/Graph.lean",
+        "CslibFrontier/Computability/Complexity/Problems/LinearProgramming.lean",
+        "CslibFrontier/Computability/Complexity/Reduction",
+        "CslibFrontier/Computability/Complexity/Reduction.lean",
+        "CslibFrontier/Computability/GenericRAM",
+        "CslibFrontier/Computability/Machines",
+        "CslibFrontier/Computability/PolyTime",
+        "CslibFrontier/Computability/Program",
+        "CslibFrontier/Computability/Reduction",
+        "CslibFrontier/Computability/WordRAM",
+        "CslibFrontier/Foundations/Algebra",
+        "CslibFrontier/Foundations/Analysis",
+        "CslibFrontier/Foundations/Combinatorics",
+        "CslibFrontier/Foundations/Control",
+        "CslibFrontier/Foundations/Data",
+        "CslibFrontier/Foundations/LinearAlgebra",
+        "CslibFrontier/Foundations/Order",
+        "CslibFrontier/Init.lean",
+        "CslibFrontier/Languages/Probabilistic",
+        "CslibFrontier/Probability/PMF",
+        "CslibFrontier/Probability/PMF.lean",
+        "CslibFrontier/Tactic/Degree.lean",
+        "CslibFrontier/Tactic/EncLen.lean",
+        "CslibFrontier/Tactic/FailureNote.lean",
+        "CslibFrontier/Tactic/FinIndex",
+        "CslibFrontier/Tactic/FinIndex.lean",
+        "CslibFrontier/Tactic/Fits.lean",
+        "CslibFrontier/Tactic/LinarithCast.lean",
+        "CslibFrontier/Tactic/LogSpace",
+        "CslibFrontier/Tactic/OptionMatch.lean",
+        "CslibFrontier/Tactic/PolyTime",
+        "CslibFrontier/Tactic/WramOmega",
+        "CslibFrontier/Tactic/WramOmega.lean"
+      ]
+    },
+    {
+      "repo_url": "https://github.com/leanprover/cslib",
+      "commit": "22b39634cb3dc80d829683ad1f65c5680b722309",
+      "source_subdir": "",
+      "source_roots": [
+        "Cslib"
+      ],
+      "license": "Apache-2.0 (the repository)",
+      "lean_options": {
+        "autoImplicit": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"inputs":{"challenge_file":"measure/metric-tsp-jafari/Challenge.lean","commit":"46e728bc332b8c1226ac46e453ef138f6aeef9f8","lean_toolchain":"leanprover/lean4:v4.36.0","repo_url":"https://github.com/mahdi-jfri/MetricTSPBelow3Over2","theorem_names":"MetricTSP.theorem_1_1"},"test_only":true}
