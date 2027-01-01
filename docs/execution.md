@@ -1318,7 +1318,7 @@ submission file is built or loaded, so no tool comes from a job where submission
   statement, theorem names, toolchain, manifest and range stay those of the board's profile. Any other repository,
   commit or problem, and every pull request, gets its board's profile unchanged. Adding a source is a reviewed change of
   the verifier; the site's trust file needs the same pin before it accepts the receipt. Both pins stay
-  as long as the row is on the site. The one entry is the source of pull request #444 (APSP 2.85320838, Joseph Bebel).
+  as long as the row is on the site. The first entry is the source of pull request #444 (APSP 2.85320838, Joseph Bebel).
   Its numbers: 1 Lake worker, because the build of a chain runs modules in parallel and this proof has modules of 9.5 to
   13.9 GB (the author's measurement; the cap is 15.03 GB). One at a time they fit: the author's build of the same tree under the
   same cap passed, and the one-job run 52212004573 (2026-12-27), which builds one module at a time, peaked at 13.6 GB without
@@ -1328,6 +1328,11 @@ submission file is built or loaded, so no tool comes from a job where submission
   Its margin is therefore one hour (`segment_margin_seconds`): the slowest module in that one-job run, which built 196 of the 381
   modules, took 1,094 s, and a declaration is checked once inside its module's build. The
   smokes of this chain ran on verifier `821a83ef` with 3SUM sources; their pins and mutations are only in that commit.
+  The second entry is the source of issue #475 (APSP 2.8508883801, Philip Youssef), which is built on the source of #444 and
+  has the same toolchain and Mathlib commit. It has the numbers of #444, because its largest modules have nearly the same
+  size and nobody has measured it here: 1,848 Lean files with 56 MB, where #444 has 381 with 82 MB. In the chain of #444
+  (run 53068807625) the build took 8 h 6 min in two build jobs with a peak of 13.75 GB. The repository has the proof at its
+  root, so the pin names no folder.
 - **Re-runs.** The queue lease belongs to one run attempt (`queue_lease.assert_owner`), and the
   artifact names hold the run attempt. So "Re-run failed jobs" never continues a chain: the
   re-run ends `incomplete`, by design (fail-closed). A failed chain runs again as a whole.

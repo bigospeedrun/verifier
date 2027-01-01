@@ -997,6 +997,13 @@ class PinnedProfileTests(unittest.TestCase):
         self.assertIn({'problem': 'apsp', 'repo_url': 'https://github.com/josephbebel/verifier',
                        'commit': '39b3e04ab534491b3eee0b3f69ad699f553306d1', 'execution': execution}, self.PINS)
 
+    def test_the_source_of_issue_475_is_pinned_with_the_numbers_of_444(self):
+        # No folder: its repository has the proof at the root. It stays pinned while its row is on the site, as #444 does.
+        first = next(p for p in self.PINS if p['repo_url'] == 'https://github.com/josephbebel/verifier')
+        execution = {k: x for k, x in first['execution'].items() if k != 'source_subdir'}
+        self.assertIn({'problem': 'apsp', 'repo_url': 'https://github.com/phyous/apsp-28508883801-lean',
+                       'commit': '9f4eeb0772dae14d3840a7ec983886d1714d89a6', 'execution': execution}, self.PINS)
+
     def test_every_other_source_keeps_its_board_profile(self):
         for pin in self.PINS:
             others = [{'commit': 'a' * 40}, {'repo_url': 'https://github.com/a/b'}, {'repo_url': pin['repo_url'] + '.git'},

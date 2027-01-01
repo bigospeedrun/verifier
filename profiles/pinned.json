@@ -16,5 +16,22 @@
       },
       "source_subdir": "submissions/apsp/josephbebel-apsp-shared-rows"
     }
+  },
+  {
+    "problem": "apsp",
+    "repo_url": "https://github.com/phyous/apsp-28508883801-lean",
+    "commit": "9f4eeb0772dae14d3840a7ec983886d1714d89a6",
+    "execution": {
+      "runner": "github-chain",
+      "tools_file": "profiles/tools-chain-v4.33.1.json",
+      "lake_workers_start": 1,
+      "chain": {
+        "max_build_jobs": 4,
+        "max_check_jobs": 6,
+        "max_hours": 30,
+        "segment_parts": 5,
+        "segment_margin_seconds": 3600
+      }
+    }
   }
 ]
