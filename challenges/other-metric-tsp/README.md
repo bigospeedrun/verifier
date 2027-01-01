@@ -63,7 +63,7 @@ The first two theorems ask for a machine that stops in polynomial time on every 
 The machine must read the text of `Statement.lean`. If your machine reads another text, for example one with rational costs, your proof
 needs one more machine that first changes our text into yours. These files do not contain such a machine.
 
-`hasRatio_of_lists` uses the texts of Mahdi Jafari's public statement of the theorem of Karlin, Klein and Oveis Gharan. `Outside.lean` proves
+`hasRatio_of_lists` uses the texts of Mahdi JafariRaviz's public statement of the theorem of Karlin, Klein and Oveis Gharan. `Outside.lean` proves
 that his statement gives `Bound (1 / 10 ^ 36)`. We did not run his proof.
 
 ## Checks of the statement

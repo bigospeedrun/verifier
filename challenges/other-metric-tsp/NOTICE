@@ -6,7 +6,7 @@ Statement.lean, Tools.lean, Lists.lean, Validation.lean, Outside.lean
   Prepared with assistance from Claude (Anthropic).
 
 Copied or adapted parts
-  Author: Mahdi Jafari
+  Author: Mahdi JafariRaviz
   Source: https://github.com/mahdi-jfri/MetricTSPBelow3Over2
   Commit: 46e728bc332b8c1226ac46e453ef138f6aeef9f8
   File: MetricTSP/Comparator/Challenge.lean
@@ -14,9 +14,11 @@ Copied or adapted parts
 
   Statement.lean: the definition encodeNats is copied. Instance.numbers is his
     instanceList, written for our Instance.
+    Input.text writes the instance and then the random bits as his
+    inputEncoding does (Mathlib's encodingProd).
   Lists.lean: listCost is his tourCost with dist, written for our Instance.
   Outside.lean: the definitions IsMetric, dist, tourCost, optCost and
     instanceList are copied. KKOStatement is his ImprovedApproximationStatement.
     IsTour and the two encodings are written out, and the comments are ours.
 
-Mahdi Jafari did not author or review this folder.
+Mahdi JafariRaviz did not author or review this folder.

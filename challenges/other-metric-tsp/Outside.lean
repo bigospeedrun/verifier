@@ -1,6 +1,6 @@
 import Lists
 
-/-! A control for the metric TSP statement: the theorem of Karlin, Klein and Oveis Gharan, as Mahdi Jafari states it in Lean
+/-! A control for the metric TSP statement: the theorem of Karlin, Klein and Oveis Gharan, as Mahdi JafariRaviz states it in Lean
 (github.com/mahdi-jfri/MetricTSPBelow3Over2, MetricTSP/Comparator/Challenge.lean at 46e728bc, Apache License 2.0; see LICENSE and NOTICE),
 gives `Bound (1 / 10 ^ 36)`. The definitions `IsMetric`, `dist`, `tourCost`, `optCost` and `instanceList` are copied from that file; in
 `optCost`, his `IsTour` is written out. The hypothesis `KKOStatement` is his `ImprovedApproximationStatement`, with `IsTour` and the two

@@ -1,7 +1,7 @@
 import Tools
 
 /-! Tools for authors, part 2: algorithms on lists of numbers. Not trusted, and not part of any target.
-`listCost` is `tourCost` with `dist` from Mahdi Jafari's statement (github.com/mahdi-jfri/MetricTSPBelow3Over2,
+`listCost` is `tourCost` with `dist` from Mahdi JafariRaviz's statement (github.com/mahdi-jfri/MetricTSPBelow3Over2,
 MetricTSP/Comparator/Challenge.lean at 46e728bc, Apache License 2.0; see LICENSE and NOTICE), for our `Instance`. -/
 namespace BigOSpeedrun.MetricTSP.Tools
 

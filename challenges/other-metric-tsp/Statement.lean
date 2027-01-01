@@ -2,7 +2,7 @@ import Mathlib
 
 /-! Big O Speedrun: metric traveling salesman problem (TSP), the target for the approximation ratio `3 / 2 - s`. It is not a proof of a
 bound. The machine, its time and the binary digits are Mathlib's (`Turing.TM2ComputableInPolyTime`, `Computability.encodeNat`). The way to
-write an instance and a tour is that of Mahdi Jafari's statement of the theorem of Karlin, Klein and Oveis Gharan
+write an instance and a tour is that of Mahdi JafariRaviz's statement of the theorem of Karlin, Klein and Oveis Gharan
 (github.com/mahdi-jfri/MetricTSPBelow3Over2, MetricTSP/Comparator/Challenge.lean at 46e728bc, Apache License 2.0; see LICENSE and NOTICE):
 the definition `encodeNats` is copied from that file, and `Instance.numbers` is its `instanceList` for our `Instance`. Prepared with
 assistance from Claude (Anthropic). -/
