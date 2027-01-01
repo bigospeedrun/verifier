@@ -1,0 +1,37 @@
+{
+  "lean_toolchain": "leanprover/lean4:v4.34.1",
+  "challenge_file": "challenges/other-sidorenko/BoundFive.lean",
+  "challenge_sha256": "73eabb6668a2dfbe329478dc4bd3e8629d19994dda8830363231a1d2439a3dbb",
+  "manifest_file": "profiles/lake-manifest.json",
+  "tools_file": "profiles/tools.json",
+  "solution_module": "RouteFive",
+  "source_subdir": "measure/sidorenko-five",
+  "theorem_names": [
+    "Race.bound"
+  ],
+  "source_roots": [
+    "RouteFive"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "model": "other/sidorenko (the nondirect residual count on the 28 pairs, whole-number C)",
+  "upstream_commit": "0364b3e06d1c3b91010358658966a9ae79491f15",
+  "runner": "github-split",
+  "nanoda_threads_start": 2,
+  "solution_dependencies": [
+    {
+      "repo_url": "https://github.com/skudo492/sidorenko-residual-c5",
+      "commit": "d3b3faa9e1ede1a0b09d08043ff52a1ba33f20ec",
+      "source_subdir": "",
+      "source_roots": [
+        "Submission"
+      ],
+      "license": "Apache-2.0 (the author's repository)",
+      "patch_file": "patches/sidorenko-c5-route.patch",
+      "patch_sha256": "9845eb52b3daf15711785092e035e4f2c53f175b44a0e53f56de9a135d3e6562"
+    }
+  ]
+}
