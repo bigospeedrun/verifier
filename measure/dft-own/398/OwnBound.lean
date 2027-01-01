@@ -1,4 +1,5 @@
 import Submission
+import Mathlib.Analysis.Complex.ExponentialBounds
 
 /-! Our short file for the check of the bound that Halit Ziya KARTAL's v10 (verifier PR 398, HalitZiyaKARTAL/bigO-dft-verifier 711db821) proves (Lead, 2027-01-01). The proof is the author's theorem
 `Race.seven_pair` (its part `RealSeven`). This file only restates it in our statement `challenges/dft/OwnBound398.lean`. Branch only; never merged.
@@ -18,8 +19,9 @@ def WorkWithin {ι : Type} (p : ι → Prop) (f : ι → ℕ → ℝ) : Prop :=
 /-- One bound: work `O(n √(log n) · f n)`. -/
 def WorkIn (f : ℕ → ℝ) : Prop := WorkWithin (fun _ : Unit => True) fun _ => f
 
-/-- The logarithm with base 2. -/
-noncomputable def log2 (x : ℝ) : ℝ := Real.log x / Real.log 2
+/-- The logarithm with base 2. The real numbers 2 and 5 below are casts of natural numbers: a real literal needs a small proof,
+which Lean names after the first definition of the same file that needs it, so the same text can give other terms in another file. -/
+noncomputable def log2 (x : ℝ) : ℝ := Real.log x / Real.log ((2 : ℕ) : ℝ)
 
 /-- One more logarithm with base 2 while the value is above 1, else 0: `log₂ (max x 1)`. -/
 noncomputable def step (x : ℝ) : ℝ := log2 (max x 1)
@@ -48,11 +50,11 @@ def lowerProd (m : ℕ) : ℕ := prodFuel m m
 
 /-- verifier#367: `(log log n)^(5/2) · e^(√(log log log n))`. -/
 noncomputable def factor367 (n : ℕ) : ℝ :=
-  Real.log (Real.log n) ^ ((5 : ℝ) / 2) * Real.exp (Real.sqrt (Real.log (Real.log (Real.log n))))
+  Real.log (Real.log n) ^ (((5 : ℕ) : ℝ) / ((2 : ℕ) : ℝ)) * Real.exp (Real.sqrt (Real.log (Real.log (Real.log n))))
 
 /-- verifier#397: `(log log n)^(5/2) · e^(c (log log log log n)^2)`, for every `c > 5 / (4 log 2)` with one program. -/
 noncomputable def factor397 (c : ℝ) (n : ℕ) : ℝ :=
-  Real.log (Real.log n) ^ ((5 : ℝ) / 2) * Real.exp (c * Real.log (Real.log (Real.log (Real.log n))) ^ 2)
+  Real.log (Real.log n) ^ (((5 : ℕ) : ℝ) / ((2 : ℕ) : ℝ)) * Real.exp (c * Real.log (Real.log (Real.log (Real.log n))) ^ 2)
 
 /-- verifier#398, the form of its author: `L₂ · L₃^(L₄ + L₅ + ...)` with `Lₖ` the k-fold logarithm with base 2. -/
 noncomputable def factor398 (n : ℕ) : ℝ := log2^[2] (n : ℝ) * (log2^[3] (n : ℝ)) ^ logSeries (log2^[4] (n : ℝ))
@@ -62,10 +64,10 @@ noncomputable def factor398exact (n : ℕ) : ℝ := log2^[2] (n : ℝ) * (log2^[
 
 /-- verifier#450: `√(∏ (aᵢ - 1)) · 2^(69 log* n)`, the product over the chain from `a₂ = ⌈log₂ ⌈log₂ n⌉⌉` on. With the
 factor `√(log n)` of `WorkWithin` this is `n · √(∏ over the chain from a₁) · 2^(69 log* n)`. -/
-noncomputable def factor450 (n : ℕ) : ℝ := Real.sqrt (lowerProd (clog (clog n))) * (2 : ℝ) ^ (69 * logStar n)
+noncomputable def factor450 (n : ℕ) : ℝ := Real.sqrt (lowerProd (clog (clog n))) * ((2 : ℕ) : ℝ) ^ (69 * logStar n)
 
 /-- verifier#453: `2^(69 log* n)`. -/
-noncomputable def factor453 (n : ℕ) : ℝ := (2 : ℝ) ^ (69 * logStar n)
+noncomputable def factor453 (n : ℕ) : ℝ := ((2 : ℕ) : ℝ) ^ (69 * logStar n)
 
 end BigOSpeedrun.ExactDFT
 
@@ -75,10 +77,12 @@ namespace BigOSpeedrun.ExactDFT.Own398
 
 open Pro9.B10.LineWalsh Pro9.B10.LineWalsh.Receipt Filter Asymptotics
 
+theorem log2_eq (x : ℝ) : log2 x = Real.log x / Real.log 2 := by rw [log2, Nat.cast_ofNat]
+
 theorem tower_eq (k n : ℕ) : tower k n = log2^[k] (n : ℝ) := by
   induction k with
   | zero => rfl
-  | succ k ih => rw [Function.iterate_succ_apply', ← ih]; rfl
+  | succ k ih => rw [Function.iterate_succ_apply', ← ih, log2_eq]; rfl
 
 theorem log_two_pos : 0 < Real.log 2 := Real.log_pos one_lt_two
 
@@ -86,11 +90,11 @@ theorem step_nonneg (x : ℝ) : 0 ≤ step x :=
   div_nonneg (Real.log_nonneg (le_max_right _ _)) log_two_pos.le
 
 theorem step_of_le {x : ℝ} (h : x ≤ 1) : step x = 0 := by
-  rw [step, max_eq_right h, log2, Real.log_one, zero_div]
+  rw [step, max_eq_right h, log2_eq, Real.log_one, zero_div]
 
 /-- One step takes at least 1/2 away: `log₂ x ≤ x - 1/2` for `x > 1`. -/
 theorem step_le (x : ℝ) (h : 1 < x) : step x ≤ x - 1 / 2 := by
-  rw [step, max_eq_left h.le, log2, div_le_iff₀ log_two_pos]
+  rw [step, max_eq_left h.le, log2_eq, div_le_iff₀ log_two_pos]
   have e : Real.log x = Real.log (2 * x / 3) + Real.log (3 / 2) := by
     rw [← Real.log_mul (by positivity) (by norm_num)]
     congr 1
@@ -140,7 +144,7 @@ theorem le_logSeries (x : ℝ) : x ≤ logSeries x := by
 theorem tendsto_iter : ∀ k : ℕ, Tendsto (fun n : ℕ => log2^[k] (n : ℝ)) atTop atTop
   | 0 => tendsto_natCast_atTop_atTop
   | k + 1 => by
-    simp only [Function.iterate_succ_apply']
+    simp only [Function.iterate_succ_apply', log2_eq]
     exact (Real.tendsto_log_atTop.atTop_div_const log_two_pos).comp (tendsto_iter k)
 
 /-- The commit proves `L₂ · L₃^L₄` (Race.seven_pair, RealSeven). -/
@@ -151,7 +155,7 @@ theorem exact : WorkIn factor398exact := by
       (Real.sqrt (Real.log 2))⁻¹ * ((n : ℝ) * Real.sqrt (Real.log n) * factor398exact n) := by
     intro n
     simp only [stop, factor398exact, tower_eq]
-    rw [show log2^[1] (n : ℝ) = Real.log n / Real.log 2 from rfl, Real.sqrt_div' _ log_two_pos.le]
+    rw [show log2^[1] (n : ℝ) = Real.log n / Real.log 2 from log2_eq _, Real.sqrt_div' _ log_two_pos.le]
     ring
   exact (hR.congr_right key).trans (isBigO_const_mul_self _ _ _)
 

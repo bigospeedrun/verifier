@@ -1,4 +1,5 @@
 import Submission
+import Mathlib.Analysis.Complex.ExponentialBounds
 
 /-! Our short file for the check of the bound that Halit Ziya KARTAL's logception4 (verifier PR 453, HalitZiyaKARTAL/bigO-dft-verifier 381102d6) proves (Lead, 2027-01-01). The proof is the author's theorem
 `Race.logception4`. This file only restates it in our statement `challenges/dft/OwnBound453.lean`. Branch only; never merged.
@@ -18,8 +19,9 @@ def WorkWithin {ι : Type} (p : ι → Prop) (f : ι → ℕ → ℝ) : Prop :=
 /-- One bound: work `O(n √(log n) · f n)`. -/
 def WorkIn (f : ℕ → ℝ) : Prop := WorkWithin (fun _ : Unit => True) fun _ => f
 
-/-- The logarithm with base 2. -/
-noncomputable def log2 (x : ℝ) : ℝ := Real.log x / Real.log 2
+/-- The logarithm with base 2. The real numbers 2 and 5 below are casts of natural numbers: a real literal needs a small proof,
+which Lean names after the first definition of the same file that needs it, so the same text can give other terms in another file. -/
+noncomputable def log2 (x : ℝ) : ℝ := Real.log x / Real.log ((2 : ℕ) : ℝ)
 
 /-- One more logarithm with base 2 while the value is above 1, else 0: `log₂ (max x 1)`. -/
 noncomputable def step (x : ℝ) : ℝ := log2 (max x 1)
@@ -48,11 +50,11 @@ def lowerProd (m : ℕ) : ℕ := prodFuel m m
 
 /-- verifier#367: `(log log n)^(5/2) · e^(√(log log log n))`. -/
 noncomputable def factor367 (n : ℕ) : ℝ :=
-  Real.log (Real.log n) ^ ((5 : ℝ) / 2) * Real.exp (Real.sqrt (Real.log (Real.log (Real.log n))))
+  Real.log (Real.log n) ^ (((5 : ℕ) : ℝ) / ((2 : ℕ) : ℝ)) * Real.exp (Real.sqrt (Real.log (Real.log (Real.log n))))
 
 /-- verifier#397: `(log log n)^(5/2) · e^(c (log log log log n)^2)`, for every `c > 5 / (4 log 2)` with one program. -/
 noncomputable def factor397 (c : ℝ) (n : ℕ) : ℝ :=
-  Real.log (Real.log n) ^ ((5 : ℝ) / 2) * Real.exp (c * Real.log (Real.log (Real.log (Real.log n))) ^ 2)
+  Real.log (Real.log n) ^ (((5 : ℕ) : ℝ) / ((2 : ℕ) : ℝ)) * Real.exp (c * Real.log (Real.log (Real.log (Real.log n))) ^ 2)
 
 /-- verifier#398, the form of its author: `L₂ · L₃^(L₄ + L₅ + ...)` with `Lₖ` the k-fold logarithm with base 2. -/
 noncomputable def factor398 (n : ℕ) : ℝ := log2^[2] (n : ℝ) * (log2^[3] (n : ℝ)) ^ logSeries (log2^[4] (n : ℝ))
@@ -62,10 +64,10 @@ noncomputable def factor398exact (n : ℕ) : ℝ := log2^[2] (n : ℝ) * (log2^[
 
 /-- verifier#450: `√(∏ (aᵢ - 1)) · 2^(69 log* n)`, the product over the chain from `a₂ = ⌈log₂ ⌈log₂ n⌉⌉` on. With the
 factor `√(log n)` of `WorkWithin` this is `n · √(∏ over the chain from a₁) · 2^(69 log* n)`. -/
-noncomputable def factor450 (n : ℕ) : ℝ := Real.sqrt (lowerProd (clog (clog n))) * (2 : ℝ) ^ (69 * logStar n)
+noncomputable def factor450 (n : ℕ) : ℝ := Real.sqrt (lowerProd (clog (clog n))) * ((2 : ℕ) : ℝ) ^ (69 * logStar n)
 
 /-- verifier#453: `2^(69 log* n)`. -/
-noncomputable def factor453 (n : ℕ) : ℝ := (2 : ℝ) ^ (69 * logStar n)
+noncomputable def factor453 (n : ℕ) : ℝ := ((2 : ℕ) : ℝ) ^ (69 * logStar n)
 
 end BigOSpeedrun.ExactDFT
 
@@ -130,7 +132,7 @@ theorem own : WorkIn factor453 := by
     rw [e1, ← Real.sqrt_mul (by norm_num), ← Real.sqrt_sq (Nat.cast_nonneg K), ← Real.sqrt_mul (by positivity)]
     exact Real.sqrt_le_sqrt (br.trans (mul_le_mul_of_nonneg_right l5 (by positivity)))
   have kf : (K : ℝ) = C * ((n : ℝ) * factor453 n) := by
-    simp only [hK, factor453, logStar_eq]
+    simp only [hK, factor453, logStar_eq, Nat.cast_ofNat]
     push_cast
     ring
   rw [Real.norm_of_nonneg (Nat.cast_nonneg _), Real.norm_of_nonneg (by unfold factor453; positivity)]

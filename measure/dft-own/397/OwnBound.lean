@@ -18,8 +18,9 @@ def WorkWithin {ι : Type} (p : ι → Prop) (f : ι → ℕ → ℝ) : Prop :=
 /-- One bound: work `O(n √(log n) · f n)`. -/
 def WorkIn (f : ℕ → ℝ) : Prop := WorkWithin (fun _ : Unit => True) fun _ => f
 
-/-- The logarithm with base 2. -/
-noncomputable def log2 (x : ℝ) : ℝ := Real.log x / Real.log 2
+/-- The logarithm with base 2. The real numbers 2 and 5 below are casts of natural numbers: a real literal needs a small proof,
+which Lean names after the first definition of the same file that needs it, so the same text can give other terms in another file. -/
+noncomputable def log2 (x : ℝ) : ℝ := Real.log x / Real.log ((2 : ℕ) : ℝ)
 
 /-- One more logarithm with base 2 while the value is above 1, else 0: `log₂ (max x 1)`. -/
 noncomputable def step (x : ℝ) : ℝ := log2 (max x 1)
@@ -48,11 +49,11 @@ def lowerProd (m : ℕ) : ℕ := prodFuel m m
 
 /-- verifier#367: `(log log n)^(5/2) · e^(√(log log log n))`. -/
 noncomputable def factor367 (n : ℕ) : ℝ :=
-  Real.log (Real.log n) ^ ((5 : ℝ) / 2) * Real.exp (Real.sqrt (Real.log (Real.log (Real.log n))))
+  Real.log (Real.log n) ^ (((5 : ℕ) : ℝ) / ((2 : ℕ) : ℝ)) * Real.exp (Real.sqrt (Real.log (Real.log (Real.log n))))
 
 /-- verifier#397: `(log log n)^(5/2) · e^(c (log log log log n)^2)`, for every `c > 5 / (4 log 2)` with one program. -/
 noncomputable def factor397 (c : ℝ) (n : ℕ) : ℝ :=
-  Real.log (Real.log n) ^ ((5 : ℝ) / 2) * Real.exp (c * Real.log (Real.log (Real.log (Real.log n))) ^ 2)
+  Real.log (Real.log n) ^ (((5 : ℕ) : ℝ) / ((2 : ℕ) : ℝ)) * Real.exp (c * Real.log (Real.log (Real.log (Real.log n))) ^ 2)
 
 /-- verifier#398, the form of its author: `L₂ · L₃^(L₄ + L₅ + ...)` with `Lₖ` the k-fold logarithm with base 2. -/
 noncomputable def factor398 (n : ℕ) : ℝ := log2^[2] (n : ℝ) * (log2^[3] (n : ℝ)) ^ logSeries (log2^[4] (n : ℝ))
@@ -62,10 +63,10 @@ noncomputable def factor398exact (n : ℕ) : ℝ := log2^[2] (n : ℝ) * (log2^[
 
 /-- verifier#450: `√(∏ (aᵢ - 1)) · 2^(69 log* n)`, the product over the chain from `a₂ = ⌈log₂ ⌈log₂ n⌉⌉` on. With the
 factor `√(log n)` of `WorkWithin` this is `n · √(∏ over the chain from a₁) · 2^(69 log* n)`. -/
-noncomputable def factor450 (n : ℕ) : ℝ := Real.sqrt (lowerProd (clog (clog n))) * (2 : ℝ) ^ (69 * logStar n)
+noncomputable def factor450 (n : ℕ) : ℝ := Real.sqrt (lowerProd (clog (clog n))) * ((2 : ℕ) : ℝ) ^ (69 * logStar n)
 
 /-- verifier#453: `2^(69 log* n)`. -/
-noncomputable def factor453 (n : ℕ) : ℝ := (2 : ℝ) ^ (69 * logStar n)
+noncomputable def factor453 (n : ℕ) : ℝ := ((2 : ℕ) : ℝ) ^ (69 * logStar n)
 
 end BigOSpeedrun.ExactDFT
 
@@ -74,5 +75,5 @@ open BigOSpeedrun.ExactDFT
 theorem Race.own397 : WorkWithin (fun c : ℝ => 5 / (4 * Real.log 2) < c) factor397 := by
   obtain ⟨o, s, W, h, hW⟩ := Race.refined
   refine ⟨o, s, W, h, fun c hc => (hW c hc).congr_right fun n => ?_⟩
-  simp only [factor397]
+  simp only [factor397, Nat.cast_ofNat]
   ring

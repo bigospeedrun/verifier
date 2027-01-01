@@ -1,7 +1,7 @@
 {
   "lean_toolchain": "leanprover/lean4:v4.34.1",
   "challenge_file": "challenges/dft/OwnBound397.lean",
-  "challenge_sha256": "3bc81acb5bcc6b4765a16355e4b566666af38288b16a4626ef6189b6966aa284",
+  "challenge_sha256": "562282d8f4cf1381830403cefdd74b30c558176d33fc947491b84b852b56dddc",
   "manifest_file": "profiles/lake-manifest.json",
   "tools_file": "profiles/tools.json",
   "solution_module": "OwnBound",
