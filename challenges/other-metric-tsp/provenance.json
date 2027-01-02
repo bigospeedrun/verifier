@@ -11,7 +11,7 @@
   "statement_sha256": "0578b6844af5f24d93755dd7559cc3962399da25abe3ac67351088ceb71bf335",
   "statement_author": "BOS DFT Key with assistance from Claude (Anthropic)",
   "mathematics": "Anna R. Karlin, Nathan Klein and Shayan Oveis Gharan, A (Slightly) Improved Approximation Algorithm for Metric TSP, arXiv:2007.01409",
-  "status": "Not open for submissions. The source proof is not used here.",
+  "status": "Open for submissions since 2027-01-02. The source proof is not used here.",
   "lean": "leanprover/lean4:v4.36.0",
   "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
 }

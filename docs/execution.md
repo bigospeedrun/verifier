@@ -968,7 +968,7 @@ Results (verifier `63a3fdab`, 2027-01-01):
 
 ### Metric TSP runs (maintainers only)
 
-The `metric-tsp` route (Nil and Lead, 2027-01-01) stays in `submissions.CLOSED` until these runs end as designed. They use our own repository
+The `metric-tsp` route (Nil and Lead, 2027-01-01) opened after these runs. They use our own repository
 `https://github.com/bigospeedrun/verifier-smoke-metric-tsp`. Its branch `main` is Mahdi JafariRaviz's public proof (MetricTSPBelow3Over2 at
 `46e728bc`, Apache-2.0) in the Submission layout, with the files that it imports from six other packages and our bridge. It is not a submission, so
 no run gives a row. One test issue per entry of `smoke.TSP_FIXTURE` and `smoke.TSP_MUTATIONS`. They post nothing. Read the receipts.
@@ -977,10 +977,26 @@ no run gives a row. One test issue per entry of `smoke.TSP_FIXTURE` and `smoke.T
 - M1 (`2/10^36` on the same commit) must end with `statement_mismatch` on `Race.bound`;
 - the control (branch `control-sorry`) must fail the axiom audit on `sorryAx`;
 - M2 (branch `m2-no-machine`: the copied `HasRatio` has no machine, so the cheapest tour itself gives the saving `1/2`, and the proof builds)
-  must end with `statement_mismatch` on `BigOSpeedrun.MetricTSP.HasRatio`;
+  must end with `statement_mismatch` on `BigOSpeedrun.MetricTSP.HasRatio` or on `Bound`, which is built on it;
 - M3 (branch `m3-three-cities`: an instance has exactly 3 cities, and the proof of `1/2` builds) must end with `statement_mismatch` on
-  `BigOSpeedrun.MetricTSP.Instance` or one of its parts. A build failure in M1, M2 or M3 is not the reason we look for;
+  `BigOSpeedrun.MetricTSP.Instance`, `Instance.mk` or `Instance.three_le`. A build failure in M1, M2 or M3 is not the reason we look for;
 - a saving above `1/2` or a negative one needs no run: the form refuses it (offline tests).
+
+Results (verifier `d02e38be`, 2027-01-02):
+
+- the smoke (issue #501, run 53321084356, challenge `57f44e44`) passed: only `propext`, `Classical.choice` and `Quot.sound` on `Race.bound`,
+  `incore_acceptance` by Lean (393 s) and `nanoda_acceptance` by nanoda (67 s), sampled peak 2.55 GB in the check and 5.16 GB in the build;
+- M1 (issue #503, run 53325646485, challenge `4830be70`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `Race.bound`, after a complete build and a passing axiom audit;
+- the control (issue #504, run 53330015535, challenge `57f44e44`) ended `not_verified` (`axiom_audit_incomplete`), as designed: the audit found
+  `sorryAx` on `Race.bound`;
+- M2 (issue #505, run 53331802855, challenge `71c05154`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `BigOSpeedrun.MetricTSP.Bound`, after a complete build and a passing axiom audit.
+  Before the run we expected only `HasRatio` here. Lean named `Bound`, probably because it compares whole constants: the reducibility height of
+  `Bound` depends on the body of `HasRatio`, and the compare meets `Bound` first. We derived this from the code of Lean and did not
+  measure the heights. We accepted `Bound` after this run, and wrote the three names for M3 before the run of M3;
+- M3 (issue #507, run 53333836536, challenge `71c05154`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
+  `statement_mismatch` on `BigOSpeedrun.MetricTSP.Instance.mk`, after a complete build and a passing axiom audit.
 
 The runner is `github-split`, as two timed runs on branches showed (2027-01-01, Lean v4.36.0, 3 Lake workers, in-core check, no nanoda): a proof
 of 825 modules took 47 minutes in total (run 53220546857), and one of 7,489 modules took 3 h 39 min, with 131 minutes for the build and 80

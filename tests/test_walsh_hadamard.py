@@ -123,7 +123,7 @@ class RouteTests(unittest.TestCase):
 
     def test_the_route_is_open(self):
         self.assertNotIn(KEY, s.CLOSED)
-        self.assertIn(f'matrix-multiplication, {KEY}, sidorenko]', (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
+        self.assertIn(f'matrix-multiplication, {KEY}, sidorenko, metric-tsp]', (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
         self.assertEqual(smoke.WH_KEY, KEY)
         self.assertEqual(s.board_line(KEY), 'Depth-two Walsh-Hadamard transform board: https://bigospeedrun.com/other/' + KEY)
 

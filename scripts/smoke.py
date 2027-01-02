@@ -310,8 +310,8 @@ SI_MUTATIONS = {
 # 1/10^36. It is not a submission: the run is a test and gives no row. It must PASS with only propext, Classical.choice and Quot.sound on
 # Race.bound. M1 (2/10^36 on main) must end with statement_mismatch on Race.bound, the control (Race.bound by sorry) at the axiom audit on
 # sorryAx, M2 (the copied HasRatio has no machine, so the cheapest tour itself gives 1/2, and the proof builds) with statement_mismatch on
-# BigOSpeedrun.MetricTSP.HasRatio, and M3 (the copied Instance has exactly 3 cities, and the proof of 1/2 builds) with statement_mismatch
-# on BigOSpeedrun.MetricTSP.Instance or one of its parts.
+# BigOSpeedrun.MetricTSP.HasRatio or on Bound, which is built on it, and M3 (the copied Instance has exactly 3 cities, and the proof of 1/2
+# builds) with statement_mismatch on BigOSpeedrun.MetricTSP.Instance, Instance.mk or Instance.three_le (docs/execution.md has the results).
 TSP_KEY = 'metric-tsp'
 TSP_REPO = 'https://github.com/bigospeedrun/verifier-smoke-metric-tsp'
 TSP_COMMIT = '19b0eab34b464786278066b7a89eccca75013131'

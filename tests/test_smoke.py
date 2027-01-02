@@ -1022,10 +1022,9 @@ class GrhMeasureSmokeTests(SilentSmokeBase, unittest.TestCase):
         self.assertEqual(smoke.GRH_FIXTURE,('grh-measure','1',self.REPO,'2d39be8e0f21c2e58b067f6e70e6d21dc63a4c99'))
         self.assertEqual(smoke.GRH_TAG,'grh-measure-2d39be8-v1')
         self.assertEqual(smoke.SILENT[smoke.GRH_TAG],smoke.GRH_FIXTURE)
-        # The keys of a smoke that are closed to everyone else: this one, the matrix multiplication test key, and a route that
-        # is not open yet.
+        # The keys of a smoke that are closed to everyone else: this one and the matrix multiplication test key.
         self.assertIn('grh-measure',s.CLOSED)
-        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure',smoke.MM_KEY,smoke.TSP_KEY})
+        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure',smoke.MM_KEY})
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         selected=self.dispatch(self.issue())

@@ -116,8 +116,9 @@ class RouteTests(unittest.TestCase):
             record = s.other_record(KEY, 'u1')     # a Claimed row never gates
             self.assertEqual((record['score'], record['any_lean_verified_at_bound']), ('0', False))
 
-    def test_the_route_is_closed_until_its_runs(self):
-        self.assertIn(KEY, s.CLOSED)
+    def test_the_route_is_open(self):
+        self.assertNotIn(KEY, s.CLOSED)
+        self.assertIn(f'sidorenko, {KEY}]', (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
         self.assertEqual(smoke.TSP_KEY, KEY)
         self.assertEqual(s.board_line(KEY), 'Metric TSP approximation ratio board: https://bigospeedrun.com/other/' + KEY)
 

@@ -2,8 +2,8 @@
 
 Board: https://bigospeedrun.com/other/metric-tsp
 
-**The verifier does not accept proofs for this statement yet.** You can write a proof against it now. Before the route opens, the
-statement can still change after review; the board then says so.
+**The verifier accepts proofs for this statement** on the issue route: see
+[the problem guide](../../docs/targets.md#metric-tsp-approximation-ratio) for the form and the files.
 
 `Statement.lean` is the trusted statement. It is not a proof of a bound. For a rational number `s`, the target is:
 

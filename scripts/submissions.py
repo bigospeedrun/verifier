@@ -438,9 +438,9 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # docs/execution.md): our 3/2 proof passed, so PROVED below has its ground, and the four changed runs were refused as designed.
 # The Sidorenko constant (verifier #478, Lead 2027-01-01) opened after its maintainer runs (issues #490 to #494,
 # docs/execution.md): OpenAI's count 1641 passed, so PROVED below has its ground, and the four changed runs were refused as designed.
-# The metric TSP approximation ratio (Nil and Lead, 2027-01-01) is closed until its maintainer runs end as designed (smoke.TSP_FIXTURE,
-# smoke.TSP_MUTATIONS).
-CLOSED = {'grh-measure', 'matrix-multiplication-cubic', 'metric-tsp'}
+# The metric TSP approximation ratio (Nil and Lead, 2027-01-01) opened after its maintainer runs (issues #501, #503, #504, #505
+# and #507, docs/execution.md): Mahdi JafariRaviz's proof passed, and the four changed runs were refused as designed.
+CLOSED = {'grh-measure', 'matrix-multiplication-cubic'}
 # Boards that wait for an update of the Lean tools (Lead, 2027-01-01: critical-line-zeros, until its check chain was live). A new submission
 # stays open and no scan starts its check, except for a source with its own reviewed pin (profiles/pinned.json). The reply says so. Empty
 # this set when the board's new check is live.

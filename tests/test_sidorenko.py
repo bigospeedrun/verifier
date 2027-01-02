@@ -113,7 +113,7 @@ class RouteTests(unittest.TestCase):
 
     def test_the_route_is_open(self):
         self.assertNotIn(KEY, s.CLOSED)
-        self.assertIn(f'walsh-hadamard-depth-two, {KEY}]', (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
+        self.assertIn(f'walsh-hadamard-depth-two, {KEY}, metric-tsp]', (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text())
         self.assertEqual(smoke.SI_KEY, KEY)
         self.assertEqual(s.board_line(KEY), 'Sidorenko counterexample board: https://bigospeedrun.com/other/' + KEY)
 

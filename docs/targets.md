@@ -573,7 +573,8 @@ source must be under 160 MB in total. See [the statement README](../challenges/o
 
 ## Metric TSP approximation ratio
 
-**Not open yet** (2027-01-01): the maintainer runs come first.
+Open since 2027-01-02, after the maintainer runs
+(see [the runs](execution.md#metric-tsp-runs-maintainers-only)).
 
 Issue route only. Use Lean `leanprover/lean4:v4.36.0` and the Mathlib pin in `profiles/v4.36.0-lake-manifest.json` (`fc4f59e5`, tag
 `v4.36.0`); the tools are `profiles/tools-incore-v4.36.0.json`. The trusted statement is `challenges/other-metric-tsp/Statement.lean`,
