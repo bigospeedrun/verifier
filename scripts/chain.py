@@ -231,7 +231,7 @@ def check():
     segment(restore_export(), int(start), hash_from)
 
 
-def checker(data):
+def check_tools(data):
     """The Lean release and the Comparator pin that run the segments: the kernel that checks the proof. For a tools file with
     check_toolchain it is not the release of the build, so the receipt names it (the site's importer reads it)."""
     pins = data.get('tool_pins') or {}
@@ -246,7 +246,7 @@ def segment(export_sha256, start, hash_from):
     data = v.receipt()
     deadline = data['started_unix'] + v.DEADLINE_SECONDS
     remaining = deadline - time.time()
-    record = {'export_sha256': export_sha256, 'from': start, 'expected_hash_from': hash_from, 'checker': checker(data)}
+    record = {'export_sha256': export_sha256, 'from': start, 'expected_hash_from': hash_from, 'check_tools': check_tools(data)}
     cap = caps(data.get('profile') or {})
     margin = cap['segment_margin_seconds']
     if remaining < margin + SEGMENT_WORK_SECONDS:
@@ -570,9 +570,9 @@ def final():
                 segments = [s for s in segments if isinstance(s, dict)]
                 lean = coverage(segments, sha)
                 # One kernel for the whole walk: every segment names the same checker.
-                if any(s.get('checker') != segments[0].get('checker') for s in segments):
+                if any(s.get('check_tools') != segments[0].get('check_tools') for s in segments):
                     lean = {'status': 'incomplete', 'reason': 'chain_coverage'}
-                lean['checker'] = segments[0].get('checker')
+                lean['check_tools'] = segments[0].get('check_tools')
         lean['segments_detail'] = [
             {'leg': n, **{k: (legs[n].get('chain_segment') or {}).get(k) for k in ['status', 'reason', 'from', 'wall_seconds',
                                                                                      'sampled_peak_cgroup_bytes', 'sampled_peak_nocache_bytes', 'systemd_result']},
