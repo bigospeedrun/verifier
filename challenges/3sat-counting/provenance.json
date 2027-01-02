@@ -1,0 +1,33 @@
+{
+  "source_repository": "https://github.com/anthropics/formal-math",
+  "source_commit": "16a5ce41304fcdaea4e0be7c132e1c361dc26da5",
+  "files": [
+    {
+      "original_path": "eth/MainResults.lean",
+      "git_blob": "1c62a550fa1e4cbec65bb7112f92ad67589afddc",
+      "sha256": "47f78a9550d95b37d8718dd1ee16ae824da893a5e17c319f737e6d0a5ed24944",
+      "bytes": 11542,
+      "used": "the whole file"
+    },
+    {
+      "original_path": "eth/Challenge.lean",
+      "git_blob": "6297ab1398884550253bdd1475704729d02ce89b",
+      "sha256": "63f54edafad0b4d1a4184c6279dc2fea4d8b3a6ef39fa04ab7fa72e86bfbb39e",
+      "bytes": 1938,
+      "used": "bytes 449 to the end: the two theorems",
+      "used_sha256": "fd9ab1d2e56a6a2c388a66fdcd11b93d09d26fb254ef6a0d5039edc72d015ea7"
+    }
+  ],
+  "local_path": "Challenge.lean",
+  "sha256": "0a5b0013763090fe246d7e942e90e906e6c9259423d422ec4227846898f3ce7f",
+  "source_author": "Anthropic",
+  "license": "Apache-2.0",
+  "license_git_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+  "notice_git_blob": "e8566e13158182ca02087a5430b640093e5c6c4a",
+  "theorems": [
+    "MainResults.ethIsFalse",
+    "MainResults.mainTheorem"
+  ],
+  "lean": "leanprover/lean4:v4.33.1",
+  "mathlib": "0df444a360eaa60ab8c11dca51a86af692955474"
+}
