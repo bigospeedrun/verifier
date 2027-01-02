@@ -29,6 +29,11 @@ on:
         description: Requeue reason (1 to 200 printable ASCII characters), kept in the lease tree
         type: string
         default: ''
+      queue:
+        description: Which scan this dispatch is. GitHub starts a schedule hours late, so a timer of the maintainers starts both scans at their minutes
+        type: choice
+        options: [main, chain]
+        default: main
 permissions: {}
 jobs:
   # A requeue run (requeue_issue set) runs only this job: it needs write access to dispatch, the default branch, and the lease.
@@ -75,7 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BOS_SMOKE_DISPATCH: '1'
-          BOS_QUEUE: ${{ github.event.schedule == '2,32 * * * *' && 'chain' || 'main' }}
+          BOS_QUEUE: ${{ (github.event.schedule == '2,32 * * * *' || inputs.queue == 'chain') && 'chain' || 'main' }}
         run: python3 scripts/submissions.py select
       - if: always() && steps.select.outputs.selected == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

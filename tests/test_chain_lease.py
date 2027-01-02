@@ -247,11 +247,22 @@ class RequeueTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_a_chain_scan_is_never_a_smoke(self):
+        import smoke
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_OUTPUT=str(Path(tmp) / 'output'), BOS_QUEUE='chain'), \
+                patch.object(smoke, 'requested', return_value={'smoke_route': 'issue'}), patch.object(q, 'acquire') as acquire, \
+                self.assertRaisesRegex(ValueError, 'not both'):
+            s.select_bounded()
+        acquire.assert_not_called()
+
     def test_the_second_schedule_is_the_chain_scan(self):
         text = (ROOT / '.github/workflows/submissions.yml').read_text()
         main, chain = re.findall(r"- cron: '([^']+)'", text)
-        self.assertIn(f"BOS_QUEUE: ${{{{ github.event.schedule == '{chain}' && 'chain' || 'main' }}}}\n        run: python3 scripts/submissions.py select", text)
+        self.assertIn(f"BOS_QUEUE: ${{{{ (github.event.schedule == '{chain}' || inputs.queue == 'chain') && 'chain' || 'main' }}}}\n        run: python3 scripts/submissions.py select", text)
         self.assertEqual(text.count('BOS_QUEUE'), 1)
+        # GitHub starts a schedule hours late (12 times in three days until 2027-01-02), so a dispatch can be the chain scan too. Its
+        # default is the main scan, and only the two names exist.
+        self.assertRegex(text, r'\n      queue:\n        description: [^\n]+\n        type: choice\n        options: \[main, chain\]\n        default: main\n')
         minutes = [set(c.split()[0].split(',')) for c in [main, chain]]
         self.assertFalse(minutes[0] & minutes[1])
         # The dispatch of a second run was the other design: this one needs no write access to Actions.

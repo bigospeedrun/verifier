@@ -72,7 +72,8 @@ If either changed, no Lean run starts and the result remains Claimed.
 Issue batches select at most nine public requests and one per authenticated login.
 Both routes share a trusted Git-ref lease that admits one batch at a time.
 Check chains (runner `github-chain`) have their own lease, `automation/chain-queue`: a second schedule of the same workflow
-(minutes 2 and 32, `BOS_QUEUE=chain`) admits one chain at a time, beside the batch. See the PR design, Shared capacity.
+(minutes 2 and 32, `BOS_QUEUE=chain`) admits one chain at a time, beside the batch. GitHub often starts a schedule hours late, so a
+maintainer timer also dispatches the workflow at the minutes of both schedules, with `queue=chain` for the chain scan. See the PR design, Shared capacity.
 The manual verifier uses the same lease. When it cannot get the lease, the
 dispatched run fails with "not admitted: lease held by run X"; dispatch it again
 when that run is completed. Thus at most eleven proof/report branches

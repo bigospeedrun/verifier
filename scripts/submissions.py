@@ -1366,7 +1366,8 @@ def release():
 
 
 def chain_scan():
-    """True in the scan that admits check chains only: submissions.yml sets BOS_QUEUE=chain for its second schedule."""
+    """True in the scan that admits check chains only: submissions.yml sets BOS_QUEUE=chain for its second schedule
+    and for a dispatch with queue=chain."""
     queue = os.environ.get('BOS_QUEUE', 'main')
     if queue not in ['main', 'chain']:
         raise ValueError('BOS_QUEUE must be main or chain')
@@ -1380,6 +1381,9 @@ def select_bounded():
     selected, authors = [], set()
     selection_outputs(selected)
     if chains:
+        import smoke
+        if smoke.requested():
+            raise ValueError('A dispatch is a chain scan or a smoke, not both')
         lease = queue_lease.acquire(queue_lease.CHAIN_REF)
         if lease is not None:
             scan(lease, selected, authors, True)

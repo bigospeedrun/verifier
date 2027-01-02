@@ -107,7 +107,7 @@ file at the immutable state commit; they never enumerate a growing ledger.
 Each update uses the prior tree and adds one file, preserving previous keys.
 There is no eviction that could make an old failed proof runnable again.
 
-The main scan (minutes 17 and 47, each issue event and each dispatch) handles every issue and PR, but an issue that
+The main scan (minutes 17 and 47, each issue event and each dispatch without `queue=chain`) handles every issue and PR, but an issue that
 runs on a check chain and qualifies for a run gets no reservation and no comment there. The chain scan (minutes 2 and 32)
 takes the chain lease and looks only at such issues. It has its own cursor and its own `admitted/` records. Before
 a scan checks the record of the board for an issue, it also reads the admission record of the same key in the tree of the other
