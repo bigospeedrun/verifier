@@ -291,6 +291,26 @@ SI_MUTATIONS = {
     'sidorenko-m2-constant-v1': (SI_KEY, '1641', SI_REPO, 'caad845f2533ae3b2a44c283d9871535584b7c7e'),
     'sidorenko-m3-empty-set-v1': (SI_KEY, '1641', SI_REPO, '6ac091f817a5d4c4f771a726de7328deb99db7b8'),
 }
+# The metric TSP runs before that problem opens (Nil and Lead, 2027-01-01), on our own repository bigospeedrun/verifier-smoke-metric-tsp. main
+# is Mahdi JafariRaviz's public proof (MetricTSPBelow3Over2 at 46e728bc, Apache-2.0) of the theorem of Karlin, Klein and Oveis Gharan, with the
+# files of six other packages that it imports (825 files, only import names and option lines changed) and our bridge to the saving
+# 1/10^36. It is not a submission: the run is a test and gives no row. It must PASS with only propext, Classical.choice and Quot.sound on
+# Race.bound. M1 (2/10^36 on main) must end with statement_mismatch on Race.bound, the control (Race.bound by sorry) at the axiom audit on
+# sorryAx, M2 (the copied HasRatio has no machine, so the cheapest tour itself gives 1/2, and the proof builds) with statement_mismatch on
+# BigOSpeedrun.MetricTSP.HasRatio, and M3 (the copied Instance has exactly 3 cities, and the proof of 1/2 builds) with statement_mismatch
+# on BigOSpeedrun.MetricTSP.Instance or one of its parts.
+TSP_KEY = 'metric-tsp'
+TSP_REPO = 'https://github.com/bigospeedrun/verifier-smoke-metric-tsp'
+TSP_COMMIT = '19b0eab34b464786278066b7a89eccca75013131'
+TSP_BOUND = '1/1' + '0' * 36
+TSP_FIXTURE = (TSP_KEY, TSP_BOUND, TSP_REPO, TSP_COMMIT)
+TSP_TAG = 'metric-tsp-19b0eab-v1'
+TSP_MUTATIONS = {
+    'metric-tsp-m1-bound-v1': (TSP_KEY, '1/5' + '0' * 35, TSP_REPO, TSP_COMMIT),
+    'metric-tsp-control-v1': (TSP_KEY, TSP_BOUND, TSP_REPO, 'eb7fc8de400f92f98cb04dc6b8e72b7057078060'),
+    'metric-tsp-m2-no-machine-v1': (TSP_KEY, '1/2', TSP_REPO, '2ead40e3258435450d02af6f4493dd2817b14bbc'),
+    'metric-tsp-m3-three-cities-v1': (TSP_KEY, '1/2', TSP_REPO, '875c1d2ccf4e153cf0967cbf78a55b409f6b7917'),
+}
 # The GRH measuring run (Lead, 2026-12-14, verifier #327): leanprover-community/riemann-hypothesis at 2d39be8e
 # (Apache-2.0, Lean v4.35.0, 803 files, about 477k lines; the proof is Levent Alpoge's, with Claude), checked as its own
 # submission against challenges/grh-measure/Statement.lean. It opens no route and gives no row: the key
@@ -343,7 +363,8 @@ SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATI
           MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS,
           CLZ_TAG: CLZ_FIXTURE, **CLZ_MUTATIONS, CT_TAG: CT_FIXTURE, **CT_MUTATIONS,
           GRH_TAG: GRH_FIXTURE, UC_TAG: UC_FIXTURE, **UC_MUTATIONS, TS_TAG: TS_FIXTURE,
-          **MM_FIXTURES, **MM_MUTATIONS, WH_TAG: WH_FIXTURE, **WH_MUTATIONS, SI_TAG: SI_FIXTURE, **SI_MUTATIONS}
+          **MM_FIXTURES, **MM_MUTATIONS, WH_TAG: WH_FIXTURE, **WH_MUTATIONS, SI_TAG: SI_FIXTURE, **SI_MUTATIONS,
+          TSP_TAG: TSP_FIXTURE, **TSP_MUTATIONS}
 
 
 def fixture(sub):

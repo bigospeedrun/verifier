@@ -571,6 +571,37 @@ false (`not_bound_zero`). With fractions, one proof would give an endless chain 
 source under `Submission/`, with imports renamed to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The Lean
 source must be under 160 MB in total. See [the statement README](../challenges/other-sidorenko/README.md).
 
+## Metric TSP approximation ratio
+
+**Not open yet** (2027-01-01): the maintainer runs come first.
+
+Issue route only. Use Lean `leanprover/lean4:v4.36.0` and the Mathlib pin in `profiles/v4.36.0-lake-manifest.json` (`fc4f59e5`, tag
+`v4.36.0`); the tools are `profiles/tools-incore-v4.36.0.json`. The trusted statement is `challenges/other-metric-tsp/Statement.lean`,
+namespace `BigOSpeedrun.MetricTSP`; it imports `Mathlib`. Copy it byte for byte into your sources (for example
+`Submission/MetricTSPStatement.lean`) and import it. For an exact reduced fraction `p / q`:
+
+```lean
+import Submission.MetricTSPStatement
+
+theorem Race.bound : BigOSpeedrun.MetricTSP.Bound ((p : ℚ) / q) := by
+  -- Supply the proof.
+```
+
+`Bound s` says: one polynomial-time algorithm, deterministic or randomized, has the approximation ratio `3/2 - s` on every instance with at
+least 3 cities. The algorithm is one Turing machine with finite alphabets (Mathlib's `TM2ComputableInPolyTime`). It reads the text of an
+instance and random bits, and the average cost over the random bits counts. A larger `s` is better. The form takes `0 ≤ s ≤ 1/2`. `s = 0`
+is the ratio 3/2 of Christofides and Serdyukov, and it counts while the board has no Lean Verified row. Above 1/2 every saving is false
+(`not_bound` in `Validation.lean`).
+
+Your theorem must be about the definitions of our statement. A proof about its own definitions needs a bridge to them.
+`Lists.lean` has two theorems for this (`hasRatio_of_lists` and `hasRatio_of_deterministic`), and `Outside.lean` is a complete example; copy the
+files that you need. A bound only for the integrality gap of a linear program is not enough, because it names no algorithm.
+
+Put every other source that your proof imports under `Submission/`, with imports renamed to `Submission.*`. The verifier has no package other
+than Mathlib; [this script](convert-layout.md#a-proof-that-uses-other-packages) copies the files that a proof needs. The `Submission` root
+builds with `autoImplicit = false`. The Lean source must be under 160 MB in total. A run has two jobs, a build and a check, and each job
+can take at most 335 minutes. See [the statement README](../challenges/other-metric-tsp/README.md).
+
 ## Matrix multiplication
 
 Open since 2026-12-31 (Nil, Ask 7fbff652), after the maintainer runs at the exponent 3
