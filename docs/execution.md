@@ -782,7 +782,10 @@ memory pressure is one named cause, so the same units also get `OOMScoreAdjust=5
 check, not the runner agent. The weights act only when the kernel's CPU and I/O controllers are on for the unit, so
 the unit's usage record has `host_reserve_applied`: the `cpu.weight` and `io.weight` files of its cgroup and the
 `oom_score_adj` of one of its processes, read while it runs (null when the file does not exist). The weights do not
-protect the agent's memory from being swapped out. Other units and other profiles get none of these settings.
+protect the agent's memory from being swapped out. Since 2027-01-02 the `export` and `check` units of a check chain get the same
+settings, on every profile: they have the same swap (up to 64 GiB), and the chain of #475 (run 53210823716) lost its runner in
+the export job, about 45 minutes after the export step began. That cause is not recorded either. Other units and other
+profiles get none of these settings.
 
 The textual check that our statement still carries Anthropic's definition layer, and that the control still states
 their published theorem, is in `tests/test_critical_line_zeros.py` (`DirectRouteTests`) and runs in every job,
@@ -1299,7 +1302,9 @@ submission file is built or loaded, so no tool comes from a job where submission
   replay the export with the export job's sha256, each starts where the one before it
   stopped and with its hash, the first one ran the statement checks, and the last one ended
   the walk with the postponed and quotient checks. Any gap, overlap or mismatch gives
-  `incomplete` (`chain_coverage`), never `passed`. It writes one receipt with the provenance
+  `incomplete` (`chain_coverage`), never `passed`. When a job ran and wrote no outputs, GitHub lost or stopped its machine:
+  the receipt then also has `kernels.lean.lost_job`, and the report says that our machine stopped and that there is no
+  verdict (verifier #475). It writes one receipt with the provenance
   of the chain (`chain.legs`; darkhipo's merged-receipt idea from PR #191) and uploads it
   under the normal receipt name, so the report job does not change. It copies `gate.json`
   of the export job (else of `build1`) only by the sha256 that the job's receipt holds

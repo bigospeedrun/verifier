@@ -466,6 +466,12 @@ def read_legs(needs, folder):
     return legs
 
 
+def lost_job(needs, ran, legs):
+    """The first chain job that started and wrote no outputs: its last step (leg, always) did not run, so GitHub lost or stopped its
+    machine (verifier #475, run 53210823716, the export job). A job whose receipt does not match its pin is not one."""
+    return next((n for n in ran if legs[n] is None and not (job(needs, n).get('outputs') or {}).get('leg_sha256')), None)
+
+
 def copy_pinned(folder, receipt, name, target):
     """Copy one file of a chain job's artifact into the final archive, only when it matches the sha256 in the job's
     receipt (artifact_sha256; the receipt itself matches the job's leg_sha256). Returns the target name or None."""
@@ -565,6 +571,9 @@ def final():
                          for k in ['status', 'from', 'to', 'todo_constants', 'parse_ms', 'replay_ms']}}
             for n in ['export'] + CHECK_LEGS if legs.get(n)]
         data['kernels'] = {'lean': lean}
+    lost = lost_job(needs, ran, legs)
+    if lost and data['kernels']['lean'].get('status') == 'incomplete':
+        data['kernels']['lean']['lost_job'] = lost  # verdicts.reason_line says it in place of the reason.
     data['kernels']['nanoda'] = {'status': 'incomplete', 'reason': 'not_run_chain'}
     data['build'] = next((b.get('build') for b in reversed(builds) if b and b.get('build')), data.get('build'))
     data['verification_stage'] = 'final'

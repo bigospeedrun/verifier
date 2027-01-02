@@ -1049,8 +1049,11 @@ def host_reserve_applied(cgroup):
 
 
 def host_reserve(kernel):
-    """True for the units that kernel_swap_limit gives the large swap of a large_check_swap profile."""
-    return os.environ.get('BOS_SPLIT') == 'true' and kernel in ['lean', 'nanoda', *INCORE_UNITS] and large_check_swap()
+    """True for the units that kernel_swap_limit gives chain_swap_bytes: the export and check units of a check chain (verifier #475,
+    run 53210823716: the runner was lost in the export job), and the check units of a large_check_swap profile."""
+    return kernel in ['export', 'check'] or (os.environ.get('BOS_SPLIT') == 'true' and kernel in ['lean', 'nanoda', *INCORE_UNITS]
+                                             and large_check_swap())
+
 
 def check_large_check_swap(profile):
     """prepare refuses a large_check_swap that is not true, or on a profile that does not run split."""

@@ -209,6 +209,11 @@ class VerifyPinTests(Base):
                 self.assertIn('--property=MemoryMax=14G', args)
                 self.assertEqual(limit, 14 * GiB)
                 self.assertEqual([a for a in args if a in weights], weights if weighted else [])
+        # A check chain's export and check units swap too, on every profile (verifier #475, run 53210823716: runner lost).
+        for kernel in ['export', 'check']:
+            data['profile'] = {'runner': 'github-chain'}; v.save(data)
+            args, limit = launch(kernel)
+            self.assertEqual((('--property=MemoryMax=14G' in args), limit, [a for a in args if a in weights]), (True, 14 * GiB, weights))
         # Without the key, a split check gets no weights.
         os.environ['BOS_SPLIT'] = 'true'
         data['profile'] = {'runner': 'github-split'}; v.save(data)

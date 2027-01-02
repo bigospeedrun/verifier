@@ -389,6 +389,24 @@ class FinalTests(unittest.TestCase):
         self.put('export', self.base(chain_segment=seg(0, 100, 'passed')))
         self.assertEqual(self.final()['kernels']['lean']['reason'], 'chain_coverage')
 
+    def test_a_job_that_wrote_no_outputs_is_a_lost_machine_and_the_report_says_so(self):
+        # Verifier #475, run 53210823716: GitHub lost the runner in the export job. A wrong pin (above) is not a lost machine.
+        for lost in ['export', 'check1']:
+            with self.subTest(lost=lost):
+                self.setUp()
+                self.put('build1', {'status': 'prepared', 'chain_leg': {'build': 'done'}})
+                if lost == 'check1':
+                    self.put('export', self.base(chain_segment=seg(0, 100)))
+                self.needs['chain_' + lost] = {'result': 'failure', 'outputs': {}}
+                data = self.final()
+                lean = data['kernels']['lean']
+                self.assertEqual((data['status'], lean['status'], lean['reason'], lean['lost_job']), ('not_verified', 'incomplete', 'chain_coverage', lost))
+                data['profile'] = {'runner': 'github-chain'}
+                self.assertEqual(verdicts.no_verdict(data), 'chain')
+                self.assertEqual(verdicts.reason_line(data, 'axiom_audit_incomplete'),
+                                 'Reason: a GitHub machine stopped during our check, so there is no verdict. This is a problem on our side, not in the '
+                                 'proof. The issue stays open, and a maintainer starts the check again.')
+
     def test_only_receipts_of_this_run_and_commit_count(self):
         for kwargs in [{'run': '8'}, {'commit': 'f' * 40}]:
             with self.subTest(**kwargs):

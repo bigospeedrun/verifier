@@ -210,12 +210,19 @@ def deterministic_setup_failure(receipt):
     return receipt.get('status') == 'setup_failed' and receipt.get('error') in SETUP_ERRORS
 
 
+# A check chain whose job has no outputs (chain.lost_job): said in place of its reason code, which stays chain_coverage.
+LOST_JOB = ('a GitHub machine stopped during our check, so there is no verdict. This is a problem on our side, not in the proof. '
+            'The issue stays open, and a maintainer starts the check again')
+
+
 def reason_line(receipt, reason):
     """One line that says why a result is Not verified, from fixed text only: a receipt can hold untrusted text."""
     if receipt.get('status') == 'setup_failed':
         text = SETUP_ERRORS.get(receipt.get('error'), 'the verifier setup failed before the proof check. This can be a temporary problem; a maintainer looks at it')
     elif receipt.get('status') == 'timeout':
         text = 'the proof check ran out of time'
+    elif chain_receipt(receipt) and _dict(_dict(receipt.get('kernels')).get('lean')).get('lost_job'):
+        text = LOST_JOB
     else:
         text = KERNEL_REASONS.get(receipt.get('kernels', {}).get('lean', {}).get('reason')) or VERDICT_REASONS.get(reason)
         if text is None:
