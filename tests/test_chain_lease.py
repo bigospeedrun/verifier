@@ -169,6 +169,38 @@ class ScanTests(unittest.TestCase):
             self.scan(GitHub([SHORT]), 'chains')
 
 
+class PausedTests(unittest.TestCase):
+    """submissions.PAUSED (Lead, 2027-01-01): a board that waits for an update of the Lean tools. Only a pinned source of it runs."""
+    def setUp(self):
+        p = patch.object(s, 'PAUSED', {'dft', 'catalan', PIN['problem']}); p.start(); self.addCleanup(p.stop)
+
+    def test_no_scan_takes_an_issue_of_a_paused_board_but_its_pin_runs(self):
+        other = issue(7, 'subset-sum', '2/5')
+        pinned = issue(8, PIN['problem'], '5/2', PIN['repo_url'], PIN['commit'])
+        moved = issue(9, PIN['problem'], '5/2', PIN['repo_url'], 'b' * 40)
+        for queue, expected in [('main', [7]), ('chain', [8])]:
+            github = GitHub([SHORT, CHAIN, moved, other, pinned])
+            found = ScanTests().scan(github, queue)
+            self.assertEqual([entry['issue_number'] for entry in found], expected, queue)
+            self.assertEqual({p.split('/')[1] for p in github.posts}, {str(n) for n in expected})
+        # Also a submission that does not beat the board: it waits too, and nobody closes it.
+        github = GitHub([SHORT])
+        self.assertEqual(ScanTests().scan(github, 'main', qualifies=False), [])
+        self.assertEqual(github.posts, [])
+
+    def test_the_reply_says_that_the_check_waits_for_the_tools(self):
+        for item, text in [(SHORT, 'waits for an update of our Lean tools'), (issue(7, 'subset-sum', '2/5'), 'every 30 minutes')]:
+            posts = []
+            def api(path, data=None, method=None):
+                if data is not None:
+                    posts.append(data); return {'id': 1}
+                return [item] if path.startswith('issues?') else []
+            with patch.object(s, 'api', side_effect=api):
+                s.acknowledge()
+            self.assertEqual(len(posts), 1)
+            self.assertIn(text, posts[0]['body'])
+
+
 class OwnerTests(unittest.TestCase):
     def test_each_request_checks_its_own_lease(self):
         request = lambda item: s.issue_request(item, s.issue_input(item))
@@ -208,6 +240,10 @@ class RequeueTests(unittest.TestCase):
         self.assertEqual((entry['issue'], entry['old_run']), (2, '555'))
         self.assertEqual((github.refs[q.REF], github.records(q.CHAIN_REF)), ('c0', set()))
         self.assertIn(f"requeued/2-{'a' * 12}.json", github.trees[github.commits[github.refs[q.CHAIN_REF]]['tree']])
+        with patch.dict(os.environ, GITHUB_RUN_ID='999', GITHUB_RUN_ATTEMPT='1'), patch.object(s, 'api', side_effect=github.api), \
+                patch.object(q, 'controller_blobs', return_value={}), patch.object(q, 'site_trust', return_value={'controller_blobs': {}}), \
+                patch.object(s, 'PAUSED', {'catalan'}), self.assertRaisesRegex(q.Refused, 'runs now'):
+            q.requeue(2, 'more check time', 'a' * 40, 'maintainer')
 
 
 class WorkflowTests(unittest.TestCase):

@@ -144,7 +144,7 @@ class ClosedTests(unittest.TestCase):
         # This test fails as soon as that allowlist grows, so the next agent must add the CLOSED check there.
         import pr_submissions as pr
         self.assertEqual(pr.PR_PROBLEMS, ('dft', '3sum', 'apsp'))
-        self.assertFalse(set(pr.PR_PROBLEMS) & s.CLOSED)
+        self.assertFalse(set(pr.PR_PROBLEMS) & (s.CLOSED | s.PAUSED))
         self.assertNotIn(KEY, pr.PR_FOLDER)
         self.assertIsNone(__import__('re').fullmatch(pr.PR_FOLDER + r'[a-z0-9-]+', 'submissions/%s/nmamano-run' % KEY))
 

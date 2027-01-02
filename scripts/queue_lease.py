@@ -265,8 +265,8 @@ def requeue(number, reason, sha, actor):
         submission = s.issue_input(issue)
     except ValueError as error:
         raise Refused(f'the issue form is invalid ({type(error).__name__}); the issue text is not repeated here') from error
-    if submission is None or submission['problem'] in s.CLOSED:
-        raise Refused('not an open submission issue of an open problem (a PR, a closed issue and an edited form have other paths)')
+    if submission is None or s.waits(submission):
+        raise Refused('not an open submission issue of an open problem that runs now (a PR, a closed issue and an edited form have other paths)')
     key = admission_key(s.issue_request(issue, submission))
     ref = CHAIN_REF if admitted_at(CHAIN_REF, key) else REF
     lease = acquire(ref)

@@ -437,6 +437,14 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # The Sidorenko constant (verifier #478, Lead 2027-01-01) opened after its maintainer runs (issues #490 to #494,
 # docs/execution.md): OpenAI's count 1641 passed, so PROVED below has its ground, and the four changed runs were refused as designed.
 CLOSED = {'grh-measure', 'matrix-multiplication-cubic'}
+# Boards that wait for an update of the Lean tools (Lead, 2027-01-01). A new submission stays open and no scan starts its check, except
+# for a source with its own reviewed pin (profiles/pinned.json). The reply says so. Empty this set when the board's new check is live.
+PAUSED = {'critical-line-zeros'}
+
+
+def waits(submission):
+    """No scan or requeue may start this check: a closed key, or a paused board and a source without its own pin."""
+    return submission['problem'] in CLOSED or (submission['problem'] in PAUSED and pinned_execution(submission) is None)
 
 
 def form_error(body):
@@ -1233,6 +1241,9 @@ def acknowledge():
         elif isinstance(submission, dict) and submission['problem'] in CLOSED:
             text = ('Received, but proof submissions for this problem are not open yet. The maintainers will '
                     'announce when they are; this issue is checked again then.')
+        elif isinstance(submission, dict) and waits(submission):
+            text = ('Received. The check of this submission waits for an update of our Lean tools. This issue stays open, '
+                    'and the result is posted here.')
         elif isinstance(submission, ValueError):
             text = ('Received, but this submission cannot start a proof run: ' + str(submission) + '. Edit this '
                     'issue to fix the form; the edit starts a new check.')
@@ -1430,7 +1441,7 @@ def scan(lease, selected, authors, chains):
                         submission = issue_input(issue)
                     except ValueError:
                         continue
-                    if submission is None or submission['problem'] in CLOSED:
+                    if submission is None or waits(submission):
                         continue
                     request = issue_request(issue, submission)
                     digest = request['submission_sha256']
@@ -1486,7 +1497,7 @@ def chain_issue(issue):
         submission = issue_input(issue)
     except ValueError:
         return False
-    return submission is not None and submission['problem'] not in CLOSED and runner(submission) == 'github-chain'
+    return submission is not None and not waits(submission) and runner(submission) == 'github-chain'
 
 
 def materialize():

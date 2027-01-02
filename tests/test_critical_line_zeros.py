@@ -344,6 +344,8 @@ class DirectRouteTests(unittest.TestCase):
         # Smoke v3 #271 (run 48437075506) passed; M1 #272 (run 48487267252) and M2 #273 (run 48525775703) were refused with
         # statement_mismatch.
         self.assertNotIn('critical-line-zeros', s.CLOSED)
+        # It waits for an update of the Lean tools (Lead, 2027-01-01): the form still offers it, and no scan starts its check.
+        self.assertEqual(s.PAUSED, {'critical-line-zeros'})
         options = (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text().split('options: [')[1].split(']')[0]
         self.assertIn('critical-line-zeros', [name.strip() for name in options.split(',')])
 

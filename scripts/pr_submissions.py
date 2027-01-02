@@ -25,7 +25,7 @@ PUBLISHER = '.github/workflows/pr-publish.yml'
 MAX_FILES = 500
 # The problems whose submission folders a PR may add (validate_layout). A PR of any of them runs as one job.
 # This allowlist, not submissions.CLOSED, is what keeps a closed key off the pull-request route (Reviewer, 2026-12-14,
-# verifier #327). If you ever add a problem here, check submissions.CLOSED here as well: a closed key must stay
+# verifier #327). If you ever add a problem here, check submissions.waits here as well: a closed key and a paused board must stay
 # unreachable on every route. tests/test_grh_measure.py holds this rule.
 PR_PROBLEMS = ('dft', '3sum', 'apsp')
 PR_FOLDER = 'submissions/(' + '|'.join(PR_PROBLEMS) + ')/'
