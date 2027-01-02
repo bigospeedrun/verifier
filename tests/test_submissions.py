@@ -833,7 +833,7 @@ class ReleaseTests(unittest.TestCase):
     def test_a_scan_out_of_budget_defers_a_qualifying_issue_without_reserving_it(self):
         import queue_lease
         lease = Mock(state={'page': 1, 'offset': 0}, admitted=Mock(return_value=False))
-        def report(reader, *args, defer=False):
+        def report(reader, *args, defer=False, seen=None):
             if defer: raise derivation.Defer()
             return {'status': 'not_computed', 'hold': False}
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,12 +1,18 @@
-"""Derivation report (marker bos-derivation-v1): how close a submission is to a verified
-submission of another author.
+"""Derivation report (marker bos-derivation-v1): how close a submission is to a submission of another author.
 
 After ptweezy's DFT PRs #43, #44 and #46 (2026-10-22) copied HalitZiyaKARTAL's #41 with
 only constants changed, the selector reports on each submission version (closest match,
 changed files, constants-only, credit lines kept or missing) and holds a pass for
 maintainer review only on positive evidence: at least 80% of the files are byte-identical
-to a verified submission that is certainly another author's, and the other files differ
-only in numeric literals and comments. A check that cannot be computed never holds.
+to a submission that is certainly another author's, and the other files differ
+only in numeric literals and comments. Only Lean files count for the hold. A check that cannot be computed never holds.
+
+The other submission is a verified one, or an earlier one without a Lean Verified result: open, stopped, Claimed or
+not verified (#393, 2026-12-17: a fork of #390, which was still in the queue, was compared with verified ones only).
+Anybody can open an issue, so an unverified submission has more conditions (was_earlier, copies_own_work), and the comparison
+with the verified ones ends before the first read of it. Two cases stay open and go to the maintainer who reviews the hold:
+somebody submits work that its author had public but not submitted, and the author of an issue edits it before its first
+result (only the result reply names the commit of an older version of an issue; each reply on a pull request names its head).
 
 The report reads Git trees and blobs through the API only. It never checks out or runs
 submitted files, and the comment quotes no file content: only counts and a link."""
@@ -22,7 +28,11 @@ import urllib.request
 import submissions as s
 
 MARKER = '<!-- bos-derivation-v1 '
-CALLS = 60  # API reads for all reports of one selection scan (corpus reads are cached).
+CALLS = 160  # API reads for all reports of one selection scan (corpus reads are cached).
+RESERVE = 60  # Reads that the source trees of unverified submissions leave for the file comparison.
+MAX_COMPARES = 20  # Verified sources, and again unverified ones, that one report compares for a hold.
+GONE = (404, 409, 422, 451)  # A deleted, empty or blocked repository, or an unknown commit.
+BUDGET = 'API budget used'
 MAX_PAIRS = 12  # Changed files that one report reads and compares.
 MAX_BLOB = 4_000_000  # Bytes per compared file (the DFT Merged2.lean is 1.8 MB, 2026-10-21).
 MAX_FILES = 5000  # Source files of one submission.
@@ -55,7 +65,7 @@ class Reader:
         key = (repo, path)
         if key not in self.cache:
             if self.calls >= self.limit:
-                raise NotComputed('API budget used')
+                raise NotComputed(BUDGET)
             self.calls += 1
             import pr_submissions as pr
             # The constant origin is the only destination of the token; the opener drops it on any
@@ -66,6 +76,10 @@ class Reader:
                                                   'X-GitHub-Api-Version': '2022-11-28'})
             self.cache[key] = s.github_read_retry(req, pr.github_opener().open, json.load, path)
         return self.cache[key]
+
+    def spare(self):
+        """True while an unverified submission may use one more read."""
+        return self.calls < self.limit - RESERVE
 
     def blob(self, repo, sha):
         obj = self.get(repo, f'git/blobs/{sha}')
@@ -156,6 +170,30 @@ def credit_lines(rel, raw):
     return tokens, [line for line in found if line]
 
 
+def since(comments, number, versions):
+    """The time of the oldest bot reply that names one of these versions (body hash, submission hash or PR head), else None.
+    Everybody can edit the body of an open issue, so the number and the creation time of an issue do not date its version."""
+    times = [c['created_at'] for c in comments if s.is_bot(c) and c.get('created_at') and any(
+        re.match(rf'<!-- bos-[a-z0-9-]+ {number} (?:[0-9a-f]+ )*{version}[ ]', c.get('body') or '') for version in versions)]
+    return min(times, default=None)
+
+
+def history(comments, key, login, submission, versions):
+    """(time of this version, or None, [older versions of the same item, as submitted() lists them]), from the bot replies."""
+    kind, number = re.fullmatch(r'direct-(issue|pr)-([1-9][0-9]*)', key).groups()
+    pattern = rf'<!-- bos-[a-z0-9-]+ {number} ([0-9a-f]{{40}})[ ]' if kind == 'pr' else r'source commit `([0-9a-f]{40})`'
+    older = {}
+    for c in comments:
+        match = re.search(pattern, c.get('body') or '') if s.is_bot(c) and c.get('created_at') else None
+        if match and match[1] != submission['commit']:
+            # A result reply comes hours after the version: its marker has the hashes that the first reply to the version has too.
+            hashes = re.match(rf'<!-- bos-direct-v1 {number} ([0-9a-f]{{64}}) ([0-9a-f]{{64}})[ ]', c['body'])
+            at = since(comments, number, hashes.groups()) if hashes else c['created_at']
+            item = {'number': int(number), 'created_at': at, 'updated_at': at}
+            older.setdefault(match[1], (key, '', login.lower(), dict(submission, commit=match[1]), item))
+    return since(comments, number, versions), list(older.values())
+
+
 def credited_login(author):
     """The lowercase GitHub login of one author of a site row, or None. The profile URL decides: the name can be a
     display name (#432, 2026-12-23: the display name on #408 did not match its author's own login)."""
@@ -167,8 +205,8 @@ def credited_login(author):
 
 
 def corpus(reader, problem):
-    """Verified submissions of the problem: [(key, url, (kind, folder name or set of author logins), files, repo)].
-    A None in the set is an author whose login is unknown.
+    """(verified submissions of the problem, their sources, the withdrawn keys). A submission is (key, url, (kind, folder name
+    or set of author logins), files, repo). A None in the set is an author whose login is unknown.
 
     The site's data/direct-submissions.json at its main commit lists every final Lean Verified
     outcome. A PR folder is read from verifier main in one tree; an issue source from its pinned
@@ -239,9 +277,96 @@ def corpus(reader, problem):
                 except Exception:
                     login = None  # An unreadable issue leaves the author unknown: reported, never held.
                 owners.discard(None)
+                owners.add(repo.split('/')[0].lower())  # Another account can submit the author's own repository.
                 owners.add(login.lower() if isinstance(login, str) and LOGIN.fullmatch(login) else None)
             found.append((key, f'https://github.com/{s.REPOSITORY}/issues/{match[2]}', ('login', owners), files, repo))
+    return found, seen, withdrawn
+
+
+def submitted(reader, problem):
+    """All submissions of the problem, the newest first: [(key, url, login, submission, item)].
+
+    Issues come from the verifier's issue list (the site keeps no closed issue that is not verified, and it is up to an hour
+    late). The site names the head and the folder of a pull request."""
+    items = []
+    for page in range(1, 21):
+        if not reader.spare():
+            raise NotComputed(BUDGET)
+        batch = reader.get(s.REPOSITORY, f'issues?state=all&sort=created&direction=desc&per_page=100&page={page}')
+        items += batch
+        if len(batch) < 100:
+            break
+    site = reader.get(SITE, 'commits/main')['sha']
+    meta = reader.get(SITE, f'contents/data/direct-submissions.json?ref={site}')
+    entries = json.loads(reader.blob(SITE, meta['sha'])).get('entries') or {}
+    found = []
+    for item in items:
+        kind = 'pr' if 'pull_request' in item else 'issue'
+        key = f"direct-{kind}-{item['number']}"
+        if kind == 'pr':
+            sub = (entries.get(key) or {}).get('submission') or {}
+            if not re.fullmatch(r'submissions/[a-z0-9-]+/[a-z0-9][a-z0-9-]{0,79}', str(sub.get('source_subdir'))) or not SHA.fullmatch(str(sub.get('commit'))):
+                continue
+        else:
+            if s.TEST_LABEL in [label.get('name') for label in item.get('labels') or [] if isinstance(label, dict)] or not s.is_submission(item):
+                continue
+            try:
+                sub = s.parse_body(item.get('body'))
+            except ValueError:
+                continue
+        login = (item.get('user') or {}).get('login')
+        if sub.get('problem') == problem and isinstance(login, str) and LOGIN.fullmatch(login):
+            url = f"https://github.com/{s.REPOSITORY}/{'pull' if kind == 'pr' else 'issues'}/{item['number']}"
+            found.append((key, url, login.lower(), sub, item))
     return found
+
+
+def submission_files(reader, entry):
+    """(files, repository) of a submission, or None when its source is gone, too large or has no source files. Another read error is
+    raised: the report then says that the comparison is not complete."""
+    sub = entry[3]
+    try:
+        if sub.get('source_subdir') and '-pr-' in entry[0]:
+            files, repo = tree_files(reader.get(s.REPOSITORY, f"git/trees/{sub['commit']}:{sub['source_subdir']}?recursive=1")), s.REPOSITORY
+        else:
+            files, repo = issue_files(reader, sub)
+    except urllib.error.HTTPError as error:
+        error.close()
+        if error.code in GONE:
+            return None
+        raise
+    except NotComputed as error:
+        if str(error) == BUDGET:
+            raise
+        return None  # One oversized repository must not stop the report.
+    return (files, repo) if files else None
+
+
+def version_time(reader, entry):
+    """When the verifier first answered the present version of a submission, or None."""
+    sub, item = entry[3], entry[4]
+    versions = [sub['commit']] if '-pr-' in entry[0] else [s.submission_hash(sub), s.body_hash(item.get('body') or '')]
+    return since(reader.get(s.REPOSITORY, f"issues/{item['number']}/comments?per_page=100&page=1"), item['number'], versions)
+
+
+def was_earlier(reader, entry, time):
+    """True when the present version of a submission was there before this time (None: now)."""
+    if time is None or (entry[4].get('updated_at') or '9') < time:
+        return True
+    first = version_time(reader, entry)
+    return first is not None and first < time
+
+
+def copies_own_work(reader, source, files, own):
+    """True when an unverified source is itself close to an older submission of the candidate's author: a copy of their work
+    must not hold their next version. A closed issue gets no reply when it is edited; then its last update dates it."""
+    time = version_time(reader, source) or source[4].get('updated_at') or ''
+    older = sorted((e for e in own if (e[4].get('created_at') or '9') < time), key=lambda e: e[4]['created_at'], reverse=True)
+    for entry in older[:8]:
+        mine = submission_files(reader, entry)
+        if mine and close_copy(files, pair(files, mine[0])) and was_earlier(reader, entry, time):
+            return True
+    return False
 
 
 def other_author(author, login):
@@ -287,26 +412,39 @@ def pair(cand, pred):
     return identical, changed, added, removed
 
 
-def compute(reader, problem, login, self_key, cand, cand_repo):
-    """The report object; any read failure or cap gives status not_computed and no hold."""
-    login = login.lower()
-    if not cand:
-        return {'status': 'not_computed', 'reason': 'no source files found', 'hold': False}
-    best = None
-    for key, url, author, files, repo in corpus(reader, problem):
-        other = other_author(author, login)
-        if key == self_key or other is False:
-            continue
-        shas = {sha for sha, _ in files.values()}
-        identical = sum(1 for sha, _ in cand.values() if sha in shas)
-        rank = (identical, other is True, -len(files))
-        if identical and (best is None or rank > best[0]):
-            best = (rank, key, url, files, repo, other)
-    if best is None:
-        return {'status': 'no_match', 'candidate_files': len(cand), 'hold': False}
-    _, key, url, pred, pred_repo, other = best
-    identical, changed, added, removed = pair(cand, pred)
-    report = {'status': 'computed', 'closest': {'key': key, 'url': url, 'files': len(pred), 'author_known': other is True},
+def close_copy(cand, matched):
+    """True when at least 80% of the Lean files are identical. Credit files do not count: a new LICENSE or README, or a NOTICE that
+    only the earlier folder has (#444), must not decide a hold."""
+    lean = sum(rel.endswith('.lean') for rel in cand)
+    other = sum(c.endswith('.lean') for c, _ in matched[1]) + sum(c.endswith('.lean') for c in matched[2])
+    return lean > 0 and Fraction(lean - other, lean) >= HOLD_OVERLAP
+
+
+def same_lean_files(matched):
+    """True when no Lean file was added or removed."""
+    return not any(rel.endswith('.lean') for rel in matched[2] + matched[3])
+
+
+def numbers_only(reader, cand, cand_repo, source):
+    """True when the changed Lean files have the same code without numerals, for a source that possible() admits. It stops at the
+    first other code, so a source that is only near costs few reads."""
+    _, _, _, pred, pred_repo, _, _, matched = source
+    if len(matched[1]) > MAX_PAIRS or any(cand[c][1] > MAX_BLOB or pred[p][1] > MAX_BLOB for c, p in matched[1]):
+        return False
+    changed = sorted(((c, p) for c, p in matched[1] if c.endswith('.lean') or p.endswith('.lean')), key=lambda x: cand[x[0]][1])
+    return all(credit_lines(c, reader.blob(cand_repo, cand[c][0]))[0] == credit_lines(p, reader.blob(pred_repo, pred[p][0]))[0] for c, p in changed)
+
+
+def possible(cand, source):
+    """True when the trees alone do not exclude a hold by this source."""
+    return source[5] is True and same_lean_files(source[7]) and close_copy(cand, source[7])
+
+
+def compare(reader, cand, cand_repo, source):
+    """The report object against one source."""
+    _, key, url, pred, pred_repo, other, entry, matched = source
+    identical, changed, added, removed = matched
+    report = {'status': 'computed', 'closest': {'key': key, 'url': url, 'files': len(pred), 'author_known': other is True, 'verified': entry is None},
               'candidate_files': len(cand), 'identical': identical, 'changed': len(changed),
               'added': len(added), 'removed': len(removed), 'constants_only': None, 'credit': None,
               'credit_lines': None, 'hold': False}
@@ -329,13 +467,80 @@ def compute(reader, problem, login, self_key, cand, cand_repo):
                 kept += 1
         new += len(remaining)
     missing = before - kept
-    report['constants_only'] = same_code and not added and not removed
+    report['constants_only'] = same_code and same_lean_files(matched)
     report['credit_lines'] = {'earlier': before, 'kept': kept, 'missing': missing, 'new': new}
     report['credit'] = 'kept' if not missing else 'replaced' if new else 'removed'
     # The credit result is reported only: #43 and #44 kept every credit line of #41 in the files, but their
     # rows named the new submitter (probe 2026-10-23).
-    report['hold'] = bool(other is True and report['constants_only'] and Fraction(identical, len(cand)) >= HOLD_OVERLAP)
+    report['hold'] = bool(other is True and report['constants_only'] and close_copy(cand, matched))
     return report
+
+
+def compute(reader, problem, login, self_key, cand, cand_repo, seen=(None, ())):
+    """The report object; a failure in the comparison with the verified submissions gives status not_computed and no hold.
+    seen: history() of the candidate."""
+    login = login.lower()
+    if not cand:
+        return {'status': 'not_computed', 'reason': 'no source files found', 'hold': False}
+    time, own = seen[0], list(seen[1])
+
+    def measure(key, url, files, repo, other, entry):
+        shas = {sha for sha, _ in files.values()}
+        identical = sum(1 for sha, _ in cand.values() if sha in shas)
+        return [((identical, other is True, -len(files)), key, url, files, repo, other, entry, pair(cand, files))] if identical else []
+
+    def closest_first(sources):
+        return sorted(sources, key=lambda source: source[0], reverse=True)
+
+    def held(sources, allowed=lambda source: True):
+        for source in [x for x in sources if possible(cand, x)][:MAX_COMPARES]:
+            if numbers_only(reader, cand, cand_repo, source) and allowed(source):
+                return compare(reader, cand, cand_repo, source)
+
+    # First the verified submissions, to the end: nothing that anybody can add to the issue list changes this result.
+    verified, known, withdrawn = corpus(reader, problem)
+    sources = []
+    for key, url, author, files, repo in verified:
+        other = other_author(author, login)
+        if key != self_key and other is not False:
+            sources += measure(key, url, files, repo, other, None)
+    sources = closest_first(sources)
+    report = held(sources) or (compare(reader, cand, cand_repo, sources[0]) if sources else
+                               {'status': 'no_match', 'candidate_files': len(cand), 'hold': False})
+    if report['hold']:
+        return report
+    partial, others = False, []
+    try:
+        for entry in submitted(reader, problem):
+            key, url, submitter, sub, item = entry
+            if key == self_key:
+                continue
+            if login in (submitter, str(sub['repo_url']).removeprefix('https://github.com/').split('/')[0].lower()):
+                own.append(entry)  # Also a withdrawn one, and the author's repository that another account submitted.
+            elif (key in withdrawn or tuple(sub.get(field) for field in ('repo_url', 'commit', 'source_subdir')) in known
+                    or (time is not None and (item.get('created_at') or '9') >= time)):
+                continue
+            elif not reader.spare():
+                partial = True
+            else:
+                try:
+                    found = submission_files(reader, entry)
+                except urllib.error.HTTPError:
+                    partial = True
+                    continue
+                if found:
+                    others += measure(key, url, *found, True, entry)
+        others = closest_first(others)
+        found = held(others, lambda source: was_earlier(reader, source[6], time) and not copies_own_work(reader, source[6], source[3], own))
+        if found is None:
+            found = next((dict(compare(reader, cand, cand_repo, source), hold=False) for source in others
+                          if (not sources or source[0][0] > sources[0][0][0]) and was_earlier(reader, source[6], time)), None)
+        report = found or report
+    except s.ScanLimit:
+        raise
+    except Exception:  # Also a used-up budget: the report against the verified submissions stays.
+        partial = True
+    return dict(report, partial=True) if partial else report
 
 
 def issue_files(reader, submission):
@@ -353,7 +558,7 @@ def pr_files(records, folder):
             if source_file(r['path'][len(folder) + 1:])}
 
 
-def safe_report(reader, problem, login, self_key, files, defer=False):
+def safe_report(reader, problem, login, self_key, files, defer=False, seen=(None, ())):
     """compute() that never raises: a failure gives a not_computed report without a hold.
 
     With defer (a candidate that would start a run), a used-up budget raises Defer instead, unless
@@ -362,15 +567,20 @@ def safe_report(reader, problem, login, self_key, files, defer=False):
     fresh = reader.calls == 0
     try:
         cand, repo = files()
-        return compute(reader, problem, login, self_key, cand, repo)
+        report = compute(reader, problem, login, self_key, cand, repo, seen)
+        if defer and not fresh and report.get('partial') and not report['hold']:
+            raise Defer()
+        return report
+    except Defer:
+        raise
     except NotComputed as error:
-        if defer and not fresh and str(error) == 'API budget used':
+        if defer and not fresh and str(error) == BUDGET:
             raise Defer() from None
         reason = str(error)  # A fixed message of this module.
     except s.ScanLimit:
         if defer:
             raise Defer() from None
-        reason = 'API budget used'
+        reason = BUDGET
     except Exception:  # Never block or hold a submission because the report failed.
         reason = 'a read failed'
     return {'status': 'not_computed', 'reason': reason, 'hold': False}
@@ -382,14 +592,18 @@ def percent(part, whole):
 
 def comment(number, version, report, route):
     item = 'PR' if route == 'pull_request' else 'issue'
-    body = f'{MARKER}{number} {version} -->\nDerivation report for this version. It compares Git file hashes with the verified submissions of other authors. It does not judge the proof.\n\n'
+    body = f'{MARKER}{number} {version} -->\nDerivation report for this version. It compares Git file hashes with the submissions of other authors. It does not judge the proof.\n\n'
     if report['status'] == 'not_computed':
         return body + f"Not computed: {report.get('reason', 'unknown')}. This does not hold the submission."
+    part = ('\n\nThe comparison with the submissions that are not Lean Verified is not complete: it ran out of reads or a read failed.'
+            if report.get('partial') else '')
     if report['status'] == 'no_match':
-        return body + 'No verified submission of another author has a file identical to a file of this version.'
+        return body + 'No submission of another author has a file identical to a file of this version.' + part
     closest = report['closest']
-    who = 'of another author' if closest.get('author_known') else 'with an unknown author (it cannot hold this version)'
-    body += (f"Closest verified submission {who}: [{closest['key']}]({closest['url']}). "
+    verified = closest.get('verified', True)
+    who = ('verified submission of another author' if closest.get('author_known') and verified else 'earlier submission of another account' if not verified
+           else 'verified submission with an unknown author (it cannot hold this version)')
+    body += (f"Closest {who}: [{closest['key']}]({closest['url']}). "
              f"{report['identical']} of {report['candidate_files']} source files of this version are identical to its files "
              f"({percent(report['identical'], report['candidate_files'])}).\n"
              f"Against it: {report['changed']} changed, {report['added']} added, {report['removed']} removed.\n")
@@ -401,10 +615,12 @@ def comment(number, version, report, route):
                  f"Credit lines (author, copyright, @handle) in the changed files: {lines['earlier']} in the earlier submission, "
                  f"{lines['kept']} kept, {lines['missing']} missing, {lines['new']} new.\n")
     if report['hold']:
-        body += (f'\nHold: this version changes only numeric constants of another author\'s verified submission. The proof check still runs, but a pass does not merge or close this {item} and does not '
+        what = ("changes only numeric constants of another author's verified submission." if verified else
+                'differs only in numeric constants from an earlier submission of another account. The maintainers check who wrote it first.')
+        body += (f'\nHold: this version {what} The proof check still runs, but a pass does not merge or close this {item} and does not '
                  f'list it as Lean Verified until a maintainer reviews the credit. If this work builds on the earlier submission, '
                  f'keep its credit lines and name it in this {item}; a new version gets a new report.')
-    return body
+    return body + part
 
 
 def reported(number, version, comments):

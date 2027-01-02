@@ -1523,7 +1523,9 @@ def scan(lease, selected, authors, chains):
                         continue  # A chain that qualifies belongs to the chain scan, a Claimed-only one to the main scan.
                     if qualifies or not derivation.reported(issue['number'], digest, comments):
                         report = derivation.safe_report(reader, submission['problem'], login, f"direct-issue-{issue['number']}",
-                                                        lambda: derivation.issue_files(reader, submission), defer=qualifies)
+                                                        lambda: derivation.issue_files(reader, submission), defer=qualifies,
+                                                        seen=derivation.history(comments, f"direct-issue-{issue['number']}", login, submission,
+                                                                                [digest, request['issue_body_sha256']]))
                         # A Claimed-only issue is re-checked at each scan: retry a report that ran out of budget.
                         if qualifies or report.get('reason') != 'API budget used':
                             derivation.safe_post(issue['number'], digest, report, 'issue', comments)
@@ -1661,13 +1663,13 @@ def envelope(receipt, selected, run_id, run_attempt, verifier_commit, receipt_ur
 
 
 def derivation_hold(selected):
-    """The derivation report found a constants-only change of another author's verified submission:
+    """The derivation report found a constants-only change of another account's submission:
     a pass stays open and is not importable until a maintainer decides (scripts/derivation.py)."""
     return (selected.get('derivation') or {}).get('hold') is True
 
 
 HOLD_TEXT = ('Held for maintainer review: the derivation report on this {item} found that this version changes only numeric '
-             'constants of another author\'s verified submission. This {item} stays open, and the result is not listed as '
+             'constants of an earlier submission of another account. This {item} stays open, and the result is not listed as '
              'Lean Verified until a maintainer decides.')
 
 

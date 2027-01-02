@@ -119,11 +119,11 @@ folder and that its head is the verified commit. An unsafe diff is closed with a
 If the head changed, the bot skips the merge and leaves the PR open for the new check. A check does not transfer another author's credit.
 
 For each submission version, the bot also posts a derivation report: the closest
-verified submission of another author by identical Git files, the numbers of
+submission of another author by identical Git files (verified, or earlier than this version), the numbers of
 changed, added and removed files, whether only numeric constants changed, and
 whether the earlier credit lines are kept. The report quotes no file content.
-When at least 80% of the files are identical to a verified submission of another
-author and the other files change only numeric constants, the proof still runs,
+When at least 80% of the Lean files are identical to that submission and the other
+Lean files change only numeric constants, the proof still runs,
 but a pass does not merge or close the submission and is not listed as Lean
 Verified until a maintainer reviews the credit. The bot's hold comment names the
 earlier submission and the entry that releases the hold (in the site's

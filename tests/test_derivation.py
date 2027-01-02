@@ -29,7 +29,7 @@ def blob(text):
 class FakeReader(d.Reader):
     """Serves one verified PR folder (earlier author) and one verified issue repository."""
 
-    def __init__(self, folder_files, issue_files=None, issue_login='someone', limit=d.CALLS, fail=(), prs=None, withdrawn=None):
+    def __init__(self, folder_files, issue_files=None, issue_login='someone', limit=d.CALLS, fail=(), prs=None, withdrawn=None, pending=()):
         super().__init__(limit)
         self.blobs, self.fail = {}, set(fail)
         tree = []
@@ -53,7 +53,14 @@ class FakeReader(d.Reader):
         if issue_files:
             states[f'direct-issue-19:{"2" * 64}'] = {'key': 'direct-issue-19', 'decision': 'lean-verified', 'submission': {
                 'problem': 'dft', 'repo_url': 'https://github.com/someone/proof', 'commit': 'b' * 40}}
-        raw = json.dumps({'final_states': states}).encode()
+        self.items, self.threads, self.trees, entries = [], {}, {}, {}
+        for item in pending:
+            verified = item.get('verified')
+            self.add_pending(entries, **{k: v for k, v in item.items() if k != 'verified'})
+            if verified:
+                states[f"direct-issue-{item['number']}:{'4' * 64}"] = {'key': f"direct-issue-{item['number']}", 'decision': 'lean-verified',
+                                                                       'submission': s.parse_body(self.items[0]['body'])}
+        raw = json.dumps({'final_states': states, 'entries': entries}).encode()
         self.blobs[p.blob_sha(raw)] = raw
         self.site_blob = p.blob_sha(raw)
         notes = json.dumps({'withdrawn': withdrawn or {}}).encode()
@@ -61,6 +68,26 @@ class FakeReader(d.Reader):
         self.notes_blob = p.blob_sha(notes)
         self.name_issue_authors([{'name': issue_login}] if issue_login else None)
         self.issue_login = None  # Set by a test to name the issue's submitter when no board row does.
+
+    def add_pending(self, entries, number, files, login='other', at='2026-12-17T01:00:00Z', answered=None, labels=(), pull=False, edited=None):
+        """An unverified submission: at is its creation, answered the first bot reply to its present version, edited its last update."""
+        commit, tree = f'{number:040x}', {'truncated': False, 'tree': [
+            {'path': rel, 'type': 'blob', 'sha': blob(text), 'size': len(text)} for rel, text in files.items()]}
+        self.blobs.update({blob(text): text.encode() for text in files.values()})
+        item = {'number': number, 'state': 'closed', 'title': 'x', 'user': {'login': login}, 'created_at': at, 'updated_at': edited or at,
+                'labels': [{'name': name} for name in labels], 'body': f'### Problem\n\ndft\n\n### Repository URL\n\nhttps://github.com/{login}/p{number}'
+                                                                       f'\n\n### Commit SHA\n\n{commit}\n\n### Bound\n\n1/1000\n'}
+        version = s.body_hash(item['body'])
+        self.trees[(f'{login}/p{number}', f'git/trees/{commit}?recursive=1')] = tree
+        if pull:
+            item.update(pull_request={}, body='text')
+            version, folder = commit, f'submissions/dft/{login}-x'
+            entries[f'direct-pr-{number}'] = {'route': 'pull_request', 'submission': {
+                'problem': 'dft', 'repo_url': 'https://github.com/bigospeedrun/verifier', 'commit': commit, 'source_subdir': folder}}
+            self.trees[(s.REPOSITORY, f'git/trees/{commit}:{folder}?recursive=1')] = tree
+        self.items.insert(0, item)
+        self.threads[number] = [{'user': {'login': 'github-actions[bot]', 'type': 'Bot'}, 'created_at': answered or at,
+                                 'body': f'<!-- bos-ack-v1 {number} {version} -->\nReceived.'}]
 
     def name_issue_authors(self, authors):
         self.board = json.dumps({'records': [{'id': 'direct-issue-19', 'authors': authors}] if authors else []}).encode()
@@ -86,6 +113,12 @@ class FakeReader(d.Reader):
             return self.verifier_tree
         if (repo, path) == ('someone/proof', f'git/trees/{"b" * 40}?recursive=1'):
             return self.issue_tree
+        if path == 'issues?state=all&sort=created&direction=desc&per_page=100&page=1':
+            return self.items
+        if path.startswith('issues/') and path.endswith('/comments?per_page=100&page=1'):
+            return self.threads[int(path.split('/')[1])]
+        if (repo, path) in self.trees:
+            return self.trees[repo, path]
         if path == 'issues/19':
             return {'user': {'login': self.issue_login}} if self.issue_login else {}
         if path.startswith('git/blobs/'):
@@ -93,12 +126,17 @@ class FakeReader(d.Reader):
         raise AssertionError((repo, path))
 
 
-def run(reader, files, login='ptweezy', key='direct-pr-43'):
+def run(reader, files, login='ptweezy', key='direct-pr-43', time=None, **options):
     cand = {rel: (blob(text), len(text.encode())) for rel, text in files.items()}
     for text in files.values():
         reader.blobs[blob(text)] = text.encode()
+    older = {'problem': 'dft', 'repo_url': 'x', 'commit': 'c' * 40, 'source_subdir': f'submissions/dft/{login.lower()}-x'}
+    for item in reader.items:
+        if f"direct-issue-{item['number']}" == key:
+            older = dict(s.parse_body(item['body']), commit='c' * 40)
+    options['seen'] = (time, d.history(reader.threads.get(int(key.rsplit('-', 1)[1]), []), key, login, older, [])[1])
     with patch.object(s, 'site_snapshot', return_value=('x', reader.board)):
-        return d.safe_report(reader, 'dft', login, key, lambda: (cand, s.REPOSITORY))
+        return d.safe_report(reader, 'dft', login, key, lambda: (cand, s.REPOSITORY), **options)
 
 
 def earlier():
@@ -125,7 +163,7 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual((report['identical'], report['changed'], report['added'], report['removed']), (4, 1, 0, 0))
         self.assertEqual((report['constants_only'], report['credit'], report['hold']), (True, 'kept', True))
         self.assertEqual(report['closest'], {'key': 'direct-pr-41', 'url': 'https://github.com/bigospeedrun/verifier/pull/41',
-                                             'files': 5, 'author_known': True})
+                                             'files': 5, 'author_known': True, 'verified': True})
         # Replaced credit is reported as such (#46).
         replaced = EARLIER['Submission.lean'].replace('30103', '30201').replace('Authors: Halit', 'Authors: ptweezy')
         report = run(earlier(), copy(**{'Submission.lean': replaced}))
@@ -244,6 +282,176 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(sorted(d.issue_files(Reader(), sub)[0]), ['Submission.lean', 'submissions/apsp/other/Submission.lean'])
         with patch.object(s, 'pinned_execution', return_value={'source_subdir': 'submissions/apsp/me-x'}):
             self.assertEqual(sorted(d.issue_files(Reader(), sub)[0]), ['Submission.lean', 'Submission/A.lean'])
+
+    CONSTANTS = copy(**{'Submission.lean': EARLIER['Submission.lean'].replace('30103', '30201')})
+    NEXT = copy(**{'Submission.lean': EARLIER['Submission.lean'].replace('30103', '30999')})
+    NOW = '2026-12-17T05:00:00Z'
+
+    def pending(self, *items, files=None, folders=None, limit=d.CALLS, **options):
+        """(report, closest key) of a candidate against unverified submissions."""
+        reader = FakeReader(folders or {}, pending=items, limit=limit)
+        report = run(reader, files or self.CONSTANTS, key='direct-issue-393', **dict({'time': self.NOW}, **options))
+        return report, (report.get('closest') or {}).get('key')
+
+    def test_an_earlier_submission_without_a_verified_result_is_a_source(self):
+        # #393 (2026-12-17) was a fork of #390, which was still in the queue: the report named #357 with 17% and not #390 with 98%.
+        for item in [dict(number=390, files=EARLIER), dict(number=390, files=EARLIER, pull=True)]:
+            report, key = self.pending(item)
+            self.assertEqual((key, report['closest']['verified'], report['hold']), (f"direct-{'pr' if item.get('pull') else 'issue'}-390", False, True))
+            text = d.comment(393, 'v', report, 'issue')
+            self.assertIn(f'Closest earlier submission of another account: [{key}]', text)
+            self.assertIn('The maintainers check who wrote it first.', text)
+        # New Lean code, as in #393 itself: the report names the source and does not hold.
+        report, key = self.pending(dict(number=390, files=EARLIER), files=dict(self.CONSTANTS, **{'Submission/New.lean': 'theorem n : 3 = 3 := rfl\n'}))
+        self.assertEqual((key, report['identical'], report['hold']), ('direct-issue-390', 4, False))
+        # The author's own older submission, a maintainer test and the same issue are no sources.
+        for item in [dict(number=390, files=EARLIER, login='PTweezy'), dict(number=390, files=EARLIER, labels=['test']), dict(number=393, files=EARLIER)]:
+            self.assertEqual(self.pending(item)[0]['status'], 'no_match')
+
+    def test_an_unverified_version_that_came_later_is_no_source(self):
+        late = '2026-12-17T06:00:00Z'
+        self.assertEqual(self.pending(dict(number=394, files=EARLIER, at=late))[0]['status'], 'no_match')
+        # An old issue whose body was edited into a copy afterwards: its number is lower, its version is newer.
+        self.assertEqual(self.pending(dict(number=390, files=EARLIER, answered=late, edited=late))[0]['status'], 'no_match')
+        # A later comment changes only the update time.
+        self.assertTrue(self.pending(dict(number=390, files=EARLIER, edited=late))[0]['hold'])
+        # The candidate's own version has no reply yet: everything there is earlier.
+        self.assertTrue(self.pending(dict(number=390, files=EARLIER), time=None)[0]['hold'])
+
+    def test_an_unverified_copy_of_the_authors_own_work_does_not_hold_their_next_version(self):
+        mine = dict(number=380, files=EARLIER, login='ptweezy', at='2026-12-16T01:00:00Z')
+        theirs = dict(number=390, files=self.CONSTANTS)
+        report, key = self.pending(mine, theirs, files=self.NEXT)
+        self.assertEqual((key, report['constants_only'], report['hold']), ('direct-issue-390', True, False))
+        # The older work is usually verified.
+        reader = FakeReader({}, pending=[dict(mine, verified=True), theirs])
+        reader.name_issue_authors(None)
+        reader.board = json.dumps({'records': [{'id': 'direct-issue-380', 'authors': [{'name': 'ptweezy'}]}]}).encode()
+        report = run(reader, self.NEXT, key='direct-issue-393', time=self.NOW)
+        self.assertEqual((report['closest']['key'], report['hold']), ('direct-issue-390', False))
+        # An own issue that became a copy only after the other submission does not release it.
+        edited = dict(mine, answered='2026-12-17T04:00:00Z', edited='2026-12-17T04:00:00Z')
+        self.assertTrue(self.pending(edited, theirs, files=self.NEXT)[0]['hold'])
+
+    def test_an_honest_author_is_not_held_by_a_copy_of_their_work(self):
+        # Review of 2027-01-02: each case is A's work, B's copy of it, and the next version of A.
+        mine = dict(number=380, files=EARLIER, login='ptweezy', at='2026-12-16T01:00:00Z')
+        theirs = dict(number=390, files=self.CONSTANTS)
+        def held(reader, key='direct-issue-393'):
+            report = run(reader, self.NEXT, key=key, time=self.NOW)
+            self.assertEqual((report['status'], report.get('partial')), ('computed', None))
+            return report['hold']
+        # A pushes the next version to the same pull request: the older bot replies name its older heads.
+        self.assertFalse(held(FakeReader({}, pending=[dict(mine, pull=True), theirs]), key='direct-pr-380'))
+        # The same issue, after a result: the reply names the older commit.
+        reader = FakeReader({}, pending=[mine, theirs])
+        self.assertTrue(held(reader, key='direct-issue-380'))
+        reader.threads[380].append(dict(reader.threads[380][0], body=f'<!-- bos-direct-v1 380 aa bb -->\nNot verified for source commit `{380:040x}`.'))
+        self.assertFalse(held(reader, key='direct-issue-380'))
+        # B copied it while A's issue waited for its result: the first reply dates the version, not the result.
+        reader = FakeReader({}, pending=[mine, theirs])
+        version = reader.threads[380][0]['body'].split()[3]
+        reader.threads[380].append(dict(reader.threads[380][0], created_at='2026-12-17T03:00:00Z',
+                                        body=f'<!-- bos-direct-v1 380 {"a" * 64} {version} -->\nNot verified for source commit `{380:040x}`.'))
+        self.assertFalse(held(reader, key='direct-issue-380'))
+        # B edits a closed issue, older than A's work, into the copy. A closed issue gets no reply.
+        reader = FakeReader({}, pending=[dict(theirs, number=370, at='2026-12-01T01:00:00Z', edited='2026-12-17T02:00:00Z'), mine])
+        reader.threads[370] = []
+        self.assertFalse(run(reader, self.NEXT, key='direct-issue-393', time=self.NOW)['hold'])
+        # A withdrew the older version.
+        self.assertFalse(held(FakeReader({}, pending=[mine, theirs], withdrawn={'direct-issue-380': 'x'})))
+
+    def test_the_repository_of_the_author_is_their_work_also_when_another_account_submits_it(self):
+        for verified in (False, True):
+            reader = FakeReader({}, pending=[dict(number=390, files=EARLIER)])
+            commit, item = f'{390:040x}', reader.items[0]
+            item['body'] = item['body'].replace('github.com/other/', 'github.com/PTweezy/')
+            reader.trees['PTweezy/p390', f'git/trees/{commit}?recursive=1'] = reader.trees['other/p390', f'git/trees/{commit}?recursive=1']
+            if verified:  # An Other bounds row has no board file: the submitter and the repository owner own it.
+                reader = FakeReader({}, issue_files=EARLIER, issue_login=None)
+                reader.issue_login = 'helper'
+            report = run(reader, self.NEXT, key='direct-issue-393', login='someone' if verified else 'ptweezy', time=self.NOW)
+            self.assertEqual((report['status'], report['hold']), ('no_match', False))
+
+    def test_near_copies_do_not_use_up_the_comparisons(self):
+        def near(i):
+            return dict(EARLIER, **{'Submission/Lemma.lean': f'theorem l{"abcdefgh"[i]} : 1 = 1 := by simp\n'})
+        big = {f'Submission/X{i}.lean': f'theorem x{i} : {i} = {i} := rfl\n' for i in range(20)}
+        folders = {f'v{i}-x': dict(near(i), **big) for i in range(5)}
+        reader = FakeReader(folders, pending=[dict(number=390, files=dict(EARLIER, **big)),
+                                              *(dict(number=391 + i, files=dict(near(i + 5), **{'Submission.lean': self.CONSTANTS['Submission.lean']}, **big)) for i in range(3))], prs={f'direct-pr-{50 + i}': f'v{i}-x' for i in range(5)})
+        report = run(reader, dict(self.CONSTANTS, **big), key='direct-issue-393', time=self.NOW)
+        self.assertEqual((report['closest']['key'], report['hold']), ('direct-issue-390', True))
+
+    def test_a_temporary_error_or_a_used_up_budget_keeps_the_verified_report(self):
+        import urllib.error
+        folders = {'halitziyakartal-v4': dict(EARLIER, **{'Submission/Lemma.lean': 'theorem k : 1 = 1 := rfl\n'})}
+        for code, partial in [(404, None), (409, None), (451, None), (403, True), (429, True), (502, True)]:
+            reader = FakeReader(folders, pending=[dict(number=390, files=EARLIER)])
+            fetch = reader.fetch
+            def failing(repo, path):
+                if repo == 'other/p390':
+                    raise urllib.error.HTTPError(path, code, 'x', None, None)
+                return fetch(repo, path)
+            reader.fetch = failing
+            report = run(reader, self.CONSTANTS, key='direct-issue-393', time=self.NOW)
+            self.assertEqual((report['closest']['key'], report.get('partial')), ('direct-pr-41', partial))
+        # Every thread is read after the trees: 60 issues that were touched later use up the reads.
+        late = '2026-12-17T06:00:00Z'
+        reader = FakeReader(folders, pending=[dict(number=n, files=self.CONSTANTS, answered=late, edited=late) for n in range(200, 260)], limit=130)
+        report = run(reader, self.CONSTANTS, key='direct-issue-393', time=self.NOW)
+        self.assertEqual((report['status'], report['closest']['key'], report['hold'], report['partial']), ('computed', 'direct-pr-41', False, True))
+
+    def test_unverified_submissions_cannot_stop_or_hide_the_verified_comparison(self):
+        folders = {'halitziyakartal-v4': EARLIER}
+        # A repository with all files of the candidate and more, a deleted one, an oversized one, and a flood.
+        fork = dict(number=390, files=dict(self.CONSTANTS, **{'Other.lean': 'theorem o : 1 = 1 := rfl\n'}))
+        report, key = self.pending(fork, folders=folders)
+        self.assertEqual((key, report['hold']), ('direct-pr-41', True))
+        # A verified source is named also when an unverified one is closer.
+        self.assertEqual(self.pending(dict(number=390, files=self.CONSTANTS), folders=folders)[1], 'direct-pr-41')
+        reader = FakeReader(folders, pending=[fork, dict(number=391, files=EARLIER)])
+        reader.trees['other/p391', f'git/trees/{391:040x}?recursive=1'] = {'truncated': True, 'tree': []}
+        report = run(reader, {'Z.lean': 'z'}, key='direct-issue-393', time=self.NOW)
+        self.assertEqual((report['status'], report.get('partial')), ('no_match', None))
+        # At the same number of identical files, the report names the verified one.
+        half = {'Submission/Big.lean': EARLIER['Submission/Big.lean'], 'Z.lean': 'z'}
+        self.assertEqual(self.pending(dict(number=390, files=half), folders=folders, files=half)[1], 'direct-issue-390')
+        self.assertEqual(self.pending(dict(number=390, files={'Submission/Big.lean': EARLIER['Submission/Big.lean']}), folders=folders, files=half)[1], 'direct-pr-41')
+        flood = [dict(number=n, files={f'L{n}.lean': f'x{n}', 'Submission/Big.lean': EARLIER['Submission/Big.lean']}, login=f'u{n}') for n in range(200, 290)]
+        report, key = self.pending(*flood, folders=folders, limit=90)
+        self.assertEqual((key, report['hold']), ('direct-pr-41', True))
+        report, _ = self.pending(*flood, folders=folders, limit=90, files={'Submission/Big.lean': EARLIER['Submission/Big.lean'], 'Z.lean': 'z'})
+        self.assertEqual((report['status'], report['hold'], report['partial']), ('computed', False, True))
+        self.assertIn('is not complete', d.comment(393, 'v', report, 'issue'))
+        # The flood leaves reads for the comparison with the sources that were read before it.
+        report, key = self.pending(*flood, dict(number=390, files=EARLIER), limit=90)
+        self.assertEqual((key, report['hold'], report['partial']), ('direct-issue-390', True, True))
+        # A scan that already used reads tries an incomplete report again with a fresh budget, before the run.
+        used = FakeReader(folders, pending=flood, limit=90)
+        used.calls = 1
+        with self.assertRaises(d.Defer):
+            run(used, {'Submission/Big.lean': EARLIER['Submission/Big.lean'], 'Z.lean': 'z'}, defer=True)
+
+    def test_credit_files_do_not_decide_a_hold(self):
+        # Task b681429d (#444): a NOTICE that only the earlier folder has counted as a removed file, so a constants-only copy passed.
+        report = run(FakeReader({'halitziyakartal-v4': dict(EARLIER, NOTICE='Authors: Halit\n')}), self.CONSTANTS)
+        self.assertEqual((report['removed'], report['constants_only'], report['hold']), (1, True, True))
+        report = run(earlier(), dict(self.CONSTANTS, **{'LICENSE': 'MIT\n', 'README.md': 'Mine.\n'}))
+        self.assertEqual((report['added'], report['constants_only'], report['hold']), (2, True, True))
+        # Identical credit files do not lift 3 of 5 Lean files over 80%.
+        credit = {f'docs/README{i}': f'{i}\n' for i in range(9)}
+        low = copy(**{'Submission.lean': self.CONSTANTS['Submission.lean'], 'Submission/Data.lean': EARLIER['Submission/Data.lean'].replace('3]', '4]')}, **credit)
+        report = run(FakeReader({'halitziyakartal-v4': dict(EARLIER, **credit)}), low)
+        self.assertEqual((report['identical'], report['constants_only'], report['hold']), (12, True, False))
+
+    def test_the_time_of_a_version_is_its_first_bot_reply(self):
+        def c(at, body, login='github-actions[bot]'):
+            return {'created_at': at, 'body': body, 'user': {'login': login, 'type': 'Bot' if 'bot' in login else 'User'}}
+        comments = [c('1', '<!-- bos-ack-v1 7 aa -->', 'someone'), c('2', '<!-- bos-ack-v1 7 bb -->\nReceived.'), c('3', '<!-- bos-ack-v1 7 aa -->\nReceived.'),
+                    c('4', '<!-- bos-direct-v1 7 cc aa -->\nLean Verified'), c('5', 'See <!-- bos-ack-v1 7 dd -->')]
+        self.assertEqual([d.since(comments, 7, v) for v in (['aa'], ['cc'], ['dd'], ['bb', 'aa'])], ['3', '4', None, '2'])
+        self.assertIsNone(d.since(comments, 8, ['aa']))
 
     def test_failures_and_caps_never_hold(self):
         constants = copy(**{'Submission.lean': EARLIER['Submission.lean'].replace('30103', '30201')})

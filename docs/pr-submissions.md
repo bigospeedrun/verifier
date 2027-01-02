@@ -154,8 +154,8 @@ The publisher workflow's own run ID identifies where that artifact lives.
   objects; `sha` is the Git blob SHA. JSON serialization matches the issue contract.
 - `request.record_gate` and `gate: ready|claimed_only|invalid_layout|superseded`.
 - `request.derivation` (absent before the derivation report, scripts/derivation.py):
-  `status: computed|no_match|not_computed`, the closest verified submission of
-  another author, file counts, `constants_only`, `credit` and `hold`. With `hold:
+  `status: computed|no_match|not_computed`, the closest submission of
+  another author (`verified: false`: one without a Lean Verified result), file counts, `constants_only`, `credit` and `hold`. With `hold:
   true` a passing result has `disposition: keep_open` and `importable: false`; a
   maintainer who accepts the credit adds the entry that the bot's hold comment
   (marker bos-derivation-hold-v1) shows to the site's data/review-decisions.json;

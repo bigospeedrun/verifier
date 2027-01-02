@@ -418,7 +418,8 @@ def select_candidate(issue, lease, reader=None, comments=()):
             import derivation
             report = derivation.safe_report(reader, selected['submission']['problem'], pr['user']['login'], f"direct-pr-{pr['number']}",
                                             lambda: (derivation.pr_files(selected['changed_files'], selected['source_subdir']), s.REPOSITORY),
-                                            defer=selected['gate'] == 'ready')
+                                            defer=selected['gate'] == 'ready',
+                                            seen=derivation.history(comments, f"direct-pr-{pr['number']}", pr['user']['login'], selected['submission'], [selected['head_sha']]))
             if selected['gate'] == 'ready' or report.get('reason') != 'API budget used':
                 derivation.safe_post(pr['number'], selected['head_sha'], report, 'pull_request', comments)
             selected['derivation'] = report
@@ -759,12 +760,13 @@ def hold_ping(number, route, digest, version, report):
     key, url = str(closest.get('key')), str(closest.get('url'))
     earlier = (f'[{key}]({url})' if re.fullmatch(r'direct-(issue|pr)-[1-9][0-9]*', key)
                and re.fullmatch(r'https://github\.com/bigospeedrun/verifier/(issues|pull)/[1-9][0-9]*', url) else 'an earlier submission')
+    unsure = ' that is not Lean Verified: check who wrote it first' if closest.get('verified') is False else ''
     entry = s.canonical({'id': f'direct-{kind}-{number}', 'submission_sha256': digest, 'decision': 'approved',
                          'by': 'BOS Lead Dev', 'at': 'YYYY-MM-DDTHH:MM:SSZ', 'note': 'credit note text'})
     action = 'merges this PR' if kind == 'pr' else 'closes this issue'
     marker = f'{HOLD_MARKER}{number} {digest} {version} -->'
     s.comment_once(number, marker + f'\n@nmamano Held for review. The proof checks passed, and this version changes only numeric '
-                   f'constants of {earlier}, a verified submission of another author. To release it, add this entry to '
+                   f'constants of {earlier}, a submission of another account{unsure}. To release it, add this entry to '
                    f'`derivations` in bigospeedrun/site data/review-decisions.json:\n\n```json\n{entry}\n```\n\nThe next verifier '
                    f'scan then {action}, and the next site refresh lists it as Lean Verified. To reject it, close this '
                    f'{"PR" if kind == "pr" else "issue"}.', api, key=marker)
