@@ -1,0 +1,161 @@
+# Branch only (Lead, 2027-01-01): the export job of a check chain again, from the stored build pack of run 53210823716, once with and once without the host
+# reserve. It posts nothing and takes no lease. Its only token reads the artifact of that run.
+name: Time the export of a check chain from a stored build pack (branch only)
+on:
+  push:
+    branches:
+    - measure/chain-export
+permissions: {}
+jobs:
+  export:
+    strategy:
+      fail-fast: false
+      matrix:
+        reserve:
+        - 'true'
+        - 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 230
+    permissions:
+      contents: read
+      actions: read
+    env:
+      BOS_REQUEST_PATH: measure/request.json
+      ISSUE_NUMBER: '1'
+      BOS_SPLIT: 'true'
+      BOS_CHAIN_LEG: export
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - run: python3 scripts/verifier.py prepare
+    - timeout-minutes: 45
+      run: python3 scripts/verifier.py setup
+    - run: python3 scripts/chain.py challenge
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: chain-pack-53210823716-1-475-build2
+        path: build-artifact
+        run-id: '53210823716'
+        github-token: ${{ github.token }}
+    - if: matrix.reserve == 'true'
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: kept-chain-pack-53210823716-1-475-build2
+        path: build-artifact/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: echo "BOS_BUILD_RECORD_SHA256=$(sha256sum build-artifact/build.json | cut -d' ' -f1)" >> "$GITHUB_ENV"
+    - env:
+        BOS_BUILD_RESULT: success
+        BOS_BUILD_SHA256: bdd0692ad0c0800e2e461b0bb6bc5a43ffb0715b1eef0c045334dedb27f1c2c2
+      run: python3 scripts/verifier.py unpack
+    - env:
+        BOS_MEASURE_RESERVE: ${{ matrix.reserve }}
+      run: setsid nohup python3 measure/chain_export.py run > measure-run.log 2>&1 < /dev/null &
+    - run: python3 measure/chain_export.py wait 5
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-005
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 10
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-010
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 15
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-015
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 20
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-020
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 25
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-025
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 30
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-030
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 40
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-040
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 50
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-050
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 60
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-060
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 90
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-090
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 120
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-120
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - run: python3 measure/chain_export.py wait 180
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: series-${{ matrix.reserve }}-${{ github.run_id }}-180
+        path: measure-snap/
+        if-no-files-found: warn
+        retention-days: 30
+    - if: always()
+      run: tail -50 measure-run.log || true
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: export-receipt-${{ matrix.reserve }}-${{ github.run_id }}
+        path: artifacts/
+        if-no-files-found: warn
+        retention-days: 90
