@@ -1557,6 +1557,7 @@ def verify_incore(deadline):
             break
         os.replace(out, exports / f'{which}.export')
         hashes[which] = digest(exports / f'{which}.export')
+        print(f'{which}.export: {(exports / (which + ".export")).stat().st_size} bytes', flush=True)  # branch only
     compare_args = [str(incore_compare_binary()), str(WORK / 'control/lean.json'),
                     str(exports / 'challenge.export'), str(exports / 'solution.export')]
     kernel_args = ['/usr/bin/env', 'LEAN_ABORT_ON_PANIC=1', str(toolchain_dir() / 'bin/leanchecker'), '--silent',

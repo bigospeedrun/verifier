@@ -1,0 +1,99 @@
+name: Time nanoda on the public metric TSP proof of Gupta, Sohrabi and Tunçel (branch only, internal)
+# Lead 2027-01-01: the timed run of github.com/Mehrdad-Sohrabi/Metric-TSP at 8976df4e again, now with nanoda and the export size. The statement is
+# the authors' own, over their own definitions. The authors did not submit it: the result stays internal and gives no row (test_only).
+# It posts nothing, reads no secret, takes no lease, and never runs on main. The unit tests do not run here: they name each profile of main.
+on:
+  push:
+    branches: [measure/metric-tsp-leader-nanoda]
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      BOS_REQUEST_PATH: measure/metric-tsp-leader-nanoda-request.json
+      BOS_SPLIT: 'true'
+    outputs:
+      build_sha256: ${{ steps.pack.outputs.build_sha256 }}
+      build_record_sha256: ${{ steps.pack.outputs.build_record_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: prepare
+        run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      - run: python3 scripts/verifier.py build
+      - id: pack
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 scripts/verifier.py pack
+      - if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build-artifact/
+          if-no-files-found: error
+          retention-days: 1
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metric-tsp-leader-nanoda-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+  verify:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      BOS_REQUEST_PATH: measure/metric-tsp-leader-nanoda-request.json
+      BOS_SPLIT: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build-artifact
+      - env:
+          BOS_BUILD_RESULT: ${{ needs.build.result }}
+          BOS_BUILD_SHA256: ${{ needs.build.outputs.build_sha256 }}
+          BOS_BUILD_RECORD_SHA256: ${{ needs.build.outputs.build_record_sha256 }}
+        run: python3 scripts/verifier.py unpack
+      - run: python3 scripts/verifier.py verify_lean
+      - if: always()
+        env:
+          BOS_RECEIPT_STAGE: lean
+        run: python3 scripts/verifier.py finalize
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metric-tsp-leader-nanoda-verify-${{ github.run_id }}-${{ github.run_attempt }}-lean
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+      - continue-on-error: true
+        run: python3 scripts/verifier.py verify_nanoda
+      - if: always()
+        env:
+          BOS_RECEIPT_STAGE: final
+        run: python3 scripts/verifier.py finalize
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metric-tsp-leader-nanoda-verify-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90

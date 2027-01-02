@@ -1,0 +1,1 @@
+{"inputs":{"challenge_file":"measure/metric-tsp-leader/Challenge.lean","commit":"8976df4e4659e26137fb260d321c0e027009d25b","lean_toolchain":"leanprover/lean4:v4.36.0","repo_url":"https://github.com/Mehrdad-Sohrabi/Metric-TSP","theorem_names":"Reservations.Paper.Spread.polynomial_time_verified"},"test_only":true}
