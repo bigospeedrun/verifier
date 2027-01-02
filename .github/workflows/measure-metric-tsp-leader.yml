@@ -1,0 +1,164 @@
+name: Time the public metric TSP proof of Gupta, Sohrabi and Tunçel (branch only, internal)
+# Lead 2027-01-01: one timed run of github.com/Mehrdad-Sohrabi/Metric-TSP at 8976df4e (Lean/Reservations/Algorithm, 7,489 modules), to plan
+# the route of the metric TSP board (Lean v4.36.0, 3 Lake workers, the in-core check, large swap, no nanoda). The statement is the
+# authors' own, over their own definitions. The authors did not submit it: the result stays internal and gives no row.
+# It posts nothing, reads no secret, takes no lease, and never runs on main.
+on:
+  push:
+    branches: [measure/metric-tsp-leader]
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      BOS_REQUEST_PATH: measure/metric-tsp-leader-request.json
+      BOS_SPLIT: 'true'
+      BOS_BUILD_JOB: build
+    outputs:
+      build_sha256: ${{ steps.pack.outputs.build_sha256 }}
+      build_record_sha256: ${{ steps.pack.outputs.build_record_sha256 }}
+      next: ${{ steps.leg.outputs.next }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: prepare
+        run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      - run: python3 scripts/verifier.py build
+      - id: pack
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: python3 scripts/verifier.py pack
+      - if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build-artifact/
+          if-no-files-found: error
+          retention-days: 1
+      - id: leg
+        if: always()
+        run: python3 scripts/verifier.py build_leg
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metric-tsp-leader-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+  build2:
+    # Continues the build when the first build job reached its deadline (verifier.build_leg).
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.next == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      BOS_REQUEST_PATH: measure/metric-tsp-leader-request.json
+      BOS_SPLIT: 'true'
+      BOS_BUILD_JOB: build2
+    outputs:
+      build_sha256: ${{ steps.pack.outputs.build_sha256 }}
+      build_record_sha256: ${{ steps.pack.outputs.build_record_sha256 }}
+      next: ${{ steps.leg.outputs.next }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: prepare
+        run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build-artifact
+      - id: unpack
+        env:
+          BOS_BUILD_RESULT: ${{ needs.build.result }}
+          BOS_BUILD_SHA256: ${{ needs.build.outputs.build_sha256 }}
+          BOS_BUILD_RECORD_SHA256: ${{ needs.build.outputs.build_record_sha256 }}
+        run: python3 scripts/verifier.py unpack
+      - run: python3 scripts/verifier.py build
+      - id: pack
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: python3 scripts/verifier.py pack
+      - if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}-build2
+          path: build-artifact/
+          if-no-files-found: error
+          retention-days: 1
+      - id: leg
+        if: always()
+        run: python3 scripts/verifier.py build_leg
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metric-tsp-leader-build2-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+  verify:
+    needs: [build, build2]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      BOS_REQUEST_PATH: measure/metric-tsp-leader-request.json
+      BOS_SPLIT: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: pick
+        env:
+          BOS_BUILD_NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/verifier.py build_pick
+      - id: prepare
+        run: python3 scripts/verifier.py prepare
+      - timeout-minutes: 45
+        run: python3 scripts/verifier.py setup
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verifier-build-${{ github.run_id }}-${{ github.run_attempt }}${{ steps.pick.outputs.suffix }}
+          path: build-artifact
+      - env:
+          BOS_BUILD_RESULT: ${{ steps.pick.outputs.result }}
+          BOS_BUILD_SHA256: ${{ steps.pick.outputs.build_sha256 }}
+          BOS_BUILD_RECORD_SHA256: ${{ steps.pick.outputs.build_record_sha256 }}
+        run: python3 scripts/verifier.py unpack
+      # A runner lost in the kernel replay still leaves the '-mid' bundle (as in submission-check.yml).
+      - id: lean
+        run: python3 scripts/verifier.py verify_lean_start
+      - if: steps.lean.outputs.mid == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metric-tsp-leader-verify-${{ github.run_id }}-${{ github.run_attempt }}-mid
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+      - run: python3 scripts/verifier.py verify_lean_wait
+      - if: always()
+        env:
+          BOS_RECEIPT_STAGE: lean
+        run: python3 scripts/verifier.py finalize
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metric-tsp-leader-verify-${{ github.run_id }}-${{ github.run_attempt }}-lean
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 90

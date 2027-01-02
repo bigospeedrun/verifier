@@ -155,7 +155,8 @@ class LeanOptionsTests(unittest.TestCase):
             # prime-gaps gives LeanArchitect the same default and its own root reviewed options (test_prime_gaps checks both).
             if p['challenge_file'] in ('challenges/directed-sssp/VerifierStatement.lean', 'challenges/directed-sssp/CHDRow.lean',
                                        'challenges/prime-gaps/Statement.lean',
-                                       'measure/metric-tsp-jafari/Challenge.lean'):  # branch only: a timed run
+                                       'measure/metric-tsp-jafari/Challenge.lean',  # branch only: two timed runs
+                                       'measure/metric-tsp-leader/Challenge.lean'):
                 continue
             deps = p.get('solution_dependencies', [])
             self.assertFalse(any('lean_options' in d for d in deps), p['challenge_file'])

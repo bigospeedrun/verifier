@@ -102,7 +102,8 @@ class ProfileTests(unittest.TestCase):
         holders = {name for name, p in profiles.items() if isinstance(p, dict) and ({'source_lean_options', 'source_data_suffixes'} & set(p))}
         # Lead, 2026-12-14: grh-measure is the fifth (the options of the GRH package's own lakefile); no data files.
         self.assertEqual(holders, {'prime-gaps', 'unit-distance-grid', 'matroid-prophet', 'critical-line-zeros',
-                                   'grh-measure', 'measure-metric-tsp-jafari.json'})  # the last one: branch only, a timed run
+                                   'grh-measure', 'measure-metric-tsp-jafari.json',
+                                   'measure-metric-tsp-leader.json'})  # the last two: branch only, timed runs
         data_holders = {name for name, p in profiles.items() if isinstance(p, dict) and 'source_data_suffixes' in p}
         self.assertEqual(data_holders, {'prime-gaps'})
 
