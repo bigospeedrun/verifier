@@ -1,0 +1,1 @@
+{"inputs":{"challenge_file":"challenges/3sat-counting/Challenge.lean","commit":"16a5ce41304fcdaea4e0be7c132e1c361dc26da5","lean_toolchain":"leanprover/lean4:v4.33.1","repo_url":"https://github.com/anthropics/formal-math","theorem_names":"MainResults.ethIsFalse,MainResults.mainTheorem"}}
