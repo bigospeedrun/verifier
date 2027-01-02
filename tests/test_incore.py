@@ -453,6 +453,23 @@ class NanodaTests(Base):
             self.assertEqual((seen, (record['status'], record['reason'])), (left, want))
             self.assertEqual(record['own_limit_seconds'], max(3600, 3 * lean))
 
+    def test_no_further_try_after_a_larger_stack_filled_the_memory(self):
+        # Task e98c2cad: the same rule as the standalone path.
+        overflow, gib = "thread 'thread_2' (91) has overflowed its stack\nfatal runtime error: stack overflow\n", 1024**3
+        full = {'sampled_peak_nocache_bytes': int(13.97 * gib), 'memory_limit_bytes': 14 * gib, 'sampled_peak_swap_bytes': int(14.02 * gib), 'swap_limit_bytes': 16 * gib}
+        for usage, want in [(full, ('incomplete', 'out_of_memory', 'memory_full', 2)), ({**full, 'sampled_peak_swap_bytes': 12 * gib}, ('passed', 'nanoda_acceptance', None, 3))]:
+            for scratch in self.work.glob('scratch-nanoda-*'):
+                scratch.rmdir()
+            todo = [(overflow, 134, 'exit-code'), (overflow, 134, 'exit-code'), ('', 0, 'success')]
+
+            def launch(name, args, deadline, mode='w'):
+                text, code, result = todo.pop(0)
+                with (self.art / 'nanoda.log').open(mode) as f: f.write(text)
+                return code, result, None, time.monotonic(), usage
+            with patch.object(v, 'launch_github', side_effect=launch), patch.object(v.subprocess, 'run'):
+                record = v.verify_incore_nanoda(time.time() + 20000)
+            self.assertEqual((record['status'], record['reason'], record.get('no_retry'), len(record['attempts'])), want)
+
     def test_a_rejection(self):
         record, calls, _ = self.run_nanoda([('thread panicked: assertion failed: self.def_eq(u, v)\n', 101, 'exit-code')])
         self.assertEqual((record['status'], record['reason'], len(calls)), ('rejected', 'nanoda_type_equality_rejection', 1))

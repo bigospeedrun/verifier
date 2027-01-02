@@ -429,13 +429,13 @@ class VerifyPinTests(Base):
         clock, left, results = [1000.0 + (v.DEADLINE_SECONDS - job_seconds if job_seconds else 0)], [], list(results)
 
         def launch(kernel, args, deadline, log_mode='w', build_swap=0):
-            text, result, seconds = results.pop(0)
+            text, result, seconds, *usage = results.pop(0)
             left.append(round(deadline - clock[0])); start = clock[0]
             if seconds > deadline - clock[0]:
                 text, result, seconds = '', 'timeout', deadline - clock[0]
             clock[0] += seconds
             with (self.art / f'{kernel}.log').open(log_mode) as log: log.write(text)
-            return 0 if result == 'success' else 1, result, None, start, {}
+            return 0 if result == 'success' else 1, result, None, start, usage[0] if usage else {}
         with patch.object(v, 'launch_github', side_effect=launch), patch.object(v, 'sandbox_preflight'), patch.object(v, 'incore_check', return_value=False), \
              patch.object(v.time, 'time', lambda: clock[0]), patch.object(v.time, 'monotonic', lambda: clock[0]), patch.object(v.subprocess, 'run'):
             v.verify(['nanoda'])
@@ -478,6 +478,36 @@ class VerifyPinTests(Base):
         # An overflow at the largest stack had its chance: it stays for a maintainer, as before.
         record, _ = self.timed_nanoda(1235, [(done + overflow, 'exit-code', 100)] * 3)
         self.assertEqual((record['status'], record['reason'], len(record['attempts'])), ('pending_review', 'ambiguous_failure', 3))
+
+    def test_no_further_try_after_a_larger_stack_filled_the_memory(self):
+        # Task e98c2cad (Lead, 2027-01-02): the numbers of #498 (run 53283502492), whose third try was killed after 1,316 s.
+        import verdicts
+        gib = 1024**3
+        def usage(memory, swap, **more):
+            return {'sampled_peak_nocache_bytes': int(memory * gib), 'memory_limit_bytes': 14 * gib,
+                    'sampled_peak_swap_bytes': int(swap * gib), 'swap_limit_bytes': 16 * gib, **more}
+        overflow = "VERIFIER source chain 0: exit=0 seconds=9.000\nthread 'thread_1' (3054) has overflowed its stack\nuncaught exception: nanoda exited with 134\n"
+        first, full, last = (overflow, 'exit-code', 280, usage(7.55, 9.32)), usage(13.97, 14.02), (ACCEPT, 'success', 100)
+        record, left = self.timed_nanoda(3000, [first, (overflow, 'exit-code', 1219, full), last])
+        self.assertEqual((record['status'], record['reason'], record['no_retry'], len(left)), ('incomplete', 'out_of_memory', 'memory_full', 2))
+        receipt = {'kernels': {'nanoda': record}}
+        self.assertIn('filled the memory of our machine', verdicts.nanoda_note(receipt))
+        # The memory reason comes before the time limit; the third try still starts when one of the two was not full or is not known.
+        record, _ = self.timed_nanoda(367, [first, (overflow, 'exit-code', 1900, full)])
+        self.assertEqual((record['reason'], record['no_retry']), ('out_of_memory', 'memory_full'))
+        for other in [usage(13.97, 12.7), usage(11.1, 16), {}, usage(13.97, 16, swap_limit_bytes=0), {**full, 'sampled_peak_nocache_bytes': None}]:
+            record, left = self.timed_nanoda(3000, [first, (overflow, 'exit-code', 1219, other), last])
+            self.assertEqual((record['status'], len(left)), ('passed', 3), other)
+            self.assertEqual(verdicts.nanoda_note({'kernels': {'nanoda': record}}), '')
+        # A first stack with full memory gets its second try; an oom-kill still goes on with fewer threads.
+        record, left = self.timed_nanoda(3000, [(overflow, 'exit-code', 280, full), last])
+        self.assertEqual((record['status'], len(left)), ('passed', 2))
+        record, left = self.timed_nanoda(3000, [first, ('VERIFIER source chain 0: exit=0 seconds=9.000\n', 'oom-kill', 1219, full), last])
+        self.assertEqual((record['status'], len(left)), ('passed', 3))
+        # A rejection stays a rejection.
+        rejection = 'Nanoda kernel rejected the solution\nassertion failed: self.def_eq(u, v)\n' + overflow
+        record, _ = self.timed_nanoda(3000, [first, (rejection, 'exit-code', 1219, full)])
+        self.assertEqual((record['status'], 'no_retry' in record), ('rejected', False))
 
     def test_a_stop_by_the_own_limit_keeps_the_proof_lean_verified(self):
         import verdicts

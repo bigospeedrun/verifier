@@ -17,7 +17,7 @@ import zipfile
 from functools import lru_cache
 
 import submissions as s
-from verdicts import AXIOMS, compile_error_comment, deterministic_setup_failure, reason_line
+from verdicts import AXIOMS, compile_error_comment, deterministic_setup_failure, nanoda_note, reason_line
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = '.github/workflows/submissions.yml'
@@ -671,6 +671,8 @@ def publish_pr(artifact_override=None, stage="final"):
                 final += f"\n{kernel}: {status if status in states else 'unknown'}."
             audit = (receipt or {}).get('axiom_audit', {}).get('status')
             final += f"\nAxiom audit: {audit if audit in states else 'unknown'}."
+            if nanoda_note(receipt):
+                final += '\n\n' + nanoda_note(receipt)
             if disposition in ['blocked', 'keep_open']:
                 final += '\n\n@nmamano The advisory result blocks or suspends this merged proof; the site must replace its earlier passing status.'
             publish_final_comment(number, marker, final)

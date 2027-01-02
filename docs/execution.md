@@ -349,6 +349,10 @@ It is an operation-count theorem, not a bit-complexity claim.
   reason `timeout`, and so has a stack overflow when no time is left for the next stack size: nanoda gave no verdict, and the proof stays
   Lean Verified. `kernels.nanoda.own_limit_seconds` is the limit. First case: #474 (run 53161025528), Lean 21 min, then 4 tries of
   nanoda in 125 min, all out of stack or memory. With the limit, nanoda stops after the second try, at 36 min.
+  Since task e98c2cad (Lead, 2027-01-02), a stack overflow at a stack larger than the first one starts no further try when that try had
+  its memory (without page cache) and its swap both at 80% of their caps or more (`nanoda_memory_full`): a still larger stack needs more
+  of both. The outcome is `incomplete` (`out_of_memory`) with `no_retry: memory_full`, the proof stays Lean Verified, and the result
+  comment says it in one sentence (`verdicts.nanoda_note`). Cases: #474, #497 and #498, where the third try took 22 to 32 min and gave nothing.
   `nanoda.attempts` records `nanoda_threads` of each attempt; the receipt has the last as `nanoda_threads`. A nanoda unit that
   dies of memory or time is still incomplete, which never stops Lean Verified. The pin of `tools-v4.33.0-rc2.json`
   writes no `num_threads`, so nanoda runs one worker there (that profile has nanoda off). `anthropic-tools.json` (3SUM,

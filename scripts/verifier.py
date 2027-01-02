@@ -18,7 +18,7 @@ import time
 import urllib.parse
 from datetime import datetime, timezone
 from verdicts import (admission, chain_receipt, incore_nanoda_outcome, incore_nanoda_stack_overflow, incore_outcome, INCORE_UNITS,
-                      kernel_outcome, NANODA_STACK_MIB, nanoda_stack_overflow)
+                      kernel_outcome, nanoda_note, NANODA_STACK_MIB, nanoda_stack_overflow)
 import incore
 from statement_form import UNREDUCED, other_form
 
@@ -999,11 +999,24 @@ def nanoda_deadline(data, deadline):
     return min(deadline, time.time() + limit), limit
 
 
-def nanoda_no_time_left(outcome, overflow):
-    """A stack overflow on a stack smaller than the largest, and no time for the next try: no verdict on the proof, so the
-    outcome is a timeout (advisory, the proof stays Lean Verified). A rejection stays a rejection."""
-    if overflow and outcome == {'status': 'pending_review', 'reason': 'ambiguous_failure'}:
-        return {'status': 'incomplete', 'reason': 'timeout'}
+def nanoda_memory_full(attempt):
+    """True when a try with a larger stack than the first one overflowed it with the memory (without page cache) and the swap both at
+    WARN_RATIO of their caps (task e98c2cad, Lead 2027-01-02): a still larger stack needs more of both. #474, #497 and #498: the second
+    try (1,024 MiB) overflowed at 99% of the memory and 87 to 100% of the swap, and the third was killed or ran out of time after 22 to
+    32 minutes. Their first tries were at 51 to 59% of both. A try without these numbers is not full."""
+    def full(used, cap):
+        used, cap = number(attempt.get(used)), number(attempt.get(cap))
+        return used is not None and bool(cap) and used / cap >= WARN_RATIO
+    return (attempt['nanoda_stack_mib'] != NANODA_STACK_MIB[0] and full('sampled_peak_nocache_bytes', 'memory_limit_bytes')
+            and full('sampled_peak_swap_bytes', 'swap_limit_bytes'))
+
+
+def nanoda_not_retried(outcome, why):
+    """A stack overflow on a stack smaller than the largest, and no next try: no verdict on the proof, so the outcome is incomplete
+    (advisory, the proof stays Lean Verified). why: 'timeout' (no time for the next try), 'out_of_memory' (nanoda_memory_full; the
+    field no_retry says so, and verdicts.nanoda_note puts it into the result comment), or None. A rejection stays a rejection."""
+    if why and outcome == {'status': 'pending_review', 'reason': 'ambiguous_failure'}:
+        return {'status': 'incomplete', 'reason': why, **({'no_retry': 'memory_full'} if why == 'out_of_memory' else {})}
     return outcome
 
 
@@ -1411,7 +1424,7 @@ def verify(kernels=None):
             # The shim reads the Lake worker count (lake-shim.c). Start at the count of the last build attempt.
             workers = LAKE_WORKERS[LAKE_WORKERS.index(first_lake_workers(data)):]
             attempts, offset = [], 0
-            stop, limit, out_of_time = deadline, None, False
+            stop, limit, not_retried = deadline, None, None
             if kernel == 'nanoda':
                 stop, limit = nanoda_deadline(data, deadline)
                 first_threads = first_nanoda_threads(data)
@@ -1455,8 +1468,11 @@ def verify(kernels=None):
                         break
                     if guard_stop or build_unfinished(text):
                         break
+                    if overflow and nanoda_memory_full(attempts[-1]):
+                        not_retried = 'out_of_memory'
+                        break
                     if stop - time.time() < attempts[-1]['wall_seconds']:
-                        out_of_time = overflow
+                        not_retried = 'timeout' if overflow else None
                         break
                     subprocess.run(['sudo', 'systemctl', 'reset-failed', 'bos-verifier-nanoda'], check=False,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1478,7 +1494,7 @@ def verify(kernels=None):
                   **usage, 'guard_stop': guard_stop, 'log': kernel + '.log'}
         if kernel != 'audit':
             # The outcome comes from the last attempt's part of the log only.
-            record.update(nanoda_no_time_left(kernel_outcome(kernel, code, text, systemd_result, guard_stop), out_of_time))
+            record.update(nanoda_not_retried(kernel_outcome(kernel, code, text, systemd_result, guard_stop), not_retried))
             record['attempts'] = attempts
             if limit:
                 record['own_limit_seconds'] = limit
@@ -1694,8 +1710,11 @@ def verify_incore_nanoda(deadline):
             break
         if guard_stop or outcome['reason'] == 'export_changed':
             break
+        if overflow and nanoda_memory_full(attempts[-1]):
+            outcome = nanoda_not_retried(outcome, 'out_of_memory')
+            break
         if stop - time.time() < attempts[-1]['wall_seconds']:
-            outcome = nanoda_no_time_left(outcome, overflow)
+            outcome = nanoda_not_retried(outcome, 'timeout' if overflow else None)
             break
         with log.open('a') as f:
             f.write(f'VERIFIER nanoda: {why}\n')
@@ -2369,7 +2388,7 @@ def finalize():
                '| Kernel | Result | Seconds | Sampled peak GiB |', '|---|---|---:|---:|']
     for name, result in data.get('kernels', {}).items():
         summary.append(f'| {name} | {result["status"]} | {result.get("wall_seconds", "—")} | {result.get("sampled_peak_cgroup_bytes", 0)/1024**3:.2f} |')
-    summary += ['', *[f'Resource warning, {w}.' for w in data['resource_report']['warnings']]]
+    summary += ['', *filter(None, [nanoda_note(data)]), *[f'Resource warning, {w}.' for w in data['resource_report']['warnings']]]
     summary += ['', 'Read the receipt and logs artifact for axiom output, provenance, and limits.',
                 'A timeout, cancelled run, or incomplete kernel check is not a proof rejection.']
     if os.environ.get('GITHUB_STEP_SUMMARY'):

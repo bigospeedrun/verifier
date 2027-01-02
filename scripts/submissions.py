@@ -15,7 +15,7 @@ from http.client import IncompleteRead
 import time
 from datetime import datetime, timezone
 import overhead
-from verdicts import admission, compile_error_comment, deterministic_setup_failure, reason_line, resource_stop
+from verdicts import admission, compile_error_comment, deterministic_setup_failure, nanoda_note, reason_line, resource_stop
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = 'bigospeedrun/verifier'
@@ -1771,6 +1771,8 @@ def report():
     note = compile_error_comment(receipt).strip('\n')
     if note:
         body += note + '\n\n'
+    if nanoda_note(receipt):
+        body += nanoda_note(receipt) + '\n\n'
     if stale:
         body += 'This result belongs to an older or closed submission. The current issue is not verified by this result.\n\n'
     if result['status'] in ['blocked', 'pending_review']:

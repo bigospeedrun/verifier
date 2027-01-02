@@ -354,6 +354,17 @@ def incore_nanoda_outcome(code, systemd_result, guard_stop, text, export_unchang
         return {'status': 'rejected', 'reason': 'nanoda_type_equality_rejection'}
     return {'status': 'pending_review', 'reason': 'ambiguous_failure'}
 
+
+def nanoda_note(receipt):
+    """One line for the result comment and the run summary when nanoda got no further try because its memory was full
+    (verifier.nanoda_memory_full), from fixed text only; else ''."""
+    nanoda = _dict(_dict(_dict(receipt).get('kernels')).get('nanoda'))
+    if nanoda.get('status') == 'incomplete' and nanoda.get('no_retry') == 'memory_full':
+        return ('nanoda, our second proof checker, gave no result: it filled the memory of our machine and still needed more, so we did not '
+                'try again. This check is extra and does not change the result above.')
+    return ''
+
+
 def nanoda_stack_candidate(receipt):
     """True when a final receipt is held only by its advisory nanoda check, which failed with no rejection on a stack smaller than
     the largest (a run before verifier#226 had nanoda's own 32 MiB): Lean kernel and axiom audit passed, nanoda pending_review

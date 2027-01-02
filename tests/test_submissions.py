@@ -562,6 +562,17 @@ class SubmissionTests(unittest.TestCase):
         self.assertIn('\n\nCompile error:\n\n> `` Sort.lean:137:27: Unknown identifier `N` ``\n\nA pass checks the stated bound',comment['body'])
         self.assertNotIn('\n\n\n',comment['body'])
 
+    def test_a_nanoda_check_without_a_further_try_says_so_and_the_result_stays(self):
+        # Task e98c2cad: the sentence is fixed text, and only this case has it.
+        receipt=self.receipt();name=next(iter(receipt['theorems']))
+        receipt['kernels']['nanoda']={'status':'incomplete','reason':'out_of_memory','no_retry':'memory_full'};receipt['theorems'][name]['nanoda_kernel']='incomplete'
+        comment,_=self.status_report(receipt)
+        self.assertEqual(comment['body'].split('\n')[1].split(' for ')[0],'Lean Verified');self.assertEqual(comment['close'],'completed')
+        self.assertIn('so we did not try again. This check is extra and does not change the result above.\n\nA pass checks the stated bound',comment['body'])
+        del receipt['kernels']['nanoda']['no_retry']
+        comment,_=self.status_report(receipt)
+        self.assertNotIn('did not try again',comment['body']);self.assertNotIn('\n\n\n',comment['body'])
+
     def test_genuine_rejection_closes_the_issue_as_not_planned(self):
         receipt=self.receipt();receipt['kernels']['lean']['status']='rejected';receipt['axiom_audit']={'status':'incomplete'}
         comment,calls=self.status_report(receipt)
