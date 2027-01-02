@@ -1402,7 +1402,12 @@ submission file is built or loaded, so no tool comes from a job where submission
     `src/kernel`; no `.lean` file differs, so `Init` and `Replay.lean` are the same. Setup's self-test makes its export on the board's release
     and checks it in the second Comparator, with its three tampered copies.
   - **The receipt** names the release and the pin of the Comparator in every segment and in `kernels.lean.check_tools`. The final job refuses
-    segments with different ones, and the site's importer gives Lean Verified on this board only to v4.33.1.
+    segments with different ones, and the site's importer gives Lean Verified on this board only to v4.33.1 when the check ended after
+    7:00 PM PT on 2027-01-01.
+  - **Older rows.** The rows of this board that were Lean Verified before that time were checked by the kernel of v4.33.0-rc2: #330, #331,
+    #348, #360 and Anthropic's row. They keep their result. #330, #331 and Anthropic's row also passed Nanoda, whose pin has the fixes for
+    #14806 and #14807. The fixture of the full chain below is the commit of #330 (`mvp593/math@4983217`) plus one text file, so the kernel of
+    v4.33.1 has accepted that proof. We have no sign that a row uses such a fault. The other four get the new check next.
   - **Test** (run 53241701859, GitHub Actions, 2027-01-01). Two small packages, each built and exported on v4.33.0-rc2. A uniform inductive type
     passed in both Comparators. The non-uniform type of Lean's own test `tests/elab/issue_14576_nonuniform.lean` (#14582) passed in the
     Comparator of v4.33.0-rc2 and was rejected by the one of v4.33.1 ("invalid occurrence of datatype").
