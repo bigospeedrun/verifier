@@ -109,8 +109,8 @@ class CatalanSmokeTests(unittest.TestCase):
         for actor in ['someone-else','']:
             with self.subTest(actor=actor),self.assertRaises(ValueError):
                 self.dispatch(self.issue(),actor=actor)
-        # No issue form at all: the existing smoke code refuses it too (issue_input gives None).
-        for item in [dict(self.issue(),state='closed'),dict(self.issue(),title='A question')]:
+        # No open issue with the form: the existing smoke code refuses it too (issue_input gives None).
+        for item in [dict(self.issue(),state='closed'),dict(self.issue(),title='A question',body='Hello')]:
             with self.subTest(item=item['title']),self.assertRaises((ValueError,AttributeError)):
                 self.dispatch(item)
         self.assertFalse(Path('requests').exists())
@@ -341,7 +341,8 @@ class DirectedSsspSmokeTests(SilentSmokeBase, unittest.TestCase):
 
     def test_the_agent_line_of_a_maintainer_test_issue(self):
         # An agent opens the test issue with the agent line (as #127, 2026-11-03). The smoke path removes it before the
-        # form is read; the body digest still binds the whole body. A real submission with the line is a form error.
+        # form is read; the body digest still binds the whole body. Without the smoke path a fixture with the line is refused: the second
+        # guard beside the label test.
         import queue_lease
         line='This is an agent for Nil (BOS Integrations), writing for [Big O Speedrun](https://bigospeedrun.com).\n\n'
         item=self.issue();item['body']=line+item['body']

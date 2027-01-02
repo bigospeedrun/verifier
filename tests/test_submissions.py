@@ -96,8 +96,42 @@ class SubmissionTests(unittest.TestCase):
         for text in [body().rstrip('\n'), body(), body()+'\n', body()+'\n\n\n', body().replace('\n','\r\n')+'\r\n']:
             with self.subTest(text=text):
                 self.assertEqual(s.parse_body(text), s.parse_body(body()))
-        for text in [body()+' ', body()+'\n \n', body()+'\nx']:
+        for text in [body()+'x', body()+'\nx', body()+'\n x']:
             with self.subTest(text=text), self.assertRaises(ValueError): s.parse_body(text)
+
+    def test_a_line_with_only_spaces_or_tabs_is_blank(self):
+        # verifier#247 (2026-12-04): a space between the fields gave "more than one line", and no run started.
+        for blank in [' ', '\t', ' \t  ']:
+            for text in [body().replace('\n\n', f'\n{blank}\n'), body().replace('\n\n', f'\n{blank}\n').replace('\n', '\r\n'), body()+blank, body()+f'\n{blank}\n']:
+                with self.subTest(text=text): self.assertEqual(s.parse_body(text), s.parse_body(body()))
+        # The rule of one blank line stays, and the error of the other body of #247 now names it.
+        other = '### Problem\ndft\n \n### Repository URL\nhttps://github.com/example/proof\n \n### Commit SHA\n' + '1'*40 + '\n \n### Bound\n1/1000'
+        with self.assertRaisesRegex(ValueError, 'one blank line between each heading and its value'): s.parse_body(other)
+        with self.assertRaisesRegex(ValueError, '"Repository URL" has more than one line'):
+            s.parse_body(body().replace('/proof\n', '/proof\n \n#eval evil\n'))
+
+    def test_the_agent_line_is_no_part_of_the_form(self):
+        # verifier#204: an agent of Nil must start each public text with this line, and the form was then refused.
+        line = 'This is an agent for Nil (BOS Integrations), writing for [Big O Speedrun](https://bigospeedrun.com).\n\n'
+        for text in [line, line.replace('BOS Integrations', 'BOS Ops & Records'), line.replace('BOS Integrations', 'Wall-Game v2.1'), line[:-1]+' \n']:
+            with self.subTest(text=text): self.assertEqual(s.parse_body(text+body()), s.parse_body(body()))
+        for text in [line.replace('Nil', 'Bob')+body(), line+line+body(), line.replace('writing', 'posting')+body(), line.replace('.com)', '.com/x)')+body(),
+                     line.replace('BOS Integrations', 'BOS <x>')+body(), 'x\n\n'+line+body(), line+'Hello\n\n'+body()]:
+            with self.subTest(text=text), self.assertRaises(ValueError): s.parse_body(text)
+        with self.assertRaisesRegex(ValueError, 'the agent line at the top'): s.parse_body(line.replace('BOS Integrations', 'BOS <x>')+body())
+        # The digest of the issue binds the whole body, the line too.
+        self.assertNotEqual(s.body_hash(line+body()), s.body_hash(body()))
+
+    def test_an_issue_is_a_submission_by_its_title_or_by_its_form(self):
+        # verifier#470 (2027-01-01): the submitter replaced the title, and the bot ignored the issue without a word.
+        retitled = dict(issue(), title='APSP: a better exponent')
+        self.assertEqual(s.issue_input(retitled), s.parse_body(body()))
+        self.assertEqual(s.issue_input(dict(retitled, body=body().replace('\n', '\r\n'))), s.parse_body(body()))
+        with self.assertRaises(ValueError): s.issue_input(dict(retitled, body='Hello\n\n'+body()))  # The form with a mistake gets its error.
+        with self.assertRaises(ValueError): s.issue_input(dict(issue(), body=None))  # The title of the form with no form.
+        for text in [None, '', 'A question about ### Problem and ### Bound', '### Problem\n\ndft\n\n### Bound\n\n1/2\n']:
+            with self.subTest(text=text): self.assertIsNone(s.issue_input(dict(retitled, body=text)))
+        self.assertIsNone(s.issue_input(dict(retitled, state='closed')))
 
     def test_a_form_error_names_the_field_and_never_quotes_the_body(self):
         cases = [(body().replace('### Commit SHA\n\n'+'1'*40+'\n\n', ''), 'the field "Commit SHA" is missing'),
@@ -571,6 +605,24 @@ class SubmissionTests(unittest.TestCase):
             self.assertIn('Reason: the verifier setup failed before the proof check. This can be a temporary problem; a maintainer looks at it.',comment['body'])
             self.assertNotIn('network',comment['body']);self.assertNotIn('@everyone',comment['body'])
 
+    def test_a_check_out_of_memory_or_disk_closes_and_a_check_out_of_time_stays_open(self):
+        # Task c510dd88: the limits are fixed, so the same version stops again (#157, #163 waited for a manual close).
+        def stopped(reason,status='not_verified'):
+            receipt=self.receipt();receipt['status']=status;receipt['axiom_audit']={'status':'not_started'}
+            receipt['kernels']={'lean':{'status':'incomplete','reason':reason},'nanoda':{'status':'not_started'}}
+            return self.status_report(receipt)
+        for reason in ['out_of_memory','disk_limit','build_swap_deadline']:
+            with self.subTest(reason=reason):
+                comment,calls=stopped(reason)
+                self.assertEqual(comment['close'],'not_planned')
+                self.assertIn('This says nothing about the proof itself.',comment['body']);self.assertIn('open a new issue. This issue now closes.',comment['body'])
+                self.assertEqual(calls[1],('PATCH','issues/42',{'state':'closed','state_reason':'not_planned'}))
+        # A requeue needs an open issue, and the site keeps these as Claimed.
+        for reason,status in [('timeout','not_verified'),('out_of_memory','timeout'),('pending','not_verified')]:
+            with self.subTest(reason=reason,status=status):
+                comment,calls=stopped(reason,status)
+                self.assertNotIn('close',comment);self.assertEqual(len(calls),1)
+
     def test_ambiguous_result_stays_open(self):
         receipt=self.receipt();receipt['kernels']['lean']['status']='incomplete'
         comment,calls=self.status_report(receipt)
@@ -858,6 +910,27 @@ class AcknowledgeTests(unittest.TestCase):
         # An edited body is a new version and gets a new reply.
         edited = dict(item, body=item['body'].replace('1/' + '9' * 41, '1/3'))
         self.assertEqual(len(self.run_ack([edited], comments)), 1)
+
+    def test_the_reply_names_the_older_open_issues_of_the_author_on_the_board(self):
+        # Lead, 2027-01-02, after #497 and #498: the oldest runs first, and the author decides if the new one replaces it.
+        mine=lambda number,login='a',**kwargs:dict(issue(number,login,**kwargs))
+        new,old=mine(150),mine(99,bound='1/2000')
+        text=lambda items,comments=None:self.run_ack(items,comments if comments is not None else {})[0][1]
+        line='\n\n#99 is open on this board and runs first. Close #99 if this submission replaces it.'
+        self.assertTrue(text([new,old]).endswith('The result is posted here.'+line))
+        self.assertTrue(text([new,mine(145),mine(100),old]).endswith('\n\n#99, #100 and #145 are open on this board and run first. Close #99, #100 and #145 if this submission replaces them.'))
+        # The older issue gets no such line, and neither does a new one when the other is not an open submission of this author and board
+        # that still has to run.
+        self.assertNotIn('runs first',self.run_ack([new,old],{})[1][1])
+        ran={'99':[{'id':1,'user':BOT,'body':s.MARKER+'99 x y -->\nNot verified'}]}
+        for items,comments in [([new,mine(99,'b')],{}),([new,mine(99,problem='3sum',bound='1999/1000')],{}),([new,dict(old,labels=[{'name':'test'}])],{}),
+                               ([new,dict(old,body='### Problem')],{}),([new,dict(old,title='A question',body='Hello')],{}),([new,old],ran)]:
+            with self.subTest(items=items,comments=comments):self.assertNotIn('first. Close',text(items,comments))
+
+    def test_many_new_issues_of_one_author_are_all_answered_in_one_pass(self):
+        # verifier#283 to #310 (2026-12-09): each reply names the older issues, and one pass has ACK_CALLS requests for all of it.
+        items=[dict(issue(number),user={'login':'a'}) for number in range(130,100,-1)]
+        self.assertEqual(len(self.run_ack(items,{})),s.ACK_LIMIT)
 
     def test_a_valid_submission_with_an_earlier_reply_is_skipped(self):
         item = self.issue(36)

@@ -15,7 +15,7 @@ from http.client import IncompleteRead
 import time
 from datetime import datetime, timezone
 import overhead
-from verdicts import admission, compile_error_comment, deterministic_setup_failure, reason_line
+from verdicts import admission, compile_error_comment, deterministic_setup_failure, reason_line, resource_stop
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = 'bigospeedrun/verifier'
@@ -462,6 +462,8 @@ def form_error(body):
             return f'the field "{name}" appears more than once'
     if headings != FORM_FIELDS:
         return 'the form has another heading, or its fields are not in the order ' + ', '.join(FORM_FIELDS)
+    if body.startswith('This is an agent for Nil'):
+        return 'the agent line at the top does not have its exact form (AGENT_LINE in scripts/submissions.py)'
     if not body.startswith('### '):
         return 'the form has text before the field "Problem"'
     parts = re.split(r'(?m)^### .*$', body)[1:]
@@ -513,10 +515,10 @@ PROVED_NOTE = {'walsh-hadamard-depth-two': '3/2 is already proved in Lean in our
                'https://github.com/bigospeedrun/verifier/blob/main/challenges/other-walsh-hadamard-depth-two/Validation.lean)',
                'sidorenko': "1641 is OpenAI's own count, already proved in Lean (bound_1641 in "
                'https://github.com/bigospeedrun/verifier/blob/main/challenges/other-sidorenko/SidorenkoForLibrary.lean)'}
-# A maintainer test issue that an agent opens starts with the agent line that every public comment of an agent of
-# Nil needs (Lead, 2026-11-02). Only the smoke path (smoke=True, then smoke.issue_submission admits only a pinned
-# fixture) removes it; a real submission with this line is still a form error.
-AGENT_LINE = re.compile(r'\AThis is an agent for Nil \([A-Za-z0-9 &]{1,60}\), writing for '
+# An issue that an agent of Nil opens starts with the agent line that every public comment of such an agent needs (Lead, 2026-11-02).
+# form_text removes this exact line from every submission (verifier#204: a real one with the line was a form error). The site has the
+# same rule (bigospeedrun/site data/direct_import.py form_text): change both together, the site first.
+AGENT_LINE = re.compile(r'\AThis is an agent for Nil \([A-Za-z0-9 &.-]{1,60}\), writing for '
                         r'\[Big O Speedrun\]\(https://bigospeedrun\.com\)\.\n\n')
 
 
@@ -524,13 +526,22 @@ def proved_error(problem):
     return f"bound must be below {PROVED[problem]} for {problem}: {PROVED_NOTE[problem]}"
 
 
+def form_text(body):
+    """The form in a body: a line with only spaces or tabs is blank (verifier#247), and the agent line at the top is no part of it."""
+    return AGENT_LINE.sub('', re.sub(r'(?m)^[ \t]+$', '', body.replace('\r\n', '\n')), count=1)
+
+
+def is_submission(issue):
+    """The title of the form, or a body with its four headings: a person can change the title (verifier#470 waited with no reply)."""
+    headings = re.findall(r'(?m)^### (.*)$', (issue.get('body') or '').replace('\r\n', '\n'))
+    return (issue.get('title') or '').startswith(TITLE) or set(FORM_FIELDS) <= set(headings)
+
+
 def parse_body(body, smoke=False):
     """Exact GitHub issue form headings and one-line values; no prose or JSON."""
     if not isinstance(body, str) or len(body.encode('utf-8')) > 4096:
         raise ValueError('Expected the four structured issue form fields')
-    text = body.replace('\r\n', '\n')
-    if smoke:
-        text = AGENT_LINE.sub('', text, count=1)
+    text = form_text(body)
     # Blank lines after the last field are allowed (issue #94, 2026-11-01: an edited form ended with '\n\n').
     pattern = r'\A### Problem\n\n([^\n]+)\n\n### Repository URL\n\n([^\n]+)\n\n### Commit SHA\n\n([^\n]+)\n\n### Bound\n\n([^\n]+)\n*\Z'
     match = re.fullmatch(pattern, text)
@@ -549,7 +560,19 @@ def parse_body(body, smoke=False):
     if value['problem'] in FLOOR and Fraction(value['bound']) < FLOOR[value['problem']]:
         raise ValueError(f"bound must be at least {FLOOR[value['problem']]} for {value['problem']}: "
                          + FLOOR_NOTE[value['problem']])
+    if not smoke and body.startswith('This is an agent for Nil') and pinned_fixture(value):
+        # The label test keeps a maintainer test issue out of the scan and off the site. This is the second guard, for a missing label.
+        raise ValueError('this is the proof of a maintainer test, which runs only by dispatch on an issue with the label test')
     return value
+
+
+def pinned_fixture(submission):
+    import smoke
+    try:
+        smoke.issue_submission(submission)
+    except ValueError:
+        return False
+    return True
 
 
 def body_hash(body):
@@ -862,7 +885,7 @@ def drop_newer_copy(number, key, posted_id, call):
 
 
 def issue_input(issue, smoke=False):
-    if 'pull_request' in issue or issue.get('state') != 'open' or not issue.get('title', '').startswith(TITLE):
+    if 'pull_request' in issue or issue.get('state') != 'open' or not is_submission(issue):
         return None
     return parse_body(issue.get('body'), smoke=smoke)
 
@@ -1202,15 +1225,46 @@ def acknowledge():
         budget['calls'] += 1
         return api(path, data, method)
 
-    def bot_comments(number):
-        """Bot comments of an item, oldest first, from at most 10 pages; None when the thread is longer."""
+    threads = {}
+
+    def bot_comments(number, known=False):
+        """Bot comments of an item, oldest first, from at most 10 pages; None when the thread is longer. known: the answer that this pass has
+        already is enough, so each thread is read once before the replies, also when one author has many open issues (older_line)."""
+        if known and number in threads:
+            return threads[number]
         found = []
         for page in range(1, 11):
             batch = call(f'issues/{number}/comments?per_page=100&page={page}')
             found += [c for c in batch if is_bot(c)]
             if len(batch) < 100:
-                return found
-        return None
+                break
+        else:
+            found = None
+        threads[number] = found
+        return found
+
+    def older_line(item, submission):
+        """The author's older open issues on the same board run first: the author decides if the new one replaces them (Lead, 2027-01-02, after
+        #497 and #498). One that has a result (a hold, a time limit) is open too, but it does not run again."""
+        older = []
+        for other in reversed(listed):  # The oldest first.
+            if ('pull_request' in other or other['number'] >= item['number'] or other['user']['login'] != item['user']['login']
+                    or TEST_LABEL in [label.get('name') for label in other.get('labels') or [] if isinstance(label, dict)]):
+                continue
+            try:
+                same = issue_input(other)
+            except ValueError:
+                continue
+            if same is None or same['problem'] != submission['problem']:
+                continue
+            replies = bot_comments(other['number'], known=True)
+            if replies is not None and not any((c.get('body') or '').startswith(f"{MARKER}{other['number']} ") for c in replies):
+                older.append(f"#{other['number']}")
+        if not older:
+            return ''
+        names, one = ' and '.join(filter(None, [', '.join(older[:-1]), older[-1]])), len(older) == 1
+        return (f"\n\n{names} {'is' if one else 'are'} open on this board and {'runs' if one else 'run'} first. "
+                f"Close {names} if this submission replaces {'it' if one else 'them'}.")
 
     def reply(item):
         number = item['number']
@@ -1222,7 +1276,7 @@ def acknowledge():
             if pr.is_draft(pull):
                 return
             version, known = pull['head']['sha'], [pull['head']['sha']]
-        elif item.get('title', '').startswith(TITLE):
+        elif is_submission(item):
             version = body_hash(item.get('body') or '')
             try:
                 submission = issue_input(item)
@@ -1235,7 +1289,7 @@ def acknowledge():
         else:
             return
         marker = ACK + str(number) + ' ' + version + ' -->'
-        replies = bot_comments(number)
+        replies = bot_comments(number, known=True)
         # A thread longer than 10 pages: do not post (a reply could be on a later page).
         # A version that already has its acknowledgement, or a result or claimed reply, needs none.
         if replies is None or any(k in (c.get('body') or '') for c in replies for k in [marker, *known]):
@@ -1257,7 +1311,7 @@ def acknowledge():
                     'issue to fix the form; the edit starts a new check.')
         else:
             text = ('Received. The verifier checks submissions every 30 minutes. '
-                    'Submissions can wait for earlier runs. The result is posted here.')
+                    'Submissions can wait for earlier runs. The result is posted here.' + older_line(item, submission))
         posted = call(f'issues/{number}/comments', {'body': marker + '\n' + text})
         # Two runs can overlap (an issue event and the schedule). Keep only the oldest reply with this
         # marker: delete ours when an older one exists.
@@ -1269,7 +1323,8 @@ def acknowledge():
             except ValueError:
                 pass  # 204 No Content: the delete succeeded; there is no JSON body to read.
 
-    for item in call(f'issues?state=open&sort=created&direction=desc&per_page={ACK_LIMIT}'):
+    listed = call(f'issues?state=open&sort=created&direction=desc&per_page={ACK_LIMIT}')
+    for item in listed:
         try:
             reply(item)
         except (AckLimit, ScanLimit):
@@ -1722,8 +1777,9 @@ def report():
         body += 'The issue or current record changed before compilation. This submission remains Claimed; no proof run started.\n\n'
     body += 'A pass checks the stated bound in the fixed model. It does not establish novelty, priority, authorship, or practical speed.'
     # Nil rule 2026-10-17: no issue stays open indefinitely. Close after the final result
-    # comment: completed on a verified pass, not planned on a genuine rejection. Stale and
-    # claimed-only results are not final, and ambiguous or resource outcomes stay open for review.
+    # comment: completed on a verified pass, not planned on a genuine rejection or when the check ran out of memory or disk
+    # (verdicts.resource_stop: the limits are fixed, so the same version stops again). Stale and claimed-only results are
+    # not final. Ambiguous outcomes and those without a verdict (time, a chain stop, setup) stay open: a requeue needs an open issue.
     kernels = receipt.get('kernels', {})
     rejected = any(kernels.get(kernel, {}).get('status') == 'rejected' for kernel in ['lean', 'nanoda'])
     close = None
@@ -1737,6 +1793,9 @@ def report():
         elif result['status'] == 'blocked' or rejected or deterministic_setup_failure(receipt):
             close = 'not_planned'
             body += '\n\nTo submit a corrected proof, open a new issue. This issue now closes.'
+        elif result['status'] == 'not_verified' and resource_stop(receipt):
+            close = 'not_planned'
+            body += '\n\nThis says nothing about the proof itself. The same version would stop again: to submit one that needs less, open a new issue. This issue now closes.'
     if not stale and not result['test_only']:
         line = board_line(selected['submission']['problem'])
         if line:

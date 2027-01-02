@@ -111,7 +111,8 @@ PR is closed and stays listed as Claimed. Scheduled checks pick up new PR commit
 On an issue, a "Not verified" result gives its reason on the next line. A setup
 failure caused by the submission itself (for example, no `Submission.lean` at the
 root of the repository) closes the issue: fix it and open a new issue. Other setup
-failures can be temporary and stay open for review.
+failures can be temporary and stay open for review. An issue whose Lean check ran out of memory or disk closes too:
+the same version would stop again.
 
 Before merging, the bot checks that the PR adds only its own new submission
 folder and that its head is the verified commit. An unsafe diff is closed with a reason.

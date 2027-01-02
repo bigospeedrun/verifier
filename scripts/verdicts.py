@@ -294,6 +294,17 @@ def timed_out(receipt):
     return stopped and not proof_verdict(receipt)
 
 
+# The check used all the memory or disk that it can have. It is not a verdict on the proof, but the limits are fixed, so the result is final for
+# this version: no requeue (no_verdict is None), no row on the site, and the issue closes (submissions.report; task c510dd88).
+RESOURCE_REASONS = ('out_of_memory', 'disk_limit', 'build_swap_deadline')
+
+
+def resource_stop(receipt):
+    lean = _dict(_dict(receipt.get('kernels')).get('lean'))
+    return (lean.get('status') == 'incomplete' and lean.get('reason') in RESOURCE_REASONS
+            and no_verdict(receipt) is None and not proof_verdict(receipt))
+
+
 def setup_failed(receipt):
     """The verifier failed before any proof check, and not for a fault of the submission (SETUP_ERRORS): our failure, not a verdict."""
     kernels = _dict(receipt.get('kernels'))

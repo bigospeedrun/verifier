@@ -10,7 +10,11 @@ version 2 receipt contract. All changes remain local.
 The issue form has exactly four fields, in this order: Problem, Repository
 URL, Commit SHA, Bound. `scripts/submissions.py` accepts only the exact generated
 headings and one-line values. Unknown, duplicate, missing, multiline, or prose
-fields fail validation. Bound strings must already be reduced exact rationals.
+fields fail validation. A line with only spaces or tabs counts as blank. The title is free: an issue whose body has
+the four headings is a submission under any title, and the bot answers it. An issue that an agent of Nil opens starts with the
+agent line (`AGENT_LINE`), which is no part of the form. A maintainer test issue needs the label `test` when it is opened; with the
+agent line and no label its pinned proof is refused. The site reads the title, the blank lines and the agent line by the same rules
+(`data/direct_import.py`): change both repositories together, the site first. Bound strings must already be reduced exact rationals.
 The theorem must use the same reduced numbers. `prepare` reads the text of the solution module
 (`scripts/statement_form.py`): when every fraction of `Race.bound` has the right value but one has
 another form (a multiple, or a power), it stops before the build, and the issue closes with the numbers
@@ -70,6 +74,9 @@ checks the board and unchanged issue body again immediately before compilation.
 If either changed, no Lean run starts and the result remains Claimed.
 
 Issue batches select at most nine public requests and one per authenticated login.
+The oldest waiting issue of a login runs first. When the author has an older open issue for the same problem, the first reply on
+the new issue names it: the author closes it if the new one replaces it. Nothing closes by itself, and an issue that its author
+closes before its run gives no row.
 Both routes share a trusted Git-ref lease that admits one batch at a time.
 Check chains (runner `github-chain`) have their own lease, `automation/chain-queue`: a second schedule of the same workflow
 (minutes 2 and 32, `BOS_QUEUE=chain`) admits one chain at a time, beside the batch. GitHub often starts a schedule hours late, so a
@@ -157,7 +164,10 @@ has an explicit `status` and `reason`. A pass is `passed/comparator_acceptance`.
 A timeout, OOM, disk limit, or total deadline is `incomplete` with the specific
 reason. Resource classification uses the host service manager or controller;
 proof log text cannot fabricate an OOM or timeout. These resource outcomes do
-not prevent admission after the Lean and axiom checks pass.
+not prevent admission after the Lean and axiom checks pass. When the Lean check itself ends with too little memory or disk
+(`verdicts.resource_stop`), the limits are fixed, so the result is final for this version: the bot closes the issue as not planned,
+and the author opens a new one for a proof that needs less. After a time limit, a stopped check chain or a setup failure the issue
+stays open, because the requeue above needs an open issue.
 
 A confirmed nanoda type-check rejection is `rejected` and blocks the row.
 Other nonzero exits, generic rejection messages, crashes, and missing acceptance
