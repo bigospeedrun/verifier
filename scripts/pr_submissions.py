@@ -203,8 +203,8 @@ def validate_layout(pr, changed, base_exists, entries):
             raise LayoutError('Invalid or excessive file size')
         total += size
         records.append({'path': path, 'mode': e['mode'], 'sha': e['sha'], 'size': size})
-    if total > 150_000_000:
-        raise LayoutError('Submission source exceeds 150 MB')
+    if total > 160_000_000:
+        raise LayoutError('Submission source exceeds 160 MB')
     return folder, records
 
 

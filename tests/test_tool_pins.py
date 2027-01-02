@@ -28,7 +28,7 @@ class ToolPinTests(unittest.TestCase):
     def test_every_profile_uses_a_tool_file_with_the_one_nanoda_pin(self):
         files = {p.get('tools_file', 'profiles/tools.json') for p in profiles()}
         self.assertEqual(files, {'profiles/tools.json', 'profiles/anthropic-tools.json', 'profiles/tools-v4.35.0.json', 'profiles/tools-chain.json',
-                                 'profiles/tools-v4.33.0-rc2.json', 'profiles/tools-incore-v4.35.0.json',
+                                 'profiles/tools-v4.33.0-rc2.json', 'profiles/tools-chain-v4.33.0-rc2.json', 'profiles/tools-incore-v4.35.0.json',
                                  'profiles/tools-incore-v4.36.0.json'})
         # tools-v4.36.0.json has no board since union-closed moved to the in-core check (task 49290141); it stays for a
         # rollback (one profile line).
@@ -146,6 +146,25 @@ class ToolPinTests(unittest.TestCase):
         self.assertEqual(len(old), len(new))
         self.assertEqual([(a, b) for a, b in zip(old, new) if a != b],
                          [('    let _ ← (← emptyKernelEnv).replay m', '    let _ ← (← mkEmptyEnvironment).replay m')])
+
+    def test_the_v4_33_0_rc2_chain_tool_file_is_the_v4_33_1_one_on_the_pins_of_critical_line_zeros(self):
+        """verifier #495 (Lead, 2027-01-01): profiles/tools-chain-v4.33.0-rc2.json has the Comparator and lean4export pins of
+        tools-v4.33.0-rc2.json and every patch of tools-chain-v4.33.1.json, unchanged. The two Comparator pins differ only in
+        lean-toolchain and lake-manifest.json, the two lean4export pins only in lean-toolchain (git diff, 2027-01-01), and
+        src/Lean/Replay.lean and Environment.lean have the same bytes in both Lean releases. Its segments run in the
+        Comparator of tools-chain-v4.33.1.json (check_toolchain); no other tools file has that key."""
+        load = lambda name: json.loads((v.ROOT / 'profiles' / name).read_text())
+        new, port, plain = load('tools-chain-v4.33.0-rc2.json'), load('tools-chain-v4.33.1.json'), load('tools-v4.33.0-rc2.json')
+        self.assertEqual({k: new[k] for k in plain}, plain)
+        self.assertEqual(new.pop('check_toolchain'), 'leanprover/lean4:v4.33.1')
+        self.assertFalse([p.name for p in (v.ROOT / 'profiles').glob('tools*.json') if p.name != 'tools-chain-v4.33.0-rc2.json'
+                          and v.check_toolchain(json.loads(p.read_text()))])
+        self.assertEqual({k: x for k, x in new.items() if k not in ['comparator', 'lean4export']},
+                         {k: x for k, x in port.items() if k not in ['comparator', 'lean4export']})
+        # Only critical-line zeros runs on it; its maintainer profile (Anthropic's own theorem) still has the plain file.
+        boards = json.loads((v.ROOT / 'profiles/direct.json').read_text())
+        self.assertEqual([k for k, p in boards.items() if p.get('tools_file') == 'profiles/tools-chain-v4.33.0-rc2.json'], ['critical-line-zeros'])
+        self.assertFalse([p for p in load('pinned.json') if p['problem'] == 'critical-line-zeros'])
 
     def test_the_3927ad3_nanoda_patch(self):
         """Task bf4c5245 (Lead GO B+, 2026-12-20): Comparator 3927ad3 (anthropic-tools.json: 3sum, apsp, average-sensitivity,

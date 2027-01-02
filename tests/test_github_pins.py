@@ -791,6 +791,60 @@ class IdentityPatchSetupTests(Base):
         self.assertEqual(sorted(json.loads((self.art / 'exporter-identity.json').read_text())), ['fixture', 'init', 'init-mdata'])
         self.assertEqual(v.receipt()['status'], 'tools_ready')
 
+    def test_a_second_comparator_is_built_on_its_own_release_and_runs_the_self_test(self):
+        self.second_comparator('Lean (version 4.33.1, x86_64-unknown-linux-gnu, commit 0, Release)\n')
+
+    def test_setup_stops_when_the_release_of_the_second_comparator_reports_another_version(self):
+        for version in ['Lean (version 4.33.0-rc2, x86_64-unknown-linux-gnu, commit 0, Release)\n',
+                        'Lean (version 4.33.10, x86_64-unknown-linux-gnu, commit 0, Release)\n', '']:
+            with self.subTest(version), self.assertRaisesRegex(ValueError, 'the release of the check tools is not leanprover/lean4:v4.33.1'):
+                self.second_comparator(version)
+            self.assertFalse((self.work / 'tools/comparator-check').exists())
+            shutil.rmtree(self.work / 'tools/elan', ignore_errors=True); shutil.rmtree(self.work / 'tools', ignore_errors=True)
+
+    def second_comparator(self, version):
+        # profiles/tools-chain-v4.33.0-rc2.json: the board's release makes the export, and the Comparator of check_toolchain
+        # (the reviewed chain tools file of that release) checks it, in setup's self-test as in the segments.
+        rc2, new = 'leanprover/lean4:v4.33.0-rc2', 'leanprover/lean4:v4.33.1'
+        self.pins = json.loads((ROOT / v.CHAIN_TOOLS[rc2]).read_text())
+        other = json.loads((ROOT / v.CHAIN_TOOLS[new]).read_text())
+        profile = json.loads((ROOT / 'profiles/direct.json').read_text())['critical-line-zeros']
+        v.write_json(self.work / 'control/request.json', {'request': {'lean_toolchain': rc2}, 'names': ['Race.bound'],
+                                                          'profile': {**profile, 'tools_file': v.CHAIN_TOOLS[rc2]}})
+        lean = self.work / 'tools/elan/toolchains/leanprover--lean4---v4.33.0-rc2/bin'
+        lean.mkdir(parents=True); (lean / 'lean').write_text('')
+        known = {ROOT / x['file']: x['sha256'] for key in ['lean4export_patches', 'lean4export_identity_patches', 'comparator_patches']
+                 for x in self.pins[key]}
+        clones, tests, builds = [], [], []
+        def command(args, label, cwd=None, env=None):
+            if label == 'check-lean-version':
+                self.assertEqual([str(x) for x in args], [f'{self.lean}/lean', '--version'])
+                (self.art / f'{label}.log').write_text(version)
+            if label.startswith('build-c') or 'install' in label:
+                builds.append((label, [str(x) for x in args], str(cwd) if cwd else None, env['PATH'].split(':')[0]))
+        def clone(url, sha, dest, label, sparse_paths=None):
+            dest.mkdir(parents=True); clones.append((label, sha, str(dest)))
+        with patch.object(v, 'command', side_effect=command), patch.object(v, 'clone', side_effect=clone), \
+             patch.object(v, 'require_runner_image'), patch.object(v, 'require_bwrap_profile'), \
+             patch.object(v, 'export_digest', return_value={'sha256': 'a' * 64, 'bytes': 7}), patch.object(v, 'exporter_self_test'), \
+             patch.object(v, 'segment_self_test', side_effect=lambda tools, lean, env, checker: tests.append((str(lean), checker))), \
+             patch.object(v, 'digest', side_effect=lambda p: self.pins['elan_tar_sha256'] if p.name == 'elan.tar.gz' else known.get(p, 'h')):
+            v.setup()
+        T, N = str(self.work / 'tools'), str(self.lean)
+        self.assertEqual([c for c in clones if 'comparator' in c[2]],
+                         [('tool-comparator', self.pins['comparator'], f'{T}/comparator'),
+                          ('tool-exporter', self.pins['lean4export'], f'{T}/comparator/.lake/packages/lean4export'),
+                          ('tool-checker', other['comparator'], f'{T}/comparator-check'),
+                          ('tool-checker-exporter', other['lean4export'], f'{T}/comparator-check/.lake/packages/lean4export')])
+        self.assertEqual([b[:2] for b in builds if b[0].endswith('lean-install')],
+                         [(label, [f'{T}/elan/bin/elan', 'toolchain', 'install', x]) for label, x in [('lean-install', rc2), ('check-lean-install', new)]])
+        self.assertEqual(builds[-2:], [('build-comparator', [f'{lean}/lake', 'build', 'lean4export', 'comparator'], f'{T}/comparator', str(lean)),
+                                       ('build-checker', [f'{N}/lake', 'build', 'comparator'], f'{T}/comparator-check', N)])
+        for folder, release in [('comparator', rc2), ('comparator-check', new), ('comparator-check/.lake/packages/lean4export', new)]:
+            self.assertEqual((Path(T) / folder / 'lean-toolchain').read_text(), release + '\n')
+        self.assertEqual(tests, [(str(lean), 'comparator-check')])
+        self.assertIn('checker', json.loads((self.art / 'tool-sha256.json').read_text()))
+
     def test_the_fixture_literals_share_their_lean_hash_and_differ(self):
         folder = self.work / 'fixture'; folder.mkdir()
         names = v.identity_fixture(folder, 'leanprover/lean4:v4.33.1')

@@ -182,7 +182,7 @@ SETUP_ERRORS = {
     'build order has an unmet local dependency': 'a Lean file of the submission imports a submission module that is not in it',
     'only regular Lean source files with ordinary module names are admitted': 'a Lean file of the submission is not a regular file or has no ordinary module name',
     'individual Lean source exceeds 20 MB': 'a Lean file of the submission is larger than 20 MB',
-    'Lean source input exceeds 150 MB': 'the Lean source of the submission is larger than 150 MB in total',
+    'Lean source input exceeds 160 MB': 'the Lean source of the submission is larger than 160 MB in total',
 }
 
 KERNEL_REASONS = {

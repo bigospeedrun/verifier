@@ -242,7 +242,7 @@ self-test fixture exports, 2026-12-20): with this config at 4 threads / 256 MiB 
 and `BigLiteral` exit 0; the kernel-reject fixture exits 101 with `assertion failed: self.def_eq(u, v)`; the sorry fixture
 exits 1 with `export file declares unpermitted axiom "sorryAx"` (`pending_review`; the compare step already rejects it).
 
-**Not in the in-core check yet:** the check chain (`CHAIN_TOOLS` has only v4.34.1 and v4.33.1, and prepare refuses an in-core
+**Not in the in-core check yet:** the check chain (`CHAIN_TOOLS` has only v4.34.1, v4.33.1 and v4.33.0-rc2, and prepare refuses an in-core
 file on a chain profile). The chain cuts the kernel replay into segments with our Comparator patch, whose
 `Segment.lean` is a copy of that release's `Replay.lean`; `leanchecker` has no segment mode. The in-core tools ignore our
 nanoda thread and stack patch (the nanoda unit sets those fields itself) and the replay-marker flush patch: the
@@ -400,7 +400,7 @@ It is an operation-count theorem, not a bit-complexity claim.
 ## Split build for large proofs
 
 A profile with `"runner": "github-split"` runs in two hosted jobs of one
-workflow run. Today `3sum`, `directed-sssp` and `dft` have it (and `prime-gaps` and `critical-line-zeros`). DFT runs split since task 8e55f343: verifier#208 (run 45012852925) built 771 chain targets one after the other in one job, 259 minutes (median 17.6 s per target, shortest 1.3 s: the cost is compile time, not Lake start-up), and the 335-minute deadline killed the Lean unit before the export and the kernel replay. Directed shortest paths run split since task 4be721f7: in one job the Comparator unit built the pinned fork (`Frontier`, about 2,000 Lake jobs) inside the 14 GiB unit and peaked at 14.2 GB (94%) for 54-62 min; split (branch test, run 44929651659) the build job takes 26 min and the Lean check job peaks at 3.0 GB for 8 min. Catalan opened on 2026-10-27, after
+workflow run. Today `3sum`, `directed-sssp` and `dft` have it (and `prime-gaps`; `critical-line-zeros` had it until verifier #495). DFT runs split since task 8e55f343: verifier#208 (run 45012852925) built 771 chain targets one after the other in one job, 259 minutes (median 17.6 s per target, shortest 1.3 s: the cost is compile time, not Lake start-up), and the 335-minute deadline killed the Lean unit before the export and the kernel replay. Directed shortest paths run split since task 4be721f7: in one job the Comparator unit built the pinned fork (`Frontier`, about 2,000 Lake jobs) inside the 14 GiB unit and peaked at 14.2 GB (94%) for 54-62 min; split (branch test, run 44929651659) the build job takes 26 min and the Lean check job peaks at 3.0 GB for 8 min. Catalan opened on 2026-10-27, after
 the maintainer smoke below passed (run 40497685416, issue #68). 3SUM issues run split
 since 2026-11-02: issue #99 compiled one module at a time for 5 h 16 min in one job
 and ran out of time (run 41393097953). Each job has the 350-minute job timeout and its
@@ -460,8 +460,8 @@ Add a build job to the PR route only when a real PR times out. A Catalan PR star
    build with the Lake worker count of that job's last attempt, packs and uploads
    `verifier-build-<run>-<attempt>-<issue>-build2` (and so on), and runs `build_leg` again. The build record of
    each job keeps the records of the earlier jobs in order (`build.previous_jobs`). These jobs need no Comparator
-   patch, so any toolchain (the check chain's v4.34.1 rule is for its export and check jobs). Critical-line zeros
-   has N = 3: #360 (run 49225767824) built 9,871 of 10,094 Lake jobs in its build job, and its check job then spent
+   patch, so any toolchain (the check chain's release rule is for its export and check jobs). Critical-line zeros
+   had N = 3 until it moved to the check chain: #360 (run 49225767824) built 9,871 of 10,094 Lake jobs in its build job, and its check job then spent
    the whole deadline on the rest of the build in the swap of the check unit; the export and the replay never ran.
    To test this path on a fixture that fits one build job, a maintainer smoke may set the dispatch input
    `smoke_build_minutes` (30 to 300, a silent issue smoke only, `smoke.dispatch`): each build job then stops its
@@ -766,8 +766,8 @@ pass and the receipt says `nanoda: incomplete (not_run_profile)`; Lean Verified 
 35.4 GB when the check job's deadline cut it after 128 min, behind a Lean check of 200 min that swapped 28.6 GB. So
 fewer threads do not help (as they did for DFT), and the pass took time from the Lean check that shares the job.
 Without it, #348's check job would take about 205 of its 335 minutes. `prepare` accepts the key only as `false`;
-only this profile has it. A larger proof still needs more room for the Lean check (the chain's segmented replay, which
-runs only on Lean v4.34.1 today).
+only this profile and grh-measure have it. Larger proofs run on the check chain since verifier #495 (below), which runs no nanoda
+either.
 
 Room for the runner since 2026-12-15 (task 8a7e3fa9, Lead option A'): in a split run of a `large_check_swap`
 profile, the `lean` and `nanoda` units run with `CPUWeight=20` and `IOWeight=10` (`verifier.host_reserve`). These
@@ -1133,9 +1133,9 @@ axioms); the control and m1-m5 were refused at the axiom audit on `sorryAx`
   the full bundle replaces it within the hour, and after a lost run 30 days is more than a
   contributor needs. The envelope's `receipt_artifact` keeps exactly `id`, `name`, `digest`
   and `archive_url` (`RECEIPT_ARTIFACT_KEYS`): the site compares that dict for equality.
-  **Not covered:** the `github-chain` profiles (catalan, 3sat). Their chain jobs upload no
+  **Not covered:** the `github-chain` profiles (catalan, 3sat, critical-line-zeros). Their chain jobs upload no
   `-pre` bundle, so a lost runner there still leaves nothing, and the report job still
-  fails with no comment. The `github-split` profiles (grh-measure, critical-line-zeros) and
+  fails with no comment. The `github-split` profiles (grh-measure and others) and
   the single-job issue runs are covered.
   **What the `-pre` bundle can and cannot tell us.** It holds the setup logs, the tool and
   dependency pins, the profile, the request, the source hashes and the build provenance,
@@ -1288,7 +1288,7 @@ submission file is built or loaded, so no tool comes from a job where submission
   one segment, against declarations 0..*i*−1 added from the same export bytes (one sha256)
   in the same order, and each of those was checked in an earlier segment of the same chain.
   `prepare` refuses a `github-chain` profile on a toolchain that is not in `verifier.CHAIN_TOOLS`
-  (Lean v4.34.1 and v4.33.1), with another tools file than the one of that toolchain, or with a tools
+  (Lean v4.34.1, v4.33.1 and v4.33.0-rc2), with another tools file than the one of that toolchain, or with a tools
   file without `comparator_patches`.
   `setup` tests this before any submission code (`--bos-selftest`): on an export of about 630
   constants of Lean's `Init`, Lean's own `replay` and the segmented replay with one segment
@@ -1386,6 +1386,38 @@ submission file is built or loaded, so no tool comes from a job where submission
   size and nobody has measured it here: 1,848 Lean files with 56 MB, where #444 has 381 with 82 MB. In the chain of #444
   (run 53068807625) the build took 8 h 6 min in two build jobs with a peak of 13.75 GB. The repository has the proof at its
   root, so the pin names no folder.
+- **Check tools of another release: critical-line zeros (verifier #495, Lead 2027-01-01).** This board builds on Lean v4.33.0-rc2, because
+  the proofs and the Mathlib commit of its sources need it. Its proofs are checked by the Comparator of Lean v4.33.1.
+  - **Why.** v4.33.1 has five kernel fixes that v4.33.0-rc2 does not have, in `type_checker.cpp` and `inductive.cpp` (lean4 #14582, #14806,
+    #14807, #14808, #14843). Upstream calls #14806 and #14807 soundness fixes: with a crafted input, a proof of `False` was possible. No other
+    board is on a release without these fixes.
+  - **How.** `profiles/tools-chain-v4.33.0-rc2.json` has the Comparator and lean4export pins of `tools-v4.33.0-rc2.json` and every patch of
+    `tools-chain-v4.33.1.json`, and the key `check_toolchain` (`leanprover/lean4:v4.33.1`). Setup installs both releases and builds a second
+    Comparator from `tools-chain-v4.33.1.json` in `tools/comparator-check`. It stops when the installed `lean` of that release reports another
+    version (`check-lean-version.log`). The build, both exports and the axiom audit run on the board's
+    release. Every segment (`--bos-check`) runs in the second Comparator. This is possible because a segment reads only the two text exports:
+    it starts from an empty environment and loads no compiled Lean file. So the kernel that accepts the proof is the one of v4.33.1.
+  - **The two releases fit.** The two Comparator pins differ only in `lean-toolchain` and `lake-manifest.json`, the two lean4export pins only
+    in `lean-toolchain`. Under `src/` of Lean, 15 files differ between the two releases, all in C++, headers or CMake, eight of them in
+    `src/kernel`; no `.lean` file differs, so `Init` and `Replay.lean` are the same. Setup's self-test makes its export on the board's release
+    and checks it in the second Comparator, with its three tampered copies.
+  - **The receipt** names the release and the pin of the Comparator in every segment and in `kernels.lean.check_tools`. The final job refuses
+    segments with different ones, and the site's importer gives Lean Verified on this board only to v4.33.1.
+  - **Test** (run 53241701859, GitHub Actions, 2027-01-01). Two small packages, each built and exported on v4.33.0-rc2. A uniform inductive type
+    passed in both Comparators. The non-uniform type of Lean's own test `tests/elab/issue_14576_nonuniform.lean` (#14582) passed in the
+    Comparator of v4.33.0-rc2 and was rejected by the one of v4.33.1 ("invalid occurrence of datatype").
+  - **Full chain** (run 53242090236, GitHub Actions, 2027-01-01) on the fixture of this board (`19/27`, 915 modules; its solution export has
+    5.4 GB). It passed in 4 h 25 min, and its receipt names v4.33.1 in `check_tools`. Build: one job, 139 min, 4 Lake workers. Export: 911 s,
+    peak 13.6 GB without page cache, 20.6 GB of swap. Five segments of 288, 278, 327, 708 and 1,927 s, each with a peak of 9.1 GB or less and no swap.
+  - **A rejection here** can also mean that v4.33.1 is stricter, or slower, on a proof that v4.33.0-rc2 accepted. A maintainer looks for the
+    reason before anybody calls the proof wrong.
+  - **Time.** Each proof of this board runs on the chain, so the check takes some hours, also for a small proof, and it waits
+    for the lease that all chains share. The chain is necessary for
+    the large ones: #360 (101 MB of Lean source) used 305 of the 335 minutes of its one check job with 34.5 GB of swap, and #495 has 153.8 MB
+    (the source limit is 160 MB since then). A segment reads the export as a stream, where the normal Comparator keeps all of it in memory.
+    The caps are those of #444 and #475, and the build starts with 4 Lake workers; an oom-kill continues it with fewer.
+  - **Build evidence** of the first Comparator (desktop, 2027-01-01, `verifier.build_comparator_tools`, leanprover sources and our code only):
+    every step passed on v4.33.0-rc2, with NatTest and the exporter identity test.
 - **Re-runs.** The queue lease belongs to one run attempt (`queue_lease.assert_owner`), and the
   artifact names hold the run attempt. So "Re-run failed jobs" never continues a chain: the
   re-run ends `incomplete`, by design (fail-closed). A failed chain runs again as a whole.

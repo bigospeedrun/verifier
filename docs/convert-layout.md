@@ -20,7 +20,7 @@ is that repository after these steps. Its NOTICE lists each change.
   the proof imports into `Submission/`.
 - Regular files only (git mode `100644`: no symlinks, no executables). Module
   names must be plain Lean identifiers separated by dots. Each file must be at most
-  20 MB, and all files together at most 150 MB.
+  20 MB, and all files together at most 160 MB.
 - The build uses `autoImplicit = false`. A file that needs automatic implicit
   arguments must set `set_option autoImplicit true` itself.
 

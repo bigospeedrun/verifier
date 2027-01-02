@@ -471,7 +471,7 @@ statement copies its definition closure from those two pins byte for byte, in 53
 better; the form takes an exact reduced fraction with `0 < A ≤ 80000` (`Bound 0` is false; `80000` is EcoDataLab's
 own Lean bound, `Bound 80000` in `Validation.lean`). Put every other source your proof imports under `Submission/`,
 with imports renamed to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The Lean source
-must be under 150 MB in total. See [the statement README](../challenges/other-contingency-tables/README.md).
+must be under 160 MB in total. See [the statement README](../challenges/other-contingency-tables/README.md).
 
 ## Frankl's union-closed sets conjecture
 
@@ -505,7 +505,7 @@ union-closed family of finite sets other than `{∅}` has an element in at least
 `c` is better; the form takes an exact reduced fraction with `0 < c ≤ 1/2` (`c = 0` needs no proof, and every
 `c > 1/2` is false: `target_zero` and `not_target_of_half_lt` in `Validation.lean`). Put every other source your proof
 imports under `Submission/`, with imports renamed to `Submission.*`; the `Submission` root builds with
-`autoImplicit = false`. The Lean source must be under 150 MB in total. See
+`autoImplicit = false`. The Lean source must be under 160 MB in total. See
 [the statement README](../challenges/other-union-closed/README.md).
 
 ## Depth-two Walsh-Hadamard transform
@@ -535,7 +535,7 @@ A proof with integer, rational or real matrices counts: `bound_of_int`, `bound_o
 The form takes `1 ≤ a < 3/2`. 3/2 is already proved in Lean in our check file (`bound_three_halves` in
 [`Validation.lean`](../challenges/other-walsh-hadamard-depth-two/Validation.lean)), and a submission must beat a proved bound. Below 1 every
 exponent is false (`not_bound_of_lt_one`). Put every other source that your proof imports under `Submission/`, with imports renamed
-to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The Lean source must be under 150 MB in total. See
+to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The Lean source must be under 160 MB in total. See
 [the statement README](../challenges/other-walsh-hadamard-depth-two/README.md).
 
 ## Sidorenko constant
@@ -569,7 +569,7 @@ The form takes the whole numbers from 1 to 1640. 1641 is OpenAI's own count, alr
 [`SidorenkoForLibrary.lean`](../challenges/other-sidorenko/SidorenkoForLibrary.lean)), and a submission must beat a proved bound. 0 is
 false (`not_bound_zero`). With fractions, one proof would give an endless chain of smaller bounds with no new mathematics. Put every
 source under `Submission/`, with imports renamed to `Submission.*`; the `Submission` root builds with `autoImplicit = false`. The Lean
-source must be under 150 MB in total. See [the statement README](../challenges/other-sidorenko/README.md).
+source must be under 160 MB in total. See [the statement README](../challenges/other-sidorenko/README.md).
 
 ## Matrix multiplication
 
@@ -596,6 +596,6 @@ theorem Race.bound : Bound ((9 : ℝ) / 4) (logPower ((0 : ℝ) / 1) ((1 : ℝ) 
 
 The verifier stages no other library: put every other source that your proof imports under `Submission/`, also the Brouwer
 fixed-point library that OpenAI's proof uses, with imports renamed to `Submission.*`. The `Submission` root builds with
-`autoImplicit = false`. The Lean source must be under 150 MB in total.
+`autoImplicit = false`. The Lean source must be under 160 MB in total.
 
 Integer multiplication has no trusted statement in this gate.

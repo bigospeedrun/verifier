@@ -84,7 +84,7 @@ Copy `Statement.lean` byte for byte into your sources (for example `Submission/C
 and import it where you state `Race.bound`. Your proof may not define the copied names again: import them from
 the copy. Put every other source under `Submission/`, with imports renamed to `Submission.*`. The `Submission`
 root builds with `autoImplicit = false`, Lean `leanprover/lean4:v4.34.1` and the Mathlib pin in
-`profiles/lake-manifest.json`. The Lean source must be under 150 MB in total.
+`profiles/lake-manifest.json`. The Lean source must be under 160 MB in total.
 
 ## Validation
 

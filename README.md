@@ -85,12 +85,12 @@ contingency-table sampling, 0 < c ≤ 1/2 for the union-closed sets, 1 ≤ a < 3
 (3/2 is already proved in Lean in [our check file](challenges/other-walsh-hadamard-depth-two/Validation.lean)), and 1 ≤ C ≤ 1640 for the
 Sidorenko constant (1641 is OpenAI's own count, already proved in Lean).
 
-A prime gaps or critical-line zeros proof is large, so it runs in two jobs: a build job, then the check job
-([split build](docs/execution.md#split-build-for-large-proofs)). A critical-line zeros run takes about 5 to 6.5 hours
-(see [the runs](docs/execution.md#simple-zeta-zeros-on-the-critical-line-runs-maintainers-only)). A Catalan proof runs on a chain of
+A prime gaps proof is large, so it runs in two jobs: a build job, then the check job
+([split build](docs/execution.md#split-build-for-large-proofs)). A Catalan or critical-line zeros proof runs on a chain of
 jobs ([check chain](docs/execution.md#check-chain-for-proofs-that-need-more-than-one-job)). This has three
 effects. The bot posts only the final result, not an earlier Lean checkpoint
-comment. The run takes up to about 12 hours. Chains have their own queue: one chain runs at a time, and the other
+comment. The run takes up to about 12 hours. On the critical-line zeros board, also a small proof takes some
+hours, because its check uses these jobs too. Chains have their own queue: one chain runs at a time, and the other
 submissions do not wait for it. Nanoda can end incomplete (time or memory limit); that does not prevent Lean
 Verified. To convert an existing proof repository, see
 [the Catalan section of the problem guide](docs/targets.md#catalans-constant).

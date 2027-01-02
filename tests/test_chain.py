@@ -375,6 +375,18 @@ class FinalTests(unittest.TestCase):
                                            'reported_axioms': ['propext']}}
         self.assertEqual(verdicts.admission(data, ['Race.bound']), ('passed', 'lean_and_axiom_passed_nanoda_incomplete'))
 
+    def test_the_final_receipt_names_the_one_checker_of_every_segment(self):
+        one, other = ({'lean_toolchain': 'leanprover/lean4:' + x, 'comparator': 'c' * 40} for x in ['v4.33.1', 'v4.33.0-rc2'])
+        for second, status in [(one, 'passed'), (other, 'incomplete'), (None, 'incomplete')]:
+            with self.subTest(second=second):
+                self.setUp()
+                self.put('build1', {'status': 'prepared', 'build': {'attempts': []}, 'chain_leg': {'build': 'done'}})
+                self.put('export', self.base(chain_segment=dict(seg(0, 100), check_tools=one)))
+                self.put('check1', {'chain_segment': dict(seg(100, 260, 'passed'), **({'check_tools': second} if second else {}))})
+                lean = self.final()['kernels']['lean']
+                self.assertEqual((lean['status'], lean['check_tools']), (status, one))
+                self.assertEqual(lean['reason'], 'segmented_comparator_acceptance' if status == 'passed' else 'chain_coverage')
+
     def test_a_receipt_that_does_not_match_its_pin_is_not_a_pass(self):
         self.put('build1', {'status': 'prepared', 'chain_leg': {'build': 'done'}})
         self.put('export', self.base(chain_segment=seg(0, 100)))
@@ -477,15 +489,15 @@ class FinalTests(unittest.TestCase):
         # verifier#349, 2026-12-12: prepare raised "Lean source input exceeds 150 MB" in build1. The final receipt said
         # build_not_run, so the issue read "the receipt does not match the request" and stayed open.
         leg = {'schema_version': 1, 'status': 'preparing', 'request': {'commit': 'c' * 40}, 'theorem_names': ['Race.bound'],
-               'error': 'Lean source input exceeds 150 MB', 'kernels': {'lean': {'status': 'not_started'}},
+               'error': 'Lean source input exceeds 160 MB', 'kernels': {'lean': {'status': 'not_started'}},
                'chain_leg': {'build': 'stop', 'outcome': {'status': 'incomplete', 'reason': 'build_not_run'}}}
         self.put('build1', leg, result='failure', gate={'status': 'proceed'})
         data = self.final()
-        self.assertEqual((data['status'], data['error']), ('setup_failed', 'Lean source input exceeds 150 MB'))
+        self.assertEqual((data['status'], data['error']), ('setup_failed', 'Lean source input exceeds 160 MB'))
         self.assertNotIn('chain_leg', data)
         self.assertTrue(verdicts.deterministic_setup_failure(data))
         self.assertEqual(verdicts.reason_line(data, 'statement_or_request_mismatch'),
-                         'Reason: the Lean source of the submission is larger than 150 MB in total.')
+                         'Reason: the Lean source of the submission is larger than 160 MB in total.')
         # A setup error after prepare passed (status prepared, no build) is a setup failure too; it stays open unless listed.
         self.setUp()
         self.put('build1', {**leg, 'status': 'prepared', 'error': 'clone failed'}, result='failure')
@@ -815,7 +827,22 @@ class ExportAndSegmentTests(unittest.TestCase):
         data = v.receipt(); data['started_unix'] = time.time() - v.DEADLINE_SECONDS + 60; v.save(data)
         chain.segment(SHA, 100, 'e' * 16)
         self.assertEqual(v.receipt()['chain_segment'], {'export_sha256': SHA, 'from': 100, 'expected_hash_from': 'e' * 16,
+                                                         'check_tools': {'lean_toolchain': None, 'comparator': None},
                                                          'status': 'not_run', 'reason': 'job_time'})
+
+    def test_the_segment_runs_in_the_checker_of_the_tools_file_and_names_it(self):
+        receipt = {'schema': 'bos-segment-v1', 'status': 'stopped', 'from': 100, 'to': 150, 'hash_from': 'e' * 16, 'hash_to': 'f' * 16}
+        load = lambda name: json.loads((ROOT / name).read_text())
+        for toolchain, folder, release, pin in [
+                ('leanprover/lean4:v4.34.1', 'comparator', 'leanprover/lean4:v4.34.1', 'profiles/tools-chain.json'),
+                ('leanprover/lean4:v4.33.0-rc2', 'comparator-check', 'leanprover/lean4:v4.33.1', 'profiles/tools-chain-v4.33.1.json')]:
+            with self.subTest(toolchain=toolchain):
+                self.setUp()
+                data = v.receipt(); data.update(request={'lean_toolchain': toolchain}, tool_pins=load(v.CHAIN_TOOLS[toolchain])); v.save(data)
+                with self.launch(receipt), patch.object(v, 'sandbox_args', side_effect=lambda scratch=None: ['--bind', str(scratch), '/tmp']):
+                    chain.segment(SHA, 100, 'e' * 16)
+                self.assertEqual(self.launched[0][1][-2:], ['check', folder])
+                self.assertEqual(v.receipt()['chain_segment']['check_tools'], {'lean_toolchain': release, 'comparator': load(pin)['comparator']})
 
 
 class AdmissionTests(unittest.TestCase):
@@ -952,7 +979,8 @@ class ChainProfileTests(unittest.TestCase):
     """prepare (verifier.check_chain_profile): each segmented check is a copy of Replay.lean of one Lean release."""
     def test_only_a_chain_toolchain_with_its_own_tools_file(self):
         self.assertEqual(v.CHAIN_TOOLS, {'leanprover/lean4:v4.34.1': 'profiles/tools-chain.json',
-                                         'leanprover/lean4:v4.33.1': 'profiles/tools-chain-v4.33.1.json'})
+                                         'leanprover/lean4:v4.33.1': 'profiles/tools-chain-v4.33.1.json',
+                                         'leanprover/lean4:v4.33.0-rc2': 'profiles/tools-chain-v4.33.0-rc2.json'})
         good = {'runner': 'github-chain', 'lean_toolchain': 'leanprover/lean4:v4.34.1', 'tools_file': 'profiles/tools-chain.json',
                 'chain': {'max_build_jobs': 4, 'max_check_jobs': 4, 'max_hours': 30}}
         request = {'lean_toolchain': 'leanprover/lean4:v4.34.1'}
@@ -971,6 +999,20 @@ class ChainProfileTests(unittest.TestCase):
                 v.check_chain_profile(profile, req)
         # Other runners are not checked here.
         v.check_chain_profile({'runner': 'github-split', 'lean_toolchain': 'leanprover/lean4:v4.33.1'}, {})
+
+    def test_check_toolchain_names_a_chain_release_that_checks_with_its_own_tools(self):
+        rc2, new = 'leanprover/lean4:v4.33.0-rc2', 'leanprover/lean4:v4.33.1'
+        profile = {'runner': 'github-chain', 'lean_toolchain': rc2, 'tools_file': v.CHAIN_TOOLS[rc2]}
+        v.check_chain_profile(profile, {'lean_toolchain': rc2})
+        patches = {'comparator_patches': [{}]}
+        for other, files in [('leanprover/lean4:v4.35.0', {}), ('', {}), (new, {'new.json': {}}),
+                             (new, {'new.json': {**patches, 'check_toolchain': rc2}}), (rc2, {})]:
+            with self.subTest(other=other, files=files), tempfile.TemporaryDirectory() as d:
+                (Path(d) / 'rc2.json').write_text(json.dumps({**patches, 'check_toolchain': other}))
+                (Path(d) / 'new.json').write_text(json.dumps(files.get('new.json', patches)))
+                with patch.object(v, 'ROOT', Path(d)), patch.object(v, 'CHAIN_TOOLS', {rc2: 'rc2.json', new: 'new.json'}), \
+                        self.assertRaises(ValueError):
+                    v.check_chain_profile({**profile, 'tools_file': 'rc2.json'}, {'lean_toolchain': rc2})
 
     def test_every_chain_profile_in_the_repo_passes(self):
         profiles = list(json.loads((ROOT / 'profiles/direct.json').read_text()).values())

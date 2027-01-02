@@ -127,7 +127,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(s.runner({'problem': KEY}), 'github-split')
         # The check chain is not an option here: it runs only on the releases of CHAIN_TOOLS (Comparator/Segment.lean is
         # a copy of Replay.lean of that release), and this package is v4.35.0.
-        self.assertEqual(set(v.CHAIN_TOOLS), {'leanprover/lean4:v4.34.1', 'leanprover/lean4:v4.33.1'})
+        self.assertEqual(set(v.CHAIN_TOOLS), {'leanprover/lean4:v4.34.1', 'leanprover/lean4:v4.33.1', 'leanprover/lean4:v4.33.0-rc2'})
         self.assertNotIn(PROFILE['lean_toolchain'], v.CHAIN_TOOLS)
 
 

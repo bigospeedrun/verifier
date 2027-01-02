@@ -542,6 +542,16 @@ class BuildTests(Base):
             self.assertEqual(calls[0][:3], (path, args, '4'), phase)
             if phase.endswith('-exec'):
                 self.assertTrue(calls[0][3].startswith(str(self.work / 'control/bin') + ':'), phase)
+        # A chain's segment: the controller names the Comparator folder, and only one of the two.
+        check = ['--bos-check', 'x']; v.write_json(self.work / 'control/check-args.json', check)
+        for argv, folder in [(['comparator'], 'comparator'), (['comparator-check'], 'comparator-check'), ([], None), (['../x'], None)]:
+            calls = []
+            with self.subTest(argv=argv), patch.object(sys, 'argv', ['inside.py', str(self.work), 'check', *argv]), \
+                 patch.object(os, 'execve', side_effect=lambda p, a, env: calls.append((p, a)) or (_ for _ in ()).throw(Exec())), \
+                 self.assertRaises(Exec if folder else ValueError):
+                runpy.run_path(str(ROOT / 'scripts/inside.py'), run_name='__main__')
+            binary = str(self.work / f'tools/{folder}/.lake/build/bin/comparator')
+            self.assertEqual(calls, [(binary, [binary, *check])] if folder else [])
         with patch.object(sys, 'argv', ['inside.py', str(self.work), 'audit-exec']), \
              patch.object(os, 'execve', side_effect=AssertionError('no execve')), self.assertRaises(ValueError):
             runpy.run_path(str(ROOT / 'scripts/inside.py'), run_name='__main__')

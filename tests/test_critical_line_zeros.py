@@ -239,29 +239,27 @@ class DirectRouteTests(unittest.TestCase):
         self.assertEqual(DIRECT['challenge_sha256'], v.digest(v.ROOT / DIRECT['challenge_file']))
         self.assertEqual(DIRECT['challenge_sha256'], DIRECT_PROVENANCE['local_sha256'])
         # Anthropic's pins, as the maintainer profile.
-        self.assertEqual((DIRECT['lean_toolchain'], DIRECT['manifest_file'], DIRECT['tools_file']),
-                         (PROFILE['lean_toolchain'], PROFILE['manifest_file'], PROFILE['tools_file']))
+        self.assertEqual((DIRECT['lean_toolchain'], DIRECT['manifest_file']), (PROFILE['lean_toolchain'], PROFILE['manifest_file']))
         self.assertEqual(DIRECT['upstream_commit'], PROFILE['upstream_commit'])
         self.assertEqual((DIRECT['solution_module'], DIRECT['source_roots']), ('Submission', ['Submission']))
         self.assertEqual((DIRECT['bound_kind'], DIRECT['maximum']), ('coefficient', '1'))
-        # Split since the maintainer smoke #271 (run 48297613493): in one job the Lean unit built the 301 source chains one
-        # after the other (16,611 s) and was then OOM-killed in the export/Comparator step (peak 15.03 GB). Split, the build
-        # job runs one parallel Lake build and the check job only exports, compares and replays (docs/execution.md).
-        self.assertEqual(DIRECT['runner'], 'github-split')
-        # Smoke v2 (#271, run 48396510876): the split build passed (2 h 12 min), but the check job's Lean unit was
-        # OOM-killed at 14.8 GB with the 16 GiB swap full, and nanoda at 4, 2 and 1 threads. So the check units get a
-        # chain unit's swap (free /mnt less 10 GiB, up to 64 GiB). Only this profile has the key (Lead, 2026-12-09).
-        self.assertIs(DIRECT['large_check_swap'], True)
+        # A check chain since verifier #495 (Lead, 2027-01-01): the segments run in the Comparator of Lean v4.33.1, and #360 used
+        # 305 of the 335 minutes of the one check job of a split run. Split before that (smoke #271, 2026-12-09).
+        self.assertEqual({k: DIRECT[k] for k in ['runner', 'tools_file', 'chain']},
+                         {'runner': 'github-chain', 'tools_file': 'profiles/tools-chain-v4.33.0-rc2.json',
+                          'chain': {'max_build_jobs': 4, 'max_check_jobs': 6, 'max_hours': 30, 'segment_parts': 5,
+                                    'segment_margin_seconds': 3600}})
+        v.check_chain_profile(DIRECT, {'lean_toolchain': DIRECT['lean_toolchain']})
+        self.assertEqual(v.check_toolchain(json.loads((v.ROOT / DIRECT['tools_file']).read_text())), 'leanprover/lean4:v4.33.1')
+        # A chain unit has the large swap anyway.
         others = json.loads((v.ROOT / 'profiles/direct.json').read_text())
         # Lead, 2026-12-14 (verifier #327): the closed GRH measuring key is the second holder. It is not a race, it
-        # measures a proof of the same size, and its check job needs the same swap.
-        self.assertEqual([k for k, p in others.items() if 'large_check_swap' in p],
-                         ['critical-line-zeros', 'grh-measure'])
-        v.check_large_check_swap(DIRECT)
-        submission = {'problem': 'critical-line-zeros'}
-        self.assertEqual(s.runner(submission), 'github-split')
+        # measures a proof of the same size, and its check job needs the same swap. Since #495 it is the only one.
+        self.assertEqual([k for k, p in others.items() if 'large_check_swap' in p], ['grh-measure'])
+        submission = {'problem': 'critical-line-zeros', 'repo_url': 'https://github.com/a/b', 'commit': 'a' * 40}
+        self.assertEqual(s.runner(submission), 'github-chain')
         self.assertEqual(s.matrix_entry(271, 'nmamano', 'issue', submission),
-                         {'issue_number': 271, 'login': 'nmamano', 'route': 'issue', 'split': True})
+                         {'issue_number': 271, 'login': 'nmamano', 'route': 'issue', 'chain': True})
         self.assertNotIn('auto_implicit', DIRECT)
         # The statement and the audit build with autoImplicit = false. The Submission root keeps Lean's default
         # autoImplicit = true (Anthropic's lakefile and the author's Submission library), and maxSynthPendingDepth = 3 of
@@ -344,8 +342,8 @@ class DirectRouteTests(unittest.TestCase):
         # Smoke v3 #271 (run 48437075506) passed; M1 #272 (run 48487267252) and M2 #273 (run 48525775703) were refused with
         # statement_mismatch.
         self.assertNotIn('critical-line-zeros', s.CLOSED)
-        # It waits for an update of the Lean tools (Lead, 2027-01-01): the form still offers it, and no scan starts its check.
-        self.assertEqual(s.PAUSED, {'critical-line-zeros'})
+        # It waited for an update of the Lean tools until its check chain was live (Lead, 2027-01-01).
+        self.assertEqual(s.PAUSED, set())
         options = (v.ROOT / '.github/ISSUE_TEMPLATE/lean-submission.yml').read_text().split('options: [')[1].split(']')[0]
         self.assertIn('critical-line-zeros', [name.strip() for name in options.split(',')])
 

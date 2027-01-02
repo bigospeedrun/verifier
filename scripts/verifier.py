@@ -435,8 +435,8 @@ def prepare():
                 if source.stat().st_size > 20_000_000:
                     raise ValueError('individual Lean source exceeds 20 MB')
             total += source.stat().st_size
-            if total > 150_000_000:
-                raise ValueError('Lean source input exceeds 150 MB')
+            if total > 160_000_000:  # 150 MB before verifier #495 (153,792,647 bytes; Lead, 2027-01-01)
+                raise ValueError('Lean source input exceeds 160 MB')
             target = stage / rel
             if target.exists():
                 raise ValueError('solution dependency collides with a staged source module')
@@ -494,13 +494,45 @@ SELFTEST_TARGETS = ['Nat.add_comm', 'Nat.lt_irrefl', 'List.length', 'List.length
                     'Quot.sound', 'Classical.choice']
 
 
-def segment_self_test(tools, lean, env):
+def check_toolchain(pins):
+    """The Lean release of the Comparator that runs a chain's segments, when it is not the release of the board (tools file
+    key check_toolchain, docs/execution.md, Check tools of another release), or None."""
+    return pins.get('check_toolchain')
+
+
+def checker_folder(pins):
+    return 'comparator-check' if check_toolchain(pins) else 'comparator'
+
+
+def build_checker(pins, tools, lean, env):
+    """The Comparator of check_toolchain, from the reviewed chain tools file of that release. It only reads export files
+    (--bos-check), so its lean4export is only the parser. lean: the bin folder of that release."""
+    other = json.loads((ROOT / CHAIN_TOOLS[check_toolchain(pins)]).read_text())
+    # The receipt takes the name of the release from the tools file (chain.check_tools), so the installed program must say it too.
+    command([lean / 'lean', '--version'], 'check-lean-version', env=env)
+    version = (ART / 'check-lean-version.log').read_text()
+    if not version.startswith(f'Lean (version {check_toolchain(pins).partition(":v")[2]}, '):
+        raise ValueError(f'the release of the check tools is not {check_toolchain(pins)}: {version[:200]}')
+    folder = tools / checker_folder(pins)
+    clone('https://github.com/leanprover/comparator.git', other['comparator'], folder, 'tool-checker')
+    exporter = folder / '.lake/packages/lean4export'
+    exporter.parent.mkdir(parents=True)
+    clone('https://github.com/leanprover/lean4export.git', other['lean4export'], exporter, 'tool-checker-exporter')
+    apply_exporter_patches(other, exporter, 'lean4export_patches', 'tool-checker-exporter')
+    apply_exporter_patches(other, folder, 'comparator_patches', 'tool-checker')
+    for path in [folder, exporter]:
+        (path / 'lean-toolchain').write_text(check_toolchain(pins) + '\n')
+    command([lean / 'lake', 'build', 'comparator'], 'build-checker', folder, dict(env, PATH=f'{lean}:{env["PATH"]}'))
+
+
+def segment_self_test(tools, lean, env, checker='comparator'):
     """Trusted, before any submission code: the segmented check gives the same result as Lean's own replay
     (`--bos-selftest`: one segment and segments of 7, 23 and 97 declarations, on the export as it is and on three
-    tampered copies), and the CLI mode stops at its deadline and continues (docs/execution.md, Segmented check)."""
+    tampered copies), and the CLI mode stops at its deadline and continues (docs/execution.md, Segmented check).
+    The export is always that of the board's release; checker is the folder of the Comparator that runs the segments."""
     folder = WORK / 'control/selftest'; folder.mkdir()
     exporter = tools / 'comparator/.lake/packages/lean4export/.lake/build/bin/lean4export'
-    comparator = tools / 'comparator/.lake/build/bin/comparator'
+    comparator = tools / checker / '.lake/build/bin/comparator'
     export = folder / 'init.export'
     print('segment-selftest-export: started', flush=True)
     with export.open('wb') as out:
@@ -627,9 +659,10 @@ def require_bwrap_profile():
         raise RuntimeError(f'unsupported runner image: {BWRAP_PROFILE} is missing (the verifier runs on Ubuntu {RUNNER_UBUNTU} only)')
 
 
-def build_comparator_tools(pins, tools, toolchain, lean, env):
+def build_comparator_tools(pins, tools, toolchain, lean, env, check_lean=None):
     """Setup's Comparator and lean4export: clone the pins, apply the reviewed patches, build, and run the self-tests of
-    the patches. Its own function so the desktop build evidence runs the same code (docs/execution.md)."""
+    the patches. Its own function so the desktop build evidence runs the same code (docs/execution.md). check_lean: the
+    bin folder of check_toolchain, when the tools file has one."""
     clone('https://github.com/leanprover/comparator.git', pins['comparator'], tools / 'comparator', 'tool-comparator')
     exporter = tools / 'comparator/.lake/packages/lean4export'
     exporter.parent.mkdir(parents=True)
@@ -650,8 +683,10 @@ def build_comparator_tools(pins, tools, toolchain, lean, env):
         exporter_self_test(exporter, tools / 'nattest', lean, env)
     if reference:
         exporter_identity_test(exporter, reference, tools, toolchain, lean, env)
+    if check_toolchain(pins):
+        build_checker(pins, tools, check_lean, env)
     if pins.get('comparator_patches'):
-        segment_self_test(tools, lean, env)
+        segment_self_test(tools, lean, env, checker_folder(pins))
 
 
 # The in-core check (task 49290141, Lead GO 2026-12-20, option A; docs/execution.md, In-core check). A tools file with
@@ -824,7 +859,10 @@ def setup():
             clone('https://github.com/ammkrn/nanoda_lib.git', pins['nanoda'], tools / 'nanoda', 'tool-nanoda')
             command(['cargo', 'build', '--release', '--locked', '-j', '2'], 'build-nanoda', tools / 'nanoda', env)
     else:
-        build_comparator_tools(pins, tools, request['lean_toolchain'], lean, env)
+        other = check_toolchain(pins)
+        if other:
+            command([tools / 'elan/bin/elan', 'toolchain', 'install', other], 'check-lean-install', env=env)
+        build_comparator_tools(pins, tools, request['lean_toolchain'], lean, env, other and toolchain_dir(other) / 'bin')
         clone('https://github.com/ammkrn/nanoda_lib.git', pins['nanoda'], tools / 'nanoda', 'tool-nanoda')
         command(['cargo', 'build', '--release', '--locked', '-j', '2'], 'build-nanoda', tools / 'nanoda', env)
         clone('https://github.com/Zouuup/landrun.git', pins['landrun'], tools / 'landrun', 'tool-landrun')
@@ -865,7 +903,8 @@ def setup():
     else:
         binaries = {'lean': lean / 'lean', 'comparator': tools / 'comparator/.lake/build/bin/comparator',
                     'lean4export': exporter_binary(),
-                    'nanoda': tools / 'nanoda/target/release/nanoda_bin', 'landrun': tools / 'landrun/landrun'}
+                    'nanoda': tools / 'nanoda/target/release/nanoda_bin', 'landrun': tools / 'landrun/landrun',
+                    **({'checker': tools / checker_folder(pins) / '.lake/build/bin/comparator'} if check_toolchain(pins) else {})}
     write_json(ART / 'tool-sha256.json', {name: digest(path) for name, path in binaries.items()})
     # Compile only our Lake configuration before making its cache immutable.
     # `lean --version` elaborates no submission source. This stays offline.
@@ -874,9 +913,10 @@ def setup():
     data = receipt(); data['tool_pins'] = pins; data['status'] = 'tools_ready'; save(data)
 
 
-def toolchain_dir():
-    request = json.loads((WORK / 'control/request.json').read_text())['request']
-    return WORK / 'tools/elan/toolchains' / request['lean_toolchain'].replace('/', '--').replace(':', '---')
+def toolchain_dir(toolchain=None):
+    """The folder of a Lean release, by default the request's."""
+    toolchain = toolchain or json.loads((WORK / 'control/request.json').read_text())['request']['lean_toolchain']
+    return WORK / 'tools/elan/toolchains' / toolchain.replace('/', '--').replace(':', '---')
 
 
 def sandbox_args(config_write=False, scratch=None, exports=None):
@@ -1681,8 +1721,10 @@ def verify_incore_nanoda(deadline):
 
 # The reviewed pairs of a github-chain profile, toolchain and tools file: the Comparator patch of each tools file copies
 # Replay.lean of that release. v4.33.1 (task 752c443d, verifier #444) is the port of the v4.34.1 patch to Comparator 3927ad3.
+# v4.33.0-rc2 (verifier #495, Lead 2027-01-01) uses that port unchanged: its Comparator pin 789279 and its Replay.lean have the same bytes.
 CHAIN_TOOLS = {'leanprover/lean4:v4.34.1': 'profiles/tools-chain.json',
-               'leanprover/lean4:v4.33.1': 'profiles/tools-chain-v4.33.1.json'}
+               'leanprover/lean4:v4.33.1': 'profiles/tools-chain-v4.33.1.json',
+               'leanprover/lean4:v4.33.0-rc2': 'profiles/tools-chain-v4.33.0-rc2.json'}
 
 def check_chain_profile(profile, request):
     """prepare: a github-chain profile runs only on a toolchain of CHAIN_TOOLS with the tools file of that toolchain, which has
@@ -1705,6 +1747,11 @@ def check_chain_profile(profile, request):
             or request.get('lean_toolchain') != profile['lean_toolchain'] \
             or not json.loads((ROOT / tools_file).read_text()).get('comparator_patches'):
         raise ValueError('a github-chain profile needs a chain toolchain and the tools file of that toolchain')
+    other = check_toolchain(json.loads((ROOT / tools_file).read_text()))
+    if other is not None:
+        pins = json.loads((ROOT / CHAIN_TOOLS[other]).read_text()) if other in CHAIN_TOOLS else {}
+        if not pins.get('comparator_patches') or check_toolchain(pins):
+            raise ValueError('check_toolchain must name another chain toolchain that checks with its own tools')
     import chain  # chain.py imports this module; import it only here.
     chain.caps(profile)
 

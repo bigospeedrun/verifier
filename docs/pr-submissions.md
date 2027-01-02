@@ -13,7 +13,7 @@ ready for review takes it.
 
 Only added regular non-executable files are admitted. Renames, edits, deletions,
 symlinks, submodules, compiled objects, hooks, and paths outside that new folder
-are rejected. Limit: 500 files, 20 MB each, 150 MB total; manifest at most 1 KB.
+are rejected. Limit: 500 files, 20 MB each, 160 MB total; manifest at most 1 KB.
 The source pin is the PR head SHA in the verifier repository's PR commit graph.
 Users need no separate public proof project. A GitHub fork/PR may still be used.
 

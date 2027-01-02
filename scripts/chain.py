@@ -231,12 +231,22 @@ def check():
     segment(restore_export(), int(start), hash_from)
 
 
+def check_tools(data):
+    """The Lean release and the Comparator pin that run the segments: the kernel that checks the proof. For a tools file with
+    check_toolchain it is not the release of the build, so the receipt names it (the site's importer reads it)."""
+    pins = data.get('tool_pins') or {}
+    other = v.check_toolchain(pins)
+    if other:
+        return {'lean_toolchain': other, 'comparator': json.loads((v.ROOT / v.CHAIN_TOOLS[other]).read_text())['comparator']}
+    return {'lean_toolchain': (data.get('request') or {}).get('lean_toolchain'), 'comparator': pins.get('comparator')}
+
+
 def segment(export_sha256, start, hash_from):
     """One segment unit, with a new empty /tmp. Its record goes to the receipt's chain_segment field."""
     data = v.receipt()
     deadline = data['started_unix'] + v.DEADLINE_SECONDS
     remaining = deadline - time.time()
-    record = {'export_sha256': export_sha256, 'from': start, 'expected_hash_from': hash_from}
+    record = {'export_sha256': export_sha256, 'from': start, 'expected_hash_from': hash_from, 'check_tools': check_tools(data)}
     cap = caps(data.get('profile') or {})
     margin = cap['segment_margin_seconds']
     if remaining < margin + SEGMENT_WORK_SECONDS:
@@ -251,7 +261,8 @@ def segment(export_sha256, start, hash_from):
             str(control / 'export/challenge.export') if start == 0 else '-', '/tmp/segment.json', str(start),
             str(budget_ms), '0', str(cap['segment_parts'])]
     v.write_json(control / 'check-args.json', args)
-    command_args = v.sandbox_args(scratch=scratch) + ['/usr/bin/python3', str(control / 'inside.py'), str(v.WORK), 'check']
+    command_args = v.sandbox_args(scratch=scratch) + ['/usr/bin/python3', str(control / 'inside.py'), str(v.WORK), 'check',
+                                                        v.checker_folder(data.get('tool_pins') or {})]
     code, systemd_result, guard_stop, unit_start, usage = v.launch_github('check', command_args, deadline)
     record.update(exit_code=code, systemd_result=systemd_result, guard_stop=guard_stop,
                   wall_seconds=round(time.monotonic() - unit_start, 3), **usage, log='check.log')
@@ -562,7 +573,12 @@ def final():
                         if export.get('axiom_audit', {}).get('status') == 'passed' else {'status': 'not_started'})
             else:
                 sha = (record.get('files') or {}).get('solution', {}).get('sha256')
-                lean = coverage([s for s in segments if isinstance(s, dict)], sha)
+                segments = [s for s in segments if isinstance(s, dict)]
+                lean = coverage(segments, sha)
+                # One kernel for the whole walk: every segment names the same checker.
+                if any(s.get('check_tools') != segments[0].get('check_tools') for s in segments):
+                    lean = {'status': 'incomplete', 'reason': 'chain_coverage'}
+                lean['check_tools'] = segments[0].get('check_tools')
         lean['segments_detail'] = [
             {'leg': n, **{k: (legs[n].get('chain_segment') or {}).get(k) for k in ['status', 'reason', 'from', 'wall_seconds',
                                                                                      'sampled_peak_cgroup_bytes', 'sampled_peak_nocache_bytes', 'systemd_result']},

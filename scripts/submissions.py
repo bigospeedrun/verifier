@@ -437,9 +437,10 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # The Sidorenko constant (verifier #478, Lead 2027-01-01) opened after its maintainer runs (issues #490 to #494,
 # docs/execution.md): OpenAI's count 1641 passed, so PROVED below has its ground, and the four changed runs were refused as designed.
 CLOSED = {'grh-measure', 'matrix-multiplication-cubic'}
-# Boards that wait for an update of the Lean tools (Lead, 2027-01-01). A new submission stays open and no scan starts its check, except
-# for a source with its own reviewed pin (profiles/pinned.json). The reply says so. Empty this set when the board's new check is live.
-PAUSED = {'critical-line-zeros'}
+# Boards that wait for an update of the Lean tools (Lead, 2027-01-01: critical-line-zeros, until its check chain was live). A new submission
+# stays open and no scan starts its check, except for a source with its own reviewed pin (profiles/pinned.json). The reply says so. Empty
+# this set when the board's new check is live.
+PAUSED = set()
 
 
 def waits(submission):

@@ -313,7 +313,7 @@
     "challenge_sha256": "1a523ee678cb8aba01ae292333db6b4c8f0fd43fc951580da5f09ece8f8cf9bb",
     "lean_toolchain": "leanprover/lean4:v4.33.0-rc2",
     "manifest_file": "profiles/zeta23-lake-manifest.json",
-    "tools_file": "profiles/tools-v4.33.0-rc2.json",
+    "tools_file": "profiles/tools-chain-v4.33.0-rc2.json",
     "solution_module": "Submission",
     "source_roots": [
       "Submission"
@@ -328,11 +328,14 @@
       "autoImplicit": true,
       "maxSynthPendingDepth": 3
     },
-    "runner": "github-split",
+    "runner": "github-chain",
     "chain": {
-      "max_build_jobs": 3
+      "max_build_jobs": 4,
+      "max_check_jobs": 6,
+      "max_hours": 30,
+      "segment_parts": 5,
+      "segment_margin_seconds": 3600
     },
-    "large_check_swap": true,
     "nanoda": false
   },
   "contingency-tables": {
