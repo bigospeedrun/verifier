@@ -1,6 +1,8 @@
 """Receipt admission policy, separate from process or workflow completion."""
 import re
 
+from statement_form import UNREDUCED
+
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
@@ -130,6 +132,15 @@ def admission(receipt, names):
     return 'pending_review', 'nanoda_ambiguous'
 
 
+def written_form(receipt):
+    """How the theorem must write the bound, with the two numbers of this submission when its bound is one plain fraction."""
+    request = receipt.get('request') if isinstance(receipt.get('request'), dict) else {}
+    submission = request.get('direct_submission') if isinstance(request.get('direct_submission'), dict) else {}
+    plain = re.fullmatch(r'([0-9]{1,60})/([0-9]{1,60})', str(submission.get('bound', '')))
+    return ('write each fraction of the bound in the theorem with the same reduced numbers as in this submission'
+            + (f' (here `{plain[1]} / {plain[2]}`)' if plain else '') + ', not with a multiple of them, a power or a decimal.')
+
+
 def compile_error_comment(receipt):
     lean = receipt.get('kernels', {}).get('lean', {})
     if lean.get('reason') == 'statement_mismatch':
@@ -144,7 +155,7 @@ def compile_error_comment(receipt):
                     ' bound is a bare A).') if (receipt.get('profile') or {}).get('challenge_file', '').endswith(
                         'other-contingency-tables/Statement.lean') else ''
         return (f"\n\nThe proof's theorem statement does not match the challenge: `{name}`. The statements are compared as"
-                ' written, so write the bound in the theorem as the same reduced fraction as in this submission.' + exponent)
+                ' written: ' + written_form(receipt) + exponent)
     if lean.get('status') != 'rejected' or lean.get('reason') != 'lean_compile_error':
         return ''
     # A diagnostic is untrusted text: one bounded line in a code span, so GitHub renders no mention, link or markup in it.
@@ -162,6 +173,7 @@ def compile_error_comment(receipt):
 # on every run, so its issue closes and the author opens a new one (verifier#89, 2026-10-30: a zip-only
 # repository was left open as setup_failed with no reason). Any other setup failure can be temporary: it stays open.
 SETUP_ERRORS = {
+    UNREDUCED: 'the theorem `Race.bound` has the right value of the bound, but in another form. The statements are compared as written, so no build started',
     'solution module is missing': 'the submission has no Submission.lean at the root of its source. The verifier reads Lean files only, not an archive',
     'unclosed block comment in source': 'a Lean file of the submission has a block comment that is not closed',
     'cyclic submission imports': 'the Lean files of the submission import each other in a cycle',
@@ -209,7 +221,11 @@ def reason_line(receipt, reason):
         if text is None:
             code = reason if isinstance(reason, str) and re.fullmatch(r'[a-z_]{1,60}', reason) else 'unknown'
             text = f'verifier code {code}'
-    return f'Reason: {text}.'
+    line = f'Reason: {text}.'
+    if receipt.get('status') == 'setup_failed' and receipt.get('error') == UNREDUCED:
+        form = written_form(receipt)
+        line += ' ' + form[0].upper() + form[1:]
+    return line
 
 
 # The receipts that end WITHOUT a verdict on the proof (no_verdict): the rule of the site importer (data/direct_import.py of the site

@@ -27,6 +27,10 @@ Both routes use the same statement, record gate, and proof checks.
   exact rational bound. Put `Submission.lean` at that repository's root and
   extra Lean files under `Submission/`.
 
+The theorem itself must write each fraction of the bound with the same reduced numbers:
+for the bound `1999/1000`, write `(1999 : Rat) / 1000`, not `3998 / 2000`, `1999 / 10 ^ 3`
+or `1.999`. The statements are compared as written.
+
 See [the problem guide](docs/targets.md) for the exact target and Lean version.
 
 Use `dft`, `3sum`, `apsp`, `directed-sssp`, `subset-sum`, `3sat`, `average-sensitivity`, `catalan`, `snaky`,

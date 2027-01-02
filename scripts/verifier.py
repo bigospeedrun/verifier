@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from verdicts import (admission, chain_receipt, incore_nanoda_outcome, incore_nanoda_stack_overflow, incore_outcome, INCORE_UNITS,
                       kernel_outcome, NANODA_STACK_MIB, nanoda_stack_overflow)
 import incore
+from statement_form import UNREDUCED, other_form
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'artifacts'
@@ -394,6 +395,9 @@ def prepare():
             patch_file = ROOT / dep['patch_file']
             if digest(patch_file) != dep['patch_sha256']:
                 raise ValueError('solution compatibility patch digest mismatch')
+            # The files to stage come from git ls-tree HEAD below: a file that a patch adds or renames would be missing there.
+            if subprocess.check_output(['git', '-C', location, 'apply', '--summary', patch_file]).strip():
+                raise ValueError('a solution compatibility patch may only change existing files')
             command(['git', '-C', location, 'apply', '--check', patch_file], f'solution-dependency-{index}-patch-check')
             command(['git', '-C', location, 'apply', patch_file], f'solution-dependency-{index}-patch')
         sources.append((location, dep.get('source_subdir', ''), dep['source_roots'], [], set()))
@@ -444,7 +448,11 @@ def prepare():
     (WORK / 'control/chain-targets.txt').write_text(chain_targets(profile, chains, os.environ.get('BOS_SPLIT') == 'true'))
     if 'direct_submission' in request:
         from submissions import challenge_source
-        (stage / 'VerifierChallenge.lean').write_text(challenge_source(request['direct_submission']))
+        challenge = challenge_source(request['direct_submission'])
+        solution = stage / (profile['solution_module'].replace('.', '/') + '.lean')
+        if other_form(strip_comments(solution.read_text()), strip_comments(challenge)):
+            raise ValueError(UNREDUCED)
+        (stage / 'VerifierChallenge.lean').write_text(challenge)
     else:
         shutil.copyfile(ROOT / profile['challenge_file'], stage / 'VerifierChallenge.lean')
     data = receipt(); data['generated_challenge_sha256'] = digest(stage / 'VerifierChallenge.lean'); save(data)

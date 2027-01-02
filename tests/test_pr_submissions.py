@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import pr_submissions as p
 import submissions as s
+import statement_form
 import verifier as v
 
 
@@ -187,7 +188,7 @@ class PRTests(unittest.TestCase):
                 with self.assertRaises(ValueError):p.validate_run(dict(run,**{key:value}),self.request(),self.pr)
             with self.assertRaises(ValueError):p.validate_run(run,dict(self.request(),test_only=True),self.pr)
 
-    def publish_fixture(self, mutate_pr=None, unsafe=False, conclusion='success', omit_receipt=False, publisher_attempt='2', change_before_close=False, run_event='schedule', artifact_size=None, stage='final', rejection=False, merged_by_other=False, hold=False, gate='ready'):
+    def publish_fixture(self, mutate_pr=None, unsafe=False, conclusion='success', omit_receipt=False, publisher_attempt='2', change_before_close=False, run_event='schedule', artifact_size=None, stage='final', rejection=False, merged_by_other=False, hold=False, gate='ready', setup_error=None):
         request=dict(self.request(),gate=gate)
         if hold:request['derivation']={'status':'computed','hold':True,'closest':{'key':'direct-pr-41','url':'https://github.com/bigospeedrun/verifier/pull/41'}}
         receipt=self.receipt();buf=io.BytesIO()
@@ -203,6 +204,7 @@ class PRTests(unittest.TestCase):
             # A skipped proof leaves verifier.py finalize's placeholder: no provenance, no steps.
             receipt={'schema_version':1,'status':'setup_failed','steps':[],'kernels':{},'run_url':None,'verifier_commit':None,
                      'verification_stage':stage,'total_wall_seconds':0.0,'theorems':{},'artifact_sha256':{}}
+        if setup_error:receipt={'schema_version':1,'status':'setup_failed','steps':[],'kernels':{},'error':setup_error,'request':request['inputs']}
         with zipfile.ZipFile(buf,'w') as z:
             z.writestr('pr-request.json',json.dumps(request))
             if not omit_receipt:z.writestr('receipt.json',json.dumps(receipt))
@@ -268,6 +270,14 @@ class PRTests(unittest.TestCase):
         self.assertTrue(result_comment().endswith('\n\n3SUM board: https://bigospeedrun.com/3sum'))
         self.assertTrue(result_comment(rejection=True).endswith('\n\n3SUM board: https://bigospeedrun.com/3sum'))
         self.assertNotIn('bigospeedrun.com/3sum',result_comment(hold=True))
+
+    def test_a_setup_fault_of_the_submission_is_named_on_the_pr(self):
+        for error,shown in [(statement_form.UNREDUCED,True),('clone failed',False)]:
+            result,calls=self.publish_fixture(setup_error=error,conclusion='failure')
+            self.assertEqual(result['disposition'],'keep_open')
+            body=[c[1]['body'] for c in calls if c[0]=='issues/7/comments' and '<!-- bos-pr-v2 ' in c[1]['body']][0]
+            self.assertEqual('Reason: the theorem `Race.bound` has the right value' in body,shown)
+            self.assertNotIn('clone failed',body)
 
     def test_a_derivation_hold_keeps_a_passing_pr_open_at_both_stages(self):
         for stage in ['lean','final']:

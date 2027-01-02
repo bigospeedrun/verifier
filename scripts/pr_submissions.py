@@ -17,7 +17,7 @@ import zipfile
 from functools import lru_cache
 
 import submissions as s
-from verdicts import AXIOMS, compile_error_comment
+from verdicts import AXIOMS, compile_error_comment, deterministic_setup_failure, reason_line
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = '.github/workflows/submissions.yml'
@@ -642,6 +642,9 @@ def publish_pr(artifact_override=None, stage="final"):
         'disposition': disposition, 'reason': reason, 'merge_commit': None}
     comment = f"<!-- bos-pr-v2 {number} {request['head_sha']} -->\n" + f'PR proof result: **{disposition}**. {reason}.\n\n[Receipt and logs]({url})'
     comment += compile_error_comment(receipt or {})
+    if disposition == 'keep_open' and deterministic_setup_failure(receipt or {}):
+        # A fault of the submission that prepare found: say which one, as on the issue route. A new push is a new check.
+        comment += '\n\n' + reason_line(receipt, reason)
     if disposition == 'claimed_only' and not recovering_merge:
         comment += '\n\n' + s.CLAIMED_TEXT.format(item='PR')
     if request.get('test_only'):

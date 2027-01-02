@@ -27,7 +27,10 @@ class SolutionDependencyTests(unittest.TestCase):
                       'lakefile.lean': 'untrusted build code'})
             for name, data in files.items():
                 p = dest / name; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(data)
+        summary = [b'']
         def tree(args, **kwargs):
+            if 'apply' in args:
+                return summary[0]
             root = Path(args[2])
             return b''.join(f'100644 blob {"a"*40}\t{p.relative_to(root)}\0'.encode()
                             for p in root.rglob('*') if p.is_file())
@@ -51,6 +54,10 @@ class SolutionDependencyTests(unittest.TestCase):
                 self.assertTrue(calls[0][2]['sparse_paths'])
                 control = json.loads((root / 'work/control/lean.json').read_text())
                 self.assertEqual(set(control['permitted_axioms']), {'propext', 'Classical.choice', 'Quot.sound'})
+                # Task 69b5f60c: a source patch that adds a file stops prepare; the new file would be missing in the stage.
+                v.shutil.rmtree(root / 'work'); summary[0] = b' create mode 100644 New.lean\n'
+                with self.assertRaisesRegex(ValueError, 'may only change existing files'):
+                    v.prepare()
 
     def test_matrix_profile_enables_only_nine_fourths(self):
         profile = json.loads((v.ROOT / 'profiles/matrix-nine-fourths.json').read_text())
