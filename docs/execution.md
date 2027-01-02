@@ -711,6 +711,9 @@ definition of the statement copy (it ends in `+ 0`). One test issue per entry of
   definitions the trusted statement depends on, so a changed definition is caught there, not on `Race.bound` (as the
   van der Waerden M2, #268). A build failure there is not the reason we look for;
 - a coefficient of `0` or one below the floor needs no run: the form refuses it (offline tests).
+- the new check of the older rows (`smoke.CLZ_ROWS`, Lead 2027-01-02, "Older rows" under "Check tools of another release"): the
+  author's own commits of #360, #348 and #331, in this order, each on its own maintainer test issue. A run is never
+  imported, so the row, its date and its posts stay as they are. A maintainer reads the result first, also when it is not a pass.
 
 Smoke v1 (issue #271, run 48297613493, verifier `9aa9cfc`, one job): not verified, `axiom_audit_incomplete`. No
 stack overflow. The Lean unit built the 301 source chains one after the other (16,611 s; Lake's 4 workers do not
@@ -1427,7 +1430,8 @@ submission file is built or loaded, so no tool comes from a job where submission
   - **Older rows.** The rows of this board that were Lean Verified before that time were checked by the kernel of v4.33.0-rc2: #330, #331,
     #348, #360 and Anthropic's row. They keep their result. #330, #331 and Anthropic's row also passed Nanoda, whose pin has the fixes for
     #14806 and #14807. The fixture of the full chain below is the commit of #330 (`mvp593/math@4983217`) plus one text file, so the kernel of
-    v4.33.1 has accepted that proof. We have no sign that a row uses such a fault. The other four get the new check next.
+    v4.33.1 has accepted that proof. We have no sign that a row uses such a fault. The other four get the new check next
+    (`smoke.CLZ_ROWS` for #360, #348 and #331; Anthropic's row is a maintainer rerun of its own).
   - **Test** (run 53241701859, GitHub Actions, 2027-01-01). Two small packages, each built and exported on v4.33.0-rc2. A uniform inductive type
     passed in both Comparators. The non-uniform type of Lean's own test `tests/elab/issue_14576_nonuniform.lean` (#14582) passed in the
     Comparator of v4.33.0-rc2 and was rejected by the one of v4.33.1 ("invalid occurrence of datatype").

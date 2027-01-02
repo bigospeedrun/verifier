@@ -553,7 +553,8 @@ class VanDerWaerdenSmokeTests(SilentSmokeBase, unittest.TestCase):
 class CriticalLineZerosSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The critical-line zeros route runs before that problem opens (verifier #264): our own fixture repository, on a
     maintainer test issue only, test_only, silent, no record gate. The statement mutation runs on a branch of it."""
-    TAGS = {smoke.CLZ_TAG: smoke.CLZ_FIXTURE, **smoke.CLZ_MUTATIONS}
+    TAGS = {smoke.CLZ_TAG: smoke.CLZ_FIXTURE, **smoke.CLZ_MUTATIONS, **smoke.CLZ_ROWS}
+    ROWS = 'https://github.com/mvp593/math'
     REPO = 'https://github.com/bigospeedrun/verifier-smoke-critical-line-zeros'
 
     def issue(self,labels=('test',),tag=None,**fields):
@@ -567,7 +568,12 @@ class CriticalLineZerosSmokeTests(SilentSmokeBase, unittest.TestCase):
         self.assertEqual({tag:(p,b,r,c[:7]) for tag,(p,b,r,c) in self.TAGS.items()},
                          {'critical-line-zeros-99c7ec6-v1':('critical-line-zeros','19/27',self.REPO,'99c7ec6'),
                           'critical-line-zeros-m1-bound20-27-99c7ec6-v1':('critical-line-zeros','20/27',self.REPO,'99c7ec6'),
-                          'critical-line-zeros-m2-statement-e7f6e80-v1':('critical-line-zeros','19/27',self.REPO,'e7f6e80')})
+                          'critical-line-zeros-m2-statement-e7f6e80-v1':('critical-line-zeros','19/27',self.REPO,'e7f6e80'),
+                          # The new check of the older rows (Lead, 2027-01-02): the author's own commits, as in #360, #348 and #331.
+                          'critical-line-zeros-row360-0fe909c-v1':('critical-line-zeros','178753653264253/250000000000000',self.ROWS,'0fe909c'),
+                          'critical-line-zeros-row348-5dc3114-v1':('critical-line-zeros','143002679/200000000',self.ROWS,'5dc3114'),
+                          'critical-line-zeros-row331-9af7b8a-v1':('critical-line-zeros','276640/392159',self.ROWS,'9af7b8a')})
+        self.assertTrue(all(len(pinned[3])==40 for pinned in smoke.CLZ_ROWS.values()))
         self.assertEqual(smoke.CLZ_FIXTURE[3],'99c7ec695a2d1d86e931f8bba8a2b15b2a5c23a8')
         self.assertEqual(smoke.CLZ_M2_COMMIT,'e7f6e80edc2094f20c5ae44090c4ad0d9e1420cc')
         # M1 asks for a larger reduced coefficient than the proved 19/27, inside the form range (above the floor, at most 1).

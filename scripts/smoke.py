@@ -200,6 +200,19 @@ CLZ_MUTATIONS = {
     'critical-line-zeros-m1-bound20-27-99c7ec6-v1': ('critical-line-zeros', CLZ_BOUND_UP, CLZ_REPO, CLZ_COMMIT),
     'critical-line-zeros-m2-statement-e7f6e80-v1': ('critical-line-zeros', CLZ_BOUND, CLZ_REPO, CLZ_M2_COMMIT),
 }
+# The new check of the older rows of this board (Lead, 2027-01-02, docs/execution.md, "Older rows"): the kernel of v4.33.0-rc2 accepted
+# them, and the check chain of this board uses the one of v4.33.1. Each pin is the author's own commit and bound (Max Petersen's
+# mvp593/math, public, Apache-2.0), so the run reads the same source as the first check. A test run is never imported: it changes no row
+# and no date. #330 needs no run, because CLZ_COMMIT is its commit. Order: #360, #348, #331.
+CLZ_ROWS_REPO = 'https://github.com/mvp593/math'
+CLZ_ROWS = {
+    'critical-line-zeros-row360-0fe909c-v1': ('critical-line-zeros', '178753653264253/250000000000000', CLZ_ROWS_REPO,
+                                              '0fe909c8388e379dcc07603111b69d4c2cd1aa5a'),
+    'critical-line-zeros-row348-5dc3114-v1': ('critical-line-zeros', '143002679/200000000', CLZ_ROWS_REPO,
+                                              '5dc3114e38a97735dd11f41f25ff7be99323d1c7'),
+    'critical-line-zeros-row331-9af7b8a-v1': ('critical-line-zeros', '276640/392159', CLZ_ROWS_REPO,
+                                              '9af7b8abfb567f561f7168d46f3492719f37b994'),
+}
 # The contingency-tables run before that problem opens (Lead, 2026-12-13, verifier #321), on our own repository
 # bigospeedrun/verifier-smoke-contingency-tables (branch main, 5aa1727: Max Petersen's mvp593/math@6f0043b6 repacked in
 # the Submission layout, Apache-2.0, his LICENSE, NOTICE and README, plus FIXTURE.md; each changed Lean file says so in
@@ -361,7 +374,7 @@ SILENT = {CATALAN_TAG: CATALAN_FIXTURE, SNAKY_TAG: SNAKY_FIXTURE, **SNAKY_MUTATI
           HB_TAG: HB_FIXTURE, **HB_MUTATIONS, SSSP_TAG: SSSP_FIXTURE, **SSSP_MUTATIONS, PG_TAG: PG_FIXTURE, **PG_MUTATIONS,
           SAT_TAG: SAT_FIXTURE, **SAT_MUTATIONS, UDG_TAG: UDG_FIXTURE, **UDG_MUTATIONS,
           MP_TAG: MP_FIXTURE, **MP_MUTATIONS, VDW_TAG: VDW_FIXTURE, **VDW_MUTATIONS,
-          CLZ_TAG: CLZ_FIXTURE, **CLZ_MUTATIONS, CT_TAG: CT_FIXTURE, **CT_MUTATIONS,
+          CLZ_TAG: CLZ_FIXTURE, **CLZ_MUTATIONS, **CLZ_ROWS, CT_TAG: CT_FIXTURE, **CT_MUTATIONS,
           GRH_TAG: GRH_FIXTURE, UC_TAG: UC_FIXTURE, **UC_MUTATIONS, TS_TAG: TS_FIXTURE,
           **MM_FIXTURES, **MM_MUTATIONS, WH_TAG: WH_FIXTURE, **WH_MUTATIONS, SI_TAG: SI_FIXTURE, **SI_MUTATIONS,
           TSP_TAG: TSP_FIXTURE, **TSP_MUTATIONS}
