@@ -5,6 +5,7 @@ import unittest
 import os
 import tempfile
 import json
+from fractions import Fraction
 from unittest.mock import patch, Mock
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import smoke
@@ -956,6 +957,47 @@ class SidorenkoSmokeTests(SilentSmokeBase, unittest.TestCase):
         self.assertFalse(Path('requests').exists())
 
 
+class MetricTspSmokeTests(SilentSmokeBase, unittest.TestCase):
+    """The metric TSP runs before that problem opens (Nil and Lead, 2027-01-01): Mahdi JafariRaviz's public proof in our fixture repository, M1 at a
+    larger saving, the control and two changed statements, on a maintainer test issue only, test_only, silent, no record gate."""
+    TAGS = {smoke.TSP_TAG: smoke.TSP_FIXTURE, **smoke.TSP_MUTATIONS}
+    REPO = 'https://github.com/bigospeedrun/verifier-smoke-metric-tsp'
+
+    def issue(self,labels=('test',),tag=None,**fields):
+        from test_submissions import issue
+        problem,bound,repo,commit=self.TAGS[tag or smoke.TSP_TAG]
+        item=issue(96,**{'problem':problem,'bound':bound,'commit':commit,**fields})
+        item['body']=item['body'].replace('https://github.com/example/proof',repo)
+        return dict(item,labels=[{'name':name} for name in labels])
+
+    def test_fixture(self):
+        self.assertEqual({(p,r) for p,_,r,_ in self.TAGS.values()},{(smoke.TSP_KEY,self.REPO)})
+        self.assertEqual([Fraction(b) for _,b,_,_ in self.TAGS.values()],
+                         [Fraction(1,10**36),Fraction(2,10**36),Fraction(1,10**36),Fraction(1,2),Fraction(1,2)])
+        commits=[c for *_,c in self.TAGS.values()]
+        self.assertEqual((commits[1],len(set(commits))),(commits[0],4))   # M1 is another bound on the passing commit
+        self.assertIn(commits[0][:7],smoke.TSP_TAG)
+        self.assertTrue(set(self.TAGS.items())<=set(smoke.SILENT.items()))
+
+    def test_dispatch_selects_one_silent_split_issue_entry(self):
+        for tag,pinned in self.TAGS.items():
+            with self.subTest(tag=tag):
+                selected=self.dispatch(self.issue(tag=tag))
+                self.assertEqual(smoke.fixture(selected['submission']),pinned)
+                self.assertEqual((selected['test_only'],selected['live_smoke'],selected['lease_kind']),(True,tag,'smoke'))
+                self.assertTrue(smoke.active(selected));self.assertTrue(smoke.silent(selected))
+                self.assertEqual(selected['inputs']['challenge_file'],'challenges/other-metric-tsp/Statement.lean')
+
+    def test_only_a_maintainer_test_issue_with_the_fixture_form(self):
+        for item in [self.issue(labels=()),self.issue(bound='1/1000'),self.issue(commit='b'*40),self.issue(bound='0'),
+                     self.issue(tag='metric-tsp-m2-no-machine-v1',bound='1/3')]:
+            with self.subTest(body=item['body'][:200],labels=item['labels']),self.assertRaises(ValueError):
+                self.dispatch(item)
+        with self.assertRaises(ValueError):
+            self.dispatch(self.issue(),actor='someone-else')
+        self.assertFalse(Path('requests').exists())
+
+
 class GrhMeasureSmokeTests(SilentSmokeBase, unittest.TestCase):
     """The GRH measuring run (Lead, 2026-12-14, verifier #327): leanprover-community/riemann-hypothesis at its own
     v4.35.0 commit, on a maintainer test issue only, test_only, silent, no record gate. Its key is CLOSED, so no
@@ -973,9 +1015,10 @@ class GrhMeasureSmokeTests(SilentSmokeBase, unittest.TestCase):
         self.assertEqual(smoke.GRH_FIXTURE,('grh-measure','1',self.REPO,'2d39be8e0f21c2e58b067f6e70e6d21dc63a4c99'))
         self.assertEqual(smoke.GRH_TAG,'grh-measure-2d39be8-v1')
         self.assertEqual(smoke.SILENT[smoke.GRH_TAG],smoke.GRH_FIXTURE)
-        # The keys of a smoke that are closed to everyone else: this one and the matrix multiplication test key.
+        # The keys of a smoke that are closed to everyone else: this one, the matrix multiplication test key, and a route that
+        # is not open yet.
         self.assertIn('grh-measure',s.CLOSED)
-        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure',smoke.MM_KEY})
+        self.assertEqual({p for _,(p,*_rest) in smoke.SILENT.items()}&s.CLOSED,{'grh-measure',smoke.MM_KEY,smoke.TSP_KEY})
 
     def test_dispatch_selects_one_silent_issue_entry(self):
         selected=self.dispatch(self.issue())

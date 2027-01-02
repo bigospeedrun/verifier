@@ -148,8 +148,8 @@ parsed exports while `leanchecker` runs: on GRH (run 49831583523) that was 6.94 
 about 3.7 GB left under the cap, and a desktop test showed that lake does not give that memory back (2026-12-20).
 `profiles/tools-incore-v4.35.0.json` has the lean4export pin and the two natlit patches of `tools-v4.35.0.json`. Its
 only board is grh-measure. `profiles/tools-incore-v4.36.0.json` has the lean4export, elan and nanoda pins and the two
-natlit patches of `tools-v4.36.0.json`. Its only board is union-closed (the Lead's pick for the first open board,
-2026-12-20: its standalone Comparator `e3dcf30` is the last one, and the board had no submission yet). Desktop run of
+natlit patches of `tools-v4.36.0.json`. Its boards are union-closed (the Lead's pick for the first open board,
+2026-12-20: its standalone Comparator `e3dcf30` is the last one, and the board had no submission yet) and metric-tsp. Desktop run of
 setup's in-core path for that profile (our code and the self-test fixtures only, 2026-12-20): lean4export build, NatTest,
 primitiveTargets, bos-compare, the exporter leg (all 7 sources byte-equal to v4.36.0's `leanexport`), the 7 verdict
 cases equal to upstream, and the nanoda build passed in 37 s.
@@ -958,6 +958,25 @@ Results (verifier `63a3fdab`, 2027-01-01):
   `statement_mismatch` on `BigOSpeedrun.Sidorenko.Bound`, after a complete build and a passing axiom audit;
 - M3 (issue #494, run 53217238699, challenge `7b04a7aa`) ended `not_verified` (`lean_not_passed`), as designed: Lean reported
   `statement_mismatch` on `OAI.SidorenkoCounterexample.NonDirectPairProfile`, after a complete build and a passing axiom audit.
+
+### Metric TSP runs (maintainers only)
+
+The `metric-tsp` route (Nil and Lead, 2027-01-01) stays in `submissions.CLOSED` until these runs end as designed. They use our own repository
+`https://github.com/bigospeedrun/verifier-smoke-metric-tsp`. Its branch `main` is Mahdi JafariRaviz's public proof (MetricTSPBelow3Over2 at
+`46e728bc`, Apache-2.0) in the Submission layout, with the files that it imports from six other packages and our bridge. He did not submit it, so
+no run gives a row. One test issue per entry of `smoke.TSP_FIXTURE` and `smoke.TSP_MUTATIONS`. They post nothing. Read the receipts.
+
+- the smoke (branch `main`, saving `1/10^36`) must pass, with only `propext`, `Classical.choice` and `Quot.sound` on `Race.bound`;
+- M1 (`2/10^36` on the same commit) must end with `statement_mismatch` on `Race.bound`;
+- the control (branch `control-sorry`) must fail the axiom audit on `sorryAx`;
+- M2 (branch `m2-no-machine`: the copied `HasRatio` has no machine, so the cheapest tour itself gives the saving `1/2`, and the proof builds)
+  must end with `statement_mismatch` on `BigOSpeedrun.MetricTSP.HasRatio`;
+- M3 (branch `m3-three-cities`: an instance has exactly 3 cities, and the proof of `1/2` builds) must end with `statement_mismatch` on
+  `BigOSpeedrun.MetricTSP.Instance` or one of its parts. A build failure in M1, M2 or M3 is not the reason we look for;
+- a saving above `1/2` or a negative one needs no run: the form refuses it (offline tests).
+
+The runner is `github-split`, as two timed runs on branches showed (2027-01-01, Lean v4.36.0, 3 Lake workers, in-core check): a proof of 825
+modules took 47 minutes in total, and one of 7,489 modules took 131 minutes to build and 80 minutes to check, with at most 5.4 GiB.
 
 ### Matrix multiplication runs (maintainers only)
 

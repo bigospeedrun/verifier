@@ -890,7 +890,8 @@ class BuildPinTests(Base):
         self.assertEqual(profiles['3sum']['lake_workers_start'], 3)
         self.assertEqual(v.first_lake_workers({'profile': profiles['3sum']}), 3)
         starts = {k: p['lake_workers_start'] for k, p in profiles.items() if isinstance(p, dict) and 'lake_workers_start' in p}
-        self.assertEqual(starts, {'3sum': 3, 'catalan': 1, '3sat': 2})
+        # metric-tsp: both timed runs of 2027-01-01 used 3 workers (at most 5.4 GiB).
+        self.assertEqual(starts, {'3sum': 3, 'catalan': 1, '3sat': 2, 'metric-tsp': 3})
         data = v.receipt(); data['profile'] = profiles['3sum']; v.save(data)
         launched, _ = self.run_build(['oom-kill', 'success'])
         self.assertEqual([a[-1] for a in launched], ['3', '2'])

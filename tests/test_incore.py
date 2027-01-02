@@ -209,7 +209,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(pins, {'checker': 'incore', **{k: v36[k] for k in ['lean4export', 'elan_version', 'elan_tar_sha256',
                                                                               'lean4export_patches', 'nanoda']}})
         users = [name for name, p in direct.items() if p.get('tools_file') == 'profiles/tools-incore-v4.36.0.json']
-        self.assertEqual(users, ['union-closed'])
+        self.assertEqual(users, ['union-closed', 'metric-tsp'])
         self.assertEqual(direct['union-closed']['lean_toolchain'], 'leanprover/lean4:v4.36.0')
         self.assertNotIn('nanoda', direct['union-closed'])
         v.check_incore_profile(direct['union-closed'])

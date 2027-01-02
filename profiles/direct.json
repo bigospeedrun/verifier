@@ -474,5 +474,24 @@
     "bound_kind": "overhead",
     "upstream_commit": "fd4aeeb2ee4fc729c18d98444fed42fd0529eeeb",
     "runner": "github-split"
+  },
+  "metric-tsp": {
+    "challenge_file": "challenges/other-metric-tsp/Statement.lean",
+    "challenge_sha256": "0578b6844af5f24d93755dd7559cc3962399da25abe3ac67351088ceb71bf335",
+    "lean_toolchain": "leanprover/lean4:v4.36.0",
+    "manifest_file": "profiles/v4.36.0-lake-manifest.json",
+    "tools_file": "profiles/tools-incore-v4.36.0.json",
+    "solution_module": "Submission",
+    "source_roots": [
+      "Submission"
+    ],
+    "theorem_names": [
+      "Race.bound"
+    ],
+    "bound_kind": "saving",
+    "maximum": "1/2",
+    "upstream_commit": "46e728bc332b8c1226ac46e453ef138f6aeef9f8",
+    "runner": "github-split",
+    "lake_workers_start": 3
   }
 }

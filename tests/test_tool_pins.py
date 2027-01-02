@@ -75,7 +75,7 @@ class ToolPinTests(unittest.TestCase):
         # tools-v4.35.0.json (grh-measure): the patched build and its NatTest passed on Lean v4.35.0 only (desktop,
         # 2026-12-19; also on v4.33.0-rc2 for the file that has dropped them since).
         # tools-incore-v4.35.0.json (task 49290141) has the same lean4export pin and patches.
-        # tools-incore-v4.36.0.json (union-closed, task 49290141) too, on the build of tools-v4.36.0.json.
+        # tools-incore-v4.36.0.json (union-closed, task 49290141, and metric-tsp) too, on the build of tools-v4.36.0.json.
         for name, toolchain in [('profiles/tools-v4.35.0.json', 'leanprover/lean4:v4.35.0'),
                                 ('profiles/tools-incore-v4.35.0.json', 'leanprover/lean4:v4.35.0'),
                                 ('profiles/tools-incore-v4.36.0.json', 'leanprover/lean4:v4.36.0')]:

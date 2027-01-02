@@ -94,6 +94,31 @@ is that repository after these steps. Its NOTICE lists each change.
    [open a submission issue](https://github.com/bigospeedrun/verifier/issues/new/choose)
    with the full commit SHA and the bound.
 
+## A proof that uses other packages
+
+A proof often imports more Lake packages than Mathlib, and one package can have thousands of files. Then copy only the files that the
+proof needs. [`scripts/convert_closure.py`](../scripts/convert_closure.py) starts at your main module, follows its imports, copies each file
+into `Submission/` and adds the prefix `Submission.` to the imports. It changes no other line, with one exception: our build sets only
+`autoImplicit = false`, so the Lean options of each package go into its files as `set_option` lines after the imports.
+
+1. Get each package at the commit in your `lake-manifest.json`. Do not include Mathlib and the packages that Mathlib itself uses.
+2. Write `packages.json`. Take the roots and the options from the `lakefile` of each package. Leave out `autoImplicit = false`, and options
+   that only change how Lean prints (`pp.unicode.fun`):
+
+   ```json
+   [
+     {"folder": "../my-proof", "roots": ["MyProof"], "options": {}},
+     {"folder": "../other-package", "roots": ["Other"], "options": {"autoImplicit": true, "maxSynthPendingDepth": 3},
+      "note": "Changed: import names and set_option lines. Source: https://github.com/OWNER/REPO at COMMIT"}
+   ]
+   ```
+
+3. Run `python3 scripts/convert_closure.py packages.json ../converted MyProof.Main`. Then go on with step 4 above.
+4. Keep the `LICENSE` and `NOTICE` files of each package (step 7). The optional `note` becomes the first line of each changed file.
+
+Our metric TSP test fixture, [`bigospeedrun/verifier-smoke-metric-tsp`](https://github.com/bigospeedrun/verifier-smoke-metric-tsp), comes from this
+script: 825 files of seven packages.
+
 ## Reference script for steps 2 and 3
 
 This is the script that made the smoke fixture, in a general form. Run it from
