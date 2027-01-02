@@ -33,5 +33,22 @@
         "segment_margin_seconds": 3600
       }
     }
+  },
+  {
+    "problem": "critical-line-zeros",
+    "repo_url": "https://github.com/bigospeedrun/verifier-smoke-critical-line-zeros",
+    "commit": "99c7ec695a2d1d86e931f8bba8a2b15b2a5c23a8",
+    "execution": {
+      "runner": "github-chain",
+      "tools_file": "profiles/tools-chain-v4.33.0-rc2.json",
+      "lake_workers_start": 4,
+      "chain": {
+        "max_build_jobs": 4,
+        "max_check_jobs": 6,
+        "max_hours": 30,
+        "segment_parts": 5,
+        "segment_margin_seconds": 3600
+      }
+    }
   }
 ]

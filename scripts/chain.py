@@ -30,7 +30,7 @@ BUILD_LEGS = ['build1', 'build2', 'build3', 'build4']
 CHECK_LEGS = ['check1', 'check2', 'check3', 'check4', 'check5', 'check6']
 LEGS = BUILD_LEGS + ['export'] + CHECK_LEGS
 # Caps a profile may lower (profile 'chain'): the jobs that the workflow declares, and the hours from the start of
-# build1 after which no new job starts. queue_lease has no time expiry: a chain holds the queue for all its time.
+# build1 after which no new job starts. queue_lease has no time expiry: a chain holds the chain lease for all its time.
 MAX_HOURS = 30
 EXPORT_ARTIFACT = v.ROOT / 'export-artifact'
 EXPORT_FILES = {'solution': 'solution.export.zst', 'challenge': 'challenge.export.zst'}
@@ -231,12 +231,22 @@ def check():
     segment(restore_export(), int(start), hash_from)
 
 
+def checker(data):
+    """The Lean release and the Comparator pin that run the segments: the kernel that checks the proof. For a tools file with
+    check_toolchain it is not the release of the build, so the receipt names it (the site's importer reads it)."""
+    pins = data.get('tool_pins') or {}
+    other = v.check_toolchain(pins)
+    if other:
+        return {'lean_toolchain': other, 'comparator': json.loads((v.ROOT / v.CHAIN_TOOLS[other]).read_text())['comparator']}
+    return {'lean_toolchain': (data.get('request') or {}).get('lean_toolchain'), 'comparator': pins.get('comparator')}
+
+
 def segment(export_sha256, start, hash_from):
     """One segment unit, with a new empty /tmp. Its record goes to the receipt's chain_segment field."""
     data = v.receipt()
     deadline = data['started_unix'] + v.DEADLINE_SECONDS
     remaining = deadline - time.time()
-    record = {'export_sha256': export_sha256, 'from': start, 'expected_hash_from': hash_from}
+    record = {'export_sha256': export_sha256, 'from': start, 'expected_hash_from': hash_from, 'checker': checker(data)}
     cap = caps(data.get('profile') or {})
     margin = cap['segment_margin_seconds']
     if remaining < margin + SEGMENT_WORK_SECONDS:
@@ -251,7 +261,8 @@ def segment(export_sha256, start, hash_from):
             str(control / 'export/challenge.export') if start == 0 else '-', '/tmp/segment.json', str(start),
             str(budget_ms), '0', str(cap['segment_parts'])]
     v.write_json(control / 'check-args.json', args)
-    command_args = v.sandbox_args(scratch=scratch) + ['/usr/bin/python3', str(control / 'inside.py'), str(v.WORK), 'check']
+    command_args = v.sandbox_args(scratch=scratch) + ['/usr/bin/python3', str(control / 'inside.py'), str(v.WORK), 'check',
+                                                        v.checker_folder(data.get('tool_pins') or {})]
     code, systemd_result, guard_stop, unit_start, usage = v.launch_github('check', command_args, deadline)
     record.update(exit_code=code, systemd_result=systemd_result, guard_stop=guard_stop,
                   wall_seconds=round(time.monotonic() - unit_start, 3), **usage, log='check.log')
@@ -306,7 +317,7 @@ def leg():
                 pack, result, outcome = '', 'stop', {'status': 'incomplete', 'reason': 'build_not_run'}
             state.update(build=result, outcome=outcome)
             out['done'] = 'true' if result == 'done' and pack else 'false'
-            # No job starts after max_hours, the export job too (Integrations N1): a chain holds the queue lease
+            # No job starts after max_hours, the export job too (Integrations N1): a chain holds the chain lease
             # for at most max_hours plus one job.
             if out['done'] == 'true' and not within_hours(started, profile):
                 out['done'] = 'false'
@@ -556,7 +567,12 @@ def final():
                         if export.get('axiom_audit', {}).get('status') == 'passed' else {'status': 'not_started'})
             else:
                 sha = (record.get('files') or {}).get('solution', {}).get('sha256')
-                lean = coverage([s for s in segments if isinstance(s, dict)], sha)
+                segments = [s for s in segments if isinstance(s, dict)]
+                lean = coverage(segments, sha)
+                # One kernel for the whole walk: every segment names the same checker.
+                if any(s.get('checker') != segments[0].get('checker') for s in segments):
+                    lean = {'status': 'incomplete', 'reason': 'chain_coverage'}
+                lean['checker'] = segments[0].get('checker')
         lean['segments_detail'] = [
             {'leg': n, **{k: (legs[n].get('chain_segment') or {}).get(k) for k in ['status', 'reason', 'from', 'wall_seconds',
                                                                                      'sampled_peak_cgroup_bytes', 'sampled_peak_nocache_bytes', 'systemd_result']},

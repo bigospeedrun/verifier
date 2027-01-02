@@ -15,6 +15,11 @@ comparator = work / 'tools/comparator/.lake/build/bin/comparator'
 if phase == 'check':
     # A segment of a chain's kernel check (chain.py): Comparator on export files only. No Lake, no build, no
     # submission code; the trusted controller wrote the arguments.
+    # argv[3]: the folder of the Comparator that runs the segments (verifier.checker_folder).
+    checker = sys.argv[3] if len(sys.argv) == 4 else ''
+    if checker not in ['comparator', 'comparator-check']:
+        raise ValueError('invalid checker folder')
+    comparator = work / 'tools' / checker / '.lake/build/bin/comparator'
     args = json.loads((work / 'control/check-args.json').read_text())
     if not isinstance(args, list) or not args or args[0] != '--bos-check' or not all(isinstance(a, str) for a in args):
         raise ValueError('invalid check arguments')

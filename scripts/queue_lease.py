@@ -14,6 +14,10 @@ import verdicts
 
 REF = 'heads/automation/submission-queue'
 SMOKE_REF = 'heads/automation/smoke-queue'
+# The check chains (runner github-chain) have their own lease (task 3b9a57cf, Lead 2027-01-01): a chain runs for 10 to 30 hours,
+# and with one lease no other submission started in that time (#470 on 2026-12-31: seven issues waited). A second scan
+# (submissions.yml, the schedule that sets BOS_QUEUE=chain) takes this lease and admits one chain.
+CHAIN_REF = 'heads/automation/chain-queue'
 
 
 class Lease:
@@ -74,6 +78,32 @@ def admission_key(request):
     else:
         identity = ['issue', request['issue_number'], request['submission_sha256'], request['issue_body_sha256']]
     return hashlib.sha256(s.canonical(identity).encode()).hexdigest()
+
+
+def lease_ref(selected):
+    """The lease that owns the run of this issue request: a maintainer smoke, a check chain, or every other submission."""
+    import smoke
+    if smoke.active(selected) and selected.get('lease_kind') == 'smoke':
+        return SMOKE_REF
+    return CHAIN_REF if s.runner(selected['submission']) == 'github-chain' else REF
+
+
+def peek(ref):
+    """The lease at ref for reading only (no owner check, never saved), or None when the ref does not exist."""
+    try:
+        sha = s.api('git/ref/' + ref)['object']['sha']
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+    return Lease(sha, None, None, ref)
+
+
+def admitted_at(ref, key):
+    """True when the tree of ref has an admission record of key. Each scan asks this of the OTHER lease before it reserves: a
+    profile or a pin can move a source between the two leases, and its old record must still stop a second run."""
+    lease = peek(ref)
+    return lease is not None and lease.admitted(key)
 
 
 def admission_path(key):
@@ -212,8 +242,9 @@ def old_files(run_id, attempt, number):
     return pr.read_archive(pr.api(f"actions/artifacts/{artifact['id']}/zip", raw=True), artifact)
 
 
-def requeue(number, reason, sha, actor, ref=REF):
+def requeue(number, reason, sha, actor):
     """Remove the one admission record of issue `number`, once per issue per verifier commit sha, and say so in the lease tree.
+    The record can be in the tree of either lease (REF or CHAIN_REF); the lease that has it is the one that is taken and changed.
     Refused (nothing changed) unless: the site trust file lists this verifier commit; the issue is an open submission issue;
     the lease is free; the issue has a record; the old run's receipt ended without a verdict (verdicts.no_verdict), or the completed old
     run attempt has no final receipt at all (runner lost or cancelled before the upload); the old run used another
@@ -237,6 +268,7 @@ def requeue(number, reason, sha, actor, ref=REF):
     if submission is None or submission['problem'] in s.CLOSED:
         raise Refused('not an open submission issue of an open problem (a PR, a closed issue and an edited form have other paths)')
     key = admission_key(s.issue_request(issue, submission))
+    ref = CHAIN_REF if admitted_at(CHAIN_REF, key) else REF
     lease = acquire(ref)
     if lease is None:
         raise Refused(f'lease held by run {holder(ref)}; dispatch again when that run is completed')

@@ -323,7 +323,7 @@ def validate_submission(value):
         # A Snaky bound counts Maker moves (Lead, 2026-11-02, verifier #106), a prime gaps bound is a gap between
         # primes (2026-11-06): a whole number, no fraction.
         if value['problem'] in WHOLE and bound.denominator != 1:
-            raise ValueError(f"bound must be a whole number of {WHOLE[value['problem']]} for {value['problem']}")
+            raise ValueError(WHOLE_ERROR.get(value['problem']) or f"bound must be a whole number of {WHOLE[value['problem']]} for {value['problem']}")
         bound_text = str(bound)
     if not isinstance(value['repo_url'], str) or not re.fullmatch(r'https://github\.com/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}', value['repo_url']):
         raise ValueError('repo_url must be a public GitHub repository URL without query or credentials')
@@ -365,6 +365,8 @@ OTHER = {'average-sensitivity', 'catalan', 'snaky', 'heilbronn-triangle', 'prime
 # Problems whose bound is a whole number (the form refuses a fraction), and what it counts.
 WHOLE = {'snaky': 'Maker moves', 'prime-gaps': 'the gap between consecutive primes',
          'unit-distance-grid': 'indexed grid edges', 'sidorenko': 'the constant C in -D + C'}
+# The refusal of a fraction where that sentence does not fit.
+WHOLE_ERROR = {'sidorenko': 'the constant C must be a whole number for sidorenko'}
 # The proposition of each whole-number target (the theorem Race.bound has this type with the bound after it).
 WHOLE_TARGET = {'snaky': 'BigOSpeedrun.Snaky.Bound', 'prime-gaps': 'BigOSpeedrun.PrimeGaps.Bound',
                 'unit-distance-grid': 'GridRefinement.Bound.{0}', 'sidorenko': 'BigOSpeedrun.Sidorenko.Bound'}
@@ -432,9 +434,9 @@ HIGHER = {'dft', 'heilbronn-triangle', '3sat', 'matroid-prophet', 'van-der-waerd
 # smokes run it (smoke.MM_FIXTURES, test_only), and it publishes nothing.
 # The depth-two Walsh-Hadamard transform (Nil and Lead, 2026-12-31) opened after its maintainer runs (issues #485 to #489,
 # docs/execution.md): our 3/2 proof passed, so PROVED below has its ground, and the four changed runs were refused as designed.
-# The Sidorenko constant (verifier #478, Lead 2027-01-01) is closed until its maintainer runs pass (smoke.SI_FIXTURE,
-# smoke.SI_MUTATIONS).
-CLOSED = {'grh-measure', 'matrix-multiplication-cubic', 'sidorenko'}
+# The Sidorenko constant (verifier #478, Lead 2027-01-01) opened after its maintainer runs (issues #490 to #494,
+# docs/execution.md): OpenAI's count 1641 passed, so PROVED below has its ground, and the four changed runs were refused as designed.
+CLOSED = {'grh-measure', 'matrix-multiplication-cubic'}
 
 
 def form_error(body):
@@ -1224,8 +1226,8 @@ def acknowledge():
             return
         if 'pull_request' in item:
             budget['calls'] += 3
-            text = ('Received. This proof PR waits for the verifier queue: one proof run runs at a time, and the '
-                    'queue is checked every 30 minutes. The result is posted here.' if pr.proof_candidate(pull) else
+            text = ('Received. This proof PR waits for the verifier queue, which is checked every 30 minutes. '
+                    'Submissions can wait for earlier runs. The result is posted here.' if pr.proof_candidate(pull) else
                     'Received. This PR changes no submissions/ folder, so it starts no proof run. A maintainer '
                     'reviews it and answers here.')
         elif isinstance(submission, dict) and submission['problem'] in CLOSED:
@@ -1235,8 +1237,8 @@ def acknowledge():
             text = ('Received, but this submission cannot start a proof run: ' + str(submission) + '. Edit this '
                     'issue to fix the form; the edit starts a new check.')
         else:
-            text = ('Received. The verifier checks submissions every 30 minutes and runs one proof at a time, '
-                    'so this run can wait for the current one. The result is posted here.')
+            text = ('Received. The verifier checks submissions every 30 minutes. '
+                    'Submissions can wait for earlier runs. The result is posted here.')
         posted = call(f'issues/{number}/comments', {'body': marker + '\n' + text})
         # Two runs can overlap (an issue event and the schedule). Keep only the oldest reply with this
         # marker: delete ours when an older one exists.
@@ -1344,12 +1346,25 @@ def release():
             print(f'Release of #{number} failed: {type(error).__name__}', flush=True)
 
 
+def chain_scan():
+    """True in the scan that admits check chains only: submissions.yml sets BOS_QUEUE=chain for its second schedule."""
+    queue = os.environ.get('BOS_QUEUE', 'main')
+    if queue not in ['main', 'chain']:
+        raise ValueError('BOS_QUEUE must be main or chain')
+    return queue == 'chain'
+
+
 def select_bounded():
-    """One trusted batch; resumable 40-candidate/4-minute scan, ten accounts."""
+    """One trusted batch; resumable 40-candidate/4-minute scan, ten accounts. A chain scan admits one check chain."""
     import queue_lease
-    import pr_submissions as pr
+    chains = chain_scan()
     selected, authors = [], set()
     selection_outputs(selected)
+    if chains:
+        lease = queue_lease.acquire(queue_lease.CHAIN_REF)
+        if lease is not None:
+            scan(lease, selected, authors, True)
+        return
     try:
         acknowledge()
     except Exception as error:  # A non-critical pass: any error stops only the pass, never the selection.
@@ -1365,12 +1380,22 @@ def select_bounded():
     import smoke
     if smoke.dispatch(lease):
         return
+    scan(lease, selected, authors, False)
+
+
+def scan(lease, selected, authors, chains):
+    """Walk the open issues and PRs from the cursor of this lease. The main scan (chains False) handles everything, but it leaves a
+    check chain that qualifies for a run to the chain scan, with no reservation. The chain scan looks at nothing else and
+    takes one, so at most one public chain runs at a time, beside the batch of the main lease."""
+    import queue_lease
+    import pr_submissions as pr
+    other, limit = (queue_lease.REF, 1) if chains else (queue_lease.CHAIN_REF, 9)
     Path('requests').mkdir(exist_ok=True)
     import derivation
     reader = derivation.Reader()  # One derivation call budget and cache for the whole scan.
     deadline = time.monotonic() + 240
     scanned = 0
-    while scanned < 40 and len(selected) < 9 and time.monotonic() < deadline:
+    while scanned < 40 and len(selected) < limit and time.monotonic() < deadline:
         page, offset = lease.state['page'], lease.state['offset']
         batch = api(f'issues?state=open&sort=created&direction=asc&per_page=50&page={page}')
         if offset >= len(batch):
@@ -1378,7 +1403,7 @@ def select_bounded():
             lease.save()
             break
         for index in range(offset, len(batch)):
-            if scanned >= 40 or len(selected) >= 9 or time.monotonic() >= deadline:
+            if scanned >= 40 or len(selected) >= limit or time.monotonic() >= deadline:
                 return
             issue = batch[index]
             # Persist after each bounded candidate, including invalid submissions.
@@ -1390,6 +1415,8 @@ def select_bounded():
                     continue
                 # A maintainer test issue (a label needs triage rights) runs only by dispatch (smoke.py).
                 if 'pull_request' not in issue and TEST_LABEL in [label.get('name') for label in issue.get('labels') or [] if isinstance(label, dict)]:
+                    continue
+                if chains and not chain_issue(issue):
                     continue
                 # One bounded comments page; do not walk attacker-sized threads.
                 comments = api(f"issues/{issue['number']}/comments?per_page=100&page=1")
@@ -1407,10 +1434,15 @@ def select_bounded():
                         continue
                     request = issue_request(issue, submission)
                     digest = request['submission_sha256']
-                    if lease.admitted(queue_lease.admission_key(request)):
+                    key = queue_lease.admission_key(request)
+                    # Also the other lease, and before the record check: a chain that runs for hours is open, and the board can move in that
+                    # time. Without this, the main scan would close it as Claimed-only while its proof is checked.
+                    if lease.admitted(key) or queue_lease.admitted_at(other, key):
                         continue
                     record = current_record(submission['problem'], request['issue_url'])
                     qualifies = qualifies_for_run(submission, record)
+                    if (runner(submission) == 'github-chain' and qualifies) != chains:
+                        continue  # A chain that qualifies belongs to the chain scan, a Claimed-only one to the main scan.
                     if qualifies or not derivation.reported(issue['number'], digest, comments):
                         report = derivation.safe_report(reader, submission['problem'], login, f"direct-issue-{issue['number']}",
                                                         lambda: derivation.issue_files(reader, submission), defer=qualifies)
@@ -1446,6 +1478,17 @@ def select_bounded():
             break
 
 
+def chain_issue(issue):
+    """True for an issue whose form is valid and whose source runs on a check chain. The chain route has no pull requests."""
+    if 'pull_request' in issue:
+        return False
+    try:
+        submission = issue_input(issue)
+    except ValueError:
+        return False
+    return submission is not None and submission['problem'] not in CLOSED and runner(submission) == 'github-chain'
+
+
 def materialize():
     number = os.environ['ISSUE_NUMBER']
     if not re.fullmatch('[1-9][0-9]*', number):
@@ -1463,7 +1506,7 @@ def preflight():
     # site's current record advanced after batch selection.
     selected = json.loads(Path('request/request.json').read_text())
     smoke_test = __import__('smoke').active(selected)
-    queue_lease.assert_owner(queue_lease.SMOKE_REF if smoke_test and selected.get('lease_kind') == 'smoke' else queue_lease.REF)
+    queue_lease.assert_owner(queue_lease.lease_ref(selected))
     current = api(f"issues/{selected['issue_number']}")
     try:
         candidate = issue_input(current, smoke=smoke_test)

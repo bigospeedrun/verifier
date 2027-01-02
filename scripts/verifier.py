@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from verdicts import (admission, chain_receipt, incore_nanoda_outcome, incore_nanoda_stack_overflow, incore_outcome, INCORE_UNITS,
                       kernel_outcome, NANODA_STACK_MIB, nanoda_stack_overflow)
 import incore
+from statement_form import UNREDUCED, other_form
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'artifacts'
@@ -394,6 +395,9 @@ def prepare():
             patch_file = ROOT / dep['patch_file']
             if digest(patch_file) != dep['patch_sha256']:
                 raise ValueError('solution compatibility patch digest mismatch')
+            # The files to stage come from git ls-tree HEAD below: a file that a patch adds or renames would be missing there.
+            if subprocess.check_output(['git', '-C', location, 'apply', '--summary', patch_file]).strip():
+                raise ValueError('a solution compatibility patch may only change existing files')
             command(['git', '-C', location, 'apply', '--check', patch_file], f'solution-dependency-{index}-patch-check')
             command(['git', '-C', location, 'apply', patch_file], f'solution-dependency-{index}-patch')
         sources.append((location, dep.get('source_subdir', ''), dep['source_roots'], [], set()))
@@ -431,8 +435,8 @@ def prepare():
                 if source.stat().st_size > 20_000_000:
                     raise ValueError('individual Lean source exceeds 20 MB')
             total += source.stat().st_size
-            if total > 150_000_000:
-                raise ValueError('Lean source input exceeds 150 MB')
+            if total > 160_000_000:
+                raise ValueError('Lean source input exceeds 160 MB')
             target = stage / rel
             if target.exists():
                 raise ValueError('solution dependency collides with a staged source module')
@@ -444,7 +448,11 @@ def prepare():
     (WORK / 'control/chain-targets.txt').write_text(chain_targets(profile, chains, os.environ.get('BOS_SPLIT') == 'true'))
     if 'direct_submission' in request:
         from submissions import challenge_source
-        (stage / 'VerifierChallenge.lean').write_text(challenge_source(request['direct_submission']))
+        challenge = challenge_source(request['direct_submission'])
+        solution = stage / (profile['solution_module'].replace('.', '/') + '.lean')
+        if other_form(strip_comments(solution.read_text()), strip_comments(challenge)):
+            raise ValueError(UNREDUCED)
+        (stage / 'VerifierChallenge.lean').write_text(challenge)
     else:
         shutil.copyfile(ROOT / profile['challenge_file'], stage / 'VerifierChallenge.lean')
     data = receipt(); data['generated_challenge_sha256'] = digest(stage / 'VerifierChallenge.lean'); save(data)
@@ -486,13 +494,40 @@ SELFTEST_TARGETS = ['Nat.add_comm', 'Nat.lt_irrefl', 'List.length', 'List.length
                     'Quot.sound', 'Classical.choice']
 
 
-def segment_self_test(tools, lean, env):
+def check_toolchain(pins):
+    """The Lean release of the Comparator that runs a chain's segments, when it is not the release of the board (tools file
+    key check_toolchain, docs/execution.md, Check tools of another release), or None."""
+    return pins.get('check_toolchain')
+
+
+def checker_folder(pins):
+    return 'comparator-check' if check_toolchain(pins) else 'comparator'
+
+
+def build_checker(pins, tools, lean, env):
+    """The Comparator of check_toolchain, from the reviewed chain tools file of that release. It only reads export files
+    (--bos-check), so its lean4export is only the parser. lean: the bin folder of that release."""
+    other = json.loads((ROOT / CHAIN_TOOLS[check_toolchain(pins)]).read_text())
+    folder = tools / checker_folder(pins)
+    clone('https://github.com/leanprover/comparator.git', other['comparator'], folder, 'tool-checker')
+    exporter = folder / '.lake/packages/lean4export'
+    exporter.parent.mkdir(parents=True)
+    clone('https://github.com/leanprover/lean4export.git', other['lean4export'], exporter, 'tool-checker-exporter')
+    apply_exporter_patches(other, exporter, 'lean4export_patches', 'tool-checker-exporter')
+    apply_exporter_patches(other, folder, 'comparator_patches', 'tool-checker')
+    for path in [folder, exporter]:
+        (path / 'lean-toolchain').write_text(check_toolchain(pins) + '\n')
+    command([lean / 'lake', 'build', 'comparator'], 'build-checker', folder, dict(env, PATH=f'{lean}:{env["PATH"]}'))
+
+
+def segment_self_test(tools, lean, env, checker='comparator'):
     """Trusted, before any submission code: the segmented check gives the same result as Lean's own replay
     (`--bos-selftest`: one segment and segments of 7, 23 and 97 declarations, on the export as it is and on three
-    tampered copies), and the CLI mode stops at its deadline and continues (docs/execution.md, Segmented check)."""
+    tampered copies), and the CLI mode stops at its deadline and continues (docs/execution.md, Segmented check).
+    The export is always that of the board's release; checker is the folder of the Comparator that runs the segments."""
     folder = WORK / 'control/selftest'; folder.mkdir()
     exporter = tools / 'comparator/.lake/packages/lean4export/.lake/build/bin/lean4export'
-    comparator = tools / 'comparator/.lake/build/bin/comparator'
+    comparator = tools / checker / '.lake/build/bin/comparator'
     export = folder / 'init.export'
     print('segment-selftest-export: started', flush=True)
     with export.open('wb') as out:
@@ -619,9 +654,10 @@ def require_bwrap_profile():
         raise RuntimeError(f'unsupported runner image: {BWRAP_PROFILE} is missing (the verifier runs on Ubuntu {RUNNER_UBUNTU} only)')
 
 
-def build_comparator_tools(pins, tools, toolchain, lean, env):
+def build_comparator_tools(pins, tools, toolchain, lean, env, check_lean=None):
     """Setup's Comparator and lean4export: clone the pins, apply the reviewed patches, build, and run the self-tests of
-    the patches. Its own function so the desktop build evidence runs the same code (docs/execution.md)."""
+    the patches. Its own function so the desktop build evidence runs the same code (docs/execution.md). check_lean: the
+    bin folder of check_toolchain, when the tools file has one."""
     clone('https://github.com/leanprover/comparator.git', pins['comparator'], tools / 'comparator', 'tool-comparator')
     exporter = tools / 'comparator/.lake/packages/lean4export'
     exporter.parent.mkdir(parents=True)
@@ -642,8 +678,10 @@ def build_comparator_tools(pins, tools, toolchain, lean, env):
         exporter_self_test(exporter, tools / 'nattest', lean, env)
     if reference:
         exporter_identity_test(exporter, reference, tools, toolchain, lean, env)
+    if check_toolchain(pins):
+        build_checker(pins, tools, check_lean, env)
     if pins.get('comparator_patches'):
-        segment_self_test(tools, lean, env)
+        segment_self_test(tools, lean, env, checker_folder(pins))
 
 
 # The in-core check (task 49290141, Lead GO 2026-12-20, option A; docs/execution.md, In-core check). A tools file with
@@ -816,7 +854,10 @@ def setup():
             clone('https://github.com/ammkrn/nanoda_lib.git', pins['nanoda'], tools / 'nanoda', 'tool-nanoda')
             command(['cargo', 'build', '--release', '--locked', '-j', '2'], 'build-nanoda', tools / 'nanoda', env)
     else:
-        build_comparator_tools(pins, tools, request['lean_toolchain'], lean, env)
+        other = check_toolchain(pins)
+        if other:
+            command([tools / 'elan/bin/elan', 'toolchain', 'install', other], 'check-lean-install', env=env)
+        build_comparator_tools(pins, tools, request['lean_toolchain'], lean, env, other and toolchain_dir(other) / 'bin')
         clone('https://github.com/ammkrn/nanoda_lib.git', pins['nanoda'], tools / 'nanoda', 'tool-nanoda')
         command(['cargo', 'build', '--release', '--locked', '-j', '2'], 'build-nanoda', tools / 'nanoda', env)
         clone('https://github.com/Zouuup/landrun.git', pins['landrun'], tools / 'landrun', 'tool-landrun')
@@ -857,7 +898,8 @@ def setup():
     else:
         binaries = {'lean': lean / 'lean', 'comparator': tools / 'comparator/.lake/build/bin/comparator',
                     'lean4export': exporter_binary(),
-                    'nanoda': tools / 'nanoda/target/release/nanoda_bin', 'landrun': tools / 'landrun/landrun'}
+                    'nanoda': tools / 'nanoda/target/release/nanoda_bin', 'landrun': tools / 'landrun/landrun',
+                    **({'checker': tools / checker_folder(pins) / '.lake/build/bin/comparator'} if check_toolchain(pins) else {})}
     write_json(ART / 'tool-sha256.json', {name: digest(path) for name, path in binaries.items()})
     # Compile only our Lake configuration before making its cache immutable.
     # `lean --version` elaborates no submission source. This stays offline.
@@ -866,9 +908,10 @@ def setup():
     data = receipt(); data['tool_pins'] = pins; data['status'] = 'tools_ready'; save(data)
 
 
-def toolchain_dir():
-    request = json.loads((WORK / 'control/request.json').read_text())['request']
-    return WORK / 'tools/elan/toolchains' / request['lean_toolchain'].replace('/', '--').replace(':', '---')
+def toolchain_dir(toolchain=None):
+    """The folder of a Lean release, by default the request's."""
+    toolchain = toolchain or json.loads((WORK / 'control/request.json').read_text())['request']['lean_toolchain']
+    return WORK / 'tools/elan/toolchains' / toolchain.replace('/', '--').replace(':', '---')
 
 
 def sandbox_args(config_write=False, scratch=None, exports=None):
@@ -934,6 +977,29 @@ NANODA_THREADS = (4, 2, 1)
 # COMPARATOR_NANODA_STACK_MIB, which inside.py sets only from control/nanoda-stack.txt (controller-written, like the thread
 # count). Every nanoda check starts at the first size; after a stack overflow it starts again with the next size and the same
 # thread count, under the same time rule as the thread retry.
+
+
+# The own time limit of the advisory nanoda check (task 4fe72dc6, Lead 2027-01-01): all its tries together get 3 times the time of
+# the Lean check of the same run, at least 60 minutes, and never more than the job. First case: #474 (run 53161025528), where
+# nanoda ran out of stack or memory 4 times in 125 minutes and held the queue, after a Lean check of 21 minutes.
+NANODA_LEAN_FACTOR, NANODA_MIN_SECONDS = 3, 3600
+
+
+def nanoda_deadline(data, deadline):
+    """(the time at which nanoda must stop, its own limit in seconds). With no Lean time in the receipt there is no own limit."""
+    wall = ((data.get('kernels') or {}).get('lean') or {}).get('wall_seconds')
+    if type(wall) not in [int, float] or not 0 <= wall < float('inf'):
+        return deadline, None
+    limit = round(max(NANODA_MIN_SECONDS, NANODA_LEAN_FACTOR * wall))
+    return min(deadline, time.time() + limit), limit
+
+
+def nanoda_no_time_left(outcome, overflow):
+    """A stack overflow on a stack smaller than the largest, and no time for the next try: no verdict on the proof, so the
+    outcome is a timeout (advisory, the proof stays Lean Verified). A rejection stays a rejection."""
+    if overflow and outcome == {'status': 'pending_review', 'reason': 'ambiguous_failure'}:
+        return {'status': 'incomplete', 'reason': 'timeout'}
+    return outcome
 
 
 def first_nanoda_threads(data):
@@ -1022,9 +1088,10 @@ def host_reserve(kernel):
     return os.environ.get('BOS_SPLIT') == 'true' and kernel in ['lean', 'nanoda', *INCORE_UNITS] and large_check_swap()
 
 def check_large_check_swap(profile):
-    """prepare refuses a large_check_swap that is not true, or on a profile that does not run split."""
-    if 'large_check_swap' in profile and (profile['large_check_swap'] is not True or profile.get('runner') != 'github-split'):
-        raise ValueError('large_check_swap must be true, and only on a github-split profile')
+    """prepare refuses a large_check_swap that is not true, or on a profile that runs in one job. A pinned source of a split board
+    can run on a chain (profiles/pinned.json); the key then has no effect, because the chain units always have that swap."""
+    if 'large_check_swap' in profile and (profile['large_check_swap'] is not True or profile.get('runner') not in ['github-split', 'github-chain']):
+        raise ValueError('large_check_swap must be true, and only on a github-split or github-chain profile')
 
 
 def large_check_swap():
@@ -1337,7 +1404,9 @@ def verify(kernels=None):
             # The shim reads the Lake worker count (lake-shim.c). Start at the count of the last build attempt.
             workers = LAKE_WORKERS[LAKE_WORKERS.index(first_lake_workers(data)):]
             attempts, offset = [], 0
+            stop, limit, out_of_time = deadline, None, False
             if kernel == 'nanoda':
+                stop, limit = nanoda_deadline(data, deadline)
                 first_threads = first_nanoda_threads(data)
                 (WORK / 'control/nanoda-threads.txt').write_text(f'{first_threads}\n')
                 (WORK / 'control/nanoda-stack.txt').write_text(f'{NANODA_STACK_MIB[0]}\n')
@@ -1349,7 +1418,7 @@ def verify(kernels=None):
                         f.write(f'VERIFIER {kernel}: oom-kill during the build, the check starts again with {jobs} Lake workers\n')
                     offset = log.stat().st_size
                 (WORK / 'control/lake-workers.txt').write_text(f'{jobs}\n')
-                code, systemd_result, guard_stop, start, usage = launch_github(kernel, command_args, deadline,
+                code, systemd_result, guard_stop, start, usage = launch_github(kernel, command_args, stop,
                                                                                'a' if attempts else 'w')
                 with log.open('rb') as f:
                     f.seek(offset); text = f.read().decode(errors='replace')
@@ -1358,22 +1427,29 @@ def verify(kernels=None):
                                  **({'nanoda_threads': first_threads, 'nanoda_stack_mib': NANODA_STACK_MIB[0]} if kernel == 'nanoda' else {})})
                 data = receipt(); data['lake_workers'] = jobs; save(data)
                 if (systemd_result != 'oom-kill' or guard_stop or not build_unfinished(text)
-                        or jobs == workers[-1] or time.time() >= deadline):
+                        or jobs == workers[-1] or time.time() >= stop):
                     break
             if kernel == 'nanoda':
                 # After the build: an oom-kill starts again with fewer threads (same stack), a stack overflow with a larger
                 # stack (same threads). Each list is walked once, so the attempts are bounded.
                 threads, stack = first_threads, NANODA_STACK_MIB[0]
                 while True:
+                    overflow = False
                     if systemd_result == 'oom-kill' and threads != NANODA_THREADS[-1]:
                         threads = NANODA_THREADS[NANODA_THREADS.index(threads) + 1]
                         why = f'oom-kill, the check starts again with {threads} nanoda threads'
-                    elif nanoda_stack_overflow(systemd_result, text) and stack != NANODA_STACK_MIB[-1]:
+                    elif (nanoda_stack_overflow(systemd_result, text) and stack != NANODA_STACK_MIB[-1]
+                          # A rejection is a result: no other try may replace it with a timeout.
+                          and kernel_outcome(kernel, code, text, systemd_result, guard_stop)['status'] != 'rejected'):
+                        overflow = True
                         stack = NANODA_STACK_MIB[NANODA_STACK_MIB.index(stack) + 1]
                         why = f'stack overflow, the check starts again with a {stack} MiB nanoda stack'
                     else:
                         break
-                    if guard_stop or build_unfinished(text) or deadline - time.time() < attempts[-1]['wall_seconds']:
+                    if guard_stop or build_unfinished(text):
+                        break
+                    if stop - time.time() < attempts[-1]['wall_seconds']:
+                        out_of_time = overflow
                         break
                     subprocess.run(['sudo', 'systemctl', 'reset-failed', 'bos-verifier-nanoda'], check=False,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1382,7 +1458,7 @@ def verify(kernels=None):
                     offset = log.stat().st_size
                     (WORK / 'control/nanoda-threads.txt').write_text(f'{threads}\n')
                     (WORK / 'control/nanoda-stack.txt').write_text(f'{stack}\n')
-                    code, systemd_result, guard_stop, start, usage = launch_github(kernel, command_args, deadline, 'a')
+                    code, systemd_result, guard_stop, start, usage = launch_github(kernel, command_args, stop, 'a')
                     with log.open('rb') as f:
                         f.seek(offset); text = f.read().decode(errors='replace')
                     attempts.append({'lake_jobs': attempts[-1]['lake_jobs'], 'exit_code': code, 'systemd_result': systemd_result,
@@ -1395,8 +1471,10 @@ def verify(kernels=None):
                   **usage, 'guard_stop': guard_stop, 'log': kernel + '.log'}
         if kernel != 'audit':
             # The outcome comes from the last attempt's part of the log only.
-            record.update(kernel_outcome(kernel, code, text, systemd_result, guard_stop))
+            record.update(nanoda_no_time_left(kernel_outcome(kernel, code, text, systemd_result, guard_stop), out_of_time))
             record['attempts'] = attempts
+            if limit:
+                record['own_limit_seconds'] = limit
             data = receipt(); data['kernels'][kernel] = record
         else:
             reported = {}
@@ -1573,6 +1651,7 @@ def verify_incore_nanoda(deadline):
     nanoda = WORK / 'tools/nanoda/target/release/nanoda_bin'
     threads, stack = first_nanoda_threads(receipt()), NANODA_STACK_MIB[0]
     log, attempts, offset, unchanged = ART / 'nanoda.log', [], 0, True
+    stop, limit = nanoda_deadline(receipt(), deadline)
     while True:
         if digest(solution) != pinned:
             unchanged = False
@@ -1589,22 +1668,27 @@ def verify_incore_nanoda(deadline):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         code, systemd_result, guard_stop, start, usage = launch_github(
             'nanoda', sandbox_args(scratch=scratch, exports=exports) + [str(nanoda), str(WORK / 'control/nanoda-incore.json')],
-            deadline, 'a' if attempts else 'w')
+            stop, 'a' if attempts else 'w')
         with log.open('rb') as f:
             f.seek(offset); text = f.read().decode(errors='replace')
         attempts.append({'exit_code': code, 'systemd_result': systemd_result, 'wall_seconds': round(time.monotonic() - start, 3),
                          **usage, 'guard_stop': guard_stop, 'nanoda_threads': threads, 'nanoda_stack_mib': stack})
         unchanged = digest(solution) == pinned
-        outcome = incore_nanoda_outcome(code, systemd_result, guard_stop, text, unchanged)
+        outcome, overflow = incore_nanoda_outcome(code, systemd_result, guard_stop, text, unchanged), False
         if systemd_result == 'oom-kill' and threads != NANODA_THREADS[-1]:
             threads = NANODA_THREADS[NANODA_THREADS.index(threads) + 1]
             why = f'oom-kill, the check starts again with {threads} nanoda threads'
-        elif incore_nanoda_stack_overflow(systemd_result, text) and stack != NANODA_STACK_MIB[-1]:
+        elif (outcome['status'] != 'rejected' and incore_nanoda_stack_overflow(systemd_result, text)
+              and stack != NANODA_STACK_MIB[-1]):
+            overflow = True
             stack = NANODA_STACK_MIB[NANODA_STACK_MIB.index(stack) + 1]
             why = f'stack overflow, the check starts again with a {stack} MiB nanoda stack'
         else:
             break
-        if guard_stop or deadline - time.time() < attempts[-1]['wall_seconds'] or outcome['reason'] == 'export_changed':
+        if guard_stop or outcome['reason'] == 'export_changed':
+            break
+        if stop - time.time() < attempts[-1]['wall_seconds']:
+            outcome = nanoda_no_time_left(outcome, overflow)
             break
         with log.open('a') as f:
             f.write(f'VERIFIER nanoda: {why}\n')
@@ -1614,6 +1698,7 @@ def verify_incore_nanoda(deadline):
               'systemd_result': last.get('systemd_result', ''),
               'wall_seconds': round(sum(a['wall_seconds'] for a in attempts), 3), 'guard_stop': last.get('guard_stop'),
               'attempts': attempts, 'log': 'nanoda.log', 'export_unchanged': unchanged,
+              **({'own_limit_seconds': limit} if limit else {}),
               'nanoda_threads': last.get('nanoda_threads', threads), 'nanoda_stack_mib': last.get('nanoda_stack_mib', stack),
               'summary': ('In-core check: nanoda, a proof checker written separately from Lean, on the solution export that '
                           f"the Lean check used (sha256 {pinned[:12]}). {len(attempts)} attempt(s); outcome {outcome['status']}.")}
@@ -1629,8 +1714,10 @@ def verify_incore_nanoda(deadline):
 
 # The reviewed pairs of a github-chain profile, toolchain and tools file: the Comparator patch of each tools file copies
 # Replay.lean of that release. v4.33.1 (task 752c443d, verifier #444) is the port of the v4.34.1 patch to Comparator 3927ad3.
+# v4.33.0-rc2 uses that port unchanged: its Comparator pin 789279 and its Replay.lean have the same bytes.
 CHAIN_TOOLS = {'leanprover/lean4:v4.34.1': 'profiles/tools-chain.json',
-               'leanprover/lean4:v4.33.1': 'profiles/tools-chain-v4.33.1.json'}
+               'leanprover/lean4:v4.33.1': 'profiles/tools-chain-v4.33.1.json',
+               'leanprover/lean4:v4.33.0-rc2': 'profiles/tools-chain-v4.33.0-rc2.json'}
 
 def check_chain_profile(profile, request):
     """prepare: a github-chain profile runs only on a toolchain of CHAIN_TOOLS with the tools file of that toolchain, which has
@@ -1653,6 +1740,11 @@ def check_chain_profile(profile, request):
             or request.get('lean_toolchain') != profile['lean_toolchain'] \
             or not json.loads((ROOT / tools_file).read_text()).get('comparator_patches'):
         raise ValueError('a github-chain profile needs a chain toolchain and the tools file of that toolchain')
+    other = check_toolchain(json.loads((ROOT / tools_file).read_text()))
+    if other is not None:
+        pins = json.loads((ROOT / CHAIN_TOOLS[other]).read_text()) if other in CHAIN_TOOLS else {}
+        if not pins.get('comparator_patches') or check_toolchain(pins):
+            raise ValueError('check_toolchain must name another chain toolchain that checks with its own tools')
     import chain  # chain.py imports this module; import it only here.
     chain.caps(profile)
 
